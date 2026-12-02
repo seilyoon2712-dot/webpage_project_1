@@ -473,7 +473,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================================
     // 1. CONSTANTS, 80-TIER UNIT DATABASE & 10 DUMMY CONFIGURATIONS
@@ -926,79 +926,490 @@
     let auth = null;
     let currentUser = null;
     let firebaseReady = false;
-    let roomUnsubscribe = null;
     let activeCommanderNickname = "";
     let lastAutoSaveMark = 0;
     let saveDebounceTimer = null;
     let cachedTotalDPS = -1;
     let cachedDpsTimestamp = -1;
 
-    const MP_ROOMS_STORAGE_KEY = "dps_game_mp_rooms_v1";
-    const MP_CHANNEL_NAME = "dps_game_mp_channel_v1";
-    const mpChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(MP_CHANNEL_NAME) : null;
-    const remoteRoomSnapshots = {};
+    // -------------------------------------------------------------------------
+    // 4-B. 기기 간 멀티플레이 네트워크 (공개 MQTT 브로커 · WSS)
+    //   - 서버 없이 정적 호스팅(GitHub Pages)에서 다른 PC끼리 매칭
+    //   - 로비: 방 요약을 보유(retained) 메시지로 게시
+    //   - 방: 1초 하트비트 · 이벤트(보스/6보런) · 관전 대상 유닛 위치 0.1초 스트림
+    //   - 공격·대미지·골드 연출은 동기화하지 않고 관전자 로컬에서 독립 시행
+    // -------------------------------------------------------------------------
+    const NET_NS = "mujakjeong-ganghwa/v1";
+    const MQTT_BROKERS = [
+      { name: "EMQX", url: "wss://broker.emqx.io:8084/mqtt" },
+      { name: "HiveMQ", url: "wss://broker.hivemq.com:8884/mqtt" }
+    ];
+    const MEMBER_TIMEOUT_MS = 8000;
+    const HEARTBEAT_MS = 1000;
+    const POS_SYNC_MS = 100;
+    const POS_FULL_MS = 2000;
+    const LOBBY_SUMMARY_MS = 4000;
+    const LOBBY_STALE_MS = 30000;
+    const LOBBY_GC_MS = 180000;
+    const MAX_SYNC_UNITS = 160;
+    const LOCAL_BUS_NAME = "mujakjeong_ganghwa_bus_v1";
+    const LOCAL_RETAIN_KEY = "mujakjeong_ganghwa_retained_v1";
+
     let spectatingMemberKey = null;
-    let lastRoomBroadcastAt = 0;
-    let roomHeartbeatTimer = null;
+    const remoteSims = new Map();
+
+    const net = {
+      client: null,
+      mode: "offline",
+      brokerName: "",
+      connecting: null,
+      upgrading: false,
+      lastUpgradeTry: 0,
+      lobbyRooms: {},
+      members: {},
+      watchers: {},
+      joinedAt: 0,
+      joinCheckAt: 0,
+      lastHb: 0,
+      lastPos: 0,
+      lastFull: 0,
+      lastLobbyPub: 0,
+      lastDmgFlush: 0,
+      lastUiRefresh: 0,
+      pendingBossDmg: 0,
+      watcherSig: "",
+      lastPosSent: new Map(),
+      seenEvents: new Set(),
+      finishedBossIds: new Set(),
+      partyHtml: ""
+    };
+
+    const utf8Enc = new TextEncoder();
+    const utf8Dec = new TextDecoder();
+
+    function escapeHtml(v) {
+      return String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function sanitizeRoomCode(raw) {
+      return String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    }
+
+    function clampInt(v, lo, hi) {
+      const n = Math.floor(Number(v));
+      return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo;
+    }
+
+    function clampNum(v, lo, hi) {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo;
+    }
+
+    function topicSeg(key) {
+      return encodeURIComponent(String(key || ""));
+    }
+
+    function roomFilter(code) {
+      return `${NET_NS}/room/${code}/#`;
+    }
+
+    function roomTopic(sub) {
+      return `${NET_NS}/room/${state.roomCode}/${sub}`;
+    }
+
+    function mqttTopicMatch(filter, topic) {
+      const f = filter.split("/");
+      const t = topic.split("/");
+      for (let i = 0; i < f.length; i++) {
+        if (f[i] === "#") return true;
+        if (i >= t.length) return false;
+        if (f[i] !== "+" && f[i] !== t[i]) return false;
+      }
+      return f.length === t.length;
+    }
+
+    // 최소 MQTT 3.1.1 클라이언트 (QoS 0 · WebSocket 전송 · 외부 라이브러리 없음)
+    class MiniMqtt {
+      constructor(url, clientId) {
+        this.url = url;
+        this.clientId = clientId;
+        this.keepalive = 30;
+        this.ws = null;
+        this.buf = new Uint8Array(0);
+        this.packetId = 1;
+        this.connected = false;
+        this.lastSend = 0;
+        this.onmessage = null;
+        this.onclose = null;
+      }
+
+      static str(s) {
+        const b = utf8Enc.encode(s);
+        const out = new Uint8Array(2 + b.length);
+        out[0] = (b.length >> 8) & 0xff;
+        out[1] = b.length & 0xff;
+        out.set(b, 2);
+        return out;
+      }
+
+      static packet(firstByte, parts) {
+        let len = 0;
+        for (const p of parts) len += p.length;
+        const head = [firstByte];
+        let n = len;
+        do {
+          let b = n % 128;
+          n = Math.floor(n / 128);
+          if (n > 0) b |= 0x80;
+          head.push(b);
+        } while (n > 0);
+        const out = new Uint8Array(head.length + len);
+        out.set(head, 0);
+        let off = head.length;
+        for (const p of parts) {
+          out.set(p, off);
+          off += p.length;
+        }
+        return out;
+      }
+
+      nextId() {
+        this.packetId = (this.packetId % 65535) + 1;
+        return [(this.packetId >> 8) & 0xff, this.packetId & 0xff];
+      }
+
+      connect(timeoutMs = 6000) {
+        return new Promise((resolve, reject) => {
+          let settled = false;
+          let timer = null;
+          const finish = (ok, err) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            if (ok) {
+              resolve();
+            } else {
+              try { if (this.ws) this.ws.close(); } catch (e) {}
+              reject(err || new Error("connect failed"));
+            }
+          };
+          timer = setTimeout(() => finish(false, new Error("timeout")), timeoutMs);
+          let ws;
+          try {
+            ws = new WebSocket(this.url, "mqtt");
+          } catch (e) {
+            finish(false, e);
+            return;
+          }
+          ws.binaryType = "arraybuffer";
+          this.ws = ws;
+          ws.onopen = () => {
+            const vh = [0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, (this.keepalive >> 8) & 0xff, this.keepalive & 0xff];
+            this.sendRaw(MiniMqtt.packet(0x10, [vh, MiniMqtt.str(this.clientId)]));
+          };
+          ws.onmessage = (ev) => {
+            if (ev.data instanceof ArrayBuffer) this.onData(new Uint8Array(ev.data), finish);
+          };
+          ws.onerror = () => finish(false, new Error("socket error"));
+          ws.onclose = () => {
+            const wasConnected = this.connected;
+            this.connected = false;
+            finish(false, new Error("closed"));
+            if (wasConnected && this.onclose) this.onclose();
+          };
+        });
+      }
+
+      onData(chunk, finish) {
+        const merged = new Uint8Array(this.buf.length + chunk.length);
+        merged.set(this.buf, 0);
+        merged.set(chunk, this.buf.length);
+        this.buf = merged;
+        while (this.buf.length >= 2) {
+          let mult = 1;
+          let len = 0;
+          let idx = 1;
+          let byte = 0;
+          do {
+            if (idx >= this.buf.length) return;
+            byte = this.buf[idx++];
+            len += (byte & 0x7f) * mult;
+            mult *= 128;
+          } while (byte & 0x80);
+          if (this.buf.length < idx + len) return;
+          const type = this.buf[0] >> 4;
+          const flags = this.buf[0] & 0x0f;
+          const body = this.buf.slice(idx, idx + len);
+          this.buf = this.buf.slice(idx + len);
+          this.handlePacket(type, flags, body, finish);
+        }
+      }
+
+      handlePacket(type, flags, body, finish) {
+        if (type === 2) {
+          if (body[1] === 0) {
+            this.connected = true;
+            finish(true);
+          } else {
+            finish(false, new Error("refused " + body[1]));
+          }
+        } else if (type === 3) {
+          const tlen = (body[0] << 8) | body[1];
+          const topic = utf8Dec.decode(body.subarray(2, 2 + tlen));
+          let off = 2 + tlen;
+          if (((flags >> 1) & 3) > 0) off += 2;
+          const payload = utf8Dec.decode(body.subarray(off));
+          if (this.onmessage) {
+            try {
+              this.onmessage(topic, payload, (flags & 1) === 1);
+            } catch (e) {
+              console.warn("[net] 메시지 처리 오류", e);
+            }
+          }
+        }
+      }
+
+      sendRaw(bytes) {
+        if (!this.ws || this.ws.readyState !== 1) return;
+        this.ws.send(bytes);
+        this.lastSend = Date.now();
+      }
+
+      maybePing(now) {
+        if (this.connected && now - this.lastSend > 15000) {
+          this.sendRaw(new Uint8Array([0xc0, 0x00]));
+        }
+      }
+
+      publish(topic, payload, retain = false) {
+        if (!this.connected) return;
+        this.sendRaw(MiniMqtt.packet(retain ? 0x31 : 0x30, [MiniMqtt.str(topic), utf8Enc.encode(payload)]));
+      }
+
+      subscribe(filter) {
+        if (!this.connected) return;
+        this.sendRaw(MiniMqtt.packet(0x82, [this.nextId(), MiniMqtt.str(filter), [0x00]]));
+      }
+
+      unsubscribe(filter) {
+        if (!this.connected) return;
+        this.sendRaw(MiniMqtt.packet(0xa2, [this.nextId(), MiniMqtt.str(filter)]));
+      }
+
+      close() {
+        try { this.sendRaw(new Uint8Array([0xe0, 0x00])); } catch (e) {}
+        this.connected = false;
+        try { if (this.ws) this.ws.close(); } catch (e) {}
+      }
+    }
+
+    // 매칭 서버 접속 불가 시 대체: 같은 브라우저 탭끼리만 통신
+    function createLocalBus() {
+      const ch = new BroadcastChannel(LOCAL_BUS_NAME);
+      const subs = [];
+      const readRetained = () => {
+        try {
+          return JSON.parse(localStorage.getItem(LOCAL_RETAIN_KEY) || "{}") || {};
+        } catch (e) {
+          return {};
+        }
+      };
+      const bus = {
+        connected: true,
+        onmessage: null,
+        onclose: null,
+        deliver(topic, payload, retained) {
+          if (bus.onmessage && subs.some((f) => mqttTopicMatch(f, topic))) {
+            bus.onmessage(topic, payload, retained);
+          }
+        },
+        publish(topic, payload, retain = false) {
+          if (retain) {
+            const map = readRetained();
+            if (payload === "") delete map[topic];
+            else map[topic] = payload;
+            try { localStorage.setItem(LOCAL_RETAIN_KEY, JSON.stringify(map)); } catch (e) {}
+          }
+          try { ch.postMessage({ topic, payload }); } catch (e) {}
+          bus.deliver(topic, payload, false);
+        },
+        subscribe(filter) {
+          subs.push(filter);
+          const map = readRetained();
+          setTimeout(() => {
+            for (const [t, p] of Object.entries(map)) {
+              if (mqttTopicMatch(filter, t)) bus.deliver(t, p, true);
+            }
+          }, 0);
+        },
+        unsubscribe(filter) {
+          const i = subs.indexOf(filter);
+          if (i >= 0) subs.splice(i, 1);
+        },
+        maybePing() {},
+        close() {
+          bus.connected = false;
+          try { ch.close(); } catch (e) {}
+        }
+      };
+      ch.onmessage = (ev) => {
+        const m = ev && ev.data;
+        if (m && typeof m.topic === "string") bus.deliver(m.topic, String(m.payload || ""), false);
+      };
+      return bus;
+    }
+
+    async function netTryMqtt() {
+      for (const b of MQTT_BROKERS) {
+        const c = new MiniMqtt(b.url, `mjgh_${Math.random().toString(36).slice(2, 12)}`);
+        try {
+          await c.connect(6000);
+          return { client: c, name: b.name };
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    function netAttach(client, mode, name) {
+      if (net.client && net.client !== client) {
+        try {
+          net.client.onclose = null;
+          net.client.close();
+        } catch (e) {}
+      }
+      net.client = client;
+      net.mode = mode;
+      net.brokerName = name;
+      net.lobbyRooms = {};
+      client.onmessage = netHandleMessage;
+      client.onclose = () => {
+        if (net.client !== client) return;
+        net.client = null;
+        net.mode = "offline";
+        updateNetBadge();
+        setTimeout(() => { netEnsureConnected(); }, 1500);
+      };
+      client.subscribe(`${NET_NS}/lobby/+`);
+      if (state.roomCode) {
+        client.subscribe(roomFilter(state.roomCode));
+        netSendHeartbeat();
+      }
+      updateNetBadge();
+    }
+
+    function netEnsureConnected() {
+      if (net.client) return Promise.resolve(true);
+      if (net.connecting) return net.connecting;
+      updateNetBadge("connecting");
+      net.connecting = (async () => {
+        const res = await netTryMqtt();
+        if (res) {
+          netAttach(res.client, "mqtt", res.name);
+        } else if (typeof BroadcastChannel !== "undefined") {
+          netAttach(createLocalBus(), "local", "같은 브라우저 탭");
+        }
+        net.lastUpgradeTry = Date.now();
+        return !!net.client;
+      })().finally(() => {
+        net.connecting = null;
+        updateNetBadge();
+      });
+      return net.connecting;
+    }
+
+    async function netTryUpgrade() {
+      if (net.upgrading) return;
+      net.upgrading = true;
+      net.lastUpgradeTry = Date.now();
+      try {
+        const res = await netTryMqtt();
+        if (res && net.mode === "local" && !state.roomCode) {
+          netAttach(res.client, "mqtt", res.name);
+          showToast("🌐 온라인 매칭 서버에 연결되었습니다.", "success");
+        } else if (res) {
+          res.client.close();
+        }
+      } finally {
+        net.upgrading = false;
+      }
+    }
+
+    function updateNetBadge(phase) {
+      const badge = document.getElementById("firebase-status-badge");
+      if (badge) {
+        let text = "매칭 서버 연결 끊김";
+        let cls = "bg-rose-950 text-rose-300 border-rose-500/50";
+        if (phase === "connecting" || net.connecting) {
+          text = "매칭 서버 연결 중...";
+          cls = "bg-slate-800 text-slate-300 border-slate-600";
+        } else if (net.mode === "mqtt") {
+          text = `온라인 매칭 연결됨 (${net.brokerName})`;
+          cls = "bg-emerald-950 text-emerald-300 border-emerald-500/50";
+        } else if (net.mode === "local") {
+          text = "오프라인 · 같은 브라우저 탭만";
+          cls = "bg-amber-950 text-amber-300 border-amber-500/50";
+        }
+        badge.textContent = text;
+        badge.className = `px-2.5 py-1 rounded-full text-[11px] font-bold border ${cls}`;
+      }
+      if (isLobbyOpen()) window.refreshRoomList();
+    }
+
+    function isLobbyOpen() {
+      const lobbyEl = document.getElementById("lobby-modal");
+      return !!lobbyEl && !lobbyEl.classList.contains("hidden");
+    }
+
+    function netPub(topic, obj, retain = false) {
+      if (!net.client) return;
+      try {
+        net.client.publish(topic, obj == null ? "" : JSON.stringify(obj), retain);
+      } catch (e) {}
+    }
+
+    function netEvent(type, data = {}) {
+      if (!state.roomCode) return;
+      netPub(roomTopic("ev"), {
+        ...data,
+        type,
+        from: getLocalMemberKey(),
+        eid: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+      });
+    }
 
     function getLocalMemberKey() {
       const nick = normalizeNickname(activeCommanderNickname || state.sca.nickname || "Commander");
       return `${getCurrentSessionOwnerUid()}__${nick.toLowerCase()}`;
     }
 
-    function readLocalRoomsMap() {
-      try {
-        const raw = localStorage.getItem(MP_ROOMS_STORAGE_KEY);
-        return raw ? JSON.parse(raw) : {};
-      } catch (e) {
-        return {};
-      }
-    }
-
-    function writeLocalRoomsMap(map) {
-      try {
-        localStorage.setItem(MP_ROOMS_STORAGE_KEY, JSON.stringify(map));
-      } catch (e) {}
-    }
-
-    function pruneStaleMembers(membersObj, nowMs = Date.now()) {
-      const clean = {};
-      if (!membersObj || typeof membersObj !== "object") return clean;
-      for (const [key, m] of Object.entries(membersObj)) {
-        if (m && nowMs - (m.lastSeen || 0) < 25000) {
-          clean[key] = m;
-        }
-      }
-      return clean;
-    }
-
     function buildMyMemberSnapshot(nowMs = Date.now()) {
       const nick = normalizeNickname(activeCommanderNickname || state.sca.nickname || "Commander");
-      const memberKey = getLocalMemberKey();
       const activeDummy = DUMMIES[state.activeDummyIdx] || DUMMIES[0];
-      const bossSnapshot = state.personalBoss
-        ? {
-            type: "personal",
-            name: state.personalBoss.name,
-            stage: state.personalBoss.stage,
-            hp: Math.max(0, state.personalBoss.hp),
-            maxHp: state.personalBoss.maxHp,
-            timer: Math.max(0, state.personalBoss.timer || 0)
-          }
-        : (state.partyBoss && state.partyBoss.active
-          ? {
-              type: "party",
-              name: state.partyBoss.name,
-              stage: state.partyBoss.stage,
-              hp: Math.max(0, state.partyBoss.hp),
-              maxHp: state.partyBoss.maxHp,
-              timer: Math.max(0, state.partyBoss.timer || 0)
-            }
-          : null);
-
+      let bossSnapshot = null;
+      if (state.personalBoss) {
+        bossSnapshot = {
+          type: "personal",
+          name: state.personalBoss.name,
+          stage: state.personalBoss.stage,
+          hp: Math.max(0, Math.round(state.personalBoss.hp)),
+          maxHp: state.personalBoss.maxHp,
+          timer: Math.max(0, state.personalBoss.timer || 0)
+        };
+      } else if (state.partyBoss && state.partyBoss.active) {
+        bossSnapshot = {
+          type: "party",
+          id: state.partyBoss.id,
+          name: state.partyBoss.name,
+          stage: state.partyBoss.stage,
+          hp: Math.max(0, Math.round(state.partyBoss.hp)),
+          maxHp: state.partyBoss.maxHp,
+          timer: Math.max(0, state.partyBoss.timer || 0)
+        };
+      }
       return {
-        memberKey,
-        uid: getCurrentSessionOwnerUid(),
+        memberKey: getLocalMemberKey(),
         nickname: nick,
         level: state.sca.level,
         maxTier: getMaxUnitTier(),
@@ -1006,315 +1417,571 @@
         activeDummyIdx: state.activeDummyIdx,
         dummyLabel: `${activeDummy.stageLabel} · ${activeDummy.name}`,
         boss: bossSnapshot,
-        units: state.units.slice(0, 120).map((u) => ({
-          id: u.id,
-          tier: u.tier,
-          x: u.x,
-          y: u.y,
-          tx: u.tx,
-          ty: u.ty,
-          inHunt: !!u.inHunt,
-          facing: u.facing || 1
-        })),
+        joinedAt: net.joinedAt,
         lastSeen: nowMs
       };
     }
 
-    function emitRoomUpdate(roomObj) {
-      if (!roomObj || !roomObj.code) return;
-      const code = roomObj.code.toUpperCase();
-      remoteRoomSnapshots[code] = roomObj;
-      const map = readLocalRoomsMap();
-      map[code] = roomObj;
-      writeLocalRoomsMap(map);
-      if (mpChannel) {
+    function getAliveMembers(now = Date.now()) {
+      const list = [];
+      for (const m of Object.values(net.members)) {
+        if (now - m.lastSeen <= MEMBER_TIMEOUT_MS) list.push(m);
+      }
+      if (state.roomCode) list.push(buildMyMemberSnapshot(now));
+      list.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0) || String(a.memberKey).localeCompare(String(b.memberKey)));
+      return list;
+    }
+
+    function isRoomHost() {
+      const list = getAliveMembers();
+      return list.length > 0 && list[0].memberKey === getLocalMemberKey();
+    }
+
+    function sanitizeBossSnapshot(b) {
+      if (!b || typeof b !== "object") return null;
+      const isParty = b.type === "party";
+      const stage = clampInt(b.stage, 1, 30);
+      const cfg = (isParty ? PARTY_BOSSES : PERSONAL_BOSSES)[stage - 1];
+      const maxHp = cfg ? cfg.hp : Math.max(1, Number(b.maxHp) || 1);
+      return {
+        type: isParty ? "party" : "personal",
+        id: String(b.id || "").slice(0, 48),
+        name: cfg ? cfg.name : String(b.name || "보스").slice(0, 60),
+        stage,
+        hp: clampNum(b.hp, 0, maxHp),
+        maxHp,
+        timer: clampNum(b.timer, 0, 60)
+      };
+    }
+
+    function sanitizeUnitArr(a) {
+      if (!Array.isArray(a) || a.length < 6) return null;
+      const id = Math.floor(Number(a[0]));
+      if (!Number.isFinite(id)) return null;
+      return [
+        id,
+        clampInt(a[1], 1, MAX_UNIT_TIER),
+        clampNum(a[2], 0, DESIGN_WIDTH),
+        clampNum(a[3], 0, DESIGN_HEIGHT),
+        clampNum(a[4], 0, DESIGN_WIDTH),
+        clampNum(a[5], 0, DESIGN_HEIGHT),
+        a[6] === -1 ? -1 : 1
+      ];
+    }
+
+    function adoptPartyBoss(b) {
+      if (!b || !b.id || b.hp <= 0 || b.timer <= 0) return false;
+      if (net.finishedBossIds.has(b.id)) return false;
+      if (state.personalBoss || (state.partyBoss && state.partyBoss.active)) return false;
+      const cfg = PARTY_BOSSES[b.stage - 1];
+      state.partyBoss = {
+        id: b.id,
+        stage: b.stage,
+        name: b.name,
+        hp: b.hp,
+        maxHp: b.maxHp,
+        timer: b.timer,
+        minRequiredDPS: cfg ? cfg.minRequiredDPS : 0,
+        active: true
+      };
+      updateHUD();
+      return true;
+    }
+
+    function netHandleMessage(topic, payload, retained) {
+      if (!topic.startsWith(NET_NS + "/")) return;
+      const parts = topic.slice(NET_NS.length + 1).split("/");
+      let data = null;
+      if (payload) {
         try {
-          mpChannel.postMessage({ type: "ROOM_SYNC", room: roomObj });
-        } catch (e) {}
+          data = JSON.parse(payload);
+        } catch (e) {
+          return;
+        }
+        if (!data || typeof data !== "object") return;
       }
-      if (state.roomCode === code) {
-        applyRoomSnapshotToUI(roomObj);
+      if (parts[0] === "lobby" && parts.length === 2) {
+        netOnLobby(sanitizeRoomCode(parts[1]), data, retained);
+        return;
       }
-      const lobbyEl = document.getElementById("lobby-modal");
-      if (lobbyEl && !lobbyEl.classList.contains("hidden")) {
-        window.refreshRoomList();
+      if (parts[0] !== "room" || !data || !state.roomCode) return;
+      if (sanitizeRoomCode(parts[1]) !== state.roomCode) return;
+      if (parts[2] === "ev" && parts.length === 3) {
+        netOnEvent(data);
+        return;
+      }
+      if (parts.length === 4 && (parts[2] === "hb" || parts[2] === "pos")) {
+        let mk = "";
+        try {
+          mk = decodeURIComponent(parts[3]);
+        } catch (e) {
+          return;
+        }
+        if (!mk || mk === getLocalMemberKey()) return;
+        if (parts[2] === "hb") netOnHeartbeat(mk, data);
+        else netOnPos(mk, data);
       }
     }
 
-    function applyRoomSnapshotToUI(data) {
-      if (!data) return;
+    function netOnLobby(code, data, retained) {
+      if (!code) return;
       const now = Date.now();
-      const cleanedMembers = pruneStaleMembers(data.members, now);
-      const memberList = Object.values(cleanedMembers).sort((a, b) => (a.joinedAt || a.lastSeen || 0) - (b.joinedAt || b.lastSeen || 0));
-
-      state.partyMembers = memberList.length > 0 ? memberList : [buildMyMemberSnapshot(now)];
-      state.partyCount = Math.min(4, Math.max(1, state.partyMembers.length));
-
-      if (data.partyBoss && data.partyBoss.active) {
-        state.partyBoss = data.partyBoss;
-      } else if (!state.roomId) {
-        state.partyBoss = null;
-      }
-
-      if (data.sixBossEventId && data.sixBossEventId !== state.lastSixBossEventId) {
-        state.lastSixBossEventId = data.sixBossEventId;
-        state.sca.credits += 50000;
-        saveCommanderRecord(activeCommanderNickname || state.sca.nickname, true);
-        showToast("🎉 [6보런 공유!] 파티원이 개인 보스 6단계를 처치해 +50,000 CR 지급!", "celebrate");
-      }
-
-      if (spectatingMemberKey) {
-        const stillExists = state.partyMembers.some((m) => m.memberKey === spectatingMemberKey);
-        if (!stillExists || spectatingMemberKey === getLocalMemberKey()) {
-          spectatingMemberKey = null;
+      if (!data) {
+        delete net.lobbyRooms[code];
+      } else {
+        const updatedAt = Number(data.updatedAt) || 0;
+        if (retained && now - updatedAt > LOBBY_GC_MS) {
+          // 주인 없이 남은 오래된 방 요약 정리
+          delete net.lobbyRooms[code];
+          if (code !== state.roomCode) netPub(`${NET_NS}/lobby/${code}`, null, true);
+        } else {
+          net.lobbyRooms[code] = {
+            code,
+            host: String(data.host || "사령관").slice(0, 14),
+            count: clampInt(data.count, 0, 4),
+            members: Array.isArray(data.members) ? data.members.slice(0, 4).map((n) => String(n).slice(0, 14)) : [],
+            seenAt: retained ? updatedAt : now
+          };
         }
       }
+      if (isLobbyOpen()) window.refreshRoomList();
+    }
 
-      const code = data.code || state.roomCode || "----";
+    function netOnHeartbeat(mk, d) {
+      const now = Date.now();
+      const isNew = !net.members[mk];
+      const nickname = normalizeNickname(String(d.nickname || "")) || "사령관";
+      const boss = sanitizeBossSnapshot(d.boss);
+      net.members[mk] = {
+        memberKey: mk,
+        nickname,
+        level: clampInt(d.level, 1, 9999),
+        maxTier: clampInt(d.maxTier, 1, MAX_UNIT_TIER),
+        dps: clampNum(d.dps, 0, 1e30),
+        activeDummyIdx: clampInt(d.activeDummyIdx, 0, DUMMIES.length - 1),
+        dummyLabel: String(d.dummyLabel || "").slice(0, 40),
+        boss,
+        watching: typeof d.watching === "string" ? d.watching : null,
+        joinedAt: Number(d.joinedAt) || now,
+        lastSeen: now
+      };
+      if (net.members[mk].watching === getLocalMemberKey()) net.watchers[mk] = now;
+      else delete net.watchers[mk];
+      if (boss && boss.type === "party" && adoptPartyBoss(boss)) {
+        showToast(`🛡️ 파티 보스 [${boss.name}] 전투에 합류했습니다!`, "warn");
+      }
+      if (isNew) {
+        showToast(`🤝 [${nickname}] 사령관이 방에 접속해 있습니다.`, "info");
+        refreshRoomUI(true);
+      }
+    }
+
+    function netOnPos(mk, d) {
+      if (mk !== spectatingMemberKey) return;
+      let store = remoteSims.get(mk);
+      if (!store) {
+        store = new Map();
+        remoteSims.set(mk, store);
+      }
+      const arr = Array.isArray(d.u) ? d.u.slice(0, MAX_SYNC_UNITS + 40) : [];
+      if (d.full) {
+        const keep = new Set();
+        for (const raw of arr) {
+          const v = sanitizeUnitArr(raw);
+          if (!v) continue;
+          keep.add(v[0]);
+          applyRemoteSample(store, v);
+        }
+        for (const id of [...store.keys()]) {
+          if (!keep.has(id)) store.delete(id);
+        }
+      } else {
+        for (const raw of arr) {
+          const v = sanitizeUnitArr(raw);
+          if (v) applyRemoteSample(store, v);
+        }
+        if (Array.isArray(d.r)) {
+          for (const id of d.r.slice(0, 400)) store.delete(Math.floor(Number(id)));
+        }
+      }
+    }
+
+    // 원격 샘플 적용: 목표 좌표는 즉시 갱신, 위치 오차는 매 프레임 부드럽게 흡수(데드레커닝 + 오차 보정)
+    function applyRemoteSample(store, v) {
+      const [id, tier, x, y, tx, ty, f] = v;
+      let s = store.get(id);
+      if (!s) {
+        store.set(id, {
+          id, tier, x, y, tx, ty,
+          ex: 0, ey: 0,
+          facing: f,
+          cd: Math.random() * 0.8,
+          recoil: 0,
+          walkPhase: Math.random() * Math.PI * 2,
+          inHunt: x >= dividerX
+        });
+        return;
+      }
+      s.tier = tier;
+      s.tx = tx;
+      s.ty = ty;
+      let px = x;
+      let py = y;
+      const dx = tx - x;
+      const dy = ty - y;
+      const d = Math.hypot(dx, dy);
+      if (d > 0.5) {
+        // 전송 지연(약 80ms)만큼 목표 방향으로 앞당겨 보정
+        const adv = Math.min(d, UNIT_MOVE_SPEED * 0.08);
+        px += (dx / d) * adv;
+        py += (dy / d) * adv;
+      } else if (!s.inHunt) {
+        s.facing = f;
+      }
+      const ex = px - s.x;
+      const ey = py - s.y;
+      if (Math.hypot(ex, ey) > 160) {
+        s.x = px;
+        s.y = py;
+        s.ex = 0;
+        s.ey = 0;
+      } else {
+        s.ex = ex;
+        s.ey = ey;
+      }
+    }
+
+    function netOnEvent(d) {
+      const from = typeof d.from === "string" ? d.from : "";
+      if (!from || from === getLocalMemberKey()) return;
+      const eid = String(d.eid || "");
+      if (eid) {
+        if (net.seenEvents.has(eid)) return;
+        net.seenEvents.add(eid);
+        if (net.seenEvents.size > 500) net.seenEvents.delete(net.seenEvents.values().next().value);
+      }
+      if (d.type === "join") {
+        netSendHeartbeat();
+        return;
+      }
+      const member = net.members[from];
+      if (!member) return;
+      const who = member.nickname;
+      if (d.type === "leave") {
+        delete net.members[from];
+        delete net.watchers[from];
+        remoteSims.delete(from);
+        if (spectatingMemberKey === from) spectatingMemberKey = null;
+        showToast(`👋 [${who}] 사령관이 방을 나갔습니다.`, "info");
+        refreshRoomUI(true);
+      } else if (d.type === "boss_start") {
+        const b = sanitizeBossSnapshot({ ...(d.boss || {}), type: "party", timer: 60 });
+        if (b && b.id && adoptPartyBoss({ ...b, hp: b.maxHp })) {
+          showToast(`🛡️ [${who}] 사령관이 ${b.name} 소환! (제한시간 60초)`, "warn");
+        }
+      } else if (d.type === "boss_dmg") {
+        const dmg = Number(d.dmg);
+        if (state.partyBoss && state.partyBoss.active && state.partyBoss.id === d.bossId && Number.isFinite(dmg) && dmg > 0) {
+          state.partyBoss.hp -= dmg;
+          if (state.partyBoss.hp <= 0) handleBossDefeated(state.partyBoss, true);
+        }
+      } else if (d.type === "boss_cancel") {
+        const bid = String(d.bossId || "");
+        if (bid) net.finishedBossIds.add(bid);
+        if (state.partyBoss && state.partyBoss.id === bid) {
+          state.partyBoss = null;
+          showToast(`🚫 [${who}] 사령관이 파티 보스 소환을 취소했습니다.`, "info");
+          updateHUD();
+        }
+      } else if (d.type === "six") {
+        state.sca.credits += 50000;
+        saveCommanderRecord(activeCommanderNickname || state.sca.nickname, true);
+        showToast(`🎉 [6보런 공유!] [${who}] 사령관이 개인 보스 6단계를 처치해 +50,000 CR 지급!`, "celebrate");
+      }
+    }
+
+    function netSendHeartbeat() {
+      if (!state.roomCode || !net.client) return;
+      const now = Date.now();
+      net.lastHb = now;
+      const snap = buildMyMemberSnapshot(now);
+      snap.watching = spectatingMemberKey || null;
+      netPub(roomTopic(`hb/${topicSeg(snap.memberKey)}`), snap);
+    }
+
+    function getSyncUnitList() {
+      const hunters = [];
+      const others = [];
+      for (const u of state.units) {
+        if (u.inHunt || u.tx >= dividerX) hunters.push(u);
+        else others.push(u);
+      }
+      return hunters.concat(others).slice(0, MAX_SYNC_UNITS);
+    }
+
+    function compactUnit(u) {
+      return [u.id, u.tier, Math.round(u.x), Math.round(u.y), Math.round(u.tx), Math.round(u.ty), u.facing === -1 ? -1 : 1];
+    }
+
+    // 관전자가 있을 때만 0.1초마다 위치 변화분 전송, 2초마다 전체 키프레임
+    function netSendPositions(now, full) {
+      const list = getSyncUnitList();
+      const ids = new Set();
+      const changed = [];
+      const all = [];
+      for (const u of list) {
+        const c = compactUnit(u);
+        ids.add(c[0]);
+        all.push(c);
+        const prev = net.lastPosSent.get(c[0]);
+        if (!prev || prev[1] !== c[1] || prev[2] !== c[2] || prev[3] !== c[3] || prev[4] !== c[4] || prev[5] !== c[5]) {
+          changed.push(c);
+        }
+        net.lastPosSent.set(c[0], c);
+      }
+      const removed = [];
+      for (const id of [...net.lastPosSent.keys()]) {
+        if (!ids.has(id)) {
+          removed.push(id);
+          net.lastPosSent.delete(id);
+        }
+      }
+      net.lastPos = now;
+      const topic = roomTopic(`pos/${topicSeg(getLocalMemberKey())}`);
+      if (full) {
+        net.lastFull = now;
+        netPub(topic, { full: 1, u: all });
+      } else if (changed.length || removed.length) {
+        netPub(topic, { u: changed, r: removed });
+      }
+    }
+
+    function netFlushBossDmg(bossIdOverride) {
+      const bossId = bossIdOverride || (state.partyBoss && state.partyBoss.id);
+      net.lastDmgFlush = Date.now();
+      if (bossId && net.pendingBossDmg > 0 && state.roomCode) {
+        netEvent("boss_dmg", { bossId, dmg: Math.round(net.pendingBossDmg) });
+      }
+      net.pendingBossDmg = 0;
+    }
+
+    function publishLobbySummary() {
+      if (!state.roomCode) return;
+      const list = getAliveMembers();
+      net.lastLobbyPub = Date.now();
+      netPub(`${NET_NS}/lobby/${state.roomCode}`, {
+        code: state.roomCode,
+        host: list[0] ? list[0].nickname : "사령관",
+        count: Math.min(4, list.length),
+        members: list.slice(0, 4).map((m) => m.nickname),
+        updatedAt: Date.now()
+      }, true);
+    }
+
+    function netEnterRoom(code, isCreator) {
+      if (state.roomCode && state.roomCode !== code) netLeaveRoom();
+      state.roomId = code;
+      state.roomCode = code;
+      spectatingMemberKey = null;
+      net.members = {};
+      net.watchers = {};
+      remoteSims.clear();
+      net.lastPosSent.clear();
+      net.watcherSig = "";
+      net.pendingBossDmg = 0;
+      net.joinedAt = Date.now();
+      net.joinCheckAt = isCreator ? 0 : Date.now() + 2500;
+      net.client.subscribe(roomFilter(code));
+      netEvent("join");
+      netSendHeartbeat();
+      if (isCreator) publishLobbySummary();
+      refreshRoomUI(true);
+    }
+
+    function netLeaveRoom() {
+      const code = state.roomCode;
+      if (!code) return;
+      const now = Date.now();
+      const othersAlive = Object.values(net.members).filter((m) => now - m.lastSeen <= MEMBER_TIMEOUT_MS).length;
+      netFlushBossDmg();
+      netEvent("leave");
+      if (othersAlive === 0) netPub(`${NET_NS}/lobby/${code}`, null, true);
+      if (net.client) {
+        try { net.client.unsubscribe(roomFilter(code)); } catch (e) {}
+      }
+      state.roomId = null;
+      state.roomCode = null;
+      spectatingMemberKey = null;
+      net.members = {};
+      net.watchers = {};
+      remoteSims.clear();
+      net.lastPosSent.clear();
+      net.joinCheckAt = 0;
+      refreshRoomUI(true);
+    }
+
+    function refreshRoomUI(force = false) {
+      net.lastUiRefresh = Date.now();
+      const partyHud = document.getElementById("party-hud");
       const hudRoomLabel = document.getElementById("hud-room-label");
-      if (hudRoomLabel) {
-        hudRoomLabel.textContent = `방 ${code} (${state.partyCount}/4)`;
+      if (!state.roomCode) {
+        state.partyMembers = [];
+        if (state.partyCount !== 1) invalidateDPSCache();
+        state.partyCount = 1;
+        if (partyHud) partyHud.classList.add("hidden");
+        if (hudRoomLabel) hudRoomLabel.textContent = "솔로 모드";
+        net.partyHtml = "";
+        return;
       }
 
-      const partyHud = document.getElementById("party-hud");
-      partyHud.classList.remove("hidden");
+      const list = getAliveMembers();
+      state.partyMembers = list;
+      const nextCount = Math.min(4, Math.max(1, list.length));
+      if (nextCount !== state.partyCount) invalidateDPSCache();
+      state.partyCount = nextCount;
+      if (spectatingMemberKey && !list.some((m) => m.memberKey === spectatingMemberKey)) {
+        spectatingMemberKey = null;
+      }
+
+      const code = state.roomCode;
+      if (hudRoomLabel) hudRoomLabel.textContent = `방 ${code} (${state.partyCount}/4)`;
+      if (partyHud) partyHud.classList.remove("hidden");
       document.getElementById("party-room-code").textContent = code;
       const hcBadge = document.getElementById("party-headcount-badge");
       if (hcBadge) hcBadge.textContent = `${state.partyCount}/4`;
       document.getElementById("party-buff-badge").textContent = `파티 +${(state.partyCount - 1) * 15}%`;
 
       const myKey = getLocalMemberKey();
-      const viewingTarget = spectatingMemberKey
-        ? state.partyMembers.find((m) => m.memberKey === spectatingMemberKey)
-        : null;
+      const viewingTarget = spectatingMemberKey ? list.find((m) => m.memberKey === spectatingMemberKey) : null;
       const specLabel = document.getElementById("spectate-status-label");
       const retBtn = document.getElementById("btn-return-my-base");
       if (specLabel) {
-        specLabel.textContent = viewingTarget
-          ? `👁️ [${viewingTarget.nickname}] 화면 관전 중`
-          : "내 게임 화면 보는 중";
+        specLabel.textContent = viewingTarget ? `👁️ [${viewingTarget.nickname}] 화면 관전 중` : "내 게임 화면 보는 중";
       }
       if (retBtn) {
         if (viewingTarget) retBtn.classList.remove("hidden");
         else retBtn.classList.add("hidden");
       }
 
-      document.getElementById("party-members-list").innerHTML = state.partyMembers.map((m) => {
+      const html = list.map((m, idx) => {
         const isMe = m.memberKey === myKey;
         const isWatched = spectatingMemberKey === m.memberKey;
+        const nick = escapeHtml(m.nickname);
         return `
-          <button type="button" onclick="selectPartyMemberView('${encodeURIComponent(m.memberKey)}')" class="w-full text-left flex items-center justify-between px-2 py-1 rounded border transition ${
+          <button type="button" onclick="selectPartyMemberView(${idx})" class="w-full text-left flex items-center justify-between px-2 py-1 rounded border transition ${
             isWatched
               ? "bg-amber-950/70 border-amber-400 text-amber-200"
               : isMe
                 ? "bg-cyan-950/50 border-cyan-500/40 text-slate-100 hover:border-cyan-300"
                 : "bg-slate-900/85 border-slate-800 text-slate-200 hover:border-emerald-400/70"
-          }" title="${isMe ? "내 본진 화면 보기" : `${m.nickname} 님의 게임 화면 보기`}">
+          }" title="${isMe ? "내 본진 화면 보기" : `${nick} 님의 게임 화면 보기`}">
             <span class="font-semibold truncate">
-              ${m.nickname}
+              ${nick}
               ${isMe ? '<span class="text-[10px] text-cyan-300">(나)</span>' : '<span class="text-[10px] text-emerald-300">(관전 가능)</span>'}
-              <span class="text-[10px] text-amber-300">Lv.${m.level}</span>
+              <span class="text-[10px] text-amber-300">Lv.${Number(m.level) || 1}</span>
             </span>
-            <span class="font-sc text-cyan-300 shrink-0 ml-1">${m.maxTier}강 · ${formatNum(m.dps)}</span>
+            <span class="font-sc text-cyan-300 shrink-0 ml-1">${Number(m.maxTier) || 1}강 · ${formatNum(Number(m.dps) || 0)}</span>
           </button>
         `;
       }).join("");
-      updateHUD();
+      if (force || html !== net.partyHtml) {
+        net.partyHtml = html;
+        document.getElementById("party-members-list").innerHTML = html;
+      }
     }
 
-    window.selectPartyMemberView = function (encodedKey) {
-      const decodedKey = decodeURIComponent(encodedKey || "");
+    window.selectPartyMemberView = function (idx) {
+      const target = state.partyMembers[Number(idx)];
       const myKey = getLocalMemberKey();
-      if (!decodedKey || decodedKey === myKey) {
+      if (!target || target.memberKey === myKey) {
         spectatingMemberKey = null;
         showToast("내 게임 화면으로 전환했습니다.", "info");
       } else {
-        const target = state.partyMembers.find((m) => m.memberKey === decodedKey);
-        if (!target) {
-          showToast("해당 파티원 정보를 찾을 수 없습니다.", "warn");
-          return;
-        }
-        spectatingMemberKey = decodedKey;
+        spectatingMemberKey = target.memberKey;
+        remoteSims.delete(target.memberKey);
         showToast(`👁️ [${target.nickname}] 사령관의 전장 화면을 표시합니다.`, "info");
       }
-      if (state.roomCode && remoteRoomSnapshots[state.roomCode]) {
-        applyRoomSnapshotToUI(remoteRoomSnapshots[state.roomCode]);
-      } else {
-        updateHUD();
-      }
+      netSendHeartbeat();
+      refreshRoomUI(true);
     };
 
     window.returnToMyBaseView = function () {
       spectatingMemberKey = null;
       showToast("내 본진 화면으로 돌아왔습니다.", "info");
-      if (state.roomCode && remoteRoomSnapshots[state.roomCode]) {
-        applyRoomSnapshotToUI(remoteRoomSnapshots[state.roomCode]);
-      } else {
-        updateHUD();
-      }
+      netSendHeartbeat();
+      refreshRoomUI(true);
     };
 
-    async function publishLocalRoomHeartbeat(force = false) {
-      if (!state.roomCode) return;
+    // 0.1초 네트워크 틱 — 워커 타이머로 구동해 탭이 백그라운드여도 하트비트 유지
+    function netTick() {
       const now = Date.now();
-      if (!force && now - lastRoomBroadcastAt < 1200) return;
-      lastRoomBroadcastAt = now;
+      if (net.client && net.client.maybePing) net.client.maybePing(now);
+      if (net.mode === "local" && !state.roomCode && !net.connecting && !net.upgrading && now - net.lastUpgradeTry > 30000) {
+        netTryUpgrade();
+      }
+      if (!state.roomCode || !net.client) return;
 
-      const code = state.roomCode.toUpperCase();
-      const mySnap = buildMyMemberSnapshot(now);
-      const localMap = readLocalRoomsMap();
-      const baseRoom = remoteRoomSnapshots[code] || localMap[code] || {
-        code,
-        hostUid: mySnap.uid,
-        createdAt: now,
-        partyBoss: null,
-        sixBossEventId: null,
-        members: {}
-      };
-
-      const prevMember = baseRoom.members && baseRoom.members[mySnap.memberKey];
-      const mergedMembers = pruneStaleMembers({
-        ...(baseRoom.members || {}),
-        [mySnap.memberKey]: {
-          ...(prevMember || {}),
-          ...mySnap,
-          joinedAt: (prevMember && prevMember.joinedAt) || now,
-          lastSeen: now
+      let changed = false;
+      for (const [k, m] of Object.entries(net.members)) {
+        if (now - m.lastSeen > MEMBER_TIMEOUT_MS) {
+          delete net.members[k];
+          delete net.watchers[k];
+          remoteSims.delete(k);
+          changed = true;
         }
-      }, now);
-
-      const updatedRoom = {
-        ...baseRoom,
-        code,
-        updatedAt: now,
-        partyBoss: state.partyBoss && state.partyBoss.active ? state.partyBoss : (baseRoom.partyBoss || null),
-        members: mergedMembers
-      };
-
-      emitRoomUpdate(updatedRoom);
-
-      if (firebaseReady && db) {
-        try {
-          const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", code);
-          const remoteSnap = await getDoc(roomRef);
-          const remoteData = remoteSnap.exists() ? remoteSnap.data() : null;
-          const remoteMembers = pruneStaleMembers(remoteData ? remoteData.members : {}, now);
-          const exRemoteMe = remoteMembers[mySnap.memberKey];
-          remoteMembers[mySnap.memberKey] = {
-            ...(exRemoteMe || {}),
-            ...mySnap,
-            joinedAt: (exRemoteMe && exRemoteMe.joinedAt) || (prevMember && prevMember.joinedAt) || now,
-            lastSeen: now
-          };
-          const cloudRoom = {
-            code,
-            hostUid: (remoteData && remoteData.hostUid) || baseRoom.hostUid || mySnap.uid,
-            createdAt: (remoteData && remoteData.createdAt) || baseRoom.createdAt || now,
-            updatedAt: now,
-            partyBoss: state.partyBoss && state.partyBoss.active
-              ? state.partyBoss
-              : ((remoteData && remoteData.partyBoss) || null),
-            sixBossEventId: (remoteData && remoteData.sixBossEventId) || baseRoom.sixBossEventId || null,
-            members: remoteMembers
-          };
-          await setDoc(roomRef, cloudRoom, { merge: true });
-          emitRoomUpdate(cloudRoom);
-        } catch (e) {}
       }
-    }
-
-    if (mpChannel) {
-      mpChannel.onmessage = (ev) => {
-        const msg = ev && ev.data;
-        if (!msg || msg.type !== "ROOM_SYNC" || !msg.room || !msg.room.code) return;
-        const code = msg.room.code.toUpperCase();
-        const existing = remoteRoomSnapshots[code];
-        const mergedMembers = pruneStaleMembers({
-          ...((existing && existing.members) || {}),
-          ...(msg.room.members || {})
-        }, Date.now());
-        const mergedRoom = {
-          ...(existing || {}),
-          ...msg.room,
-          code,
-          members: mergedMembers
-        };
-        remoteRoomSnapshots[code] = mergedRoom;
-        const localMap = readLocalRoomsMap();
-        localMap[code] = mergedRoom;
-        writeLocalRoomsMap(localMap);
-
-        if (state.roomCode === code) {
-          applyRoomSnapshotToUI(mergedRoom);
-        }
-        const lobbyEl = document.getElementById("lobby-modal");
-        if (lobbyEl && !lobbyEl.classList.contains("hidden")) {
-          window.refreshRoomList();
-        }
-      };
-    }
-
-    window.addEventListener("storage", (e) => {
-      if (e.key === MP_ROOMS_STORAGE_KEY && e.newValue) {
-        try {
-          const parsed = JSON.parse(e.newValue);
-          for (const [code, roomObj] of Object.entries(parsed || {})) {
-            if (!roomObj || !roomObj.code) continue;
-            const normCode = code.toUpperCase();
-            remoteRoomSnapshots[normCode] = roomObj;
-            if (state.roomCode === normCode) {
-              applyRoomSnapshotToUI(roomObj);
-            }
-          }
-          const lobbyEl = document.getElementById("lobby-modal");
-          if (lobbyEl && !lobbyEl.classList.contains("hidden")) {
-            window.refreshRoomList();
-          }
-        } catch (err) {}
-      }
-    });
-
-    function startRoomSyncLoop(code) {
-      if (roomHeartbeatTimer) clearInterval(roomHeartbeatTimer);
-      if (roomUnsubscribe) {
-        roomUnsubscribe();
-        roomUnsubscribe = null;
-      }
-      const normCode = code.toUpperCase();
-      state.roomId = normCode;
-      state.roomCode = normCode;
-
-      if (firebaseReady && db) {
-        try {
-          const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", normCode);
-          roomUnsubscribe = onSnapshot(roomRef, (snap) => {
-            if (!snap.exists()) return;
-            const data = snap.data();
-            const existing = remoteRoomSnapshots[normCode];
-            const mergedMembers = pruneStaleMembers({
-              ...((existing && existing.members) || {}),
-              ...(data.members || {})
-            }, Date.now());
-            const combined = {
-              ...(existing || {}),
-              ...data,
-              code: normCode,
-              members: mergedMembers
-            };
-            emitRoomUpdate(combined);
-          }, () => {});
-        } catch (e) {}
+      for (const [k, t] of Object.entries(net.watchers)) {
+        if (now - t > MEMBER_TIMEOUT_MS) delete net.watchers[k];
       }
 
-      publishLocalRoomHeartbeat(true);
-      roomHeartbeatTimer = setInterval(() => {
-        if (!state.roomCode || state.roomCode !== normCode) {
-          clearInterval(roomHeartbeatTimer);
+      if (net.joinCheckAt && now >= net.joinCheckAt) {
+        net.joinCheckAt = 0;
+        const code = state.roomCode;
+        if (Object.keys(net.members).length === 0) {
+          netLeaveRoom();
+          showToast(`방 [${code}]을(를) 찾을 수 없습니다. 방 코드를 확인하세요.`, "warn");
+          window.openLobbyModal();
           return;
         }
-        publishLocalRoomHeartbeat(true);
-      }, 2000);
+        const alive = getAliveMembers(now);
+        if (alive.length > 4 && alive.findIndex((m) => m.memberKey === getLocalMemberKey()) >= 4) {
+          netLeaveRoom();
+          showToast("방 정원(최대 4인)이 가득 찼습니다.", "warn");
+          window.openLobbyModal();
+          return;
+        }
+      }
+
+      if (now - net.lastHb >= HEARTBEAT_MS) netSendHeartbeat();
+
+      const watcherSig = Object.keys(net.watchers).sort().join("|");
+      if (watcherSig) {
+        const watcherChanged = watcherSig !== net.watcherSig;
+        if (watcherChanged || now - net.lastFull >= POS_FULL_MS) netSendPositions(now, true);
+        else if (now - net.lastPos >= POS_SYNC_MS - 10) netSendPositions(now, false);
+      } else if (net.lastPosSent.size) {
+        net.lastPosSent.clear();
+      }
+      net.watcherSig = watcherSig;
+
+      if (net.pendingBossDmg > 0 && now - net.lastDmgFlush >= 250) netFlushBossDmg();
+      if (now - net.lastLobbyPub >= LOBBY_SUMMARY_MS && isRoomHost()) publishLobbySummary();
+      if (changed || now - net.lastUiRefresh >= 1000) refreshRoomUI(changed);
     }
+
+    function startNetTicker() {
+      try {
+        const src = "setInterval(function(){postMessage(0);}," + POS_SYNC_MS + ");";
+        const worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+        worker.onmessage = netTick;
+        return;
+      } catch (e) {}
+      setInterval(netTick, POS_SYNC_MS);
+    }
+
+    window.addEventListener("pagehide", () => {
+      netLeaveRoom();
+    });
 
     function getNicknameStorageKey(nick) {
       return `dps_game_cmd_db_v1_${encodeURIComponent(nick.toLowerCase())}`;
@@ -1698,20 +2365,8 @@
     window.startSoloMode = async function () {
       const nick = await validateAndRegisterNicknameForSession();
       if (!nick) return;
-      if (roomUnsubscribe) {
-        roomUnsubscribe();
-        roomUnsubscribe = null;
-      }
-      if (roomHeartbeatTimer) {
-        clearInterval(roomHeartbeatTimer);
-        roomHeartbeatTimer = null;
-      }
-      spectatingMemberKey = null;
-      state.roomId = null;
-      state.roomCode = null;
-      state.partyCount = 1;
-      document.getElementById("hud-room-label").textContent = "솔로 모드";
-      document.getElementById("party-hud").classList.add("hidden");
+      netLeaveRoom();
+      refreshRoomUI(true);
       closeLobbyModal();
       showToast(`${nick} 사령관님, 솔로 플레이를 시작합니다! (5분마다 자동 저장)`, "success");
     };
@@ -1719,211 +2374,90 @@
     window.createMultiplayerRoom = async function () {
       const nick = await validateAndRegisterNicknameForSession();
       if (!nick) return;
-      const code = Math.random().toString(36).substring(2, 6).toUpperCase();
-      const now = Date.now();
-      const mySnap = buildMyMemberSnapshot(now);
-      spectatingMemberKey = null;
-      state.roomId = code;
-      state.roomCode = code;
-      state.partyCount = 1;
-      document.getElementById("hud-room-label").textContent = `방 ${code} (1/4)`;
-
-      const roomPayload = {
-        code,
-        hostUid: mySnap.uid,
-        createdAt: now,
-        updatedAt: now,
-        partyBoss: null,
-        sixBossEventId: null,
-        members: {
-          [mySnap.memberKey]: {
-            ...mySnap,
-            joinedAt: now,
-            lastSeen: now
-          }
-        }
-      };
-
-      emitRoomUpdate(roomPayload);
-
-      if (firebaseReady && db) {
-        try {
-          const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", code);
-          await setDoc(roomRef, roomPayload, { merge: true });
-        } catch (e) {}
+      const ok = await netEnsureConnected();
+      if (!ok) {
+        showToast("매칭 서버에 연결할 수 없습니다. 네트워크 상태를 확인하세요.", "error");
+        return;
       }
-
-      startRoomSyncLoop(code);
+      let code = "";
+      for (let i = 0; i < 30; i++) {
+        code = sanitizeRoomCode(Math.random().toString(36).substring(2, 6));
+        if (code.length === 4 && !net.lobbyRooms[code]) break;
+      }
+      netEnterRoom(code, true);
       closeLobbyModal();
-      document.getElementById("party-hud").classList.remove("hidden");
-      document.getElementById("party-room-code").textContent = code;
-      showToast(`🏠 [${nick}] 님이 멀티플레이어 방 [${code}] 생성 완료! (최대 4인)`, "success");
+      if (net.mode === "mqtt") {
+        showToast(`🏠 [${nick}] 님이 멀티플레이어 방 [${code}] 생성 완료! (최대 4인 · 온라인)`, "success");
+      } else {
+        showToast(`🏠 방 [${code}] 생성 — 매칭 서버 미연결로 같은 브라우저 탭에서만 보입니다.`, "warn");
+      }
     };
 
     window.joinRoomByCode = async function (overrideCode) {
       const nick = await validateAndRegisterNicknameForSession();
       if (!nick) return;
       const input = document.getElementById("join-room-code");
-      const code = ((overrideCode || (input && input.value)) || "").trim().toUpperCase();
+      const code = sanitizeRoomCode(overrideCode || (input && input.value));
       if (!code) {
         showToast("참가할 방 코드를 입력하세요.", "warn");
         return;
       }
-
-      const now = Date.now();
-      const mySnap = buildMyMemberSnapshot(now);
-      const localMap = readLocalRoomsMap();
-      let foundRoom = remoteRoomSnapshots[code] || localMap[code] || null;
-
-      if (firebaseReady && db) {
-        try {
-          const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", code);
-          const snap = await getDoc(roomRef);
-          if (snap.exists()) {
-            const cloudData = snap.data();
-            const mergedMembers = pruneStaleMembers({
-              ...((foundRoom && foundRoom.members) || {}),
-              ...(cloudData.members || {})
-            }, now);
-            foundRoom = {
-              ...(foundRoom || {}),
-              ...cloudData,
-              code,
-              members: mergedMembers
-            };
-          }
-        } catch (e) {}
+      const ok = await netEnsureConnected();
+      if (!ok) {
+        showToast("매칭 서버에 연결할 수 없습니다. 네트워크 상태를 확인하세요.", "error");
+        return;
       }
-
-      if (!foundRoom) {
-        foundRoom = {
-          code,
-          hostUid: mySnap.uid,
-          createdAt: now,
-          updatedAt: now,
-          partyBoss: null,
-          sixBossEventId: null,
-          members: {}
-        };
+      if (state.roomCode === code) {
+        closeLobbyModal();
+        showToast("이미 참가 중인 방입니다.", "info");
+        return;
       }
-
-      const activeMembers = pruneStaleMembers(foundRoom.members, now);
-      const alreadyInRoom = !!activeMembers[mySnap.memberKey];
-      if (!alreadyInRoom && Object.keys(activeMembers).length >= 4) {
+      const listed = net.lobbyRooms[code];
+      if (listed && Date.now() - listed.seenAt <= LOBBY_STALE_MS && listed.count >= 4) {
         showToast("방 정원(최대 4인)이 가득 찼습니다.", "warn");
         return;
       }
-
-      const prevMe = activeMembers[mySnap.memberKey];
-      activeMembers[mySnap.memberKey] = {
-        ...(prevMe || {}),
-        ...mySnap,
-        joinedAt: (prevMe && prevMe.joinedAt) || now,
-        lastSeen: now
-      };
-
-      const updatedRoom = {
-        ...foundRoom,
-        code,
-        updatedAt: now,
-        members: activeMembers
-      };
-
-      spectatingMemberKey = null;
-      state.roomId = code;
-      state.roomCode = code;
-      emitRoomUpdate(updatedRoom);
-
-      if (firebaseReady && db) {
-        try {
-          const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", code);
-          await setDoc(roomRef, updatedRoom, { merge: true });
-        } catch (e) {}
-      }
-
-      startRoomSyncLoop(code);
+      netEnterRoom(code, false);
       closeLobbyModal();
-      showToast(`🔑 [${nick}] 님, 방 [${code}]에 참가했습니다!`, "success");
+      showToast(`🔑 [${nick}] 님, 방 [${code}]에 접속합니다...`, "success");
     };
 
-    window.refreshRoomList = async function () {
+    window.refreshRoomList = function () {
       const listEl = document.getElementById("lobby-room-list");
       if (!listEl) return;
+      if (!net.client) {
+        listEl.innerHTML = `<div class="text-center py-2 text-slate-400">${net.connecting ? "매칭 서버에 연결하는 중..." : "매칭 서버 연결 대기 중..."}</div>`;
+        return;
+      }
       const now = Date.now();
-      const combinedRoomsMap = {};
-
-      const localMap = readLocalRoomsMap();
-      for (const [code, r] of Object.entries(localMap || {})) {
-        if (r && r.code) combinedRoomsMap[code.toUpperCase()] = r;
-      }
-      for (const [code, r] of Object.entries(remoteRoomSnapshots || {})) {
-        if (r && r.code) {
-          const normCode = code.toUpperCase();
-          combinedRoomsMap[normCode] = {
-            ...(combinedRoomsMap[normCode] || {}),
-            ...r,
-            code: normCode,
-            members: pruneStaleMembers({
-              ...((combinedRoomsMap[normCode] && combinedRoomsMap[normCode].members) || {}),
-              ...(r.members || {})
-            }, now)
-          };
-        }
-      }
-
-      if (firebaseReady && db) {
-        try {
-          const colRef = collection(db, "artifacts", appId, "public", "data", "rooms");
-          const snap = await getDocs(colRef);
-          snap.forEach((d) => {
-            const val = d.data();
-            const normCode = (val.code || d.id || "").toUpperCase();
-            if (!normCode) return;
-            combinedRoomsMap[normCode] = {
-              ...(combinedRoomsMap[normCode] || {}),
-              ...val,
-              code: normCode,
-              members: pruneStaleMembers({
-                ...((combinedRoomsMap[normCode] && combinedRoomsMap[normCode].members) || {}),
-                ...(val.members || {})
-              }, now)
-            };
-          });
-        } catch (e) {}
-      }
-
-      const rooms = [];
-      for (const [code, r] of Object.entries(combinedRoomsMap)) {
-        const activeList = Object.values(pruneStaleMembers(r.members, now)).sort(
-          (a, b) => (a.joinedAt || a.lastSeen || 0) - (b.joinedAt || b.lastSeen || 0)
-        );
-        if (activeList.length > 0 && activeList.length <= 4) {
-          const hostName = activeList[0].nickname || "사령관";
-          const memberNames = activeList.map((m) => m.nickname).join(", ");
-          rooms.push({
-            code,
-            count: activeList.length,
-            host: hostName,
-            memberNames
-          });
-        }
-      }
+      const rooms = Object.values(net.lobbyRooms)
+        .filter((r) => r.count > 0 && now - r.seenAt <= LOBBY_STALE_MS)
+        .sort((a, b) => a.code.localeCompare(b.code));
 
       if (rooms.length === 0) {
         listEl.innerHTML = `<div class="text-center py-2 text-slate-400">현재 참여 가능한 방이 없습니다. 새 방을 만들어보세요!</div>`;
-      } else {
-        listEl.innerHTML = rooms.map((r) => `
+        return;
+      }
+      listEl.innerHTML = rooms.map((r) => {
+        const isFull = r.count >= 4;
+        const isMine = state.roomCode === r.code;
+        const btn = isMine
+          ? `<span class="px-2.5 py-1 rounded bg-slate-700 text-slate-200 text-[11px] font-bold shrink-0">참가 중</span>`
+          : isFull
+            ? `<span class="px-2.5 py-1 rounded bg-slate-800 text-slate-500 text-[11px] font-bold shrink-0">만원</span>`
+            : `<button type="button" onclick="joinRoomByCode('${r.code}')" class="px-2.5 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-bold shrink-0">참가</button>`;
+        return `
           <div class="flex items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-lg px-2.5 py-1.5">
             <div class="truncate">
               <span class="font-sc font-bold text-amber-300">[${r.code}]</span>
-              <span class="text-slate-200 ml-1.5">${r.host}의 방</span>
+              <span class="text-slate-200 ml-1.5">${escapeHtml(r.host)}의 방</span>
               <span class="text-cyan-400 ml-1.5 font-bold">(${r.count}/4)</span>
-              <span class="text-[11px] text-slate-400 ml-2">${r.memberNames}</span>
+              <span class="text-[11px] text-slate-400 ml-2">${escapeHtml(r.members.join(", "))}</span>
             </div>
-            <button type="button" onclick="joinRoomByCode('${r.code}')" class="px-2.5 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-bold shrink-0">참가</button>
+            ${btn}
           </div>
-        `).join("");
-      }
+        `;
+      }).join("");
     };
 
     // =========================================================================
@@ -2548,7 +3082,7 @@
       if (!cfg) return;
 
       const bossObj = {
-        id: "pboss_" + Date.now(),
+        id: `pboss_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
         stage: cfg.stage,
         name: cfg.name,
         hp: cfg.hp,
@@ -2560,13 +3094,8 @@
       };
 
       state.partyBoss = bossObj;
-      if (state.roomId && firebaseReady && currentUser) {
-        try {
-          const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", state.roomId);
-          await updateDoc(roomRef, { partyBoss: bossObj, updatedAt: Date.now() });
-        } catch (err) {}
-      }
-      publishLocalRoomHeartbeat(true);
+      net.pendingBossDmg = 0;
+      netEvent("boss_start", { boss: { id: bossObj.id, stage: bossObj.stage } });
       showToast(`🛡️ ${cfg.name} 소환! (제한시간 60초 · 권장 DPS ${formatNum(cfg.minRequiredDPS)})`, "warn");
       updateHUD();
     };
@@ -2581,14 +3110,13 @@
       }
       if (state.partyBoss && state.partyBoss.active) {
         const canceledName = state.partyBoss.name;
+        const canceledId = state.partyBoss.id;
         state.partyBoss = null;
-        if (state.roomId && firebaseReady && currentUser) {
-          try {
-            const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", state.roomId);
-            await updateDoc(roomRef, { partyBoss: null, updatedAt: Date.now() });
-          } catch (e) {}
+        net.pendingBossDmg = 0;
+        if (canceledId) {
+          net.finishedBossIds.add(canceledId);
+          netEvent("boss_cancel", { bossId: canceledId });
         }
-        publishLocalRoomHeartbeat(true);
         showToast(`🚫 ${canceledName} 소환을 취소하고 허수아비로 복귀했습니다.`, "info");
         updateHUD();
       }
@@ -2611,6 +3139,10 @@
     async function handleBossDefeated(boss, isParty) {
       if (isParty) {
         const cfg = PARTY_BOSSES[boss.stage - 1] || PARTY_BOSSES[0];
+        if (boss.id) {
+          net.finishedBossIds.add(boss.id);
+          netFlushBossDmg(boss.id);
+        }
         state.partyBoss = null;
         const drops = rollHighStageBossDrops(cfg);
         state.gold += cfg.rewardGold;
@@ -2626,14 +3158,6 @@
           drops.gainedTickets > 0 ? `판매권 +${drops.gainedTickets}` : null
         ].filter(Boolean).join(", ");
         showToast(`🏆 ${cfg.name} 처치! (${dropMsg})`, "celebrate");
-
-        if (state.roomId && firebaseReady && currentUser) {
-          try {
-            const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", state.roomId);
-            await updateDoc(roomRef, { partyBoss: null, updatedAt: Date.now() });
-          } catch (e) {}
-        }
-        publishLocalRoomHeartbeat(true);
       } else {
         const cfg = PERSONAL_BOSSES[boss.stage - 1] || boss;
         state.personalBoss = null;
@@ -2647,12 +3171,7 @@
         if (boss.isSixBossRun) {
           state.sca.credits += 50000;
           showToast(`🎉 [6보런 성공!] 개인 보스 6단계 클리어! +50,000 CR, +${formatNum(cfg.rewardGold)} G 획득!`, "celebrate");
-          if (state.roomId && firebaseReady && currentUser) {
-            try {
-              const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", state.roomId);
-              await updateDoc(roomRef, { sixBossEventId: "6boss_" + Date.now(), updatedAt: Date.now() });
-            } catch (e) {}
-          }
+          netEvent("six");
         } else {
           const dropMsg = [
             `${formatNum(cfg.rewardGold)} G`,
@@ -2930,8 +3449,6 @@
 
     let lastFrameTime = performance.now();
     let hudSyncAccum = 0;
-    const spectateUnitSim = {};
-
     function getWatchedMemberData() {
       if (!spectatingMemberKey) return null;
       const found = state.partyMembers.find((m) => m.memberKey === spectatingMemberKey);
@@ -2942,50 +3459,25 @@
       return found;
     }
 
+    // 관전 화면: 이동은 0.1초 원격 샘플 기반 보간, 공격·대미지·골드 연출은 관전자 로컬에서 독립 시행
     function syncSpectatedUnitsAndCombat(watched, dt, timeSec, hitX, hitY) {
-      const wUnits = Array.isArray(watched.units) ? watched.units : [];
+      const store = remoteSims.get(watched.memberKey);
+      if (!store || store.size === 0) {
+        ctx.font = "bold 14px 'Noto Sans KR', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(148, 163, 184, 0.85)";
+        ctx.fillText("전장 동기화 중...", cw / 2, ch / 2 + 70);
+        return;
+      }
       const wDummyIdx = typeof watched.activeDummyIdx === "number" && DUMMIES[watched.activeDummyIdx]
         ? watched.activeDummyIdx
         : 0;
-      const defaultHuntX = dividerX + (cw - dividerX) * 0.45;
-      const defaultHuntY = ch * 0.5;
+      const smoothK = 1 - Math.exp(-dt * 10);
 
-      for (let i = 0; i < wUnits.length; i++) {
-        const wu = wUnits[i];
-        const tier = Math.max(1, Math.min(MAX_UNIT_TIER, wu.tier || 1));
-        const cfg = UNITS_DB[tier - 1] || UNITS_DB[0];
-        const key = `${watched.memberKey || watched.nickname}_${wu.id || i}`;
+      for (const sim of store.values()) {
+        const cfg = UNITS_DB[sim.tier - 1] || UNITS_DB[0];
 
-        if (!spectateUnitSim[key]) {
-          const fallbackX = typeof wu.x === "number" ? wu.x : 60 + (i % 8) * 32;
-          const fallbackY = typeof wu.y === "number" ? wu.y : 85 + Math.floor(i / 8) * 30;
-          spectateUnitSim[key] = {
-            x: fallbackX,
-            y: fallbackY,
-            tx: typeof wu.tx === "number" ? wu.tx : fallbackX,
-            ty: typeof wu.ty === "number" ? wu.ty : fallbackY,
-            inHunt: !!wu.inHunt || fallbackX >= dividerX,
-            facing: wu.facing === -1 ? -1 : 1,
-            cd: (i % 6) * 0.16,
-            recoil: 0,
-            walkPhase: i * 0.6
-          };
-        }
-        const sim = spectateUnitSim[key];
-
-        // 최신 원격 목표 좌표 동기화(단, 현재 위치가 크게 어긋날 때만 보정해 부드러운 이동 유지)
-        const remoteTx = typeof wu.tx === "number" ? wu.tx : (typeof wu.x === "number" ? wu.x : sim.tx);
-        const remoteTy = typeof wu.ty === "number" ? wu.ty : (typeof wu.y === "number" ? wu.y : sim.ty);
-        if (Math.hypot(remoteTx - sim.tx, remoteTy - sim.ty) > 4) {
-          sim.tx = remoteTx;
-          sim.ty = remoteTy;
-        }
-        if (typeof wu.x === "number" && Math.hypot(wu.x - sim.x, wu.y - sim.y) > 190) {
-          sim.x = wu.x;
-          sim.y = wu.y;
-        }
-
-        // 이동 처리
+        // 데드레커닝: 원격과 같은 규칙(UNIT_MOVE_SPEED)으로 목표점까지 이동
         const dx = sim.tx - sim.x;
         const dy = sim.ty - sim.y;
         const dist = Math.hypot(dx, dy);
@@ -2999,20 +3491,24 @@
           sim.walkPhase += dt * 3.5;
         }
 
-        sim.inHunt = sim.x >= dividerX || !!wu.inHunt;
-
-        // 사냥터 진입 상태인데 타겟 좌표를 아직 못 받은 경우 사냥터 전선으로 유도
-        if (sim.inHunt && sim.tx < dividerX) {
-          const spreadAngle = ((i % 12) / 12) * Math.PI * 2;
-          sim.tx = Math.min(hitX - 55, Math.max(dividerX + 35, defaultHuntX + Math.cos(spreadAngle) * 36));
-          sim.ty = Math.min(ch - 28, Math.max(66, defaultHuntY + Math.sin(spreadAngle) * 34));
+        // 원격 샘플과의 위치 오차를 매 프레임 지수 감쇠로 흡수
+        if (sim.ex !== 0 || sim.ey !== 0) {
+          const cx = sim.ex * smoothK;
+          const cy = sim.ey * smoothK;
+          sim.x += cx;
+          sim.y += cy;
+          sim.ex -= cx;
+          sim.ey -= cy;
+          if (Math.abs(sim.ex) < 0.05 && Math.abs(sim.ey) < 0.05) {
+            sim.ex = 0;
+            sim.ey = 0;
+          }
         }
 
-        if (sim.recoil > 0) {
-          sim.recoil = Math.max(0, sim.recoil - dt * 6);
-        }
+        sim.inHunt = sim.x >= dividerX;
+        if (sim.recoil > 0) sim.recoil = Math.max(0, sim.recoil - dt * 6);
 
-        // 사냥터 유닛 공격 & 이펙트/대미지/골드 피드백 생성
+        // 공격 연출(로컬 독립): 원격 공격 타이밍·대미지는 동기화하지 않음
         if (sim.inHunt) {
           const atkSpeed = Math.max(0.55, cfg.aspd * 0.9);
           sim.cd -= dt * atkSpeed;
@@ -3048,8 +3544,8 @@
         }
 
         drawUnitSprite(ctx, {
-          id: wu.id || i + 1,
-          tier,
+          id: sim.id,
+          tier: sim.tier,
           x: sim.x,
           y: sim.y,
           inHunt: sim.inHunt,
@@ -3149,11 +3645,9 @@
         state.partyBoss.timer -= dt;
         if (state.partyBoss.timer <= 0) {
           const expiredName = state.partyBoss.name;
+          if (state.partyBoss.id) net.finishedBossIds.add(state.partyBoss.id);
           state.partyBoss = null;
-          if (state.roomId && firebaseReady && currentUser) {
-            const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", state.roomId);
-            updateDoc(roomRef, { partyBoss: null, updatedAt: Date.now() }).catch(() => {});
-          }
+          net.pendingBossDmg = 0;
           showToast(`⏰ ${expiredName} 제한시간(60초) 초과! 허수아비로 돌아갑니다.`, "error");
         }
       }
@@ -3219,6 +3713,7 @@
               const by = ch * 0.5;
               const dmg = rawDmg * bossDmgMult;
               state.partyBoss.hp -= dmg;
+              if (state.roomCode) net.pendingBossDmg += dmg;
               u.facing = bx >= u.x ? 1 : -1;
               spawnAttackFX(u, bx, by, cfg, isCrit, false);
               if (Math.random() < 0.25) {
@@ -3434,9 +3929,6 @@
       if (hudSyncAccum >= 0.25) {
         hudSyncAccum = 0;
         updateHUD();
-        if (state.roomCode) {
-          publishLocalRoomHeartbeat(false);
-        }
       }
 
       requestAnimationFrame(gameLoop);
@@ -3910,7 +4402,10 @@
     buildBossButtons();
     spawnUnit(1);
     updateHUD();
-    initFirebase();
+    startNetTicker();
+    initFirebase().finally(() => {
+      netEnsureConnected();
+    });
     requestAnimationFrame(gameLoop);
   </script>
 </body>
