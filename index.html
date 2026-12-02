@@ -118,29 +118,6 @@
       box-shadow: 0 0 12px rgba(34, 211, 238, 0.45);
       transform: translateY(-1px);
     }
-    .sc-btn-emerald {
-      background: linear-gradient(180deg, rgba(5, 150, 105, 0.88) 0%, rgba(6, 78, 59, 0.96) 100%);
-      border: 1px solid rgba(52, 211, 153, 0.6);
-      box-shadow: 0 2px 10px rgba(16, 185, 129, 0.25);
-    }
-    .sc-btn-emerald:hover {
-      background: linear-gradient(180deg, rgba(16, 185, 129, 0.92) 0%, rgba(5, 150, 105, 0.96) 100%);
-    }
-    .sc-btn-gold {
-      background: linear-gradient(180deg, rgba(217, 119, 6, 0.88) 0%, rgba(120, 53, 15, 0.96) 100%);
-      border: 1px solid rgba(251, 191, 36, 0.65);
-      box-shadow: 0 2px 10px rgba(245, 158, 11, 0.25);
-    }
-    .sc-btn-gold:hover {
-      background: linear-gradient(180deg, rgba(245, 158, 11, 0.92) 0%, rgba(180, 83, 9, 0.96) 100%);
-    }
-    .sc-btn-crimson {
-      background: linear-gradient(180deg, rgba(185, 28, 28, 0.88) 0%, rgba(127, 29, 29, 0.96) 100%);
-      border: 1px solid rgba(248, 113, 113, 0.6);
-    }
-    .sc-btn-crimson:hover {
-      background: linear-gradient(180deg, rgba(220, 38, 38, 0.92) 0%, rgba(153, 27, 27, 0.96) 100%);
-    }
 
     .autobuy-active {
       background: linear-gradient(180deg, rgba(16, 185, 129, 0.96) 0%, rgba(4, 120, 87, 0.98) 100%) !important;
@@ -174,7 +151,7 @@
 
     #stage-frame {
       position: relative;
-      width: min(100%, calc(100% * (16 / 9) * 0));
+      width: min(100%, calc(100vh * (16 / 9)));
       height: 100%;
       aspect-ratio: 16 / 9;
       max-width: 100%;
@@ -263,7 +240,7 @@
       <button onclick="openModal('stats')" class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-xs font-bold text-white" title="스탯 분배 (단축키 O)">스탯(O)</button>
       <button onclick="openModal('sell')" class="sc-btn sc-btn-cyan px-2 py-1 rounded-lg text-xs font-bold text-white" title="유닛 판매 및 크레딧 상점 (단축키 L)">판매(L)</button>
       <button onclick="openModal('buffs')" class="sc-btn px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-semibold hover:bg-slate-700" title="버프 현황 (단축키 P)">버프(P)</button>
-      <button onclick="openModal('codex')" class="sc-btn px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-semibold hover:bg-slate-700" title="50종 유닛 도감 및 가이드 (단축키 B)">도감(B)</button>
+      <button onclick="openModal('codex')" class="sc-btn px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-semibold hover:bg-slate-700" title="80종 유닛 도감 및 가이드 (단축키 B)">도감(B)</button>
       <button onclick="manualSaveSCA()" class="sc-btn sc-btn-emerald px-2 py-1 rounded-lg text-xs font-bold text-white" title="데이터 수동 저장 (단축키 F9)">저장(F9)</button>
     </div>
   </header>
@@ -505,7 +482,7 @@
     const MAX_TOTAL_UNITS = 400;
     const BUYABLE_TIERS = [1, 4, 7, 10, 12, 15, 18, 20, 23, 26, 27, 28, 29, 30];
     const BUY_MULTIPLIERS = [1, 2, 4, 8, 16, 32, 64, 128];
-    const UNIT_MOVE_SPEED = 145; // Identical movement speed across all 80 unit tiers (px/sec)
+    const UNIT_MOVE_SPEED = 145;
 
     const BASE_ENHANCE_RATES = {
       1: 60, 2: 60, 3: 60, 4: 60, 5: 60,
@@ -564,22 +541,17 @@
       30: 8200000000
     };
 
-    // Stat progression caps & sub-tier step definitions
     const STAT_CAPS = {
       gold: 100,
       bossDmg: 100,
       critDmg: 100,
-      // Enhance chance chain: 0.5% (20 Lv) -> 0.25% (50 Lv) -> 0.1% (200 Lv) -> 0.05% (1000 Lv)
       enhance05: 20,
       enhance025: 50,
       enhance01: 200,
       enhance005: 1000,
-      // Attack speed chain: 4% (25 Lv) -> 2% (25 Lv) -> 1% (25 Lv) = +175% max
       aspd4: 25,
       aspd2: 25,
       aspd1: 25,
-      // Crit chance chain (capped at 50% total from stats):
-      // 1.5% (20 Lv = +30%) -> 0.5% (20 Lv = +10%) -> 0.2% (25 Lv = +5%) -> 0.1% (50 Lv = +5%) = 50% max
       crit15: 20,
       crit05: 20,
       crit02: 25,
@@ -688,7 +660,6 @@
     function buildRebalancedBossList(isParty) {
       return Array.from({ length: 30 }, (_, i) => {
         const stage = i + 1;
-        // Rebalanced 1~10 progression aligned with current unit DPS & dummy curve, plus 11~30 scaling
         const targetTier = stage <= 10
           ? Math.min(MAX_UNIT_TIER, 6 + stage * 4)
           : Math.min(MAX_UNIT_TIER, 46 + (stage - 10) * 1.65);
@@ -698,17 +669,14 @@
         const baseHp = Math.max(1000, Math.round(minRequiredDPS * fightWindowSec * (isParty ? 1.8 : 1.0)));
         const hp = isParty ? baseHp * 3 : baseHp;
 
-        // Smooth curve for stages 11..30 (t in [0, 1])
         const highStageFactor = stage > 10 ? Math.pow((stage - 11) / 19, 1.35) : 0;
         const creditChancePct = stage > 10 ? 0.01 + (1.0 - 0.01) * highStageFactor : 0;
         const ticketChancePct = stage > 10 ? 0.02 + (3.0 - 0.02) * highStageFactor : 0;
 
-        // Scaled Gold reward proportional to stage difficulty & combat window
         const rewardGold = Math.round(
           (isParty ? 420 : 180) * Math.pow(1.42, stage - 1) * (isParty ? 1.65 : 1.0)
         );
 
-        // 1/5th of previous EXP reward
         const prevExp = Math.round((isParty ? 950 : 520) * Math.pow(1.32, stage - 1));
         const rewardExp = Math.max(10, Math.round(prevExp / 5));
 
@@ -853,7 +821,6 @@
         (s.crit05 || 0) * 0.5 +
         (s.crit02 || 0) * 0.2 +
         (s.crit01 || 0) * 0.1;
-      // Stat-allocated critical chance is capped at 50%; remaining 50% comes from relics/runes
       return Math.min(50, Number(rawCrit.toFixed(2)));
     }
 
@@ -966,12 +933,11 @@
     let cachedTotalDPS = -1;
     let cachedDpsTimestamp = -1;
 
-    // Cross-tab & cloud-backed multiplayer room state
     const MP_ROOMS_STORAGE_KEY = "dps_game_mp_rooms_v1";
     const MP_CHANNEL_NAME = "dps_game_mp_channel_v1";
     const mpChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(MP_CHANNEL_NAME) : null;
-    const remoteRoomSnapshots = {}; // roomCode -> roomObject
-    let spectatingMemberKey = null; // null = viewing own base/field, string = memberKey
+    const remoteRoomSnapshots = {};
+    let spectatingMemberKey = null;
     let lastRoomBroadcastAt = 0;
     let roomHeartbeatTimer = null;
 
@@ -1665,7 +1631,6 @@
       } catch (e) {
         if (badge) badge.textContent = "닉네임 로컬 DB 활성";
       }
-      // Always allow room discovery even if remote cloud config is absent
       if (badge && badge.textContent === "준비 완료") {
         badge.textContent = "멀티플레이 브릿지 활성";
         badge.className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/50";
@@ -1829,7 +1794,6 @@
       }
 
       if (!foundRoom) {
-        // Allow direct room code connection even if room was created on another tab/host before first sync tick
         foundRoom = {
           code,
           hostUid: mySnap.uid,
@@ -2593,16 +2557,14 @@
         summonedBy: state.sca.nickname
       };
 
+      state.partyBoss = bossObj;
       if (state.roomId && firebaseReady && currentUser) {
         try {
           const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", state.roomId);
           await updateDoc(roomRef, { partyBoss: bossObj, updatedAt: Date.now() });
-        } catch (err) {
-          state.partyBoss = bossObj;
-        }
-      } else {
-        state.partyBoss = bossObj;
+        } catch (err) {}
       }
+      publishLocalRoomHeartbeat(true);
       showToast(`🛡️ ${cfg.name} 소환! (제한시간 60초 · 권장 DPS ${formatNum(cfg.minRequiredDPS)})`, "warn");
       updateHUD();
     };
@@ -2624,6 +2586,7 @@
             await updateDoc(roomRef, { partyBoss: null, updatedAt: Date.now() });
           } catch (e) {}
         }
+        publishLocalRoomHeartbeat(true);
         showToast(`🚫 ${canceledName} 소환을 취소하고 허수아비로 복귀했습니다.`, "info");
         updateHUD();
       }
@@ -2668,6 +2631,7 @@
             await updateDoc(roomRef, { partyBoss: null, updatedAt: Date.now() });
           } catch (e) {}
         }
+        publishLocalRoomHeartbeat(true);
       } else {
         const cfg = PERSONAL_BOSSES[boss.stage - 1] || boss;
         state.personalBoss = null;
@@ -2964,9 +2928,133 @@
 
     let lastFrameTime = performance.now();
     let hudSyncAccum = 0;
+    const spectateUnitSim = {};
 
-    async function gameLoop(now) {
-      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+    function getWatchedMemberData() {
+      if (!spectatingMemberKey) return null;
+      const found = state.partyMembers.find((m) => m.memberKey === spectatingMemberKey);
+      if (!found) {
+        spectatingMemberKey = null;
+        return null;
+      }
+      return found;
+    }
+
+    function syncSpectatedUnitsAndCombat(watched, dt, timeSec, hitX, hitY) {
+      const wUnits = Array.isArray(watched.units) ? watched.units : [];
+      for (let i = 0; i < wUnits.length; i++) {
+        const wu = wUnits[i];
+        const tier = Math.max(1, Math.min(MAX_UNIT_TIER, wu.tier || 1));
+        const cfg = UNITS_DB[tier - 1] || UNITS_DB[0];
+        const ux = typeof wu.x === "number" ? wu.x : 60 + (i % 8) * 32;
+        const uy = typeof wu.y === "number" ? wu.y : 85 + Math.floor(i / 8) * 30;
+        const isHunting = !!wu.inHunt || ux >= dividerX;
+        const key = `${watched.memberKey || watched.nickname}_${wu.id || i}`;
+
+        if (!spectateUnitSim[key]) {
+          spectateUnitSim[key] = {
+            cd: (i % 6) * 0.16,
+            recoil: 0,
+            walkPhase: i * 0.6
+          };
+        }
+        const sim = spectateUnitSim[key];
+        sim.walkPhase += dt * (isHunting ? 8.5 : 4.5);
+        if (sim.recoil > 0) {
+          sim.recoil = Math.max(0, sim.recoil - dt * 5.5);
+        }
+
+        if (isHunting) {
+          const interval = Math.max(0.22, 1.0 / Math.max(0.45, cfg.aspd * 0.8));
+          sim.cd -= dt;
+          if (sim.cd <= 0) {
+            sim.cd = interval;
+            sim.recoil = 1.0;
+            const isCrit = Math.random() < 0.25;
+            const dmg = Math.max(1, Math.round(cfg.atk * cfg.aspd * (isCrit ? 1.8 : 1)));
+            spawnAttackFX({ x: ux, y: uy }, hitX, hitY, cfg, isCrit, false);
+            if (Math.random() < 0.3) {
+              addFloatingText(
+                hitX + (Math.random() - 0.5) * 28,
+                hitY - 22,
+                `-${formatNum(dmg)}`,
+                isCrit ? "#fde047" : cfg.color
+              );
+            }
+          }
+        }
+
+        drawUnitSprite(ctx, {
+          id: wu.id || i + 1,
+          tier,
+          x: ux,
+          y: uy,
+          inHunt: isHunting,
+          selected: false,
+          recoil: sim.recoil,
+          walkPhase: sim.walkPhase,
+          facing: isHunting ? 1 : (wu.facing === -1 ? -1 : 1)
+        }, cfg, timeSec);
+      }
+    }
+
+    function drawSpectatedScene(ctx, watched, timeSec, dt) {
+      const wDummyIdx = typeof watched.activeDummyIdx === "number" && DUMMIES[watched.activeDummyIdx]
+        ? watched.activeDummyIdx
+        : 0;
+      const wDummyPos = {
+        idx: wDummyIdx,
+        dummy: DUMMIES[wDummyIdx],
+        x: dividerX + (cw - dividerX) * 0.68,
+        y: ch * 0.5
+      };
+
+      ctx.font = "bold 13px Rajdhani, 'Noto Sans KR', sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "rgba(251, 191, 36, 0.85)";
+      ctx.fillText(`👁️ 관전 중: [${watched.nickname}] 사령관 (Lv.${watched.level} · 최고 ${watched.maxTier}강 · DPS ${formatNum(watched.dps || 0)})`, 14, 24);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.55)";
+      ctx.fillText("🛡️ 본진 (BASE)", 14, ch - 14);
+      ctx.fillStyle = "rgba(52, 211, 153, 0.65)";
+      ctx.fillText(`⚔️ 사냥터 (${watched.dummyLabel || wDummyPos.dummy.stageLabel + " · " + wDummyPos.dummy.name})`, dividerX + 14, ch - 14);
+
+      let hitX = wDummyPos.x;
+      let hitY = wDummyPos.y;
+
+      if (watched.boss) {
+        const bx = dividerX + (cw - dividerX) * 0.5;
+        const by = ch * 0.5;
+        hitX = bx;
+        hitY = by;
+        const isPartyB = watched.boss.type === "party";
+        const pulseR = 42 + Math.sin(timeSec * 5) * 4;
+
+        ctx.fillStyle = isPartyB ? "rgba(168, 85, 247, 0.25)" : "rgba(239, 68, 68, 0.25)";
+        ctx.beginPath();
+        ctx.arc(bx, by, pulseR + 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = isPartyB ? "#581c87" : "#7f1d1d";
+        ctx.strokeStyle = isPartyB ? "#c084fc" : "#f87171";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(bx, by, pulseR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(watched.boss.name || "보스 전투 중", bx, by + 4);
+      } else {
+        drawDummySprite(ctx, wDummyPos, timeSec);
+      }
+
+      syncSpectatedUnitsAndCombat(watched, dt, timeSec, hitX, hitY);
+    }
+
+    function gameLoop(now) {
+      const dt = Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
       lastFrameTime = now;
       const timeSec = now / 1000;
 
@@ -3000,10 +3088,8 @@
           const expiredName = state.partyBoss.name;
           state.partyBoss = null;
           if (state.roomId && firebaseReady && currentUser) {
-            try {
-              const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", state.roomId);
-              await updateDoc(roomRef, { partyBoss: null, updatedAt: Date.now() });
-            } catch (e) {}
+            const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", state.roomId);
+            updateDoc(roomRef, { partyBoss: null, updatedAt: Date.now() }).catch(() => {});
           }
           showToast(`⏰ ${expiredName} 제한시간(60초) 초과! 허수아비로 돌아갑니다.`, "error");
         }
@@ -3143,54 +3229,59 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      ctx.font = "bold 13px Rajdhani, 'Noto Sans KR', sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillStyle = "rgba(56, 189, 248, 0.55)";
-      ctx.fillText("🛡️ 본진 (BASE / 강화소)", 14, ch - 14);
-      ctx.fillStyle = "rgba(52, 211, 153, 0.65)";
-      ctx.fillText("⚔️ 사냥터 (HUNTING GROUND · 최대 20기)", dividerX + 14, ch - 14);
-
-      if (state.personalBoss || (state.partyBoss && state.partyBoss.active)) {
-        const bx = dividerX + (cw - dividerX) * 0.5;
-        const by = ch * 0.5;
-        const isParty = !state.personalBoss;
-        const bossStage = isParty ? (state.partyBoss.stage || 1) : (state.personalBoss.stage || 1);
-        const pulseR = 42 + Math.sin(timeSec * 5) * 4;
-
-        ctx.fillStyle = isParty ? "rgba(168, 85, 247, 0.25)" : "rgba(239, 68, 68, 0.25)";
-        ctx.beginPath();
-        ctx.arc(bx, by, pulseR + 14, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = isParty ? "#581c87" : "#7f1d1d";
-        ctx.strokeStyle = isParty ? "#c084fc" : "#f87171";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        if (bossStage > 10) {
-          for (let k = 0; k < 6; k++) {
-            const a = (k / 6) * Math.PI * 2 + timeSec * 0.9;
-            const px = Math.cos(a) * pulseR;
-            const py = Math.sin(a) * pulseR;
-            if (k === 0) ctx.moveTo(bx + px, by + py);
-            else ctx.lineTo(bx + px, by + py);
-          }
-          ctx.closePath();
-        } else {
-          ctx.arc(bx, by, pulseR, 0, Math.PI * 2);
-        }
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(isParty ? state.partyBoss.name : state.personalBoss.name, bx, by + 4);
+      const watched = getWatchedMemberData();
+      if (watched) {
+        drawSpectatedScene(ctx, watched, timeSec, dt);
       } else {
-        drawDummySprite(ctx, activeDummyPos, timeSec);
-      }
+        ctx.font = "bold 13px Rajdhani, 'Noto Sans KR', sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillStyle = "rgba(56, 189, 248, 0.55)";
+        ctx.fillText("🛡️ 본진 (BASE / 강화소)", 14, ch - 14);
+        ctx.fillStyle = "rgba(52, 211, 153, 0.65)";
+        ctx.fillText("⚔️ 사냥터 (HUNTING GROUND · 최대 20기)", dividerX + 14, ch - 14);
 
-      for (const u of state.units) {
-        drawUnitSprite(ctx, u, UNITS_DB[u.tier - 1], timeSec);
+        if (state.personalBoss || (state.partyBoss && state.partyBoss.active)) {
+          const bx = dividerX + (cw - dividerX) * 0.5;
+          const by = ch * 0.5;
+          const isParty = !state.personalBoss;
+          const bossStage = isParty ? (state.partyBoss.stage || 1) : (state.personalBoss.stage || 1);
+          const pulseR = 42 + Math.sin(timeSec * 5) * 4;
+
+          ctx.fillStyle = isParty ? "rgba(168, 85, 247, 0.25)" : "rgba(239, 68, 68, 0.25)";
+          ctx.beginPath();
+          ctx.arc(bx, by, pulseR + 14, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = isParty ? "#581c87" : "#7f1d1d";
+          ctx.strokeStyle = isParty ? "#c084fc" : "#f87171";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          if (bossStage > 10) {
+            for (let k = 0; k < 6; k++) {
+              const a = (k / 6) * Math.PI * 2 + timeSec * 0.9;
+              const px = Math.cos(a) * pulseR;
+              const py = Math.sin(a) * pulseR;
+              if (k === 0) ctx.moveTo(bx + px, by + py);
+              else ctx.lineTo(bx + px, by + py);
+            }
+            ctx.closePath();
+          } else {
+            ctx.arc(bx, by, pulseR, 0, Math.PI * 2);
+          }
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(isParty ? state.partyBoss.name : state.personalBoss.name, bx, by + 4);
+        } else {
+          drawDummySprite(ctx, activeDummyPos, timeSec);
+        }
+
+        for (const u of state.units) {
+          drawUnitSprite(ctx, u, UNITS_DB[u.tier - 1], timeSec);
+        }
       }
 
       for (let i = projectiles.length - 1; i >= 0; i--) {
@@ -3492,152 +3583,9 @@
       refreshOpenModalIfNeeded();
     }
 
-    function getWatchedMemberData() {
-      if (!spectatingMemberKey) return null;
-      const found = state.partyMembers.find((m) => m.memberKey === spectatingMemberKey);
-      if (!found) {
-        spectatingMemberKey = null;
-        return null;
-      }
-      return found;
-    }
-
-    function drawSpectatedScene(ctx, watched, timeSec) {
-      const wDummyIdx = typeof watched.activeDummyIdx === "number" && DUMMIES[watched.activeDummyIdx]
-        ? watched.activeDummyIdx
-        : 0;
-      const wDummyPos = {
-        idx: wDummyIdx,
-        dummy: DUMMIES[wDummyIdx],
-        x: dividerX + (cw - dividerX) * 0.68,
-        y: ch * 0.5
-      };
-
-      ctx.font = "bold 13px Rajdhani, 'Noto Sans KR', sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillStyle = "rgba(251, 191, 36, 0.85)";
-      ctx.fillText(`👁️ 관전 중: [${watched.nickname}] 사령관 (Lv.${watched.level} · 최고 ${watched.maxTier}강 · DPS ${formatNum(watched.dps || 0)})`, 14, 24);
-      ctx.fillStyle = "rgba(56, 189, 248, 0.55)";
-      ctx.fillText("🛡️ 본진 (BASE)", 14, ch - 14);
-      ctx.fillStyle = "rgba(52, 211, 153, 0.65)";
-      ctx.fillText(`⚔️ 사냥터 (${watched.dummyLabel || wDummyPos.dummy.stageLabel + " · " + wDummyPos.dummy.name})`, dividerX + 14, ch - 14);
-
-      if (watched.boss) {
-        const bx = dividerX + (cw - dividerX) * 0.5;
-        const by = ch * 0.5;
-        const isPartyB = watched.boss.type === "party";
-        const pulseR = 42 + Math.sin(timeSec * 5) * 4;
-
-        ctx.fillStyle = isPartyB ? "rgba(168, 85, 247, 0.25)" : "rgba(239, 68, 68, 0.25)";
-        ctx.beginPath();
-        ctx.arc(bx, by, pulseR + 14, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = isPartyB ? "#581c87" : "#7f1d1d";
-        ctx.strokeStyle = isPartyB ? "#c084fc" : "#f87171";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(bx, by, pulseR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(watched.boss.name || "보스 전투 중", bx, by + 4);
-      } else {
-        drawDummySprite(ctx, wDummyPos, timeSec);
-      }
-
-      const wUnits = Array.isArray(watched.units) ? watched.units : [];
-      for (let i = 0; i < wUnits.length; i++) {
-        const wu = wUnits[i];
-        const tier = Math.max(1, Math.min(MAX_UNIT_TIER, wu.tier || 1));
-        const cfg = UNITS_DB[tier - 1];
-        drawUnitSprite(ctx, {
-          id: wu.id || i + 1,
-          tier,
-          x: typeof wu.x === "number" ? wu.x : 60 + (i % 8) * 32,
-          y: typeof wu.y === "number" ? wu.y : 85 + Math.floor(i / 8) * 30,
-          inHunt: !!wu.inHunt,
-          selected: false,
-          recoil: 0,
-          walkPhase: timeSec * 7 + i * 0.4,
-          facing: wu.facing === -1 ? -1 : 1
-        }, cfg, timeSec);
-      }
-    }
-
-    const _origGameLoop = gameLoop;
-    gameLoop = async function (now) {
-      const watched = getWatchedMemberData();
-      if (!watched) {
-        return _origGameLoop(now);
-      }
-
-      // Advance simulation & timers normally even while spectating another party member
-      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
-      lastFrameTime = now;
-      const timeSec = now / 1000;
-      state.sca.playTimeSec += dt;
-
-      if (state.personalBoss) {
-        state.personalBoss.timer -= dt;
-        if (state.personalBoss.timer <= 0) state.personalBoss = null;
-      }
-      if (state.partyBoss && state.partyBoss.active) {
-        if (typeof state.partyBoss.timer !== "number") state.partyBoss.timer = 60.0;
-        state.partyBoss.timer -= dt;
-      }
-
-      for (const u of state.units) {
-        const dx = u.tx - u.x;
-        const dy = u.ty - u.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist > 2) {
-          const step = Math.min(dist, UNIT_MOVE_SPEED * dt);
-          u.x += (dx / dist) * step;
-          u.y += (dy / dist) * step;
-          u.walkPhase += dt * 11;
-          if (Math.abs(dx) > 0.5) u.facing = dx >= 0 ? 1 : -1;
-        }
-        u.inHunt = u.x >= dividerX;
-      }
-
-      ctx.clearRect(0, 0, cw, ch);
-      const baseGrad = ctx.createLinearGradient(0, 0, dividerX, ch);
-      baseGrad.addColorStop(0, "#081224");
-      baseGrad.addColorStop(1, "#0b1930");
-      ctx.fillStyle = baseGrad;
-      ctx.fillRect(0, 0, dividerX, ch);
-
-      const huntGrad = ctx.createLinearGradient(dividerX, 0, cw, ch);
-      huntGrad.addColorStop(0, "#0b1420");
-      huntGrad.addColorStop(1, "#131726");
-      ctx.fillStyle = huntGrad;
-      ctx.fillRect(dividerX, 0, cw - dividerX, ch);
-
-      ctx.strokeStyle = "rgba(251, 191, 36, 0.5)";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([8, 6]);
-      ctx.beginPath();
-      ctx.moveTo(dividerX, 0);
-      ctx.lineTo(dividerX, ch);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      drawSpectatedScene(ctx, watched, timeSec);
-
-      hudSyncAccum += dt;
-      if (hudSyncAccum >= 0.25) {
-        hudSyncAccum = 0;
-        updateHUD();
-        if (state.roomCode) publishLocalRoomHeartbeat(false);
-      }
-
-      requestAnimationFrame(gameLoop);
-    };
-
+    // =========================================================================
+    // 14. MODALS (STATS, SELL/CREDITS, BUFFS, 80-TIER CODEX)
+    // =========================================================================
     window.closeModal = function () {
       document.getElementById("game-modal").classList.add("hidden");
     };
