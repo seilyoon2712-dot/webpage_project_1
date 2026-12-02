@@ -436,7 +436,7 @@
   </footer>
 
   <!-- ==================== LOBBY / MULTIPLAYER MODAL ==================== -->
-  <div id="lobby-modal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+  <div id="lobby-modal" class="fixed inset-0 z-50 bg-slate-950/95 flex items-center justify-center p-4">
     <div class="sc-panel rounded-2xl w-full max-w-xl p-5 sm:p-6 border-cyan-400/50 shadow-2xl">
       <div class="flex items-center justify-between mb-4">
         <div>
@@ -444,6 +444,11 @@
           <p class="text-xs text-slate-400 mt-0.5">Web RTS Enhancement Game • 데이터 영구 저장 & 최대 4인 멀티플레이 <span id="build-id-label" class="text-slate-500"></span></p>
         </div>
         <span id="firebase-status-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-600">준비 완료</span>
+      </div>
+
+      <div id="lobby-return-box" class="hidden mb-4 flex flex-wrap items-center justify-between gap-2 bg-emerald-950/70 border border-emerald-400/60 rounded-xl px-3 py-2.5">
+        <span class="text-xs text-emerald-100">방 <b id="lobby-return-code" class="font-sc text-amber-300">----</b> 에 참가 중입니다.</span>
+        <button type="button" onclick="returnToGameFromLobby()" class="sc-btn sc-btn-emerald px-4 py-2 rounded-xl text-sm font-bold text-white whitespace-nowrap">🎮 게임으로 돌아가기</button>
       </div>
 
       <div class="flex items-center justify-between gap-2 mb-3">
@@ -503,7 +508,7 @@
   </div>
 
   <!-- ==================== GENERIC MODAL ==================== -->
-  <div id="game-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+  <div id="game-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-3 sm:p-5">
     <div class="sc-panel rounded-2xl w-full max-w-3xl max-h-[86vh] flex flex-col overflow-hidden border-cyan-400/50">
       <div class="flex items-center justify-between px-4 py-3 bg-slate-950/90 border-b border-cyan-500/30">
         <h2 id="modal-title" class="font-sc font-bold text-base sm:text-lg text-cyan-300">제목</h2>
@@ -951,7 +956,7 @@
         celebrate: "bg-indigo-950/95 border-amber-300/80 text-amber-200"
       };
       const el = document.createElement("div");
-      el.className = `toast-anim px-3.5 py-2 rounded-xl border text-xs font-bold shadow-xl backdrop-blur-md ${colorMap[type] || colorMap.info}`;
+      el.className = `toast-anim px-3.5 py-2 rounded-xl border text-xs font-bold shadow-xl ${colorMap[type] || colorMap.info}`;
       el.textContent = msg;
       container.appendChild(el);
       if (container.children.length > 4) {
@@ -1866,6 +1871,7 @@
 
     function refreshRoomUI(force = false) {
       net.lastUiRefresh = Date.now();
+      syncLobbyReturnBox();
       const partyHud = document.getElementById("party-hud");
       const hudRoomLabel = document.getElementById("hud-room-label");
       if (!state.roomCode) {
@@ -2396,9 +2402,27 @@
       resizeCanvas();
     }
 
+    // 방에 참가 중일 때만 로비에 「게임으로 돌아가기」를 보인다
+    function syncLobbyReturnBox() {
+      const box = document.getElementById("lobby-return-box");
+      if (!box) return;
+      toggleHidden(box, !state.roomCode);
+      if (state.roomCode) setText(document.getElementById("lobby-return-code"), `[${state.roomCode}]`);
+    }
+
+    window.returnToGameFromLobby = function () {
+      if (!state.roomCode) {
+        syncLobbyReturnBox();
+        return;
+      }
+      closeLobbyModal();
+      showToast(`🎮 방 [${state.roomCode}] 게임 화면으로 돌아왔습니다.`, "info");
+    };
+
     window.openLobbyModal = function () {
       const lobby = document.getElementById("lobby-modal");
       if (lobby) lobby.classList.remove("hidden");
+      syncLobbyReturnBox();
       const input = document.getElementById("lobby-nickname");
       if (input && (activeCommanderNickname || state.sca.nickname)) {
         input.value = activeCommanderNickname || state.sca.nickname;
@@ -2622,6 +2646,53 @@
 
       applyWorldTransform();
       dividerX = Math.floor(cw * 0.44);
+      rebuildStageBackground();
+    }
+
+    // 정적 배경 캐시: 해상도·방향이 바뀔 때만 다시 그린다
+    const stageBgCanvas = document.createElement("canvas");
+    function rebuildStageBackground() {
+      stageBgCanvas.width = canvas.width;
+      stageBgCanvas.height = canvas.height;
+      const bctx = stageBgCanvas.getContext("2d");
+      const d = canvasDpr;
+      if (isPortrait) bctx.setTransform(0, -d, d, 0, 0, DESIGN_WIDTH * d);
+      else bctx.setTransform(d, 0, 0, d, 0, 0);
+      const baseGrad = bctx.createLinearGradient(0, 0, dividerX, ch);
+      baseGrad.addColorStop(0, "#081224");
+      baseGrad.addColorStop(1, "#0b1930");
+      bctx.fillStyle = baseGrad;
+      bctx.fillRect(0, 0, dividerX, ch);
+
+      const huntGrad = bctx.createLinearGradient(dividerX, 0, cw, ch);
+      huntGrad.addColorStop(0, "#0b1420");
+      huntGrad.addColorStop(1, "#131726");
+      bctx.fillStyle = huntGrad;
+      bctx.fillRect(dividerX, 0, cw - dividerX, ch);
+
+      bctx.strokeStyle = "rgba(34, 211, 238, 0.05)";
+      bctx.lineWidth = 1;
+      for (let gx = 0; gx < cw; gx += 40) {
+        bctx.beginPath();
+        bctx.moveTo(gx, 0);
+        bctx.lineTo(gx, ch);
+        bctx.stroke();
+      }
+      for (let gy = 0; gy < ch; gy += 40) {
+        bctx.beginPath();
+        bctx.moveTo(0, gy);
+        bctx.lineTo(cw, gy);
+        bctx.stroke();
+      }
+
+      bctx.strokeStyle = "rgba(34, 211, 238, 0.55)";
+      bctx.lineWidth = 2;
+      bctx.setLineDash([8, 6]);
+      bctx.beginPath();
+      bctx.moveTo(dividerX, 0);
+      bctx.lineTo(dividerX, ch);
+      bctx.stroke();
+      bctx.setLineDash([]);
     }
 
     function syncOrientationUI() {
@@ -3786,7 +3857,16 @@
       syncSpectatedUnitsAndCombat(watched, dt, timeSec, hitX, hitY);
     }
 
+    // 프레임 상한: 창에 포커스가 있으면 60fps, 다른 앱을 쓰는 중이면 30fps.
+    // 120Hz 화면에서 rAF가 120번 돌며 GPU·메인 스레드를 다른 앱과 다투지 않게 한다
+    const FPS_FOCUSED = 60;
+    const FPS_BACKGROUND = 30;
     function gameLoop(now) {
+      const targetFps = document.hasFocus() ? FPS_FOCUSED : FPS_BACKGROUND;
+      if (now - lastFrameTime < 1000 / targetFps - 2) {
+        requestAnimationFrame(gameLoop);
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
       lastFrameTime = now;
       const timeSec = now / 1000;
@@ -3937,41 +4017,11 @@
       applyWorldTransform();
       ctx.clearRect(0, 0, cw, ch);
 
-      const baseGrad = ctx.createLinearGradient(0, 0, dividerX, ch);
-      baseGrad.addColorStop(0, "#081224");
-      baseGrad.addColorStop(1, "#0b1930");
-      ctx.fillStyle = baseGrad;
-      ctx.fillRect(0, 0, dividerX, ch);
-
-      const huntGrad = ctx.createLinearGradient(dividerX, 0, cw, ch);
-      huntGrad.addColorStop(0, "#0b1420");
-      huntGrad.addColorStop(1, "#131726");
-      ctx.fillStyle = huntGrad;
-      ctx.fillRect(dividerX, 0, cw - dividerX, ch);
-
-      ctx.strokeStyle = "rgba(34, 211, 238, 0.05)";
-      ctx.lineWidth = 1;
-      for (let gx = 0; gx < cw; gx += 40) {
-        ctx.beginPath();
-        ctx.moveTo(gx, 0);
-        ctx.lineTo(gx, ch);
-        ctx.stroke();
-      }
-      for (let gy = 0; gy < ch; gy += 40) {
-        ctx.beginPath();
-        ctx.moveTo(0, gy);
-        ctx.lineTo(cw, gy);
-        ctx.stroke();
-      }
-
-      ctx.strokeStyle = "rgba(34, 211, 238, 0.55)";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([8, 6]);
-      ctx.beginPath();
-      ctx.moveTo(dividerX, 0);
-      ctx.lineTo(dividerX, ch);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      // 정적 배경(구역 그라데이션·격자·경계선)은 캐시 1장을 그대로 복사한다
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(stageBgCanvas, 0, 0);
+      ctx.restore();
 
       const watched = getWatchedMemberData();
       if (watched) {
@@ -4124,6 +4174,28 @@
     // =========================================================================
     // 13. CONSOLE UI BUILDERS & HUD UPDATER
     // =========================================================================
+    // DOM은 값이 바뀔 때만 쓴다. 같은 값 재기록도 스타일 재계산과 Tailwind CDN 감시기(MutationObserver)
+    // 재스캔을 일으켜, 0.25초마다 수백 건씩 쌓이면 다른 앱 입력까지 끊기게 만든다
+    function setText(el, v) {
+      const str = String(v);
+      if (el && el.textContent !== str) el.textContent = str;
+    }
+    function setClass(el, v) {
+      if (el && el.className !== v) el.className = v;
+    }
+    function setWidth(el, v) {
+      if (el && el.style.width !== v) el.style.width = v;
+    }
+    function toggleHidden(el, hide) {
+      if (el && el.classList.contains("hidden") !== !!hide) el.classList.toggle("hidden", !!hide);
+    }
+    function setHtmlIfChanged(el, html) {
+      if (el && el.__lastHtml !== html) {
+        el.__lastHtml = html;
+        el.innerHTML = html;
+      }
+    }
+    // =========================================================================
     function buildMultiplierButtons() {
       const container = document.getElementById("buy-mult-buttons");
       container.innerHTML = BUY_MULTIPLIERS.map((m) => `
@@ -4166,23 +4238,20 @@
         const canAfford = state.gold >= totalCost;
         const isAutoTarget = state.autoBuyEnabled && state.autoBuyTier === tier;
 
-        btn.className = `sc-btn tier-buy-btn ${isAutoTarget ? "autobuy-active" : canAfford ? "sc-btn-cyan" : "bg-slate-900/90 border border-slate-700/80 opacity-85"} rounded-lg p-1.5 text-left flex flex-col justify-between`;
+        setClass(btn, `sc-btn tier-buy-btn ${isAutoTarget ? "autobuy-active" : canAfford ? "sc-btn-cyan" : "bg-slate-900/90 border border-slate-700/80 opacity-85"} rounded-lg p-1.5 text-left flex flex-col justify-between`);
 
         const tierLabel = btn.querySelector('[data-role="tier-label"]');
         if (tierLabel) {
-          tierLabel.className = `font-sc font-extrabold text-xs ${isAutoTarget ? "text-yellow-200" : "text-cyan-300"}`;
+          setClass(tierLabel, `font-sc font-extrabold text-xs ${isAutoTarget ? "text-yellow-200" : "text-cyan-300"}`);
         }
 
         const badge = btn.querySelector('[data-role="auto-badge"]');
-        if (badge) {
-          if (isAutoTarget) badge.classList.remove("hidden");
-          else badge.classList.add("hidden");
-        }
+        toggleHidden(badge, !isAutoTarget);
 
         const costLabel = btn.querySelector('[data-role="cost-label"]');
         if (costLabel) {
-          costLabel.textContent = `${formatNum(totalCost)} G`;
-          costLabel.className = `font-sc font-bold text-[11px] ${canAfford || isAutoTarget ? "text-amber-300" : "text-rose-400"}`;
+          setText(costLabel, `${formatNum(totalCost)} G`);
+          setClass(costLabel, `font-sc font-bold text-[11px] ${canAfford || isAutoTarget ? "text-amber-300" : "text-rose-400"}`);
         }
       }
     }
@@ -4212,7 +4281,7 @@
       for (const btn of grid.children) {
         const t = Number(btn.dataset.autoTier);
         const isOn = !!state.autoEnhanceTiers[t];
-        btn.className = `py-1 px-1 rounded text-[11px] font-sc font-bold border transition ${isOn ? "bg-emerald-600/90 border-emerald-300 text-white" : "bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500"}`;
+        setClass(btn, `py-1 px-1 rounded text-[11px] font-sc font-bold border transition ${isOn ? "bg-emerald-600/90 border-emerald-300 text-white" : "bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500"}`);
       }
 
       const count = Object.values(state.autoEnhanceTiers).filter(Boolean).length;
@@ -4273,34 +4342,30 @@
 
     function updateHUD() {
       const displayNick = activeCommanderNickname || state.sca.nickname || "미등록 사령관";
-      document.getElementById("hud-nickname").textContent = displayNick;
-      document.getElementById("hud-level").textContent = `Lv.${state.sca.level}`;
+      setText(document.getElementById("hud-nickname"), displayNick);
+      setText(document.getElementById("hud-level"), `Lv.${state.sca.level}`);
 
       const spBadge = document.getElementById("hud-stat-pts-badge");
-      if (state.sca.statPoints > 0) {
-        spBadge.classList.remove("hidden");
-        spBadge.textContent = `+${state.sca.statPoints} SP`;
-      } else {
-        spBadge.classList.add("hidden");
-      }
+      toggleHidden(spBadge, !(state.sca.statPoints > 0));
+      if (state.sca.statPoints > 0) setText(spBadge, `+${state.sca.statPoints} SP`);
 
       const expNeed = getExpNeeded(state.sca.level);
       const expPct = Math.min(100, Math.floor((state.sca.exp / expNeed) * 100));
-      document.getElementById("hud-exp-text").textContent = `${expPct}%`;
-      document.getElementById("hud-exp-bar").style.width = `${expPct}%`;
+      setText(document.getElementById("hud-exp-text"), `${expPct}%`);
+      setWidth(document.getElementById("hud-exp-bar"), `${expPct}%`);
 
-      document.getElementById("hud-gold").textContent = formatNum(state.gold);
-      document.getElementById("hud-credits").textContent = state.sca.credits.toLocaleString();
-      document.getElementById("hud-tickets").textContent = state.sca.tickets;
-      document.getElementById("hud-dps").textContent = formatNum(getTotalDPS());
+      setText(document.getElementById("hud-gold"), formatNum(state.gold));
+      setText(document.getElementById("hud-credits"), state.sca.credits.toLocaleString());
+      setText(document.getElementById("hud-tickets"), state.sca.tickets);
+      setText(document.getElementById("hud-dps"), formatNum(getTotalDPS()));
 
       const huntCount = state.units.filter((u) => u.inHunt).length;
       const baseCount = state.units.length - huntCount;
-      document.getElementById("hud-hunt-count").textContent = `${huntCount} / 20`;
-      document.getElementById("base-unit-count").textContent = `본진: ${baseCount}기 | 전체: ${state.units.length}기`;
+      setText(document.getElementById("hud-hunt-count"), `${huntCount} / 20`);
+      setText(document.getElementById("base-unit-count"), `본진: ${baseCount}기 | 전체: ${state.units.length}기`);
 
       const maxT = getMaxUnitTier();
-      document.getElementById("hud-max-tier").textContent = `최고: ${maxT}강 ${UNITS_DB[maxT - 1].name}`;
+      setText(document.getElementById("hud-max-tier"), `최고: ${maxT}강 ${UNITS_DB[maxT - 1].name}`);
 
       const bossBanner = document.getElementById("boss-banner");
       const activeBoss = state.personalBoss || (state.partyBoss && state.partyBoss.active ? state.partyBoss : null);
@@ -4308,21 +4373,21 @@
       // 관전 중에는 내 전장 오버레이(선택 유닛 정보·내 보스 배너)를 숨긴다
       const selectionBox = document.getElementById("selection-info");
       if (spectatingMemberKey) {
-        if (selectionBox) selectionBox.classList.add("hidden");
+        toggleHidden(selectionBox, true);
       } else if (selectionBox && selectionBox.classList.contains("hidden") && state.units.some((u) => u.selected)) {
         updateSelectionUI();
       }
 
       if (activeBoss && !spectatingMemberKey) {
-        bossBanner.classList.remove("hidden");
-        document.getElementById("boss-banner-name").textContent = activeBoss.name;
+        toggleHidden(bossBanner, false);
+        setText(document.getElementById("boss-banner-name"), activeBoss.name);
         const remainSec = typeof activeBoss.timer === "number" ? Math.max(0, activeBoss.timer).toFixed(1) : "60.0";
-        document.getElementById("boss-banner-timer").textContent = `${remainSec}s`;
+        setText(document.getElementById("boss-banner-timer"), `${remainSec}s`);
         const hpPct = Math.max(0, Math.min(100, (activeBoss.hp / activeBoss.maxHp) * 100));
-        document.getElementById("boss-banner-hpbar").style.width = `${hpPct}%`;
-        document.getElementById("boss-banner-hptext").textContent = `${formatNum(Math.max(0, activeBoss.hp))} / ${formatNum(activeBoss.maxHp)}`;
+        setWidth(document.getElementById("boss-banner-hpbar"), `${hpPct}%`);
+        setText(document.getElementById("boss-banner-hptext"), `${formatNum(Math.max(0, activeBoss.hp))} / ${formatNum(activeBoss.maxHp)}`);
       } else {
-        bossBanner.classList.add("hidden");
+        toggleHidden(bossBanner, true);
       }
 
       if (state.activeTab === "buy" && !state.consoleCollapsed) {
@@ -4371,7 +4436,7 @@
       if (!titleEl || !contentEl) return;
 
       if (type === "stats") {
-        titleEl.textContent = `📊 스탯 분배 (보유 포인트: ${state.sca.statPoints} SP)`;
+        setText(titleEl, `📊 스탯 분배 (보유 포인트: ${state.sca.statPoints} SP)`);
         const statRows = [
           { key: "gold", label: "골드 획득량 (+12%/Lv)" },
           { key: "bossDmg", label: "보스 피해량 (+15%/Lv)" },
@@ -4388,7 +4453,7 @@
           { key: "crit02", label: "치명타 확률 (+0.2%/Lv)" },
           { key: "crit01", label: "치명타 확률 (+0.1%/Lv)" }
         ];
-        contentEl.innerHTML = `
+        setHtmlIfChanged(contentEl, `
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             ${statRows.map((row) => {
               const cur = state.sca.stats[row.key] || 0;
@@ -4410,11 +4475,11 @@
               `;
             }).join("")}
           </div>
-        `;
+        `);
       } else if (type === "sell") {
-        titleEl.textContent = `🎟️ 유닛 판매 및 판매권 상점 (보유 판매권: ${state.sca.tickets}장 · ${state.sca.credits.toLocaleString()} CR)`;
+        setText(titleEl, `🎟️ 유닛 판매 및 판매권 상점 (보유 판매권: ${state.sca.tickets}장 · ${state.sca.credits.toLocaleString()} CR)`);
         const sellable = state.units.filter((u) => u.tier >= 15);
-        contentEl.innerHTML = `
+        setHtmlIfChanged(contentEl, `
           <div class="flex items-center justify-between bg-slate-900/90 border border-cyan-500/30 rounded-xl p-3">
             <div class="text-xs text-slate-300">15강 이상 유닛 판매 시 경험치(EXP)를 획득합니다.</div>
             <button type="button" onclick="buySellTicket()" class="sc-btn sc-btn-cyan px-3 py-1.5 rounded-lg text-xs font-bold text-white">
@@ -4439,10 +4504,10 @@
                   `;
                 }).join("")}
           </div>
-        `;
+        `);
       } else if (type === "buffs") {
-        titleEl.textContent = "✨ 현재 적용 중인 버프 및 능력치 요약";
-        contentEl.innerHTML = `
+        setText(titleEl, "✨ 현재 적용 중인 버프 및 능력치 요약");
+        setHtmlIfChanged(contentEl, `
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
             <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3">
               <div class="text-slate-400">파티 보너스</div>
@@ -4469,10 +4534,10 @@
               <div class="font-sc font-bold text-base text-amber-200">${(getCritMult() * 100).toFixed(0)}% / ${(getBossDmgMult() * 100).toFixed(0)}%</div>
             </div>
           </div>
-        `;
+        `);
       } else {
-        titleEl.textContent = "📘 80종 유닛 도감 및 허수아비 정보";
-        contentEl.innerHTML = `
+        setText(titleEl, "📘 80종 유닛 도감 및 허수아비 정보");
+        setHtmlIfChanged(contentEl, `
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-96 overflow-y-auto">
             ${UNITS_DB.map((u) => {
               const exactRate = getExactEnhanceChance(u.tier);
@@ -4490,7 +4555,7 @@
               `;
             }).join("")}
           </div>
-        `;
+        `);
       }
     }
 
@@ -4508,7 +4573,7 @@
       } else if (activeModalType === "stats") {
         const titleEl = document.getElementById("modal-title");
         if (titleEl) {
-          titleEl.textContent = `📊 스탯 분배 (보유 포인트: ${state.sca.statPoints} SP)`;
+          setText(titleEl, `📊 스탯 분배 (보유 포인트: ${state.sca.statPoints} SP)`);
         }
       }
     }
@@ -4588,7 +4653,11 @@
         e.preventDefault();
         window.manualSaveSCA();
       } else if (e.key === "Escape") {
-        window.closeModal();
+        if (isLobbyOpen()) {
+          if (state.roomCode) window.returnToGameFromLobby();
+        } else {
+          window.closeModal();
+        }
       }
     });
 
@@ -4600,7 +4669,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-02.4";
+    const BUILD_ID = "2026-12-02.5";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
