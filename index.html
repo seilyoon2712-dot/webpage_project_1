@@ -220,6 +220,8 @@
             <span id="hud-nickname" class="text-emerald-400 font-semibold">Commander</span>
             <span>•</span>
             <span id="hud-level" class="text-amber-300 font-semibold">Lv.1</span>
+            <span>•</span>
+            <span id="hud-dan" class="text-orange-300 font-semibold">0단</span>
             <span id="hud-stat-pts-badge" class="hidden px-1.5 py-0.2 bg-amber-500/20 border border-amber-400/50 text-amber-300 rounded text-[10px] font-bold animate-pulse">+0 SP</span>
           </div>
         </div>
@@ -232,6 +234,13 @@
         </div>
         <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
           <div id="hud-exp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="flex justify-between text-[10px] text-slate-400 mt-1 mb-0.5">
+          <span>단수</span>
+          <span id="hud-dan-text">0%</span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+          <div id="hud-dan-bar" class="h-full bg-gradient-to-r from-orange-500 to-amber-300" style="width: 0%"></div>
         </div>
       </div>
     </div>
@@ -273,6 +282,7 @@
       <button onclick="cycleActiveDummy()" id="btn-toggle-dummy" class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-xs font-bold text-white" title="사냥터 허수아비 변경">
         허수아비 변경: 1단계 [초급 허수아비]
       </button>
+      <button onclick="toggleDanDummy()" id="btn-dan-dummy" class="sc-btn px-2 py-1 rounded-lg text-xs font-bold text-white bg-slate-800 border border-orange-500/60 text-orange-200 hover:bg-slate-700" title="단수 허수아비 (골드 대신 단수 경험치)">🥋 단수 허수아비</button>
       <button onclick="openModal('stats')" class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-xs font-bold text-white" title="스탯 분배 (단축키 O)">스탯(O)</button>
       <button onclick="openModal('sell')" class="sc-btn sc-btn-cyan px-2 py-1 rounded-lg text-xs font-bold text-white" title="유닛 판매 및 크레딧 상점 (단축키 L)">판매(L)</button>
       <button onclick="openModal('buffs')" class="sc-btn px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-semibold hover:bg-slate-700" title="버프 현황 (단축키 P)">버프(P)</button>
@@ -671,8 +681,29 @@
       { id: 6, stageLabel: "7단계", name: "성운의 수호기", accent: "#38bdf8", defenseDPS: getReferenceDPSAtTier(54) * 0.85, goldPerDmg: 260.0 },
       { id: 7, stageLabel: "8단계", name: "차원의 감시자", accent: "#f472b6", defenseDPS: getReferenceDPSAtTier(62) * 0.85, goldPerDmg: 1180.0 },
       { id: 8, stageLabel: "9단계", name: "공허의 군단장", accent: "#a855f7", defenseDPS: getReferenceDPSAtTier(70) * 0.85, goldPerDmg: 5400.0 },
-      { id: 9, stageLabel: "10단계", name: "궁극의 젤나가 거상", accent: "#fb7185", defenseDPS: getReferenceDPSAtTier(77) * 0.85, goldPerDmg: 24500.0 }
+      { id: 9, stageLabel: "10단계", name: "궁극의 젤나가 거상", accent: "#fb7185", defenseDPS: getReferenceDPSAtTier(77) * 0.85, goldPerDmg: 24500.0 },
+      // 단수 허수아비: 골드 대신 단수 경험치를 준다. 일반 허수아비 순환에서는 빠지고 전용 버튼으로 오간다
+      { id: 10, stageLabel: "단수", name: "단수 허수아비", accent: "#f97316", defenseDPS: getReferenceDPSAtTier(20) * 0.85, goldPerDmg: 0, isDan: true }
     ];
+    const DAN_DUMMY_IDX = DUMMIES.findIndex((d) => d.isDan);
+
+    // =========================================================================
+    // 단수 시스템 — 레벨과 별개. 0단에서 시작, 최대 10억 단
+    // 0→1단 = 30강 유닛 20기(스탯·파티 버프 없음)로 단수 허수아비를 약 6시간 때리는 양
+    // =========================================================================
+    const DAN_MAX = 1000000000;
+    const DAN_EXP_PER_DMG = 1e-6;
+    const DAN_ATK_PCT_PER_POINT = 1;
+    const DAN_BASE_NEED = (() => {
+      const army = getReferenceDPSAtTier(30) * 20;
+      const excess = Math.max(1, army - DUMMIES[DAN_DUMMY_IDX].defenseDPS);
+      return Math.round(excess * 6 * 3600 * DAN_EXP_PER_DMG);
+    })();
+
+    // d단 → d+1단 필요 단수 경험치. (d+1)^2 로 늘어난다
+    function getDanExpNeeded(dan) {
+      return Math.round(DAN_BASE_NEED * Math.pow(Math.max(0, dan) + 1, 2));
+    }
 
     const MILESTONE_CREDITS = {
       15: 1000,
@@ -706,6 +737,10 @@
       "성역의 수호신왕", "월식의 대주교", "운명의 지배자", "초월의 대군주", "최종 젤나가 신격"
     ];
 
+    const BOSS_EXP_BASE_PERSONAL = 25;
+    const BOSS_EXP_BASE_PARTY = 45;
+    const BOSS_EXP_STAGE_GROWTH = 1.2;
+
     function buildRebalancedBossList(isParty) {
       return Array.from({ length: 30 }, (_, i) => {
         const stage = i + 1;
@@ -726,8 +761,8 @@
           (isParty ? 420 : 180) * Math.pow(1.42, stage - 1) * (isParty ? 1.65 : 1.0)
         );
 
-        const prevExp = Math.round((isParty ? 950 : 520) * Math.pow(1.32, stage - 1));
-        const rewardExp = Math.max(10, Math.round(prevExp / 5));
+        // 개인 1단계 = Lv.1 필요 경험치의 1%. 단계가 오를 때마다 약 20%씩(×1.2) 늘어나는 곡선
+        const rewardExp = Math.round((isParty ? BOSS_EXP_BASE_PARTY : BOSS_EXP_BASE_PERSONAL) * Math.pow(BOSS_EXP_STAGE_GROWTH, stage - 1));
 
         return {
           stage,
@@ -788,6 +823,10 @@
         credits: 0,
         tickets: 3,
         playTimeSec: 0,
+        danLevel: 0,
+        danExp: 0,
+        danPoints: 0,
+        danStats: { atk1: 0 },
         stats: {
           gold: 0,
           bossDmg: 0,
@@ -822,8 +861,12 @@
       return 1 + Math.max(0, (state.partyCount || 1) - 1) * 0.15;
     }
 
+    function getDanAtkBonusPct() {
+      return ((state.sca.danStats && state.sca.danStats.atk1) || 0) * DAN_ATK_PCT_PER_POINT;
+    }
+
     function getAtkMult() {
-      return getPartyBuffMult();
+      return getPartyBuffMult() * (1 + getDanAtkBonusPct() / 100);
     }
 
     function getAspdBonusPct() {
@@ -923,23 +966,76 @@
       return maxT;
     }
 
+    // 레벨 경험치 테이블
+    //  Lv.1~60 : 2,500 × 1.28^(Lv-1)  — 종전(350 × 1.28^(Lv-1))의 약 7.1배
+    //  Lv.61~  : Lv.60 값 × (Lv/60)^2 — 종전 지수 곡선은 Lv.2800 부근에서 무한대로 넘쳐 만렙까지 못 간다
+    const MAX_LEVEL = 3000;
+    const EXP_BASE = 2500;
+    const EXP_GROWTH = 1.28;
+    const EXP_EXPONENTIAL_UNTIL = 60;
+    const EXP_AT_PIVOT = EXP_BASE * Math.pow(EXP_GROWTH, EXP_EXPONENTIAL_UNTIL - 1);
     function getExpNeeded(level) {
-      return Math.round(350 * Math.pow(1.28, Math.max(0, level - 1)));
+      const lv = Math.max(1, level);
+      if (lv <= EXP_EXPONENTIAL_UNTIL) return Math.round(EXP_BASE * Math.pow(EXP_GROWTH, lv - 1));
+      return Math.round(EXP_AT_PIVOT * Math.pow(lv / EXP_EXPONENTIAL_UNTIL, 2));
     }
 
     function addExp(amount) {
-      if (amount <= 0) return;
+      if (!(amount > 0)) return;
+      if (state.sca.level >= MAX_LEVEL) {
+        state.sca.level = MAX_LEVEL;
+        state.sca.exp = 0;
+        return;
+      }
       state.sca.exp += amount;
-      let leveled = false;
-      while (state.sca.exp >= getExpNeeded(state.sca.level)) {
+      let gained = 0;
+      while (state.sca.level < MAX_LEVEL && state.sca.exp >= getExpNeeded(state.sca.level)) {
         state.sca.exp -= getExpNeeded(state.sca.level);
         state.sca.level++;
         state.sca.statPoints += 2;
-        leveled = true;
+        gained++;
       }
-      if (leveled) {
-        showToast(`🎊 레벨 업! Lv.${state.sca.level} 달성 (+2 스탯 포인트 획득)`, "celebrate");
+      if (state.sca.level >= MAX_LEVEL) state.sca.exp = 0;
+      if (gained > 0) {
+        const maxNote = state.sca.level >= MAX_LEVEL ? " · 만렙 달성!" : "";
+        showToast(`🎊 레벨 업! Lv.${state.sca.level} 달성 (+${gained * 2} 스탯 포인트 획득)${maxNote}`, "celebrate");
       }
+    }
+
+    function addDanExp(amount) {
+      if (!(amount > 0)) return;
+      const sca = state.sca;
+      if (sca.danLevel >= DAN_MAX) {
+        sca.danLevel = DAN_MAX;
+        sca.danExp = 0;
+        return;
+      }
+      sca.danExp += amount;
+      let gained = 0;
+      while (sca.danLevel < DAN_MAX && sca.danExp >= getDanExpNeeded(sca.danLevel)) {
+        sca.danExp -= getDanExpNeeded(sca.danLevel);
+        sca.danLevel++;
+        sca.danPoints++;
+        gained++;
+      }
+      if (sca.danLevel >= DAN_MAX) sca.danExp = 0;
+      if (gained > 0) {
+        showToast(`🥋 단수 상승! ${sca.danLevel.toLocaleString()}단 달성 (+${gained} 단수 포인트)`, "celebrate");
+        saveCommanderRecord(activeCommanderNickname || sca.nickname, true);
+      }
+    }
+
+    // 불러온 기록 정규화: 신규 필드 기본값, 숫자 검사, 만렙·최대 단수 상한
+    function normalizeProgressFields() {
+      const sca = state.sca;
+      const num = (v, d = 0) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : d);
+      sca.level = Math.min(MAX_LEVEL, Math.max(1, Math.floor(num(sca.level, 1))));
+      sca.exp = sca.level >= MAX_LEVEL ? 0 : num(sca.exp);
+      sca.statPoints = Math.floor(num(sca.statPoints));
+      sca.danLevel = Math.min(DAN_MAX, Math.floor(num(sca.danLevel)));
+      sca.danExp = sca.danLevel >= DAN_MAX ? 0 : num(sca.danExp);
+      sca.danPoints = Math.floor(num(sca.danPoints));
+      sca.danStats = { atk1: Math.floor(num(sca.danStats && sca.danStats.atk1)) };
     }
 
     // =========================================================================
@@ -2122,7 +2218,8 @@
         sca: {
           ...state.sca,
           nickname: nick,
-          stats: { ...state.sca.stats }
+          stats: { ...state.sca.stats },
+          danStats: { ...state.sca.danStats }
         },
         savedAt: Date.now()
       };
@@ -2136,18 +2233,21 @@
         stats: {
           ...state.sca.stats,
           ...((payload.sca && payload.sca.stats) || {})
+        },
+        danStats: {
+          ...state.sca.danStats,
+          ...((payload.sca && payload.sca.danStats) || {})
         }
       };
+      normalizeProgressFields();
+      invalidateDPSCache();
       if (typeof payload.gold === "number") {
         state.gold = payload.gold;
       }
       if (typeof payload.activeDummyIdx === "number" && DUMMIES[payload.activeDummyIdx]) {
         state.activeDummyIdx = payload.activeDummyIdx;
-        const btn = document.getElementById("btn-toggle-dummy");
-        if (btn) {
-          const d = DUMMIES[state.activeDummyIdx];
-          btn.textContent = `허수아비 변경: ${d.stageLabel} [${d.name}]`;
-        }
+        if (!DUMMIES[state.activeDummyIdx].isDan) lastNormalDummyIdx = state.activeDummyIdx;
+        syncDummyButtons();
       }
       if (payload.autoEnhanceTiers && typeof payload.autoEnhanceTiers === "object") {
         state.autoEnhanceTiers = { ...payload.autoEnhanceTiers };
@@ -3060,14 +3160,46 @@
       showToast("모든 유닛을 본진으로 복귀시켰습니다.", "info");
     };
 
-    window.cycleActiveDummy = function () {
-      state.activeDummyIdx = (state.activeDummyIdx + 1) % DUMMIES.length;
-      const d = DUMMIES[state.activeDummyIdx];
+    let lastNormalDummyIdx = 0;
+    function syncDummyButtons() {
+      const d = DUMMIES[state.activeDummyIdx] || DUMMIES[0];
       const btn = document.getElementById("btn-toggle-dummy");
-      if (btn) {
-        btn.textContent = `허수아비 변경: ${d.stageLabel} [${d.name}]`;
+      if (btn) setText(btn, `허수아비 변경: ${d.stageLabel} [${d.name}]`);
+      const danBtn = document.getElementById("btn-dan-dummy");
+      if (danBtn) {
+        setText(danBtn, d.isDan ? "🥋 단수 수련 중 (해제)" : "🥋 단수 허수아비");
+        setClass(danBtn, `sc-btn px-2 py-1 rounded-lg text-xs font-bold text-white ${d.isDan ? "bg-orange-600 border border-orange-300" : "bg-slate-800 border border-orange-500/60 text-orange-200 hover:bg-slate-700"}`);
       }
+    }
+
+    window.cycleActiveDummy = function () {
+      // 일반 허수아비만 순환(단수 허수아비는 전용 버튼)
+      const cur = DUMMIES[state.activeDummyIdx] && !DUMMIES[state.activeDummyIdx].isDan ? state.activeDummyIdx : lastNormalDummyIdx;
+      let next = cur;
+      for (let i = 0; i < DUMMIES.length; i++) {
+        next = (next + 1) % DUMMIES.length;
+        if (!DUMMIES[next].isDan) break;
+      }
+      state.activeDummyIdx = next;
+      lastNormalDummyIdx = next;
+      const d = DUMMIES[next];
+      syncDummyButtons();
       showToast(`사냥터 허수아비가 [${d.stageLabel} - ${d.name}](으)로 변경되었습니다.`, "info");
+    };
+
+    window.toggleDanDummy = function () {
+      const cur = DUMMIES[state.activeDummyIdx];
+      if (cur && cur.isDan) {
+        state.activeDummyIdx = lastNormalDummyIdx;
+        syncDummyButtons();
+        const d = DUMMIES[state.activeDummyIdx];
+        showToast(`단수 수련을 마치고 [${d.stageLabel} - ${d.name}](으)로 돌아왔습니다.`, "info");
+        return;
+      }
+      if (cur) lastNormalDummyIdx = state.activeDummyIdx;
+      state.activeDummyIdx = DAN_DUMMY_IDX;
+      syncDummyButtons();
+      showToast("🥋 단수 허수아비로 변경! 골드 대신 단수 경험치를 얻습니다.", "info");
     };
 
     window.toggleMobileMoveMode = function () {
@@ -3773,8 +3905,8 @@
                 addFloatingText(
                   hitX + (Math.random() - 0.5) * 32,
                   hitY - 26,
-                  isCrit ? `CRIT -${formatNum(dmg)}` : `+${formatNum(approxGold)} G`,
-                  isCrit ? "#fde047" : "#34d399"
+                  isCrit ? `CRIT -${formatNum(dmg)}` : dummyCfg.isDan ? "단수 수련" : `+${formatNum(approxGold)} G`,
+                  isCrit ? "#fde047" : dummyCfg.isDan ? "#fb923c" : "#34d399"
                 );
               }
             } else if (Math.random() < 0.35) {
@@ -4002,10 +4134,18 @@
               } else {
                 const effAspd = Math.max(0.2, cfg.aspd * aspdMult);
                 const excessPerHit = (excessDPS / safeHunterDivisor) / effAspd;
-                const earnedGold = excessPerHit * d.goldPerDmg * goldMult;
-                state.gold += earnedGold;
-                if (Math.random() < 0.22) {
-                  addFloatingText(targetDp.x + (Math.random() - 0.5) * 24, targetDp.y - 28, `+${formatNum(earnedGold)} G`, isCrit ? "#fde047" : "#34d399");
+                if (d.isDan) {
+                  const earnedDan = excessPerHit * DAN_EXP_PER_DMG;
+                  addDanExp(earnedDan);
+                  if (Math.random() < 0.22) {
+                    addFloatingText(targetDp.x + (Math.random() - 0.5) * 24, targetDp.y - 28, `+${formatNum(earnedDan)} 단수EXP`, "#fb923c");
+                  }
+                } else {
+                  const earnedGold = excessPerHit * d.goldPerDmg * goldMult;
+                  state.gold += earnedGold;
+                  if (Math.random() < 0.22) {
+                    addFloatingText(targetDp.x + (Math.random() - 0.5) * 24, targetDp.y - 28, `+${formatNum(earnedGold)} G`, isCrit ? "#fde047" : "#34d399");
+                  }
                 }
               }
             }
@@ -4343,16 +4483,20 @@
     function updateHUD() {
       const displayNick = activeCommanderNickname || state.sca.nickname || "미등록 사령관";
       setText(document.getElementById("hud-nickname"), displayNick);
-      setText(document.getElementById("hud-level"), `Lv.${state.sca.level}`);
 
       const spBadge = document.getElementById("hud-stat-pts-badge");
       toggleHidden(spBadge, !(state.sca.statPoints > 0));
       if (state.sca.statPoints > 0) setText(spBadge, `+${state.sca.statPoints} SP`);
 
-      const expNeed = getExpNeeded(state.sca.level);
-      const expPct = Math.min(100, Math.floor((state.sca.exp / expNeed) * 100));
-      setText(document.getElementById("hud-exp-text"), `${expPct}%`);
-      setWidth(document.getElementById("hud-exp-bar"), `${expPct}%`);
+      setText(document.getElementById("hud-level"), state.sca.level >= MAX_LEVEL ? `Lv.${MAX_LEVEL} (MAX)` : `Lv.${state.sca.level}`);
+      const expPct = state.sca.level >= MAX_LEVEL ? 100 : Math.min(100, (state.sca.exp / getExpNeeded(state.sca.level)) * 100);
+      setText(document.getElementById("hud-exp-text"), state.sca.level >= MAX_LEVEL ? "MAX" : `${expPct.toFixed(1)}%`);
+      setWidth(document.getElementById("hud-exp-bar"), `${expPct.toFixed(1)}%`);
+      const danLv = state.sca.danLevel || 0;
+      const danPct = danLv >= DAN_MAX ? 100 : Math.min(100, ((state.sca.danExp || 0) / getDanExpNeeded(danLv)) * 100);
+      setText(document.getElementById("hud-dan"), `${danLv.toLocaleString()}단${state.sca.danPoints > 0 ? ` (+${state.sca.danPoints.toLocaleString()})` : ""}`);
+      setText(document.getElementById("hud-dan-text"), danLv >= DAN_MAX ? "MAX" : `${danPct.toFixed(2)}%`);
+      setWidth(document.getElementById("hud-dan-bar"), `${danPct.toFixed(2)}%`);
 
       setText(document.getElementById("hud-gold"), formatNum(state.gold));
       setText(document.getElementById("hud-credits"), state.sca.credits.toLocaleString());
@@ -4453,7 +4597,31 @@
           { key: "crit02", label: "치명타 확률 (+0.2%/Lv)" },
           { key: "crit01", label: "치명타 확률 (+0.1%/Lv)" }
         ];
+        const danLv = state.sca.danLevel || 0;
+        const danNeed = getDanExpNeeded(danLv);
+        const danPts = state.sca.danPoints || 0;
+        const danAtk = (state.sca.danStats && state.sca.danStats.atk1) || 0;
+        const onDan = !!(DUMMIES[state.activeDummyIdx] && DUMMIES[state.activeDummyIdx].isDan);
         setHtmlIfChanged(contentEl, `
+          <div class="bg-orange-950/40 border border-orange-500/50 rounded-xl p-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="font-bold text-sm text-orange-200">🥋 단수 ${danLv.toLocaleString()}단 <span class="text-[11px] text-slate-400 font-normal">(최대 10억 단 · 레벨과 별개)</span></div>
+              <button type="button" onclick="toggleDanDummy()" class="sc-btn px-2.5 py-1 rounded-lg text-xs font-bold text-white ${onDan ? "bg-orange-600 border border-orange-300" : "bg-slate-800 border border-orange-500/60"}">${onDan ? "단수 수련 중 (해제)" : "단수 허수아비로 이동"}</button>
+            </div>
+            <div class="text-[11px] text-slate-300">단수 경험치 <span id="modal-dan-exp" class="text-orange-200 font-bold"></span> · 단수 허수아비를 때리면 쌓입니다(골드 없음).</div>
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2">
+              <div>
+                <div class="font-bold text-xs text-slate-100">유닛 추가 데미지 (+${DAN_ATK_PCT_PER_POINT}%/포인트)</div>
+                <div class="text-[11px] text-orange-300">현재 +${danAtk.toLocaleString()}% · 보유 단수 포인트 ${danPts.toLocaleString()}</div>
+              </div>
+              <div class="flex gap-1">
+                <button type="button" onclick="investDanStat(1)" ${danPts > 0 ? "" : "disabled"} class="sc-btn sc-btn-gold px-2.5 py-1 rounded-lg text-xs font-bold text-white disabled:opacity-40">+1</button>
+                <button type="button" onclick="investDanStat(10)" ${danPts > 0 ? "" : "disabled"} class="sc-btn sc-btn-gold px-2.5 py-1 rounded-lg text-xs font-bold text-white disabled:opacity-40">+10</button>
+                <button type="button" onclick="investDanStat(-1)" ${danPts > 0 ? "" : "disabled"} class="sc-btn sc-btn-gold px-2.5 py-1 rounded-lg text-xs font-bold text-white disabled:opacity-40">전부</button>
+              </div>
+            </div>
+          </div>
+          <div class="text-[11px] text-slate-400"><span id="modal-level-exp"></span> · 레벨당 스탯 2포인트 · 만렙 ${MAX_LEVEL}</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             ${statRows.map((row) => {
               const cur = state.sca.stats[row.key] || 0;
@@ -4476,6 +4644,8 @@
             }).join("")}
           </div>
         `);
+        setText(document.getElementById("modal-dan-exp"), danLv >= DAN_MAX ? "MAX" : `${formatNum(state.sca.danExp || 0)} / ${formatNum(danNeed)}`);
+        setText(document.getElementById("modal-level-exp"), state.sca.level >= MAX_LEVEL ? `레벨 ${MAX_LEVEL} (MAX)` : `레벨 ${state.sca.level} · 경험치 ${formatNum(state.sca.exp)} / ${formatNum(getExpNeeded(state.sca.level))}`);
       } else if (type === "sell") {
         setText(titleEl, `🎟️ 유닛 판매 및 판매권 상점 (보유 판매권: ${state.sca.tickets}장 · ${state.sca.credits.toLocaleString()} CR)`);
         const sellable = state.units.filter((u) => u.tier >= 15);
@@ -4571,10 +4741,7 @@
       if (activeModalType === "buffs") {
         renderModalBody(activeModalType);
       } else if (activeModalType === "stats") {
-        const titleEl = document.getElementById("modal-title");
-        if (titleEl) {
-          setText(titleEl, `📊 스탯 분배 (보유 포인트: ${state.sca.statPoints} SP)`);
-        }
+        renderModalBody(activeModalType);
       }
     }
 
@@ -4598,6 +4765,21 @@
       state.sca.statPoints--;
       state.sca.stats[key] = curLv + 1;
       saveCommanderRecord(activeCommanderNickname || state.sca.nickname, true);
+      updateHUD();
+    };
+
+    window.investDanStat = function (count) {
+      const pts = state.sca.danPoints || 0;
+      if (pts <= 0) {
+        showToast("사용 가능한 단수 포인트가 없습니다.", "warn");
+        return;
+      }
+      const n = count === -1 ? pts : Math.min(pts, Math.max(1, Math.floor(count)));
+      state.sca.danPoints = pts - n;
+      state.sca.danStats = { ...(state.sca.danStats || {}), atk1: ((state.sca.danStats && state.sca.danStats.atk1) || 0) + n };
+      invalidateDPSCache();
+      saveCommanderRecord(activeCommanderNickname || state.sca.nickname, true);
+      showToast(`🥋 유닛 추가 데미지 +${n.toLocaleString()}% 투자 (합계 +${getDanAtkBonusPct().toLocaleString()}%)`, "success");
       updateHUD();
     };
 
@@ -4665,11 +4847,12 @@
     renderTierBuyGrid();
     buildAutoEnhanceGrid();
     buildBossButtons();
+    syncDummyButtons();
     spawnUnit(1);
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-02.5";
+    const BUILD_ID = "2026-12-02.6";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
