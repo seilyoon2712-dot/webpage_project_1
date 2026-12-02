@@ -1011,6 +1011,8 @@
           tier: u.tier,
           x: u.x,
           y: u.y,
+          tx: u.tx,
+          ty: u.ty,
           inHunt: !!u.inHunt,
           facing: u.facing || 1
         })),
@@ -2942,41 +2944,102 @@
 
     function syncSpectatedUnitsAndCombat(watched, dt, timeSec, hitX, hitY) {
       const wUnits = Array.isArray(watched.units) ? watched.units : [];
+      const wDummyIdx = typeof watched.activeDummyIdx === "number" && DUMMIES[watched.activeDummyIdx]
+        ? watched.activeDummyIdx
+        : 0;
+      const defaultHuntX = dividerX + (cw - dividerX) * 0.45;
+      const defaultHuntY = ch * 0.5;
+
       for (let i = 0; i < wUnits.length; i++) {
         const wu = wUnits[i];
         const tier = Math.max(1, Math.min(MAX_UNIT_TIER, wu.tier || 1));
         const cfg = UNITS_DB[tier - 1] || UNITS_DB[0];
-        const ux = typeof wu.x === "number" ? wu.x : 60 + (i % 8) * 32;
-        const uy = typeof wu.y === "number" ? wu.y : 85 + Math.floor(i / 8) * 30;
-        const isHunting = !!wu.inHunt || ux >= dividerX;
         const key = `${watched.memberKey || watched.nickname}_${wu.id || i}`;
 
         if (!spectateUnitSim[key]) {
+          const fallbackX = typeof wu.x === "number" ? wu.x : 60 + (i % 8) * 32;
+          const fallbackY = typeof wu.y === "number" ? wu.y : 85 + Math.floor(i / 8) * 30;
           spectateUnitSim[key] = {
+            x: fallbackX,
+            y: fallbackY,
+            tx: typeof wu.tx === "number" ? wu.tx : fallbackX,
+            ty: typeof wu.ty === "number" ? wu.ty : fallbackY,
+            inHunt: !!wu.inHunt || fallbackX >= dividerX,
+            facing: wu.facing === -1 ? -1 : 1,
             cd: (i % 6) * 0.16,
             recoil: 0,
             walkPhase: i * 0.6
           };
         }
         const sim = spectateUnitSim[key];
-        sim.walkPhase += dt * (isHunting ? 8.5 : 4.5);
-        if (sim.recoil > 0) {
-          sim.recoil = Math.max(0, sim.recoil - dt * 5.5);
+
+        // 최신 원격 목표 좌표 동기화(단, 현재 위치가 크게 어긋날 때만 보정해 부드러운 이동 유지)
+        const remoteTx = typeof wu.tx === "number" ? wu.tx : (typeof wu.x === "number" ? wu.x : sim.tx);
+        const remoteTy = typeof wu.ty === "number" ? wu.ty : (typeof wu.y === "number" ? wu.y : sim.ty);
+        if (Math.hypot(remoteTx - sim.tx, remoteTy - sim.ty) > 4) {
+          sim.tx = remoteTx;
+          sim.ty = remoteTy;
+        }
+        if (typeof wu.x === "number" && Math.hypot(wu.x - sim.x, wu.y - sim.y) > 190) {
+          sim.x = wu.x;
+          sim.y = wu.y;
         }
 
-        if (isHunting) {
-          const interval = Math.max(0.22, 1.0 / Math.max(0.45, cfg.aspd * 0.8));
-          sim.cd -= dt;
+        // 이동 처리
+        const dx = sim.tx - sim.x;
+        const dy = sim.ty - sim.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 2) {
+          const step = Math.min(dist, UNIT_MOVE_SPEED * dt);
+          sim.x += (dx / dist) * step;
+          sim.y += (dy / dist) * step;
+          sim.walkPhase += dt * 11;
+          if (Math.abs(dx) > 0.5) sim.facing = dx >= 0 ? 1 : -1;
+        } else {
+          sim.walkPhase += dt * 3.5;
+        }
+
+        sim.inHunt = sim.x >= dividerX || !!wu.inHunt;
+
+        // 사냥터 진입 상태인데 타겟 좌표를 아직 못 받은 경우 사냥터 전선으로 유도
+        if (sim.inHunt && sim.tx < dividerX) {
+          const spreadAngle = ((i % 12) / 12) * Math.PI * 2;
+          sim.tx = Math.min(hitX - 55, Math.max(dividerX + 35, defaultHuntX + Math.cos(spreadAngle) * 36));
+          sim.ty = Math.min(ch - 28, Math.max(66, defaultHuntY + Math.sin(spreadAngle) * 34));
+        }
+
+        if (sim.recoil > 0) {
+          sim.recoil = Math.max(0, sim.recoil - dt * 6);
+        }
+
+        // 사냥터 유닛 공격 & 이펙트/대미지/골드 피드백 생성
+        if (sim.inHunt) {
+          const atkSpeed = Math.max(0.55, cfg.aspd * 0.9);
+          sim.cd -= dt * atkSpeed;
           if (sim.cd <= 0) {
-            sim.cd = interval;
+            sim.cd = 1.0;
             sim.recoil = 1.0;
+            sim.facing = hitX >= sim.x ? 1 : -1;
+
             const isCrit = Math.random() < 0.25;
             const dmg = Math.max(1, Math.round(cfg.atk * cfg.aspd * (isCrit ? 1.8 : 1)));
-            spawnAttackFX({ x: ux, y: uy }, hitX, hitY, cfg, isCrit, false);
-            if (Math.random() < 0.3) {
+            spawnAttackFX({ x: sim.x, y: sim.y }, hitX, hitY, cfg, isCrit, false);
+
+            if (!watched.boss) {
+              const dummyCfg = DUMMIES[wDummyIdx] || DUMMIES[0];
+              const approxGold = Math.max(1, Math.round((cfg.atk * 0.12) * dummyCfg.goldPerDmg * 10));
+              if (Math.random() < 0.35) {
+                addFloatingText(
+                  hitX + (Math.random() - 0.5) * 32,
+                  hitY - 26,
+                  isCrit ? `CRIT -${formatNum(dmg)}` : `+${formatNum(approxGold)} G`,
+                  isCrit ? "#fde047" : "#34d399"
+                );
+              }
+            } else if (Math.random() < 0.35) {
               addFloatingText(
-                hitX + (Math.random() - 0.5) * 28,
-                hitY - 22,
+                hitX + (Math.random() - 0.5) * 32,
+                hitY - 26,
                 `-${formatNum(dmg)}`,
                 isCrit ? "#fde047" : cfg.color
               );
@@ -2987,13 +3050,13 @@
         drawUnitSprite(ctx, {
           id: wu.id || i + 1,
           tier,
-          x: ux,
-          y: uy,
-          inHunt: isHunting,
+          x: sim.x,
+          y: sim.y,
+          inHunt: sim.inHunt,
           selected: false,
           recoil: sim.recoil,
           walkPhase: sim.walkPhase,
-          facing: isHunting ? 1 : (wu.facing === -1 ? -1 : 1)
+          facing: sim.facing
         }, cfg, timeSec);
       }
     }
