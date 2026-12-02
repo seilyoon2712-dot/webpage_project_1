@@ -2876,7 +2876,7 @@
     function updateSelectionUI() {
       const selected = state.units.filter((u) => u.selected);
       const box = document.getElementById("selection-info");
-      if (selected.length === 0) {
+      if (selected.length === 0 || spectatingMemberKey) {
         box.classList.add("hidden");
       } else {
         box.classList.remove("hidden");
@@ -2915,6 +2915,7 @@
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
     canvas.addEventListener("mousedown", (e) => {
+      if (spectatingMemberKey) return; // 관전 화면에서는 내 유닛 선택·이동 입력 차단
       const pt = getCanvasCoords(e.clientX, e.clientY);
       if (e.button === 2) {
         const selected = state.units.filter((u) => u.selected);
@@ -2988,6 +2989,7 @@
     });
 
     canvas.addEventListener("touchstart", (e) => {
+      if (spectatingMemberKey) return;
       if (e.touches.length === 0) return;
       const t = e.touches[0];
       const pt = getCanvasCoords(t.clientX, t.clientY);
@@ -3419,7 +3421,19 @@
     // =========================================================================
     // 12. COMBAT, FX PROJECTILES & MAIN ANIMATION LOOP
     // =========================================================================
+    // 관전 중에는 내 유닛 전투 FX를 만들지 않는다(다른 플레이어 화면에 내 흔적이 섞이지 않도록)
+    let ownFxSuppressed = false;
+    let lastViewKey = null;
+
+    function clearStageFx() {
+      projectiles.length = 0;
+      hitEffects.length = 0;
+      floatingTexts.length = 0;
+      moveMarkers.length = 0;
+    }
+
     function spawnAttackFX(u, tx, ty, cfg, isCrit, blocked) {
+      if (ownFxSuppressed) return;
       if (projectiles.length >= 90) projectiles.shift();
       projectiles.push({
         x1: u.x,
@@ -3443,6 +3457,7 @@
     }
 
     function addFloatingText(x, y, text, color) {
+      if (ownFxSuppressed) return;
       if (floatingTexts.length > 55) floatingTexts.shift();
       floatingTexts.push({ x, y, text, color, life: 0.85, vy: -32 });
     }
@@ -3666,6 +3681,16 @@
       }
       const safeHunterDivisor = Math.max(1, activeHunterCount);
 
+      // 화면 전환(내 본진 ↔ 관전) 시 이전 화면의 FX·드래그 흔적 제거
+      const viewKey = spectatingMemberKey || null;
+      if (viewKey !== lastViewKey) {
+        lastViewKey = viewKey;
+        clearStageFx();
+        state.isDragging = false;
+      }
+
+      // 내 전투 판정은 관전 중에도 계속 진행하되, 시각 FX만 억제
+      ownFxSuppressed = !!viewKey;
       for (const u of state.units) {
         const dx = u.tx - u.x;
         const dy = u.ty - u.y;
@@ -3748,6 +3773,7 @@
           }
         }
       }
+      ownFxSuppressed = false;
 
       ctx.clearRect(0, 0, cw, ch);
 
@@ -4117,7 +4143,16 @@
 
       const bossBanner = document.getElementById("boss-banner");
       const activeBoss = state.personalBoss || (state.partyBoss && state.partyBoss.active ? state.partyBoss : null);
-      if (activeBoss) {
+
+      // 관전 중에는 내 전장 오버레이(선택 유닛 정보·내 보스 배너)를 숨긴다
+      const selectionBox = document.getElementById("selection-info");
+      if (spectatingMemberKey) {
+        if (selectionBox) selectionBox.classList.add("hidden");
+      } else if (selectionBox && selectionBox.classList.contains("hidden") && state.units.some((u) => u.selected)) {
+        updateSelectionUI();
+      }
+
+      if (activeBoss && !spectatingMemberKey) {
         bossBanner.classList.remove("hidden");
         document.getElementById("boss-banner-name").textContent = activeBoss.name;
         const remainSec = typeof activeBoss.timer === "number" ? Math.max(0, activeBoss.timer).toFixed(1) : "60.0";
