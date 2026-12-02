@@ -160,6 +160,42 @@
       border: 1px solid rgba(34, 211, 238, 0.25);
     }
 
+    body.is-portrait #stage-frame {
+      aspect-ratio: 9 / 16;
+    }
+    /* 세로: 파티 HUD를 프레임 상단에 한 줄로 도킹(허수아비·유닛을 덮지 않도록).
+       방 코드·인원은 상단 바 「방」 버튼에, 관전 상태는 캔버스 헤더에 이미 있으므로 멤버 칸만 남긴다 */
+    body.is-portrait #party-hud {
+      width: auto;
+      top: 0.3rem;
+      left: 0.3rem;
+      right: 0.3rem;
+      padding: 0.2rem;
+      font-size: 10px;
+      border-radius: 0.6rem;
+    }
+    body.is-portrait #party-hud > div:first-child,
+    body.is-portrait #party-hud > div:nth-child(2) {
+      display: none;
+    }
+    body.is-portrait #party-members-list {
+      display: flex;
+      gap: 0.2rem;
+    }
+    body.is-portrait #party-members-list > * {
+      margin: 0 !important;
+      flex: 1 1 0;
+      min-width: 0;
+      padding: 0.1rem 0.3rem;
+    }
+    body.is-portrait #party-members-list .text-emerald-300,
+    body.is-portrait #party-members-list .text-amber-300 {
+      display: none;
+    }
+    body.is-portrait #console-body {
+      max-height: 9.5rem;
+    }
+
     @keyframes toastSlide {
       0% { opacity: 0; transform: translateY(-12px) scale(0.95); }
       100% { opacity: 1; transform: translateY(0) scale(1); }
@@ -405,9 +441,17 @@
       <div class="flex items-center justify-between mb-4">
         <div>
           <h1 class="font-sc font-extrabold text-xl sm:text-2xl text-cyan-300 tracking-wider">무작정 강화하기</h1>
-          <p class="text-xs text-slate-400 mt-0.5">Web RTS Enhancement Game • 데이터 영구 저장 & 최대 4인 멀티플레이</p>
+          <p class="text-xs text-slate-400 mt-0.5">Web RTS Enhancement Game • 데이터 영구 저장 & 최대 4인 멀티플레이 <span id="build-id-label" class="text-slate-500"></span></p>
         </div>
         <span id="firebase-status-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-600">준비 완료</span>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <span class="text-xs font-semibold text-slate-300">📐 화면 방향</span>
+        <div class="flex rounded-lg overflow-hidden border border-cyan-500/40 text-xs font-bold">
+          <button id="orient-landscape" type="button" onclick="setScreenOrientation('landscape')" class="px-3 py-1.5 transition">🖥️ 가로 16:9</button>
+          <button id="orient-portrait" type="button" onclick="setScreenOrientation('portrait')" class="px-3 py-1.5 transition">📱 세로 9:16</button>
+        </div>
       </div>
 
       <div class="mb-4">
@@ -2476,29 +2520,90 @@
     const stageContainer = document.getElementById("stage-container");
     const stageFrame = document.getElementById("stage-frame");
 
+    // 게임 월드 좌표는 방향과 무관하게 항상 1280×720(가로) 기준이다.
+    // 세로(9:16) 모드는 월드를 화면에 90° 돌려 그린다: 본진 = 화면 아래, 사냥터 = 화면 위.
+    // 그래서 가로·세로 플레이어끼리도 위치 동기화·관전이 같은 좌표로 맞는다.
     const DESIGN_WIDTH = 1280;
     const DESIGN_HEIGHT = 720;
-    const ASPECT_RATIO = 16 / 9;
+    const ORIENTATION_KEY = "mujakjeong_orientation_v1";
 
     let cw = DESIGN_WIDTH;
     let ch = DESIGN_HEIGHT;
     let dividerX = Math.floor(DESIGN_WIDTH * 0.44);
+    let isPortrait = (() => {
+      const saved = localStorage.getItem(ORIENTATION_KEY);
+      if (saved === "portrait" || saved === "landscape") return saved === "portrait";
+      // 첫 방문 기본값: 세로로 든 터치 기기만 세로, 그 외(데스크톱)는 현행 가로
+      const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      return coarse && window.innerHeight > window.innerWidth;
+    })();
+    let screenW = DESIGN_WIDTH;
+    let screenH = DESIGN_HEIGHT;
+    let canvasDpr = 1;
 
     const projectiles = [];
     const floatingTexts = [];
     const moveMarkers = [];
     const hitEffects = [];
 
+    // 월드 → 화면 변환. 세로: 화면x = 월드y, 화면y = 1280 - 월드x
+    function applyWorldTransform() {
+      const d = canvasDpr;
+      if (isPortrait) ctx.setTransform(0, -d, d, 0, 0, DESIGN_WIDTH * d);
+      else ctx.setTransform(d, 0, 0, d, 0, 0);
+    }
+
+    // 현재 원점에서 화면 기준으로 똑바로 서도록 회전(스프라이트·글자용)
+    function uprightRotate() {
+      if (isPortrait) ctx.rotate(Math.PI / 2);
+    }
+
+    // 월드 좌표 (x, y)에 글자를 화면 기준으로 똑바로 그린다. dx·dy는 화면 기준 오프셋
+    function fillTextUpright(text, x, y, dx = 0, dy = 0) {
+      if (!isPortrait) {
+        ctx.fillText(text, x + dx, y + dy);
+        return;
+      }
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.PI / 2);
+      ctx.fillText(text, dx, dy);
+      ctx.restore();
+    }
+
+    // 화면 좌표(sx, sy)에 회전 없이 글자를 그린다(구역 라벨·관전 헤더용)
+    function fillTextScreen(text, sx, sy) {
+      ctx.save();
+      ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+      ctx.fillText(text, sx, sy);
+      ctx.restore();
+    }
+    // 본진·사냥터 구역 라벨의 화면 좌표. 세로: 사냥터 위 · 본진 아래
+    // 세로: 상단은 파티 HUD가 덮으므로 관전 헤더를 사냥터 라벨 바로 위로 내린다
+    function zoneLabelPos(zone) {
+      if (!isPortrait) {
+        if (zone === "spectate") return [14, 24];
+        return zone === "base" ? [14, DESIGN_HEIGHT - 14] : [dividerX + 14, DESIGN_HEIGHT - 14];
+      }
+      if (zone === "spectate") return [14, screenH - dividerX - 44];
+      return zone === "base" ? [14, screenH - 16] : [14, screenH - dividerX - 16];
+    }
+    // 세로 화면은 표시 배율이 작아 구역 라벨 글자를 키운다
+    function zoneLabelFont() {
+      return isPortrait ? "bold 20px Rajdhani, 'Noto Sans KR', sans-serif" : "bold 13px Rajdhani, 'Noto Sans KR', sans-serif";
+    }
+
     function resizeCanvas() {
       const containerRect = stageContainer ? stageContainer.getBoundingClientRect() : canvas.parentElement.getBoundingClientRect();
-      const availW = Math.max(160, containerRect.width);
+      const availW = Math.max(90, containerRect.width);
       const availH = Math.max(90, containerRect.height);
+      const aspect = isPortrait ? 9 / 16 : 16 / 9;
 
       let frameW = availW;
-      let frameH = frameW / ASPECT_RATIO;
+      let frameH = frameW / aspect;
       if (frameH > availH) {
         frameH = availH;
-        frameW = frameH * ASPECT_RATIO;
+        frameW = frameH * aspect;
       }
 
       if (stageFrame) {
@@ -2509,12 +2614,39 @@
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       cw = DESIGN_WIDTH;
       ch = DESIGN_HEIGHT;
-      canvas.width = Math.round(DESIGN_WIDTH * dpr);
-      canvas.height = Math.round(DESIGN_HEIGHT * dpr);
+      screenW = isPortrait ? DESIGN_HEIGHT : DESIGN_WIDTH;
+      screenH = isPortrait ? DESIGN_WIDTH : DESIGN_HEIGHT;
+      canvas.width = Math.round(screenW * dpr);
+      canvas.height = Math.round(screenH * dpr);
+      canvasDpr = dpr;
 
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      applyWorldTransform();
       dividerX = Math.floor(cw * 0.44);
     }
+
+    function syncOrientationUI() {
+      document.body.classList.toggle("is-portrait", isPortrait);
+      const on = "bg-cyan-600 text-white";
+      const off = "bg-slate-900 text-slate-300 hover:bg-slate-800";
+      const land = document.getElementById("orient-landscape");
+      const port = document.getElementById("orient-portrait");
+      if (land) land.className = `px-3 py-1.5 transition ${isPortrait ? off : on}`;
+      if (port) port.className = `px-3 py-1.5 transition ${isPortrait ? on : off}`;
+    }
+
+    window.setScreenOrientation = function (mode) {
+      const next = mode === "portrait";
+      localStorage.setItem(ORIENTATION_KEY, next ? "portrait" : "landscape");
+      if (next === isPortrait) {
+        syncOrientationUI();
+        return;
+      }
+      isPortrait = next;
+      syncOrientationUI();
+      resizeCanvas();
+      showToast(isPortrait ? "📱 세로(9:16) 화면으로 전환했습니다." : "🖥️ 가로(16:9) 화면으로 전환했습니다.", "info");
+    };
+    syncOrientationUI();
     window.addEventListener("resize", resizeCanvas);
     resizeCanvas();
 
@@ -2800,7 +2932,7 @@
         u.ty = finalY;
       });
 
-      moveMarkers.push({ x: destX, y: destY, life: 0.55, color: goingToHunt ? "#34d399" : "#38bdf8" });
+      moveMarkers.push({ owner: "self", x: destX, y: destY, life: 0.55, color: goingToHunt ? "#34d399" : "#38bdf8" });
 
       if (blockedCount > 0) {
         showToast(`⚠️ 사냥터 정원 초과! 최대 20마리까지만 입장 가능합니다 (${blockedCount}기 제한됨).`, "warn");
@@ -2904,8 +3036,11 @@
       if (!rect.width || !rect.height) {
         return { x: 0, y: 0 };
       }
-      const x = ((clientX - rect.left) / rect.width) * DESIGN_WIDTH;
-      const y = ((clientY - rect.top) / rect.height) * DESIGN_HEIGHT;
+      const sx = ((clientX - rect.left) / rect.width) * screenW;
+      const sy = ((clientY - rect.top) / rect.height) * screenH;
+      // 화면 좌표 → 월드 좌표 (세로 모드는 회전 역변환)
+      const x = isPortrait ? DESIGN_WIDTH - sy : sx;
+      const y = isPortrait ? sx : sy;
       return {
         x: Math.max(0, Math.min(DESIGN_WIDTH, x)),
         y: Math.max(0, Math.min(DESIGN_HEIGHT, y))
@@ -3199,7 +3334,9 @@
       const recoilOff = -u.recoil * 5 * u.facing;
 
       ctx.save();
-      ctx.translate(u.x + recoilOff, u.y + bob);
+      ctx.translate(u.x, u.y);
+      uprightRotate();
+      ctx.translate(recoilOff, bob);
 
       ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
       ctx.beginPath();
@@ -3312,10 +3449,14 @@
 
       ctx.font = "bold 10px Rajdhani, sans-serif";
       ctx.textAlign = "center";
+      ctx.save();
+      ctx.translate(u.x, u.y);
+      uprightRotate();
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(u.x - 13, u.y - r - 15, 26, 12);
+      ctx.fillRect(-13, -r - 15, 26, 12);
       ctx.fillStyle = cfg.color;
-      ctx.fillText(`${tier}강`, u.x, u.y - r - 6);
+      ctx.fillText(`${tier}강`, 0, -r - 6);
+      ctx.restore();
     }
 
     function drawDummySprite(ctx, dp, time) {
@@ -3324,6 +3465,7 @@
 
       ctx.save();
       ctx.translate(x, y);
+      uprightRotate();
 
       ctx.strokeStyle = dummy.accent;
       ctx.globalAlpha = 0.25;
@@ -3415,7 +3557,7 @@
       ctx.textAlign = "center";
       ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
       ctx.fillStyle = dummy.accent;
-      ctx.fillText(`${dummy.stageLabel} · ${dummy.name}`, x, y - r - 14);
+      fillTextUpright(`${dummy.stageLabel} · ${dummy.name}`, x, y, 0, -r - 14);
     }
 
     // =========================================================================
@@ -3424,6 +3566,11 @@
     // 관전 중에는 내 유닛 전투 FX를 만들지 않는다(다른 플레이어 화면에 내 흔적이 섞이지 않도록)
     let ownFxSuppressed = false;
     let lastViewKey = null;
+    // FX 소유자: "self"(내 유닛) 또는 관전 대상 memberKey. 렌더 시 현재 보는 화면의 소유자 FX만 그린다
+    let fxOwner = "self";
+    function currentViewOwner() {
+      return spectatingMemberKey || "self";
+    }
 
     function clearStageFx() {
       projectiles.length = 0;
@@ -3433,9 +3580,10 @@
     }
 
     function spawnAttackFX(u, tx, ty, cfg, isCrit, blocked) {
-      if (ownFxSuppressed) return;
+      if (ownFxSuppressed && fxOwner === "self") return;
       if (projectiles.length >= 90) projectiles.shift();
       projectiles.push({
+        owner: fxOwner,
         x1: u.x,
         y1: u.y,
         x2: tx,
@@ -3447,6 +3595,7 @@
       });
       if (hitEffects.length >= 60) hitEffects.shift();
       hitEffects.push({
+        owner: fxOwner,
         x: tx + (Math.random() - 0.5) * 14,
         y: ty + (Math.random() - 0.5) * 14,
         color: blocked ? "#64748b" : isCrit ? "#fde047" : cfg.color,
@@ -3457,9 +3606,9 @@
     }
 
     function addFloatingText(x, y, text, color) {
-      if (ownFxSuppressed) return;
+      if (ownFxSuppressed && fxOwner === "self") return;
       if (floatingTexts.length > 55) floatingTexts.shift();
-      floatingTexts.push({ x, y, text, color, life: 0.85, vy: -32 });
+      floatingTexts.push({ owner: fxOwner, x, y, text, color, life: 0.85, rise: 0 });
     }
 
     let lastFrameTime = performance.now();
@@ -3476,12 +3625,22 @@
 
     // 관전 화면: 이동은 0.1초 원격 샘플 기반 보간, 공격·대미지·골드 연출은 관전자 로컬에서 독립 시행
     function syncSpectatedUnitsAndCombat(watched, dt, timeSec, hitX, hitY) {
+      const prevOwner = fxOwner;
+      fxOwner = watched.memberKey;
+      try {
+        syncSpectatedUnitsInner(watched, dt, timeSec, hitX, hitY);
+      } finally {
+        fxOwner = prevOwner;
+      }
+    }
+
+    function syncSpectatedUnitsInner(watched, dt, timeSec, hitX, hitY) {
       const store = remoteSims.get(watched.memberKey);
       if (!store || store.size === 0) {
         ctx.font = "bold 14px 'Noto Sans KR', sans-serif";
         ctx.textAlign = "center";
         ctx.fillStyle = "rgba(148, 163, 184, 0.85)";
-        ctx.fillText("전장 동기화 중...", cw / 2, ch / 2 + 70);
+        fillTextUpright("전장 동기화 중...", cw / 2, ch / 2, 0, 70);
         return;
       }
       const wDummyIdx = typeof watched.activeDummyIdx === "number" && DUMMIES[watched.activeDummyIdx]
@@ -3583,14 +3742,14 @@
         y: ch * 0.5
       };
 
-      ctx.font = "bold 13px Rajdhani, 'Noto Sans KR', sans-serif";
+      ctx.font = zoneLabelFont();
       ctx.textAlign = "left";
       ctx.fillStyle = "rgba(251, 191, 36, 0.85)";
-      ctx.fillText(`👁️ 관전 중: [${watched.nickname}] 사령관 (Lv.${watched.level} · 최고 ${watched.maxTier}강 · DPS ${formatNum(watched.dps || 0)})`, 14, 24);
+      fillTextScreen(`👁️ 관전 중: [${watched.nickname}] 사령관 (Lv.${watched.level} · 최고 ${watched.maxTier}강 · DPS ${formatNum(watched.dps || 0)})`, ...zoneLabelPos("spectate"));
       ctx.fillStyle = "rgba(56, 189, 248, 0.55)";
-      ctx.fillText("🛡️ 본진 (BASE)", 14, ch - 14);
+      fillTextScreen("🛡️ 본진 (BASE)", ...zoneLabelPos("base"));
       ctx.fillStyle = "rgba(52, 211, 153, 0.65)";
-      ctx.fillText(`⚔️ 사냥터 (${watched.dummyLabel || wDummyPos.dummy.stageLabel + " · " + wDummyPos.dummy.name})`, dividerX + 14, ch - 14);
+      fillTextScreen(`⚔️ 사냥터 (${watched.dummyLabel || wDummyPos.dummy.stageLabel + " · " + wDummyPos.dummy.name})`, ...zoneLabelPos("hunt"));
 
       let hitX = wDummyPos.x;
       let hitY = wDummyPos.y;
@@ -3619,7 +3778,7 @@
         ctx.fillStyle = "#ffffff";
         ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(watched.boss.name || "보스 전투 중", bx, by + 4);
+        fillTextUpright(watched.boss.name || "보스 전투 중", bx, by, 0, 4);
       } else {
         drawDummySprite(ctx, wDummyPos, timeSec);
       }
@@ -3775,6 +3934,7 @@
       }
       ownFxSuppressed = false;
 
+      applyWorldTransform();
       ctx.clearRect(0, 0, cw, ch);
 
       const baseGrad = ctx.createLinearGradient(0, 0, dividerX, ch);
@@ -3817,12 +3977,12 @@
       if (watched) {
         drawSpectatedScene(ctx, watched, timeSec, dt);
       } else {
-        ctx.font = "bold 13px Rajdhani, 'Noto Sans KR', sans-serif";
+        ctx.font = zoneLabelFont();
         ctx.textAlign = "left";
         ctx.fillStyle = "rgba(56, 189, 248, 0.55)";
-        ctx.fillText("🛡️ 본진 (BASE / 강화소)", 14, ch - 14);
+        fillTextScreen("🛡️ 본진 (BASE / 강화소)", ...zoneLabelPos("base"));
         ctx.fillStyle = "rgba(52, 211, 153, 0.65)";
-        ctx.fillText("⚔️ 사냥터 (HUNTING GROUND · 최대 20기)", dividerX + 14, ch - 14);
+        fillTextScreen("⚔️ 사냥터 (HUNTING GROUND · 최대 20기)", ...zoneLabelPos("hunt"));
 
         if (state.personalBoss || (state.partyBoss && state.partyBoss.active)) {
           const bx = dividerX + (cw - dividerX) * 0.5;
@@ -3858,7 +4018,7 @@
           ctx.fillStyle = "#ffffff";
           ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText(isParty ? state.partyBoss.name : state.personalBoss.name, bx, by + 4);
+          fillTextUpright(isParty ? state.partyBoss.name : state.personalBoss.name, bx, by, 0, 4);
         } else {
           drawDummySprite(ctx, activeDummyPos, timeSec);
         }
@@ -3868,10 +4028,11 @@
         }
       }
 
+      const viewOwner = currentViewOwner();
       for (let i = projectiles.length - 1; i >= 0; i--) {
         const p = projectiles[i];
         p.life -= dt;
-        if (p.life <= 0) {
+        if (p.life <= 0 || p.owner !== viewOwner) {
           projectiles.splice(i, 1);
           continue;
         }
@@ -3890,7 +4051,7 @@
       for (let i = hitEffects.length - 1; i >= 0; i--) {
         const h = hitEffects[i];
         h.life -= dt;
-        if (h.life <= 0) {
+        if (h.life <= 0 || h.owner !== viewOwner) {
           hitEffects.splice(i, 1);
           continue;
         }
@@ -3908,7 +4069,7 @@
       for (let i = moveMarkers.length - 1; i >= 0; i--) {
         const m = moveMarkers[i];
         m.life -= dt;
-        if (m.life <= 0) {
+        if (m.life <= 0 || m.owner !== viewOwner) {
           moveMarkers.splice(i, 1);
           continue;
         }
@@ -3925,8 +4086,8 @@
       for (let i = floatingTexts.length - 1; i >= 0; i--) {
         const ft = floatingTexts[i];
         ft.life -= dt;
-        ft.y += ft.vy * dt;
-        if (ft.life <= 0) {
+        ft.rise += 32 * dt;
+        if (ft.life <= 0 || ft.owner !== viewOwner) {
           floatingTexts.splice(i, 1);
           continue;
         }
@@ -3935,7 +4096,7 @@
         ctx.font = "bold 11px Rajdhani, 'Noto Sans KR', sans-serif";
         ctx.textAlign = "center";
         ctx.fillStyle = ft.color;
-        ctx.fillText(ft.text, ft.x, ft.y);
+        fillTextUpright(ft.text, ft.x, ft.y, 0, -ft.rise);
         ctx.restore();
       }
 
@@ -4437,6 +4598,26 @@
     buildBossButtons();
     spawnUnit(1);
     updateHUD();
+
+    // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
+    const BUILD_ID = "2026-12-02.4";
+    (function checkBuildFreshness() {
+      const label = document.getElementById("build-id-label");
+      if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
+      if (!/^https?:$/.test(location.protocol)) return;
+      fetch(`${location.pathname}?bv=${Date.now()}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.text() : ""))
+        .then((html) => {
+          const m = /const BUILD_ID = "([^"]+)"/.exec(html);
+          if (!m || m[1] === BUILD_ID) return;
+          const guardKey = "mujakjeong_build_reload";
+          if (sessionStorage.getItem(guardKey) === m[1]) return;
+          sessionStorage.setItem(guardKey, m[1]);
+          location.replace(`${location.pathname}?v=${encodeURIComponent(m[1])}`);
+        })
+        .catch(() => {});
+    })();
+
     startNetTicker();
     initFirebase().finally(() => {
       netEnsureConnected();
