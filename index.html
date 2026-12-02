@@ -539,7 +539,10 @@
     // =========================================================================
     const MAX_UNIT_TIER = 80;
     const MAX_TOTAL_UNITS = 400;
-    const BUYABLE_TIERS = [1, 4, 7, 10, 12, 15, 18, 20, 23, 26, 27, 28, 29, 30];
+    const BUYABLE_TIERS = [
+      1, 4, 7, 10, 12, 15, 18, 20, 23, 26, 28, 30,
+      32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 57, 58, 59
+    ];
     const BUY_MULTIPLIERS = [1, 2, 4, 8, 16, 32, 64, 128];
     const UNIT_MOVE_SPEED = 145;
 
@@ -583,23 +586,6 @@
 
     const ASPD_PATTERN = [1.45, 1.65, 1.35, 1.55, 1.75, 1.9, 1.5, 1.4, 2.0, 1.85];
 
-    const PROPORTIONAL_BUY_COSTS = {
-      1: 100,
-      4: 1600,
-      7: 9800,
-      10: 58000,
-      12: 185000,
-      15: 950000,
-      18: 4800000,
-      20: 14500000,
-      23: 72000000,
-      26: 390000000,
-      27: 780000000,
-      28: 1650000000,
-      29: 3600000000,
-      30: 8200000000
-    };
-
     const STAT_CAPS = {
       gold: 100,
       bossDmg: 100,
@@ -616,6 +602,70 @@
       crit02: 25,
       crit01: 50
     };
+
+    // =========================================================================
+    // 유닛 구매 가격 — "강화로 만드는 것이 항상 구매보다 싸다"를 보장하는 곡선
+    //  · 1강 100G · 4강 2,000G 고정
+    //  · 나머지 단계 t: 아래 모든 구매 단계 b에 대해 "b를 그 가격에 사서 t까지 강화하는 통계 기대비용"을 구하고
+    //    그중 가장 비싼 경로 × BUY_PRICE_MARGIN 으로 정한다 → 어느 단계에서 사서 강화하든 바로 사는 것보다 1.8배 이상 싸다
+    //    (같은 구매 배율끼리 비교하면 항상 성립. 예: 26→28강은 강화 경로 13.3배 × 1.8 = 약 24배)
+    //    기대비용 C(k+1) = (C(k) + 강화비(k)) / 성공률(k)  — 실패하면 유닛이 파괴되므로 1/성공률 마리를 태운다
+    //  · 성공률은 스탯 없는 기본 확률. 기본 확률이 0% 이하라 스탯 없이는 강화가 불가능한 46강 이상만
+    //    강화 스탯을 모두 찍었을 때의 확률로 계산한다(그 구간은 만렙 스탯이어야만 강화할 수 있으므로)
+    // =========================================================================
+    const BUY_PRICE_MARGIN = 1.8;
+    const BUY_PRICE_FIXED = { 1: 100, 4: 2000 };
+    const MAX_ENHANCE_STAT_BONUS = STAT_CAPS.enhance05 * 0.5 + STAT_CAPS.enhance025 * 0.25 + STAT_CAPS.enhance01 * 0.1 + STAT_CAPS.enhance005 * 0.05;
+
+    function getEnhanceCostForTier(tier) {
+      return Math.max(80, Math.round(90 * Math.pow(1.36, tier - 1)));
+    }
+
+    function getPricingEnhanceRate(tier) {
+      const b = BASE_ENHANCE_RATES[tier] ?? 0;
+      const pct = b > 0 ? b : Math.min(100, b + MAX_ENHANCE_STAT_BONUS);
+      return pct > 0 ? pct / 100 : 0;
+    }
+
+    function roundPrice(v) {
+      if (!Number.isFinite(v) || v <= 0) return v;
+      const mag = Math.pow(10, Math.floor(Math.log10(v)) - 2);
+      return Math.ceil(v / mag) * mag;
+    }
+
+    const BUY_BASE_PRICES = (() => {
+      const prices = {};
+      for (const t of BUYABLE_TIERS) {
+        if (BUY_PRICE_FIXED[t]) {
+          prices[t] = BUY_PRICE_FIXED[t];
+          continue;
+        }
+        let worst = 0;
+        for (const b of BUYABLE_TIERS) {
+          if (b >= t || !prices[b]) continue;
+          let cost = prices[b];
+          for (let k = b; k < t && Number.isFinite(cost); k++) {
+            const rate = getPricingEnhanceRate(k);
+            cost = rate > 0 ? (cost + getEnhanceCostForTier(k)) / rate : Infinity;
+          }
+          if (Number.isFinite(cost) && cost > worst) worst = cost;
+        }
+        prices[t] = roundPrice(worst * BUY_PRICE_MARGIN);
+      }
+      return prices;
+    })();
+
+    // 구매 배율 할증: 배율 m으로 사면 1기당 가격 × (1 + 0.5 × log2 m)
+    //  x1 ×1 · x2 ×1.5 · x4 ×2 · x8 ×2.5 · x16 ×3 · x32 ×3.5 · x64 ×4 · x128 ×4.5
+    function getBuyMultiplierPremium(mult) {
+      return 1 + 0.5 * Math.log2(Math.max(1, mult));
+    }
+
+    function getBuyTotalCost(tier, mult, qty = mult) {
+      const unit = BUY_BASE_PRICES[tier];
+      if (!unit) return Infinity;
+      return Math.round(unit * getBuyMultiplierPremium(mult)) * qty;
+    }
 
     function getGroupByTier(tier) {
       if (tier <= 8) return 0;
@@ -644,8 +694,8 @@
       const aspd = Number((ASPD_PATTERN[idx % ASPD_PATTERN.length] * (1 + (tier - 1) * 0.015)).toFixed(2));
       const atk = Math.round(70 * Math.pow(1.42, tier - 1));
       const baseDPS = atk * aspd;
-      const enhanceCost = Math.max(80, Math.round(90 * Math.pow(1.36, tier - 1)));
-      const directBuyCost = PROPORTIONAL_BUY_COSTS[tier] || Math.round(100 * Math.pow(1.78, tier - 1));
+      const enhanceCost = getEnhanceCostForTier(tier);
+      const directBuyCost = BUY_BASE_PRICES[tier] || null;
       const sellExp = tier >= 15 ? Math.round(250 * Math.pow(1.45, tier - 15)) : 0;
       const radius = Math.min(22, 10 + group * 2 + (tier % 3) * 0.5);
 
@@ -849,7 +899,12 @@
     function formatNum(n) {
       if (!Number.isFinite(n)) return "0";
       const abs = Math.abs(n);
-      if (abs >= 1e15) return (n / 1e15).toFixed(2) + "Q";
+      if (abs >= 1e15) {
+        const units = ["Q", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "Ud", "Dd", "Td"];
+        const idx = Math.min(units.length - 1, Math.floor(Math.log10(abs) / 3) - 5);
+        if (abs >= 1e48) return n.toExponential(2);
+        return (n / Math.pow(10, 15 + idx * 3)).toFixed(2) + units[idx];
+      }
       if (abs >= 1e12) return (n / 1e12).toFixed(2) + "T";
       if (abs >= 1e9) return (n / 1e9).toFixed(2) + "B";
       if (abs >= 1e6) return (n / 1e6).toFixed(2) + "M";
@@ -2914,7 +2969,7 @@
       }
 
       const actualQty = Math.min(qty, availableSlots);
-      const totalCost = cfg.directBuyCost * actualQty;
+      const totalCost = getBuyTotalCost(tier, qty, actualQty);
       if (state.gold < totalCost) {
         if (!silent) {
           showToast(`골드가 부족합니다! (필요: ${formatNum(totalCost)} G)`, "warn");
@@ -4339,7 +4394,7 @@
     function buildMultiplierButtons() {
       const container = document.getElementById("buy-mult-buttons");
       container.innerHTML = BUY_MULTIPLIERS.map((m) => `
-        <button onclick="setBuyMultiplier(${m})" id="mult-btn-${m}" class="sc-btn px-2 py-0.5 rounded text-xs font-sc font-bold border ${state.buyMultiplier === m ? "bg-cyan-600 border-cyan-300 text-white" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-500"}">
+        <button onclick="setBuyMultiplier(${m})" id="mult-btn-${m}" title="1기당 가격 ×${getBuyMultiplierPremium(m)} (배율 할증)" class="sc-btn px-2 py-0.5 rounded text-xs font-sc font-bold border ${state.buyMultiplier === m ? "bg-cyan-600 border-cyan-300 text-white" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-500"}">
           x${m}
         </button>
       `).join("");
@@ -4374,7 +4429,7 @@
       for (const btn of grid.children) {
         const tier = Number(btn.dataset.tier);
         const cfg = UNITS_DB[tier - 1];
-        const totalCost = cfg.directBuyCost * state.buyMultiplier;
+        const totalCost = getBuyTotalCost(tier, state.buyMultiplier);
         const canAfford = state.gold >= totalCost;
         const isAutoTarget = state.autoBuyEnabled && state.autoBuyTier === tier;
 
@@ -4852,7 +4907,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-02.6";
+    const BUILD_ID = "2026-12-02.7";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
