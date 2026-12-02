@@ -275,13 +275,20 @@
         <canvas id="gameCanvas"></canvas>
 
         <!-- Floating Party HUD -->
-        <div id="party-hud" class="hidden absolute top-3 right-3 z-10 w-60 sc-panel rounded-xl p-2.5 text-xs pointer-events-auto">
+        <div id="party-hud" class="hidden absolute top-3 right-3 z-10 w-64 sc-panel rounded-xl p-2.5 text-xs pointer-events-auto">
           <div class="flex items-center justify-between border-b border-cyan-500/30 pb-1.5 mb-2">
             <span class="font-sc font-bold text-cyan-300 flex items-center gap-1.5">
               <span>방 코드:</span>
               <span id="party-room-code" class="text-amber-300 select-all cursor-pointer" title="클릭하여 복사">----</span>
+              <span id="party-headcount-badge" class="text-[10px] font-bold text-cyan-200 bg-cyan-950/80 border border-cyan-500/40 px-1.5 py-0.2 rounded">1/4</span>
             </span>
             <span id="party-buff-badge" class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold">파티 +0%</span>
+          </div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span id="spectate-status-label" class="text-[10px] text-cyan-300 font-semibold">내 게임 화면 보는 중</span>
+            <button id="btn-return-my-base" type="button" onclick="returnToMyBaseView()" class="hidden px-2 py-0.5 rounded bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/60 text-amber-200 text-[10px] font-bold transition">
+              내 본진으로
+            </button>
           </div>
           <div id="party-members-list" class="space-y-1.5"></div>
         </div>
@@ -726,6 +733,11 @@
     // =========================================================================
     // 2. GAME STATE & STAT / DPS / EXP HELPERS
     // =========================================================================
+    function normalizeNickname(raw) {
+      if (typeof raw !== "string") return "";
+      return raw.trim().replace(/\s+/g, " ").slice(0, 14);
+    }
+
     const state = {
       gold: 350,
       units: [],
@@ -954,8 +966,386 @@
     let cachedTotalDPS = -1;
     let cachedDpsTimestamp = -1;
 
-    function normalizeNickname(raw) {
-      return (raw || "").trim().slice(0, 14);
+    // Cross-tab & cloud-backed multiplayer room state
+    const MP_ROOMS_STORAGE_KEY = "dps_game_mp_rooms_v1";
+    const MP_CHANNEL_NAME = "dps_game_mp_channel_v1";
+    const mpChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(MP_CHANNEL_NAME) : null;
+    const remoteRoomSnapshots = {}; // roomCode -> roomObject
+    let spectatingMemberKey = null; // null = viewing own base/field, string = memberKey
+    let lastRoomBroadcastAt = 0;
+    let roomHeartbeatTimer = null;
+
+    function getLocalMemberKey() {
+      const nick = normalizeNickname(activeCommanderNickname || state.sca.nickname || "Commander");
+      return `${getCurrentSessionOwnerUid()}__${nick.toLowerCase()}`;
+    }
+
+    function readLocalRoomsMap() {
+      try {
+        const raw = localStorage.getItem(MP_ROOMS_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function writeLocalRoomsMap(map) {
+      try {
+        localStorage.setItem(MP_ROOMS_STORAGE_KEY, JSON.stringify(map));
+      } catch (e) {}
+    }
+
+    function pruneStaleMembers(membersObj, nowMs = Date.now()) {
+      const clean = {};
+      if (!membersObj || typeof membersObj !== "object") return clean;
+      for (const [key, m] of Object.entries(membersObj)) {
+        if (m && nowMs - (m.lastSeen || 0) < 25000) {
+          clean[key] = m;
+        }
+      }
+      return clean;
+    }
+
+    function buildMyMemberSnapshot(nowMs = Date.now()) {
+      const nick = normalizeNickname(activeCommanderNickname || state.sca.nickname || "Commander");
+      const memberKey = getLocalMemberKey();
+      const activeDummy = DUMMIES[state.activeDummyIdx] || DUMMIES[0];
+      const bossSnapshot = state.personalBoss
+        ? {
+            type: "personal",
+            name: state.personalBoss.name,
+            stage: state.personalBoss.stage,
+            hp: Math.max(0, state.personalBoss.hp),
+            maxHp: state.personalBoss.maxHp,
+            timer: Math.max(0, state.personalBoss.timer || 0)
+          }
+        : (state.partyBoss && state.partyBoss.active
+          ? {
+              type: "party",
+              name: state.partyBoss.name,
+              stage: state.partyBoss.stage,
+              hp: Math.max(0, state.partyBoss.hp),
+              maxHp: state.partyBoss.maxHp,
+              timer: Math.max(0, state.partyBoss.timer || 0)
+            }
+          : null);
+
+      return {
+        memberKey,
+        uid: getCurrentSessionOwnerUid(),
+        nickname: nick,
+        level: state.sca.level,
+        maxTier: getMaxUnitTier(),
+        dps: Math.round(getTotalDPS()),
+        activeDummyIdx: state.activeDummyIdx,
+        dummyLabel: `${activeDummy.stageLabel} · ${activeDummy.name}`,
+        boss: bossSnapshot,
+        units: state.units.slice(0, 120).map((u) => ({
+          id: u.id,
+          tier: u.tier,
+          x: u.x,
+          y: u.y,
+          inHunt: !!u.inHunt,
+          facing: u.facing || 1
+        })),
+        lastSeen: nowMs
+      };
+    }
+
+    function emitRoomUpdate(roomObj) {
+      if (!roomObj || !roomObj.code) return;
+      const code = roomObj.code.toUpperCase();
+      remoteRoomSnapshots[code] = roomObj;
+      const map = readLocalRoomsMap();
+      map[code] = roomObj;
+      writeLocalRoomsMap(map);
+      if (mpChannel) {
+        try {
+          mpChannel.postMessage({ type: "ROOM_SYNC", room: roomObj });
+        } catch (e) {}
+      }
+      if (state.roomCode === code) {
+        applyRoomSnapshotToUI(roomObj);
+      }
+      const lobbyEl = document.getElementById("lobby-modal");
+      if (lobbyEl && !lobbyEl.classList.contains("hidden")) {
+        window.refreshRoomList();
+      }
+    }
+
+    function applyRoomSnapshotToUI(data) {
+      if (!data) return;
+      const now = Date.now();
+      const cleanedMembers = pruneStaleMembers(data.members, now);
+      const memberList = Object.values(cleanedMembers).sort((a, b) => (a.joinedAt || a.lastSeen || 0) - (b.joinedAt || b.lastSeen || 0));
+
+      state.partyMembers = memberList.length > 0 ? memberList : [buildMyMemberSnapshot(now)];
+      state.partyCount = Math.min(4, Math.max(1, state.partyMembers.length));
+
+      if (data.partyBoss && data.partyBoss.active) {
+        state.partyBoss = data.partyBoss;
+      } else if (!state.roomId) {
+        state.partyBoss = null;
+      }
+
+      if (data.sixBossEventId && data.sixBossEventId !== state.lastSixBossEventId) {
+        state.lastSixBossEventId = data.sixBossEventId;
+        state.sca.credits += 50000;
+        saveCommanderRecord(activeCommanderNickname || state.sca.nickname, true);
+        showToast("🎉 [6보런 공유!] 파티원이 개인 보스 6단계를 처치해 +50,000 CR 지급!", "celebrate");
+      }
+
+      if (spectatingMemberKey) {
+        const stillExists = state.partyMembers.some((m) => m.memberKey === spectatingMemberKey);
+        if (!stillExists || spectatingMemberKey === getLocalMemberKey()) {
+          spectatingMemberKey = null;
+        }
+      }
+
+      const code = data.code || state.roomCode || "----";
+      const hudRoomLabel = document.getElementById("hud-room-label");
+      if (hudRoomLabel) {
+        hudRoomLabel.textContent = `방 ${code} (${state.partyCount}/4)`;
+      }
+
+      const partyHud = document.getElementById("party-hud");
+      partyHud.classList.remove("hidden");
+      document.getElementById("party-room-code").textContent = code;
+      const hcBadge = document.getElementById("party-headcount-badge");
+      if (hcBadge) hcBadge.textContent = `${state.partyCount}/4`;
+      document.getElementById("party-buff-badge").textContent = `파티 +${(state.partyCount - 1) * 15}%`;
+
+      const myKey = getLocalMemberKey();
+      const viewingTarget = spectatingMemberKey
+        ? state.partyMembers.find((m) => m.memberKey === spectatingMemberKey)
+        : null;
+      const specLabel = document.getElementById("spectate-status-label");
+      const retBtn = document.getElementById("btn-return-my-base");
+      if (specLabel) {
+        specLabel.textContent = viewingTarget
+          ? `👁️ [${viewingTarget.nickname}] 화면 관전 중`
+          : "내 게임 화면 보는 중";
+      }
+      if (retBtn) {
+        if (viewingTarget) retBtn.classList.remove("hidden");
+        else retBtn.classList.add("hidden");
+      }
+
+      document.getElementById("party-members-list").innerHTML = state.partyMembers.map((m) => {
+        const isMe = m.memberKey === myKey;
+        const isWatched = spectatingMemberKey === m.memberKey;
+        return `
+          <button type="button" onclick="selectPartyMemberView('${encodeURIComponent(m.memberKey)}')" class="w-full text-left flex items-center justify-between px-2 py-1 rounded border transition ${
+            isWatched
+              ? "bg-amber-950/70 border-amber-400 text-amber-200"
+              : isMe
+                ? "bg-cyan-950/50 border-cyan-500/40 text-slate-100 hover:border-cyan-300"
+                : "bg-slate-900/85 border-slate-800 text-slate-200 hover:border-emerald-400/70"
+          }" title="${isMe ? "내 본진 화면 보기" : `${m.nickname} 님의 게임 화면 보기`}">
+            <span class="font-semibold truncate">
+              ${m.nickname}
+              ${isMe ? '<span class="text-[10px] text-cyan-300">(나)</span>' : '<span class="text-[10px] text-emerald-300">(관전 가능)</span>'}
+              <span class="text-[10px] text-amber-300">Lv.${m.level}</span>
+            </span>
+            <span class="font-sc text-cyan-300 shrink-0 ml-1">${m.maxTier}강 · ${formatNum(m.dps)}</span>
+          </button>
+        `;
+      }).join("");
+      updateHUD();
+    }
+
+    window.selectPartyMemberView = function (encodedKey) {
+      const decodedKey = decodeURIComponent(encodedKey || "");
+      const myKey = getLocalMemberKey();
+      if (!decodedKey || decodedKey === myKey) {
+        spectatingMemberKey = null;
+        showToast("내 게임 화면으로 전환했습니다.", "info");
+      } else {
+        const target = state.partyMembers.find((m) => m.memberKey === decodedKey);
+        if (!target) {
+          showToast("해당 파티원 정보를 찾을 수 없습니다.", "warn");
+          return;
+        }
+        spectatingMemberKey = decodedKey;
+        showToast(`👁️ [${target.nickname}] 사령관의 전장 화면을 표시합니다.`, "info");
+      }
+      if (state.roomCode && remoteRoomSnapshots[state.roomCode]) {
+        applyRoomSnapshotToUI(remoteRoomSnapshots[state.roomCode]);
+      } else {
+        updateHUD();
+      }
+    };
+
+    window.returnToMyBaseView = function () {
+      spectatingMemberKey = null;
+      showToast("내 본진 화면으로 돌아왔습니다.", "info");
+      if (state.roomCode && remoteRoomSnapshots[state.roomCode]) {
+        applyRoomSnapshotToUI(remoteRoomSnapshots[state.roomCode]);
+      } else {
+        updateHUD();
+      }
+    };
+
+    async function publishLocalRoomHeartbeat(force = false) {
+      if (!state.roomCode) return;
+      const now = Date.now();
+      if (!force && now - lastRoomBroadcastAt < 1200) return;
+      lastRoomBroadcastAt = now;
+
+      const code = state.roomCode.toUpperCase();
+      const mySnap = buildMyMemberSnapshot(now);
+      const localMap = readLocalRoomsMap();
+      const baseRoom = remoteRoomSnapshots[code] || localMap[code] || {
+        code,
+        hostUid: mySnap.uid,
+        createdAt: now,
+        partyBoss: null,
+        sixBossEventId: null,
+        members: {}
+      };
+
+      const prevMember = baseRoom.members && baseRoom.members[mySnap.memberKey];
+      const mergedMembers = pruneStaleMembers({
+        ...(baseRoom.members || {}),
+        [mySnap.memberKey]: {
+          ...(prevMember || {}),
+          ...mySnap,
+          joinedAt: (prevMember && prevMember.joinedAt) || now,
+          lastSeen: now
+        }
+      }, now);
+
+      const updatedRoom = {
+        ...baseRoom,
+        code,
+        updatedAt: now,
+        partyBoss: state.partyBoss && state.partyBoss.active ? state.partyBoss : (baseRoom.partyBoss || null),
+        members: mergedMembers
+      };
+
+      emitRoomUpdate(updatedRoom);
+
+      if (firebaseReady && db) {
+        try {
+          const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", code);
+          const remoteSnap = await getDoc(roomRef);
+          const remoteData = remoteSnap.exists() ? remoteSnap.data() : null;
+          const remoteMembers = pruneStaleMembers(remoteData ? remoteData.members : {}, now);
+          const exRemoteMe = remoteMembers[mySnap.memberKey];
+          remoteMembers[mySnap.memberKey] = {
+            ...(exRemoteMe || {}),
+            ...mySnap,
+            joinedAt: (exRemoteMe && exRemoteMe.joinedAt) || (prevMember && prevMember.joinedAt) || now,
+            lastSeen: now
+          };
+          const cloudRoom = {
+            code,
+            hostUid: (remoteData && remoteData.hostUid) || baseRoom.hostUid || mySnap.uid,
+            createdAt: (remoteData && remoteData.createdAt) || baseRoom.createdAt || now,
+            updatedAt: now,
+            partyBoss: state.partyBoss && state.partyBoss.active
+              ? state.partyBoss
+              : ((remoteData && remoteData.partyBoss) || null),
+            sixBossEventId: (remoteData && remoteData.sixBossEventId) || baseRoom.sixBossEventId || null,
+            members: remoteMembers
+          };
+          await setDoc(roomRef, cloudRoom, { merge: true });
+          emitRoomUpdate(cloudRoom);
+        } catch (e) {}
+      }
+    }
+
+    if (mpChannel) {
+      mpChannel.onmessage = (ev) => {
+        const msg = ev && ev.data;
+        if (!msg || msg.type !== "ROOM_SYNC" || !msg.room || !msg.room.code) return;
+        const code = msg.room.code.toUpperCase();
+        const existing = remoteRoomSnapshots[code];
+        const mergedMembers = pruneStaleMembers({
+          ...((existing && existing.members) || {}),
+          ...(msg.room.members || {})
+        }, Date.now());
+        const mergedRoom = {
+          ...(existing || {}),
+          ...msg.room,
+          code,
+          members: mergedMembers
+        };
+        remoteRoomSnapshots[code] = mergedRoom;
+        const localMap = readLocalRoomsMap();
+        localMap[code] = mergedRoom;
+        writeLocalRoomsMap(localMap);
+
+        if (state.roomCode === code) {
+          applyRoomSnapshotToUI(mergedRoom);
+        }
+        const lobbyEl = document.getElementById("lobby-modal");
+        if (lobbyEl && !lobbyEl.classList.contains("hidden")) {
+          window.refreshRoomList();
+        }
+      };
+    }
+
+    window.addEventListener("storage", (e) => {
+      if (e.key === MP_ROOMS_STORAGE_KEY && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          for (const [code, roomObj] of Object.entries(parsed || {})) {
+            if (!roomObj || !roomObj.code) continue;
+            const normCode = code.toUpperCase();
+            remoteRoomSnapshots[normCode] = roomObj;
+            if (state.roomCode === normCode) {
+              applyRoomSnapshotToUI(roomObj);
+            }
+          }
+          const lobbyEl = document.getElementById("lobby-modal");
+          if (lobbyEl && !lobbyEl.classList.contains("hidden")) {
+            window.refreshRoomList();
+          }
+        } catch (err) {}
+      }
+    });
+
+    function startRoomSyncLoop(code) {
+      if (roomHeartbeatTimer) clearInterval(roomHeartbeatTimer);
+      if (roomUnsubscribe) {
+        roomUnsubscribe();
+        roomUnsubscribe = null;
+      }
+      const normCode = code.toUpperCase();
+      state.roomId = normCode;
+      state.roomCode = normCode;
+
+      if (firebaseReady && db) {
+        try {
+          const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", normCode);
+          roomUnsubscribe = onSnapshot(roomRef, (snap) => {
+            if (!snap.exists()) return;
+            const data = snap.data();
+            const existing = remoteRoomSnapshots[normCode];
+            const mergedMembers = pruneStaleMembers({
+              ...((existing && existing.members) || {}),
+              ...(data.members || {})
+            }, Date.now());
+            const combined = {
+              ...(existing || {}),
+              ...data,
+              code: normCode,
+              members: mergedMembers
+            };
+            emitRoomUpdate(combined);
+          }, () => {});
+        } catch (e) {}
+      }
+
+      publishLocalRoomHeartbeat(true);
+      roomHeartbeatTimer = setInterval(() => {
+        if (!state.roomCode || state.roomCode !== normCode) {
+          clearInterval(roomHeartbeatTimer);
+          return;
+        }
+        publishLocalRoomHeartbeat(true);
+      }, 2000);
     }
 
     function getNicknameStorageKey(nick) {
@@ -1275,6 +1665,11 @@
       } catch (e) {
         if (badge) badge.textContent = "닉네임 로컬 DB 활성";
       }
+      // Always allow room discovery even if remote cloud config is absent
+      if (badge && badge.textContent === "준비 완료") {
+        badge.textContent = "멀티플레이 브릿지 활성";
+        badge.className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/50";
+      }
       window.refreshRoomList();
     }
 
@@ -1340,6 +1735,11 @@
         roomUnsubscribe();
         roomUnsubscribe = null;
       }
+      if (roomHeartbeatTimer) {
+        clearInterval(roomHeartbeatTimer);
+        roomHeartbeatTimer = null;
+      }
+      spectatingMemberKey = null;
       state.roomId = null;
       state.roomCode = null;
       state.partyCount = 1;
@@ -1349,104 +1749,44 @@
       showToast(`${nick} 사령관님, 솔로 플레이를 시작합니다! (5분마다 자동 저장)`, "success");
     };
 
-    function subscribeToRoom(roomId) {
-      if (roomUnsubscribe) roomUnsubscribe();
-      if (!firebaseReady || !db) return;
-      const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", roomId);
-
-      const hbInterval = setInterval(async () => {
-        if (!state.roomId || state.roomId !== roomId || !currentUser) {
-          clearInterval(hbInterval);
-          return;
-        }
-        try {
-          await updateDoc(roomRef, {
-            [`members.${currentUser.uid}`]: {
-              uid: currentUser.uid,
-              nickname: state.sca.nickname,
-              level: state.sca.level,
-              maxTier: getMaxUnitTier(),
-              dps: Math.round(getTotalDPS()),
-              lastSeen: Date.now()
-            }
-          });
-        } catch (e) {}
-      }, 4000);
-
-      roomUnsubscribe = onSnapshot(roomRef, (snap) => {
-        if (!snap.exists()) return;
-        const data = snap.data();
-        const now = Date.now();
-        const rawMembers = Object.values(data.members || {}).filter((m) => now - (m.lastSeen || 0) < 20000);
-        state.partyMembers = rawMembers.length > 0 ? rawMembers : [{
-          nickname: state.sca.nickname,
-          level: state.sca.level,
-          maxTier: getMaxUnitTier(),
-          dps: Math.round(getTotalDPS())
-        }];
-        state.partyCount = Math.min(4, Math.max(1, state.partyMembers.length));
-
-        if (data.partyBoss && data.partyBoss.active) {
-          state.partyBoss = data.partyBoss;
-        } else {
-          state.partyBoss = null;
-        }
-
-        if (data.sixBossEventId && data.sixBossEventId !== state.lastSixBossEventId) {
-          state.lastSixBossEventId = data.sixBossEventId;
-          state.sca.credits += 50000;
-          saveCommanderRecord(activeCommanderNickname || state.sca.nickname, true);
-          showToast("🎉 [6보런 공유!] 파티원이 개인 보스 6단계를 처치해 +50,000 CR 지급!", "celebrate");
-        }
-
-        const partyHud = document.getElementById("party-hud");
-        partyHud.classList.remove("hidden");
-        document.getElementById("party-room-code").textContent = data.code || roomId;
-        document.getElementById("party-buff-badge").textContent = `파티 +${(state.partyCount - 1) * 15}%`;
-        document.getElementById("party-members-list").innerHTML = state.partyMembers.map((m) => `
-          <div class="flex items-center justify-between bg-slate-900/80 px-2 py-1 rounded border border-slate-800">
-            <span class="font-semibold text-slate-200 truncate">${m.nickname} <span class="text-[10px] text-amber-300">Lv.${m.level}</span></span>
-            <span class="font-sc text-cyan-300">${m.maxTier}강 · ${formatNum(m.dps)}</span>
-          </div>
-        `).join("");
-        updateHUD();
-      });
-    }
-
     window.createMultiplayerRoom = async function () {
       const nick = await validateAndRegisterNicknameForSession();
       if (!nick) return;
       const code = Math.random().toString(36).substring(2, 6).toUpperCase();
+      const now = Date.now();
+      const mySnap = buildMyMemberSnapshot(now);
+      spectatingMemberKey = null;
       state.roomId = code;
       state.roomCode = code;
       state.partyCount = 1;
       document.getElementById("hud-room-label").textContent = `방 ${code} (1/4)`;
 
-      if (firebaseReady && currentUser && db) {
+      const roomPayload = {
+        code,
+        hostUid: mySnap.uid,
+        createdAt: now,
+        updatedAt: now,
+        partyBoss: null,
+        sixBossEventId: null,
+        members: {
+          [mySnap.memberKey]: {
+            ...mySnap,
+            joinedAt: now,
+            lastSeen: now
+          }
+        }
+      };
+
+      emitRoomUpdate(roomPayload);
+
+      if (firebaseReady && db) {
         try {
           const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", code);
-          await setDoc(roomRef, {
-            code,
-            hostUid: currentUser.uid,
-            createdAt: Date.now(),
-            updatedAt: Date.now(),
-            partyBoss: null,
-            sixBossEventId: null,
-            members: {
-              [currentUser.uid]: {
-                uid: currentUser.uid,
-                nickname: nick,
-                level: state.sca.level,
-                maxTier: getMaxUnitTier(),
-                dps: Math.round(getTotalDPS()),
-                lastSeen: Date.now()
-              }
-            }
-          });
-          subscribeToRoom(code);
+          await setDoc(roomRef, roomPayload, { merge: true });
         } catch (e) {}
       }
 
+      startRoomSyncLoop(code);
       closeLobbyModal();
       document.getElementById("party-hud").classList.remove("hidden");
       document.getElementById("party-room-code").textContent = code;
@@ -1463,86 +1803,160 @@
         return;
       }
 
-      if (firebaseReady && currentUser && db) {
+      const now = Date.now();
+      const mySnap = buildMyMemberSnapshot(now);
+      const localMap = readLocalRoomsMap();
+      let foundRoom = remoteRoomSnapshots[code] || localMap[code] || null;
+
+      if (firebaseReady && db) {
         try {
           const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", code);
           const snap = await getDoc(roomRef);
-          if (!snap.exists()) {
-            showToast(`방 [${code}]을 찾을 수 없습니다.`, "error");
-            return;
+          if (snap.exists()) {
+            const cloudData = snap.data();
+            const mergedMembers = pruneStaleMembers({
+              ...((foundRoom && foundRoom.members) || {}),
+              ...(cloudData.members || {})
+            }, now);
+            foundRoom = {
+              ...(foundRoom || {}),
+              ...cloudData,
+              code,
+              members: mergedMembers
+            };
           }
-          const data = snap.data();
-          const now = Date.now();
-          const activeMembers = Object.values(data.members || {}).filter((m) => now - (m.lastSeen || 0) < 20000);
-          if (activeMembers.length >= 4 && !data.members[currentUser.uid]) {
-            showToast("방 정원(최대 4인)이 가득 찼습니다.", "warn");
-            return;
-          }
-          await updateDoc(roomRef, {
-            [`members.${currentUser.uid}`]: {
-              uid: currentUser.uid,
-              nickname: nick,
-              level: state.sca.level,
-              maxTier: getMaxUnitTier(),
-              dps: Math.round(getTotalDPS()),
-              lastSeen: now
-            }
-          });
-          state.roomId = code;
-          state.roomCode = code;
-          document.getElementById("hud-room-label").textContent = `방 ${code}`;
-          subscribeToRoom(code);
-          closeLobbyModal();
-          showToast(`🔑 [${nick}] 님, 방 [${code}]에 참가했습니다!`, "success");
-          return;
-        } catch (e) {
-          showToast("방 참가 중 오류가 발생했습니다.", "error");
-          return;
-        }
+        } catch (e) {}
       }
 
+      if (!foundRoom) {
+        // Allow direct room code connection even if room was created on another tab/host before first sync tick
+        foundRoom = {
+          code,
+          hostUid: mySnap.uid,
+          createdAt: now,
+          updatedAt: now,
+          partyBoss: null,
+          sixBossEventId: null,
+          members: {}
+        };
+      }
+
+      const activeMembers = pruneStaleMembers(foundRoom.members, now);
+      const alreadyInRoom = !!activeMembers[mySnap.memberKey];
+      if (!alreadyInRoom && Object.keys(activeMembers).length >= 4) {
+        showToast("방 정원(최대 4인)이 가득 찼습니다.", "warn");
+        return;
+      }
+
+      const prevMe = activeMembers[mySnap.memberKey];
+      activeMembers[mySnap.memberKey] = {
+        ...(prevMe || {}),
+        ...mySnap,
+        joinedAt: (prevMe && prevMe.joinedAt) || now,
+        lastSeen: now
+      };
+
+      const updatedRoom = {
+        ...foundRoom,
+        code,
+        updatedAt: now,
+        members: activeMembers
+      };
+
+      spectatingMemberKey = null;
       state.roomId = code;
       state.roomCode = code;
-      document.getElementById("hud-room-label").textContent = `방 ${code}`;
+      emitRoomUpdate(updatedRoom);
+
+      if (firebaseReady && db) {
+        try {
+          const roomRef = doc(db, "artifacts", appId, "public", "data", "rooms", code);
+          await setDoc(roomRef, updatedRoom, { merge: true });
+        } catch (e) {}
+      }
+
+      startRoomSyncLoop(code);
       closeLobbyModal();
-      showToast(`🔑 [${nick}] 님, 방 [${code}]에 연결되었습니다.`, "info");
+      showToast(`🔑 [${nick}] 님, 방 [${code}]에 참가했습니다!`, "success");
     };
 
     window.refreshRoomList = async function () {
       const listEl = document.getElementById("lobby-room-list");
       if (!listEl) return;
-      if (!firebaseReady || !db) {
-        listEl.innerHTML = `<div class="text-center py-2 text-slate-400">방 코드를 입력하거나 새 방을 만들어 플레이하세요.</div>`;
-        return;
+      const now = Date.now();
+      const combinedRoomsMap = {};
+
+      const localMap = readLocalRoomsMap();
+      for (const [code, r] of Object.entries(localMap || {})) {
+        if (r && r.code) combinedRoomsMap[code.toUpperCase()] = r;
       }
-      try {
-        const colRef = collection(db, "artifacts", appId, "public", "data", "rooms");
-        const snap = await getDocs(colRef);
-        const now = Date.now();
-        const rooms = [];
-        snap.forEach((d) => {
-          const val = d.data();
-          const active = Object.values(val.members || {}).filter((m) => now - (m.lastSeen || 0) < 20000);
-          if (active.length > 0 && active.length < 4) {
-            rooms.push({ code: val.code || d.id, count: active.length, host: active[0].nickname });
-          }
-        });
-        if (rooms.length === 0) {
-          listEl.innerHTML = `<div class="text-center py-2 text-slate-400">현재 참여 가능한 방이 없습니다. 새 방을 만들어보세요!</div>`;
-        } else {
-          listEl.innerHTML = rooms.map((r) => `
-            <div class="flex items-center justify-between bg-slate-950/90 border border-slate-800 rounded-lg px-2.5 py-1.5">
-              <div>
-                <span class="font-sc font-bold text-amber-300">[${r.code}]</span>
-                <span class="text-slate-200 ml-1.5">${r.host}의 방</span>
-                <span class="text-cyan-400 ml-1.5">(${r.count}/4인)</span>
-              </div>
-              <button onclick="joinRoomByCode('${r.code}')" class="px-2.5 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-bold">참가</button>
-            </div>
-          `).join("");
+      for (const [code, r] of Object.entries(remoteRoomSnapshots || {})) {
+        if (r && r.code) {
+          const normCode = code.toUpperCase();
+          combinedRoomsMap[normCode] = {
+            ...(combinedRoomsMap[normCode] || {}),
+            ...r,
+            code: normCode,
+            members: pruneStaleMembers({
+              ...((combinedRoomsMap[normCode] && combinedRoomsMap[normCode].members) || {}),
+              ...(r.members || {})
+            }, now)
+          };
         }
-      } catch (e) {
-        listEl.innerHTML = `<div class="text-center py-2 text-slate-400">방 목록을 불러올 수 없습니다.</div>`;
+      }
+
+      if (firebaseReady && db) {
+        try {
+          const colRef = collection(db, "artifacts", appId, "public", "data", "rooms");
+          const snap = await getDocs(colRef);
+          snap.forEach((d) => {
+            const val = d.data();
+            const normCode = (val.code || d.id || "").toUpperCase();
+            if (!normCode) return;
+            combinedRoomsMap[normCode] = {
+              ...(combinedRoomsMap[normCode] || {}),
+              ...val,
+              code: normCode,
+              members: pruneStaleMembers({
+                ...((combinedRoomsMap[normCode] && combinedRoomsMap[normCode].members) || {}),
+                ...(val.members || {})
+              }, now)
+            };
+          });
+        } catch (e) {}
+      }
+
+      const rooms = [];
+      for (const [code, r] of Object.entries(combinedRoomsMap)) {
+        const activeList = Object.values(pruneStaleMembers(r.members, now)).sort(
+          (a, b) => (a.joinedAt || a.lastSeen || 0) - (b.joinedAt || b.lastSeen || 0)
+        );
+        if (activeList.length > 0 && activeList.length <= 4) {
+          const hostName = activeList[0].nickname || "사령관";
+          const memberNames = activeList.map((m) => m.nickname).join(", ");
+          rooms.push({
+            code,
+            count: activeList.length,
+            host: hostName,
+            memberNames
+          });
+        }
+      }
+
+      if (rooms.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-2 text-slate-400">현재 참여 가능한 방이 없습니다. 새 방을 만들어보세요!</div>`;
+      } else {
+        listEl.innerHTML = rooms.map((r) => `
+          <div class="flex items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-lg px-2.5 py-1.5">
+            <div class="truncate">
+              <span class="font-sc font-bold text-amber-300">[${r.code}]</span>
+              <span class="text-slate-200 ml-1.5">${r.host}의 방</span>
+              <span class="text-cyan-400 ml-1.5 font-bold">(${r.count}/4)</span>
+              <span class="text-[11px] text-slate-400 ml-2">${r.memberNames}</span>
+            </div>
+            <button type="button" onclick="joinRoomByCode('${r.code}')" class="px-2.5 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-bold shrink-0">참가</button>
+          </div>
+        `).join("");
       }
     };
 
@@ -2866,6 +3280,9 @@
       if (hudSyncAccum >= 0.25) {
         hudSyncAccum = 0;
         updateHUD();
+        if (state.roomCode) {
+          publishLocalRoomHeartbeat(false);
+        }
       }
 
       requestAnimationFrame(gameLoop);
@@ -3075,248 +3492,327 @@
       refreshOpenModalIfNeeded();
     }
 
-    function refreshOpenModalIfNeeded() {
-      const modal = document.getElementById("game-modal");
-      if (!modal || modal.classList.contains("hidden")) return;
-      if (modal.dataset.modalType === "stats") {
-        syncStatsModalState();
+    function getWatchedMemberData() {
+      if (!spectatingMemberKey) return null;
+      const found = state.partyMembers.find((m) => m.memberKey === spectatingMemberKey);
+      if (!found) {
+        spectatingMemberKey = null;
+        return null;
+      }
+      return found;
+    }
+
+    function drawSpectatedScene(ctx, watched, timeSec) {
+      const wDummyIdx = typeof watched.activeDummyIdx === "number" && DUMMIES[watched.activeDummyIdx]
+        ? watched.activeDummyIdx
+        : 0;
+      const wDummyPos = {
+        idx: wDummyIdx,
+        dummy: DUMMIES[wDummyIdx],
+        x: dividerX + (cw - dividerX) * 0.68,
+        y: ch * 0.5
+      };
+
+      ctx.font = "bold 13px Rajdhani, 'Noto Sans KR', sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "rgba(251, 191, 36, 0.85)";
+      ctx.fillText(`👁️ 관전 중: [${watched.nickname}] 사령관 (Lv.${watched.level} · 최고 ${watched.maxTier}강 · DPS ${formatNum(watched.dps || 0)})`, 14, 24);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.55)";
+      ctx.fillText("🛡️ 본진 (BASE)", 14, ch - 14);
+      ctx.fillStyle = "rgba(52, 211, 153, 0.65)";
+      ctx.fillText(`⚔️ 사냥터 (${watched.dummyLabel || wDummyPos.dummy.stageLabel + " · " + wDummyPos.dummy.name})`, dividerX + 14, ch - 14);
+
+      if (watched.boss) {
+        const bx = dividerX + (cw - dividerX) * 0.5;
+        const by = ch * 0.5;
+        const isPartyB = watched.boss.type === "party";
+        const pulseR = 42 + Math.sin(timeSec * 5) * 4;
+
+        ctx.fillStyle = isPartyB ? "rgba(168, 85, 247, 0.25)" : "rgba(239, 68, 68, 0.25)";
+        ctx.beginPath();
+        ctx.arc(bx, by, pulseR + 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = isPartyB ? "#581c87" : "#7f1d1d";
+        ctx.strokeStyle = isPartyB ? "#c084fc" : "#f87171";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(bx, by, pulseR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(watched.boss.name || "보스 전투 중", bx, by + 4);
+      } else {
+        drawDummySprite(ctx, wDummyPos, timeSec);
+      }
+
+      const wUnits = Array.isArray(watched.units) ? watched.units : [];
+      for (let i = 0; i < wUnits.length; i++) {
+        const wu = wUnits[i];
+        const tier = Math.max(1, Math.min(MAX_UNIT_TIER, wu.tier || 1));
+        const cfg = UNITS_DB[tier - 1];
+        drawUnitSprite(ctx, {
+          id: wu.id || i + 1,
+          tier,
+          x: typeof wu.x === "number" ? wu.x : 60 + (i % 8) * 32,
+          y: typeof wu.y === "number" ? wu.y : 85 + Math.floor(i / 8) * 30,
+          inHunt: !!wu.inHunt,
+          selected: false,
+          recoil: 0,
+          walkPhase: timeSec * 7 + i * 0.4,
+          facing: wu.facing === -1 ? -1 : 1
+        }, cfg, timeSec);
       }
     }
 
-    // =========================================================================
-    // 14. MODALS (TIERED MAX-LV STATS / SELL & TICKETS / BUFFS / 80-UNIT CODEX)
-    // =========================================================================
-    const STAT_SECTIONS = [
-      {
-        sectionTitle: "강화 성공 확률",
-        items: [
-          { key: "enhance05", label: "강화 확률 +0.5%" },
-          { key: "enhance025", label: "강화 확률 +0.25%" },
-          { key: "enhance01", label: "강화 확률 +0.1%" },
-          { key: "enhance005", label: "강화 확률 +0.05%" }
-        ]
-      },
-      {
-        sectionTitle: "유닛 공격속도",
-        items: [
-          { key: "aspd4", label: "공격속도 +4%" },
-          { key: "aspd2", label: "공격속도 +2%" },
-          { key: "aspd1", label: "공격속도 +1%" }
-        ]
-      },
-      {
-        sectionTitle: "치명타 확률 (스탯 상한 50%)",
-        items: [
-          { key: "crit15", label: "치명타 확률 +1.5%" },
-          { key: "crit05", label: "치명타 확률 +0.5%" },
-          { key: "crit02", label: "치명타 확률 +0.2%" },
-          { key: "crit01", label: "치명타 확률 +0.1%" }
-        ]
-      },
-      {
-        sectionTitle: "치명타 피해 · 보스 · 골드",
-        items: [
-          { key: "critDmg", label: "치명타 데미지 +8%" },
-          { key: "bossDmg", label: "보스 데미지 +15%" },
-          { key: "gold", label: "골드 획득량 +12%" }
-        ]
-      }
-    ];
-
-    function syncStatsModalState() {
-      const title = document.getElementById("modal-title");
-      const content = document.getElementById("modal-content");
-      if (!title || !content) return;
-      title.textContent = `⚡ 스탯 포인트 분배 (보유 SP: ${state.sca.statPoints})`;
-
-      const spTitle = content.querySelector('[data-role="stats-sp-header"]');
-      if (spTitle) {
-        spTitle.textContent = `보유 스탯 포인트: ${state.sca.statPoints} SP`;
+    const _origGameLoop = gameLoop;
+    gameLoop = async function (now) {
+      const watched = getWatchedMemberData();
+      if (!watched) {
+        return _origGameLoop(now);
       }
 
-      for (const sec of STAT_SECTIONS) {
-        for (const item of sec.items) {
-          const card = content.querySelector(`[data-stat-card="${item.key}"]`);
-          const btn = content.querySelector(`[data-stat-btn="${item.key}"]`);
-          const lvText = content.querySelector(`[data-stat-lv="${item.key}"]`);
-          if (!card || !btn || !lvText) continue;
+      // Advance simulation & timers normally even while spectating another party member
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+      const timeSec = now / 1000;
+      state.sca.playTimeSec += dt;
 
-          const curLv = state.sca.stats[item.key] || 0;
-          const maxLv = STAT_CAPS[item.key] || 100;
-          const status = isStatUnlockedAndMaxed(item.key);
-          const disabled = !status.unlocked || status.isMax || state.sca.statPoints <= 0;
-          const btnLabel = !status.unlocked
-            ? "잠김"
-            : status.isMax
-              ? "MAX"
-              : "+1 투자";
+      if (state.personalBoss) {
+        state.personalBoss.timer -= dt;
+        if (state.personalBoss.timer <= 0) state.personalBoss = null;
+      }
+      if (state.partyBoss && state.partyBoss.active) {
+        if (typeof state.partyBoss.timer !== "number") state.partyBoss.timer = 60.0;
+        state.partyBoss.timer -= dt;
+      }
 
-          card.className = `bg-slate-900/90 border ${status.isMax ? "border-emerald-500/40" : status.unlocked ? "border-cyan-500/30" : "border-slate-800 opacity-65"} rounded-xl p-2.5 flex items-center justify-between gap-2`;
-          lvText.className = `text-xs font-sc font-bold ${status.isMax ? "text-emerald-300" : "text-amber-300"} mt-0.5`;
-          lvText.innerHTML = `Lv.${curLv} / ${maxLv} ${!status.unlocked ? `<span class="text-[10px] text-rose-400 ml-1">(${status.lockedReason})</span>` : ""}`;
-
-          btn.disabled = disabled;
-          btn.textContent = btnLabel;
-          btn.className = `sc-btn ${status.isMax ? "bg-emerald-900/60 border border-emerald-500/40 text-emerald-200 cursor-default" : !status.unlocked ? "bg-slate-800 border border-slate-700 text-slate-500 cursor-not-allowed" : "sc-btn-gold text-white"} px-3 py-1.5 rounded-lg text-xs font-bold shrink-0`;
+      for (const u of state.units) {
+        const dx = u.tx - u.x;
+        const dy = u.ty - u.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 2) {
+          const step = Math.min(dist, UNIT_MOVE_SPEED * dt);
+          u.x += (dx / dist) * step;
+          u.y += (dy / dist) * step;
+          u.walkPhase += dt * 11;
+          if (Math.abs(dx) > 0.5) u.facing = dx >= 0 ? 1 : -1;
         }
+        u.inHunt = u.x >= dividerX;
       }
-    }
+
+      ctx.clearRect(0, 0, cw, ch);
+      const baseGrad = ctx.createLinearGradient(0, 0, dividerX, ch);
+      baseGrad.addColorStop(0, "#081224");
+      baseGrad.addColorStop(1, "#0b1930");
+      ctx.fillStyle = baseGrad;
+      ctx.fillRect(0, 0, dividerX, ch);
+
+      const huntGrad = ctx.createLinearGradient(dividerX, 0, cw, ch);
+      huntGrad.addColorStop(0, "#0b1420");
+      huntGrad.addColorStop(1, "#131726");
+      ctx.fillStyle = huntGrad;
+      ctx.fillRect(dividerX, 0, cw - dividerX, ch);
+
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.5)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(dividerX, 0);
+      ctx.lineTo(dividerX, ch);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      drawSpectatedScene(ctx, watched, timeSec);
+
+      hudSyncAccum += dt;
+      if (hudSyncAccum >= 0.25) {
+        hudSyncAccum = 0;
+        updateHUD();
+        if (state.roomCode) publishLocalRoomHeartbeat(false);
+      }
+
+      requestAnimationFrame(gameLoop);
+    };
+
+    window.closeModal = function () {
+      document.getElementById("game-modal").classList.add("hidden");
+    };
 
     function isStatUnlockedAndMaxed(key) {
-      const s = state.sca.stats;
-      const cap = STAT_CAPS[key] || 100;
-      const cur = s[key] || 0;
-      const isMax = cur >= cap;
-
-      // Chained unlock checks
-      if (key === "enhance025") {
-        const unlocked = (s.enhance05 || 0) >= STAT_CAPS.enhance05;
-        return { unlocked, isMax, lockedReason: "강화 확률 +0.5% 만렙 필요" };
+      const s = state.sca.stats || {};
+      const chains = {
+        enhance025: { reqKey: "enhance05", label: "강화 확률 +0.5% 만렙" },
+        enhance01: { reqKey: "enhance025", label: "강화 확률 +0.25% 만렙" },
+        enhance005: { reqKey: "enhance01", label: "강화 확률 +0.1% 만렙" },
+        aspd2: { reqKey: "aspd4", label: "공격속도 +4% 만렙" },
+        aspd1: { reqKey: "aspd2", label: "공격속도 +2% 만렙" },
+        crit05: { reqKey: "crit15", label: "치명타 확률 +1.5% 만렙" },
+        crit02: { reqKey: "crit05", label: "치명타 확률 +0.5% 만렙" },
+        crit01: { reqKey: "crit02", label: "치명타 확률 +0.2% 만렙" }
+      };
+      const link = chains[key];
+      if (!link) return { unlocked: true, lockedReason: "" };
+      const reqCap = STAT_CAPS[link.reqKey] || 0;
+      const reqCur = s[link.reqKey] || 0;
+      if (reqCur < reqCap) {
+        return { unlocked: false, lockedReason: `${link.label} (${reqCur}/${reqCap})` };
       }
-      if (key === "enhance01") {
-        const unlocked = (s.enhance025 || 0) >= STAT_CAPS.enhance025;
-        return { unlocked, isMax, lockedReason: "강화 확률 +0.25% 만렙 필요" };
-      }
-      if (key === "enhance005") {
-        const unlocked = (s.enhance01 || 0) >= STAT_CAPS.enhance01;
-        return { unlocked, isMax, lockedReason: "강화 확률 +0.1% 만렙 필요" };
-      }
-
-      if (key === "aspd2") {
-        const unlocked = (s.aspd4 || 0) >= STAT_CAPS.aspd4;
-        return { unlocked, isMax, lockedReason: "공격속도 +4% 만렙 필요" };
-      }
-      if (key === "aspd1") {
-        const unlocked = (s.aspd2 || 0) >= STAT_CAPS.aspd2;
-        return { unlocked, isMax, lockedReason: "공격속도 +2% 만렙 필요" };
-      }
-
-      if (key === "crit05") {
-        const unlocked = (s.crit15 || 0) >= STAT_CAPS.crit15;
-        return { unlocked, isMax, lockedReason: "치명타 확률 +1.5% 만렙 필요" };
-      }
-      if (key === "crit02") {
-        const unlocked = (s.crit05 || 0) >= STAT_CAPS.crit05;
-        return { unlocked, isMax, lockedReason: "치명타 확률 +0.5% 만렙 필요" };
-      }
-      if (key === "crit01") {
-        const unlocked = (s.crit02 || 0) >= STAT_CAPS.crit02;
-        return { unlocked, isMax, lockedReason: "치명타 확률 +0.2% 만렙 필요" };
-      }
-
-      return { unlocked: true, isMax, lockedReason: "" };
+      return { unlocked: true, lockedReason: "" };
     }
 
-    window.openModal = function (type) {
-      const modal = document.getElementById("game-modal");
-      const title = document.getElementById("modal-title");
-      const content = document.getElementById("modal-content");
-      modal.dataset.modalType = type;
-      modal.classList.remove("hidden");
+    let activeModalType = null;
+
+    function renderModalBody(type) {
+      const titleEl = document.getElementById("modal-title");
+      const contentEl = document.getElementById("modal-content");
+      if (!titleEl || !contentEl) return;
 
       if (type === "stats") {
-        title.textContent = `⚡ 스탯 포인트 분배 (보유 SP: ${state.sca.statPoints})`;
-        content.innerHTML = `
-          <div data-role="stats-sp-header" class="text-xs font-bold text-amber-300">보유 스탯 포인트: ${state.sca.statPoints} SP</div>
-          ${STAT_SECTIONS.map((sec) => `
-            <div class="space-y-1.5">
-              <div class="text-xs font-bold text-cyan-300 border-b border-slate-800 pb-1">${sec.sectionTitle}</div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                ${sec.items.map((item) => `
-                  <div data-stat-card="${item.key}" class="bg-slate-900/90 border border-cyan-500/30 rounded-xl p-2.5 flex items-center justify-between gap-2">
-                    <div>
-                      <div class="font-bold text-slate-100 text-xs">${item.label}</div>
-                      <div data-stat-lv="${item.key}" class="text-xs font-sc font-bold text-amber-300 mt-0.5">Lv.0 / 100</div>
-                    </div>
-                    <button type="button" data-stat-btn="${item.key}" onclick="investStat('${item.key}')" class="sc-btn sc-btn-gold text-white px-3 py-1.5 rounded-lg text-xs font-bold shrink-0">
-                      +1 투자
-                    </button>
-                  </div>
-                `).join("")}
-              </div>
-            </div>
-          `).join("")}
-        `;
-        syncStatsModalState();
-      } else if (type === "sell") {
-        title.textContent = `💰 유닛 판매 (15강 이상) & 판매권 상점`;
-        const sellable = state.units.filter((u) => u.tier >= 15).sort((a, b) => b.tier - a.tier);
-        content.innerHTML = `
-          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-purple-500/40 rounded-xl p-3">
-            <div>
-              <div class="text-xs text-slate-300">보유 크레딧: <b class="text-cyan-300">${state.sca.credits.toLocaleString()} CR</b> | 보유 판매권: <b class="text-purple-300">${state.sca.tickets}장</b></div>
-              <div class="text-[11px] text-slate-400 mt-0.5">24강(울트라)은 판매권 소모 없이 무료 판매 가능!</div>
-            </div>
-            <button onclick="buySellTicket()" class="sc-btn sc-btn-cyan px-3 py-1.5 rounded-lg text-xs font-bold text-white">
-              🎟️ 판매권 1장 구매 (400 CR)
-            </button>
-          </div>
-          <div class="space-y-1.5 max-h-72 overflow-y-auto">
-            ${sellable.length === 0 ? `<div class="text-center py-6 text-slate-400">판매 가능한 15강 이상 유닛이 없습니다.</div>` : sellable.map((u) => {
-              const cfg = UNITS_DB[u.tier - 1];
-              const isFree = u.tier === 24;
+        titleEl.textContent = `📊 스탯 분배 (보유 포인트: ${state.sca.statPoints} SP)`;
+        const statRows = [
+          { key: "gold", label: "골드 획득량 (+12%/Lv)" },
+          { key: "bossDmg", label: "보스 피해량 (+15%/Lv)" },
+          { key: "critDmg", label: "치명타 피해 (+8%/Lv)" },
+          { key: "enhance05", label: "강화 확률 (+0.5%/Lv)" },
+          { key: "enhance025", label: "강화 확률 (+0.25%/Lv)" },
+          { key: "enhance01", label: "강화 확률 (+0.1%/Lv)" },
+          { key: "enhance005", label: "강화 확률 (+0.05%/Lv)" },
+          { key: "aspd4", label: "공격속도 (+4%/Lv)" },
+          { key: "aspd2", label: "공격속도 (+2%/Lv)" },
+          { key: "aspd1", label: "공격속도 (+1%/Lv)" },
+          { key: "crit15", label: "치명타 확률 (+1.5%/Lv)" },
+          { key: "crit05", label: "치명타 확률 (+0.5%/Lv)" },
+          { key: "crit02", label: "치명타 확률 (+0.2%/Lv)" },
+          { key: "crit01", label: "치명타 확률 (+0.1%/Lv)" }
+        ];
+        contentEl.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${statRows.map((row) => {
+              const cur = state.sca.stats[row.key] || 0;
+              const cap = STAT_CAPS[row.key] || 100;
+              const gate = isStatUnlockedAndMaxed(row.key);
+              const canInvest = state.sca.statPoints > 0 && cur < cap && gate.unlocked;
               return `
-                <div class="flex items-center justify-between bg-slate-900/80 border border-slate-700 rounded-lg px-3 py-2">
+                <div class="flex items-center justify-between bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2">
                   <div>
-                    <span class="font-sc font-bold text-amber-300">${u.tier}강</span>
-                    <span class="text-slate-200 font-semibold ml-1">${cfg.name}</span>
-                    <span class="text-xs text-emerald-400 ml-2">+${formatNum(cfg.sellExp)} EXP</span>
+                    <div class="font-bold text-xs text-slate-100">${row.label}</div>
+                    <div class="text-[11px] ${gate.unlocked ? "text-cyan-300" : "text-amber-300"}">
+                      Lv.${cur} / ${cap}${gate.unlocked ? "" : ` · 잠금(${gate.lockedReason})`}
+                    </div>
                   </div>
-                  <button onclick="sellUnitById(${u.id})" class="sc-btn ${isFree ? "sc-btn-emerald" : "sc-btn-gold"} px-3 py-1 rounded text-xs font-bold text-white">
-                    ${isFree ? "무료 판매" : "판매 (티켓 1)"}
+                  <button type="button" onclick="investStat('${row.key}')" ${canInvest ? "" : "disabled"} class="sc-btn sc-btn-gold px-2.5 py-1 rounded-lg text-xs font-bold text-white disabled:opacity-40">
+                    +1 투자
                   </button>
                 </div>
               `;
             }).join("")}
           </div>
         `;
-      } else if (type === "buffs") {
-        title.textContent = "📊 현재 적용 중인 전투 버프 현황";
-        content.innerHTML = `
-          <div class="grid grid-cols-2 gap-2.5 text-xs">
-            <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700">총 공격력 배율: <b class="text-amber-300">${(getAtkMult() * 100).toFixed(0)}%</b></div>
-            <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700">총 공격속도 배율: <b class="text-cyan-300">${(getAspdMult() * 100).toFixed(0)}%</b></div>
-            <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700">골드 획득 배율: <b class="text-emerald-300">${(getGoldMult() * 100).toFixed(0)}%</b></div>
-            <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700">강화 확률 보너스: <b class="text-purple-300">+${getEnhanceBonusPct().toFixed(2)}%</b></div>
-            <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700">치명타 확률 (스탯 상한 50%): <b class="text-rose-300">${getCritChance().toFixed(2)}%</b></div>
-            <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700">치명타 데미지 배율: <b class="text-amber-300">${(getCritMult() * 100).toFixed(0)}% (${getCritMult().toFixed(2)}x)</b></div>
-            <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700">보스 추가 데미지 배율: <b class="text-rose-400">${(getBossDmgMult() * 100).toFixed(0)}%</b></div>
-            <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700">파티 인원 버프 (${state.partyCount}인): <b class="text-emerald-400">+${(state.partyCount - 1) * 15}%</b></div>
+      } else if (type === "sell") {
+        titleEl.textContent = `🎟️ 유닛 판매 및 판매권 상점 (보유 판매권: ${state.sca.tickets}장 · ${state.sca.credits.toLocaleString()} CR)`;
+        const sellable = state.units.filter((u) => u.tier >= 15);
+        contentEl.innerHTML = `
+          <div class="flex items-center justify-between bg-slate-900/90 border border-cyan-500/30 rounded-xl p-3">
+            <div class="text-xs text-slate-300">15강 이상 유닛 판매 시 경험치(EXP)를 획득합니다.</div>
+            <button type="button" onclick="buySellTicket()" class="sc-btn sc-btn-cyan px-3 py-1.5 rounded-lg text-xs font-bold text-white">
+              판매권 구매 (400 CR)
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto">
+            ${sellable.length === 0
+              ? `<div class="col-span-full text-center py-6 text-slate-400 text-xs">판매 가능한 15강 이상 유닛이 없습니다.</div>`
+              : sellable.map((u) => {
+                  const cfg = UNITS_DB[u.tier - 1];
+                  return `
+                    <div class="flex items-center justify-between bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-xs">
+                      <div>
+                        <span class="font-bold text-amber-300">${u.tier}강 ${cfg.name}</span>
+                        <span class="text-emerald-300 ml-2">+${formatNum(cfg.sellExp)} EXP</span>
+                      </div>
+                      <button type="button" onclick="sellUnitById(${u.id})" class="sc-btn sc-btn-crimson px-2.5 py-1 rounded-lg text-xs font-bold text-white">
+                        판매
+                      </button>
+                    </div>
+                  `;
+                }).join("")}
           </div>
         `;
-      } else if (type === "codex") {
-        title.textContent = "📖 80종 유닛 도감 & 허수아비 목록";
-        content.innerHTML = `
-          <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-3 text-xs space-y-1">
-            <div class="font-bold text-amber-300">🎯 사냥터 허수아비 목록 (1~10단계 · 상단 토글 버튼으로 변경 가능)</div>
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 pt-1">
-              ${DUMMIES.map((d) => `
-                <div class="bg-slate-950/90 p-2 rounded border border-slate-800">
-                  <div class="font-bold" style="color:${d.accent}">${d.stageLabel} · ${d.name}</div>
-                </div>
-              `).join("")}
+      } else if (type === "buffs") {
+        titleEl.textContent = "✨ 현재 적용 중인 버프 및 능력치 요약";
+        contentEl.innerHTML = `
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+            <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3">
+              <div class="text-slate-400">파티 보너스</div>
+              <div class="font-sc font-bold text-base text-emerald-300">+${((getPartyBuffMult() - 1) * 100).toFixed(0)}%</div>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3">
+              <div class="text-slate-400">골드 획득 배율</div>
+              <div class="font-sc font-bold text-base text-amber-300">${getGoldMult().toFixed(2)}x</div>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3">
+              <div class="text-slate-400">공격속도 보너스</div>
+              <div class="font-sc font-bold text-base text-cyan-300">+${getAspdBonusPct().toFixed(1)}%</div>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3">
+              <div class="text-slate-400">강화 확률 보너스</div>
+              <div class="font-sc font-bold text-base text-purple-300">+${getEnhanceBonusPct().toFixed(2)}%</div>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3">
+              <div class="text-slate-400">치명타 확률 (스탯 상한 50%)</div>
+              <div class="font-sc font-bold text-base text-rose-300">${getCritChance().toFixed(1)}%</div>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3">
+              <div class="text-slate-400">치명타 피해 / 보스 피해</div>
+              <div class="font-sc font-bold text-base text-amber-200">${(getCritMult() * 100).toFixed(0)}% / ${(getBossDmgMult() * 100).toFixed(0)}%</div>
             </div>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 max-h-64 overflow-y-auto text-xs">
+        `;
+      } else {
+        titleEl.textContent = "📘 80종 유닛 도감 및 허수아비 정보";
+        contentEl.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-96 overflow-y-auto">
             ${UNITS_DB.map((u) => {
-              const exactChance = getExactEnhanceChance(u.tier);
+              const exactRate = getExactEnhanceChance(u.tier);
               return `
-                <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
-                  <div class="font-bold" style="color:${u.color}">${u.tier}강 ${u.name}</div>
-                  <div class="text-[11px] text-slate-400">공격력: ${formatNum(u.atk)} | 공속: ${u.aspd}/s</div>
-                  <div class="text-[11px] text-cyan-300">기본 DPS: ${formatNum(u.baseDPS)} | 구매: ${formatNum(u.directBuyCost)}G</div>
-                  <div class="text-[11px] ${exactChance <= 0 ? "text-rose-300" : "text-emerald-300"}">강화 확률: ${u.tier >= MAX_UNIT_TIER ? "최대 단계" : `${exactChance}%`}</div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-xs flex items-center justify-between">
+                  <div>
+                    <div class="font-bold" style="color:${u.color}">${u.tier}강 · ${u.name}</div>
+                    <div class="text-[11px] text-slate-400">공격력 ${formatNum(u.atk)} · 공속 ${u.aspd}/s · DPS ${formatNum(u.baseDPS)}</div>
+                  </div>
+                  <div class="text-right">
+                    <div class="text-[11px] text-amber-300 font-sc">강화 ${u.tier < MAX_UNIT_TIER ? `${exactRate}%` : "MAX"}</div>
+                    <div class="text-[10px] text-slate-400">강화비 ${formatNum(u.enhanceCost)}G</div>
+                  </div>
                 </div>
               `;
             }).join("")}
           </div>
         `;
       }
+    }
+
+    window.openModal = function (type) {
+      activeModalType = type;
+      renderModalBody(type);
+      document.getElementById("game-modal").classList.remove("hidden");
     };
 
-    window.closeModal = function () {
-      document.getElementById("game-modal").classList.add("hidden");
-    };
+    function refreshOpenModalIfNeeded() {
+      const modal = document.getElementById("game-modal");
+      if (!modal || modal.classList.contains("hidden") || !activeModalType) return;
+      if (activeModalType === "buffs") {
+        renderModalBody(activeModalType);
+      } else if (activeModalType === "stats") {
+        const titleEl = document.getElementById("modal-title");
+        if (titleEl) {
+          titleEl.textContent = `📊 스탯 분배 (보유 포인트: ${state.sca.statPoints} SP)`;
+        }
+      }
+    }
 
     window.investStat = function (key) {
       if (state.sca.statPoints <= 0) {
