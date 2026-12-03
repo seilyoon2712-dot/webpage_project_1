@@ -2637,6 +2637,13 @@
     const HUNT_DROP_FULL_UNITS = 40;
     const HUNT_DROP_WINDOW_SEC = 600;
     const HUNT_DROP_CAP = 2;
+    // 관리자 테스트 버프: 서버 시각(04-D 방식) 기준 dropBoostUntil 전이면 추첨 1회 확률 90%. 게임 저장은 이 값을 쓰지 않는다
+    const DROP_BOOST_CHANCE = 0.9;
+    let dropBoostUntil = 0;
+    function dropBoostActive() {
+      const now = serverNowMs();
+      return now != null && now < dropBoostUntil;
+    }
     // 허수아비 단계별 상자 드랍표(%) — 상수 그대로. 1·2·12단계 = 사용자값, 3~11단계 = 기획 보간
     const HUNT_DROP_TABLE = {
       1: [["box_wood", 95], ["box_iron", 5]],
@@ -2666,7 +2673,8 @@
       return rows[rows.length - 1][0];
     }
     // 순수 단계 함수(게임·모의 공용): h = { acc, recent }, now = 게임 시각(초). 이번에 뽑힌 상자 id 배열을 돌려준다
-    function huntDropStep(h, dt, hunters, now, stage, rng = Math.random) {
+    // chance 를 주면(관리자 테스트 버프) 유닛 수 비례 대신 그 확률로 추첨. 간격·상한·피해 조건은 그대로
+    function huntDropStep(h, dt, hunters, now, stage, rng = Math.random, chance = null) {
       const out = [];
       h.acc += dt;
       while (h.acc >= HUNT_DROP_INTERVAL_SEC) {
@@ -2674,7 +2682,8 @@
         const t = now - h.acc; // 이 추첨이 일어난 게임 시각
         h.recent = h.recent.filter((x) => t - x < HUNT_DROP_WINDOW_SEC);
         if (h.recent.length >= HUNT_DROP_CAP) continue;
-        if (rng() < HUNT_DROP_BASE_CHANCE * Math.min(hunters, HUNT_DROP_FULL_UNITS) / HUNT_DROP_FULL_UNITS) {
+        const p = chance != null ? chance : HUNT_DROP_BASE_CHANCE * Math.min(hunters, HUNT_DROP_FULL_UNITS) / HUNT_DROP_FULL_UNITS;
+        if (rng() < p) {
           h.recent.push(t);
           out.push(rollHuntDropBox(stage, rng));
         }
@@ -2684,7 +2693,7 @@
     function tickHuntDrop(dt, hunters, huntDPS, dummy) {
       if (state.personalBoss || !dummy || dummy.isDan || hunters <= 0 || !(huntDPS > dummy.defenseDPS)) return;
       if (!state.sca.huntDrop) state.sca.huntDrop = { acc: 0, recent: [] };
-      const got = huntDropStep(state.sca.huntDrop, dt, hunters, state.sca.playTimeSec, dummy.stage);
+      const got = huntDropStep(state.sca.huntDrop, dt, hunters, state.sca.playTimeSec, dummy.stage, Math.random, dropBoostActive() ? DROP_BOOST_CHANCE : null);
       for (const id of got) {
         addInventoryItem(id, 1);
         showToast(`${INVENTORY_ITEMS[id].label} 획득`, "success");
@@ -2693,6 +2702,11 @@
     }
     // 콘솔 전용 모의(화면 노출 없음): ganghwaSim.boxes() · ganghwaSim.huntDrop10min() · ganghwaSim.dummyTable(12)
     window.ganghwaSim = {
+      // 관리자 드랍 테스트 버프 남은 시간(초). 서버 시각 미확인이면 null
+      dropBoost() {
+        const now = serverNowMs();
+        return now == null ? null : Math.max(0, Math.round((dropBoostUntil - now) / 1000));
+      },
       boxes(n = 100000) {
         const rows = [];
         for (const b of UNIT_BOXES) {
@@ -4375,6 +4389,8 @@
           return;
         }
         const data = snap.data();
+        // 관리자 상자 드랍 테스트 버프(지시서 07-B): 관리자가 users/{uid}.dropBoostUntil 만 바꾼다(adminRev 그대로 → 재로드 없음)
+        dropBoostUntil = Math.max(0, Number(data.dropBoostUntil) || 0);
         if (data.activeSession && data.activeSession !== SESSION_ID) {
           handleSessionKicked();
           return;
@@ -9273,7 +9289,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.15";
+    const BUILD_ID = "2026-12-03.16";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;

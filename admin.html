@@ -286,6 +286,7 @@
           <td class="space-x-1">
             <button class="btn bg-slate-700 text-slate-100" data-act="edit" data-uid="${a.uid}">편집</button>
             <button class="btn bg-cyan-700 text-white" data-act="mail" data-uid="${a.uid}">우편</button>
+            <button class="btn ${a.dropBoostUntil > Date.now() ? "bg-emerald-600" : "bg-emerald-900"} text-white" data-act="boost" data-uid="${a.uid}" title="상자 드랍 테스트 버프">드랍 버프${a.dropBoostUntil > Date.now() ? ` ${Math.ceil((a.dropBoostUntil - Date.now()) / 60000)}분` : ""}</button>
             <button class="btn bg-amber-700 text-white" data-act="reset" data-uid="${a.uid}">초기화</button>
             <button class="btn bg-rose-800 text-white" data-act="delete" data-uid="${a.uid}">삭제</button>
           </td>
@@ -309,6 +310,7 @@
       if (!a) return;
       if (btn.dataset.act === "mail") { setMailTargets([a.uid]); openTab("mail"); }
       else if (btn.dataset.act === "edit") editAccount(a);
+      else if (btn.dataset.act === "boost") dropBoostAccount(a);
       else if (btn.dataset.act === "reset") resetAccount(a);
       else if (btn.dataset.act === "delete") deleteAccount(a);
     };
@@ -356,6 +358,39 @@
         await loadAccounts();
       } catch (e) {
         alert(`저장 실패: ${e.message}`);
+      }
+    }
+
+    // 상자 드랍 테스트 버프(지시서 07-B): users/{uid}.dropBoostUntil(밀리초) 만 쓴다. adminRev 는 올리지 않는다
+    //  → 접속 중 게임은 재로드 없이 계정 문서 구독으로 반영. 유효한 동안 사냥 드랍 추첨 1회 확률 90%
+    async function dropBoostAccount(a) {
+      const fresh = await getDoc(doc(db, "users", a.uid));
+      if (!fresh.exists()) return alert("계정이 없습니다.");
+      const until = Number(fresh.data().dropBoostUntil) || 0;
+      const left = until - Date.now();
+      const html = `
+        <div class="text-xs text-slate-400">${esc(a.loginId)} · ${esc(a.nickname)} — 유효한 동안 사냥 상자 추첨 확률 90%(60초 간격 · 10분 2개 상한 · 피해 조건은 그대로)</div>
+        <div class="text-xs">남은 시간: <b class="text-emerald-300">${left > 0 ? `${Math.floor(left / 60000)}분 ${Math.floor((left % 60000) / 1000)}초 (${fmtTime(until)}까지)` : "없음"}</b></div>
+        <label class="flex items-center justify-between gap-2 text-xs"><span>부여할 시간(분, 1~1440) — 지금부터</span><input id="boost-min" class="inp w-28" value="10" /></label>
+        <button id="boost-clear" class="btn bg-rose-800 text-white w-full" ${left > 0 ? "" : "disabled"}>버프 해제</button>`;
+      const pending = dialog("상자 드랍 테스트 버프", html, "부여", "bg-emerald-600");
+      $("boost-clear").onclick = async () => {
+        try {
+          await updateDoc(doc(db, "users", a.uid), { dropBoostUntil: 0 });
+          $("dlg-cancel").click();
+          await loadAccounts();
+        } catch (e) {
+          alert(`해제 실패: ${e.message}`);
+        }
+      };
+      if (!(await pending)) return;
+      const min = Math.floor(Number($("boost-min").value));
+      if (!Number.isFinite(min) || min < 1 || min > 1440) return alert("1~1440분 사이로 입력하세요.");
+      try {
+        await updateDoc(doc(db, "users", a.uid), { dropBoostUntil: Date.now() + min * 60000 });
+        await loadAccounts();
+      } catch (e) {
+        alert(`부여 실패: ${e.message}`);
       }
     }
 
