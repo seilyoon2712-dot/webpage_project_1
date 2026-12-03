@@ -461,6 +461,7 @@
       <button onclick="openRoulette()" id="btn-roulette" class="icon-btn" title="20분마다 1회 버프 룰렛" aria-label="버프 룰렛">🎰<span id="btn-roulette-sub" class="icon-sub">20:00</span><span id="btn-roulette-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openShellGame()" id="btn-shell" class="icon-btn" title="야바위" aria-label="야바위"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M9 38 L14 9 Q23 4 32 9 L37 38 Z" fill="#b45309" stroke="#fde68a" stroke-width="2.6" stroke-linejoin="round"/><path d="M6 38 H40" stroke="#fde68a" stroke-width="3.2" stroke-linecap="round"/><path d="M16 17 Q23 14 30 17" stroke="#fcd34d" stroke-width="2" fill="none" opacity=".75"/><circle cx="42" cy="34" r="4.5" fill="#f8fafc" stroke="#0b1020" stroke-width="1.5"/></svg><span id="btn-shell-sub" class="icon-sub">30:00</span><span id="btn-shell-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('ach')" id="btn-ach" class="icon-btn" title="업적 (달성마다 사냥터 배치 +1)" aria-label="업적"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M15 7 H33 V20 Q33 30 24 31 Q15 30 15 20 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 11 H8 Q8 21 16 22 M33 11 H40 Q40 21 32 22" fill="none" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round"/><path d="M24 31 V37 M16 41 H32 M18 37 H30 V41 H18 Z" stroke="#fde68a" stroke-width="2.4" fill="#b45309" stroke-linejoin="round"/><path d="M20 13 L22 18" stroke="#fff7d6" stroke-width="2" stroke-linecap="round" opacity=".8"/></svg><span id="btn-ach-dot" class="icon-reddot hidden"></span></button>
+      <button onclick="openModal('daily')" id="btn-daily" class="icon-btn" title="일일 퀘스트 (매일 00:00 한국 시간 초기화)" aria-label="일일 퀘스트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="9" y="7" width="30" height="36" rx="4" fill="#0e7490" stroke="#a5f3fc" stroke-width="2.4"/><rect x="17" y="4" width="14" height="7" rx="2" fill="#155e75" stroke="#a5f3fc" stroke-width="2.2"/><path d="M14 19 L17 22 L22 16 M14 29 L17 32 L22 26" fill="none" stroke="#6ee7b7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 19 H34 M26 29 H34 M14 37 H34" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/></svg><span id="btn-daily-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('stats')" class="icon-btn" title="스탯 분배 — 플레이어·단수·숙련도 (단축키 O)" aria-label="스탯 분배">📊<span id="hud-any-points" class="hidden icon-badge">!</span></button>
       <button onclick="openModal('sell')" class="icon-btn" title="유닛 판매 · 숙련도 (단축키 L)" aria-label="유닛 판매">💰</button>
       <button onclick="openModal('buffs')" class="icon-btn" title="버프 현황 (단축키 P)" aria-label="버프 현황">✨</button>
@@ -822,7 +823,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence, browserSessionPersistence, deleteUser } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { initializeFirestore, doc, getDoc, updateDoc, runTransaction, onSnapshot, collection, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, doc, getDoc, updateDoc, runTransaction, onSnapshot, collection, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================================
     // 1. CONSTANTS, 80-TIER UNIT DATABASE & 10 DUMMY CONFIGURATIONS
@@ -1967,6 +1968,7 @@
         shellReady: false,
         achievements: {},
         achSeen: 0,
+        daily: { day: "", playSec: 0, roulette: 0, shell: 0, claimed: { login: false, roulette: false, shell: false, all: false } },
         stats: Object.fromEntries(PLAYER_STAT_DEFS.map((d) => [d.key, 0]))
       }
     };
@@ -2215,6 +2217,180 @@
         </div>`;
     }
 
+    // =========================================================================
+    // 일일 퀘스트(기획 지시서 04-D) — 접속 30분 · 룰렛 1회 · 야바위 1회, 전부 받으면 골드×3 3분 + 2 CR
+    //  받기 = 레드닷 → 사용자가 창에서 「받기」(자동 지급·창 자동 열기 없음), 결과는 결과 팝업
+    //  날짜 = 서버 시각(로그인 때 Firestore serverTimestamp 1회 + 그 뒤 단조 경과 시간)의 한국 날짜.
+    //  기기 시계를 바꿔도 날짜가 바뀌지 않는다(크레딧 반복 수령 방지)
+    // =========================================================================
+    const DAILY_PLAY_SEC = 30 * 60;
+    const DAILY_BUFF_SEC = 60;
+    const DAILY_ALL_GOLD_BUFF_SEC = 3 * 60;
+    const DAILY_ALL_CREDITS = 2;
+    const DAILY_BUFF_TYPES = ["gold", "mastery", "dan"];
+    const DAILY_BUFF_REWARD_TYPE = { gold: "buffGold", dan: "buffDan", mastery: "buffMastery" };
+    const KST_OFFSET_MS = 9 * 3600 * 1000;
+    const SERVER_CLOCK_RESYNC_MS = 10 * 60 * 1000;
+    const DAILY_QUESTS = [
+      { id: "login", label: "접속", cond: "오늘 플레이 시간 누적 30분", cur: (d) => Math.min(DAILY_PLAY_SEC, d.playSec), max: DAILY_PLAY_SEC, fmt: (v) => `${Math.floor(v / 60)} / ${DAILY_PLAY_SEC / 60}분` },
+      { id: "roulette", label: "룰렛", cond: "오늘 룰렛 1회", cur: (d) => Math.min(1, d.roulette), max: 1, fmt: (v) => `${v} / 1회` },
+      { id: "shell", label: "야바위", cond: "오늘 야바위 1회", cur: (d) => Math.min(1, d.shell), max: 1, fmt: (v) => `${v} / 1회` }
+    ];
+    let serverClock = null; // { ms: 서버 시각, perf: 그때의 performance.now() } — 기기 시계와 무관
+    let serverClockBusy = false;
+    function serverNowMs() {
+      return serverClock ? serverClock.ms + (performance.now() - serverClock.perf) : null;
+    }
+    function kstDayKey(ms) {
+      return new Date(ms + KST_OFFSET_MS).toISOString().slice(0, 10);
+    }
+    function msToNextKstDay(ms) {
+      const DAY = 86400000;
+      return DAY - ((ms + KST_OFFSET_MS) % DAY);
+    }
+    async function syncServerClock() {
+      if (!accountProfile || !db || serverClockBusy || accountReloading || accountKicked) return false;
+      serverClockBusy = true;
+      try {
+        const ref = doc(db, "users", accountProfile.uid);
+        const t0 = performance.now();
+        await updateDoc(ref, { saveSession: SESSION_ID, serverClock: serverTimestamp() });
+        const t1 = performance.now();
+        const snap = await getDoc(ref);
+        const ts = snap.exists() ? snap.data().serverClock : null;
+        if (!ts || typeof ts.toMillis !== "function") return false;
+        serverClock = { ms: ts.toMillis(), perf: (t0 + t1) / 2 };
+        ensureDailyDay();
+        syncDailyUI();
+        return true;
+      } catch (e) {
+        return false;
+      } finally {
+        serverClockBusy = false;
+      }
+    }
+    function blankDaily(day) {
+      return { day, playSec: 0, roulette: 0, shell: 0, claimed: { login: false, roulette: false, shell: false, all: false } };
+    }
+    // 서버 날짜가 확인되면 true. 날짜가 바뀌었으면 통째 초기화(받지 않은 보상은 소멸)
+    function ensureDailyDay() {
+      const now = serverNowMs();
+      if (now == null) return false;
+      const key = kstDayKey(now);
+      const d = state.sca.daily || (state.sca.daily = blankDaily(""));
+      if (d.day === "") d.day = key; // 새 계정·첫 동기화: 진행분 유지
+      else if (d.day !== key) {
+        state.sca.daily = blankDaily(key);
+        markJournalDirty();
+        syncDailyUI();
+      }
+      return true;
+    }
+    function dailyQuestDone(q, d = state.sca.daily) {
+      return q.cur(d) >= q.max;
+    }
+    function dailyClaimableCount() {
+      const d = state.sca.daily;
+      if (!d || !serverClock) return 0;
+      let n = DAILY_QUESTS.reduce((acc, q) => acc + (dailyQuestDone(q, d) && !d.claimed[q.id] ? 1 : 0), 0);
+      if (!d.claimed.all && DAILY_QUESTS.every((q) => d.claimed[q.id])) n++;
+      return n;
+    }
+    function countDailyAction(key) {
+      ensureDailyDay();
+      if (!state.sca.daily) state.sca.daily = blankDaily("");
+      state.sca.daily[key] = (state.sca.daily[key] || 0) + 1;
+      syncDailyUI();
+    }
+    let lastDailyDotOn = null;
+    function syncDailyUI() {
+      const on = dailyClaimableCount() > 0;
+      if (on !== lastDailyDotOn) {
+        lastDailyDotOn = on;
+        toggleHidden(document.getElementById("btn-daily-dot"), !on);
+      }
+      if (activeModalType === "daily" && !document.getElementById("game-modal").classList.contains("hidden")) {
+        renderDailyBody(document.getElementById("modal-content"));
+      }
+    }
+    function renderDailyBody(el) {
+      if (!el) return;
+      const d = state.sca.daily || blankDaily("");
+      const now = serverNowMs();
+      const synced = now != null;
+      const left = synced ? msToNextKstDay(now) : 0;
+      const resetText = synced ? `초기화까지 ${Math.floor(left / 3600000)}시간 ${Math.floor((left % 3600000) / 60000)}분` : "서버 시각 확인 중…";
+      const btn = (id, ok, claimed) => claimed
+        ? `<span class="text-[11px] font-bold text-emerald-300 whitespace-nowrap">받기 완료</span>`
+        : `<button type="button" onclick="claimDailyQuest('${id}')" ${ok && synced ? "" : "disabled"} class="sc-btn ${ok && synced ? "sc-btn-emerald text-white" : "bg-slate-800 text-slate-500"} px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">받기</button>`;
+      const rows = DAILY_QUESTS.map((q) => {
+        const v = q.cur(d);
+        const ok = v >= q.max;
+        const pct = Math.round((v / q.max) * 100);
+        return `<div class="rounded-xl px-3 py-2 border ${d.claimed[q.id] ? "bg-emerald-950/50 border-emerald-600/50" : ok ? "bg-slate-900/90 border-amber-400/60" : "bg-slate-900/80 border-slate-700"}">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-slate-100">${q.label} <span class="text-[11px] font-normal text-slate-400">${q.cond}</span></div>
+              <div class="text-[11px] text-cyan-200">보상: 버프 ×3 1분 (골드 · 판매 숙련도 · 단수 중 무작위 1종)</div>
+            </div>
+            ${btn(q.id, ok, d.claimed[q.id])}
+          </div>
+          <div class="mt-1.5 flex items-center gap-2">
+            <div class="flex-1 h-1.5 rounded bg-slate-800 overflow-hidden"><div class="h-full ${ok ? "bg-emerald-400" : "bg-cyan-500"}" style="width:${pct}%"></div></div>
+            <span class="text-[11px] text-slate-300 whitespace-nowrap">${q.fmt(Math.floor(v))}</span>
+          </div>
+        </div>`;
+      }).join("");
+      const allReady = DAILY_QUESTS.every((q) => d.claimed[q.id]);
+      const allRow = `<div class="rounded-xl px-3 py-2.5 border ${d.claimed.all ? "bg-emerald-950/50 border-emerald-600/50" : allReady ? "bg-amber-950/40 border-amber-400/70" : "bg-slate-900/80 border-slate-700"} flex items-center justify-between gap-2">
+          <div>
+            <div class="text-sm font-bold text-amber-200">전부 클리어 <span class="text-[11px] font-normal text-slate-400">위 3종 모두 받기</span></div>
+            <div class="text-[11px] text-amber-100">보상: 골드 획득 ×3 버프 3분 + 크레딧 ${DAILY_ALL_CREDITS}</div>
+          </div>
+          ${btn("all", allReady, d.claimed.all)}
+        </div>`;
+      setHtmlIfChanged(el, `
+        <div class="bg-slate-900/90 border border-cyan-500/40 rounded-xl p-2.5 text-[11px] text-slate-300 mb-2 flex items-center justify-between gap-2">
+          <span>매일 00:00(한국 시간) 초기화 · 받지 않은 보상은 사라집니다</span>
+          <b class="text-cyan-200 whitespace-nowrap">${resetText}</b>
+        </div>
+        <div class="space-y-2">${rows}${allRow}</div>`);
+    }
+    window.claimDailyQuest = function (id) {
+      if (!accountProfile) return;
+      if (!ensureDailyDay()) {
+        showToast("서버 시각을 확인하는 중입니다. 잠시 후 다시 시도하세요.", "info");
+        syncServerClock();
+        return;
+      }
+      const d = state.sca.daily;
+      let title;
+      let items;
+      if (id === "all") {
+        if (d.claimed.all || !DAILY_QUESTS.every((q) => d.claimed[q.id])) return;
+        d.claimed.all = true;
+        state.sca.buffs.gold = (state.sca.buffs.gold || 0) + DAILY_ALL_GOLD_BUFF_SEC;
+        state.sca.credits = (state.sca.credits || 0) + DAILY_ALL_CREDITS;
+        title = "일일 퀘스트 전부 클리어";
+        items = [{ type: "buffGold", amount: DAILY_ALL_GOLD_BUFF_SEC / 60 }, { type: "credits", amount: DAILY_ALL_CREDITS }];
+      } else {
+        const q = DAILY_QUESTS.find((x) => x.id === id);
+        if (!q || d.claimed[id] || !dailyQuestDone(q, d)) return;
+        d.claimed[id] = true;
+        const t = DAILY_BUFF_TYPES[Math.floor(Math.random() * DAILY_BUFF_TYPES.length)];
+        state.sca.buffs[t] = (state.sca.buffs[t] || 0) + DAILY_BUFF_SEC;
+        title = `일일 퀘스트 「${q.label}」 보상`;
+        items = [{ type: DAILY_BUFF_REWARD_TYPE[t], amount: DAILY_BUFF_SEC / 60 }];
+      }
+      invalidateDPSCache();
+      writeJournal();
+      saveCommanderRecord(null, true, true);
+      syncDailyUI();
+      syncRouletteUI();
+      updateHUD();
+      showRewardPopup(title, items);
+    };
+
     function addExp(amount) {
       if (!(amount > 0)) return;
       if (state.sca.level >= MAX_LEVEL) {
@@ -2323,6 +2499,15 @@
       sca.achievements = {};
       for (const a of ACHIEVEMENTS) if (Number(ach[a.id]) > 0) sca.achievements[a.id] = Number(ach[a.id]);
       sca.achSeen = Math.max(0, Math.min(ACHIEVEMENTS.length, Math.floor(num(sca.achSeen))));
+      const dy = sca.daily && typeof sca.daily === "object" ? sca.daily : {};
+      const dc = dy.claimed && typeof dy.claimed === "object" ? dy.claimed : {};
+      sca.daily = {
+        day: typeof dy.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dy.day) ? dy.day : "",
+        playSec: num(dy.playSec),
+        roulette: Math.floor(num(dy.roulette)),
+        shell: Math.floor(num(dy.shell)),
+        claimed: { login: !!dc.login, roulette: !!dc.roulette, shell: !!dc.shell, all: !!dc.all }
+      };
       delete sca.tickets;
     }
 
@@ -3952,6 +4137,7 @@
       }
       lastSimWall = Date.now();
       watchAccount(user.uid);
+      syncServerClock();
       showAuthScreen(false);
       window.openLobbyModal();
       updateHUD();
@@ -4807,6 +4993,7 @@
           const cell = ROULETTE_CELLS[target];
           state.sca.buffs[cell.type] = (state.sca.buffs[cell.type] || 0) + cell.min * 60;
           rouletteSpinning = false;
+          countDailyAction("roulette");
           const meta = BUFF_META[cell.type];
           if (resultEl) resultEl.textContent = `🎉 ${meta.label} ${cell.min}분 획득! (남은 시간 ${formatDuration(state.sca.buffs[cell.type])})`;
           showToast(`🎰 룰렛 결과: ${meta.label} ${cell.min}분!`, "celebrate");
@@ -4824,6 +5011,7 @@
     };
 
     function syncRouletteUI() {
+      syncDailyUI();
       const ready = state.sca.rouletteReady;
       const btn = document.getElementById("btn-roulette");
       if (btn) {
@@ -4943,6 +5131,7 @@
       const amount = Math.round(getExpNeeded(state.sca.level) * pct / 100);
       state.sca.shellReady = false;
       state.sca.shellCharge = 0;
+      countDailyAction("shell");
       if (amount > 0) addExp(amount);
       document.querySelectorAll("#shell-stage .shell-cup").forEach((b) => {
         const i = Number(b.dataset.cup);
@@ -7570,6 +7759,13 @@
     function simulate(dt, fx) {
       if (!accountProfile) return; // 로그인 전에는 게임 시간이 흐르지 않는다
       state.sca.playTimeSec += dt;
+      // 일일 퀘스트 접속 시간: 로그인한 채 게임 시간이 흐른 만큼(백그라운드 워커 포함, 오프라인 정산은 simulate를 거치지 않아 제외)
+      ensureDailyDay();
+      if (state.sca.daily) {
+        const before = state.sca.daily.playSec;
+        state.sca.daily.playSec += dt;
+        if (before < DAILY_PLAY_SEC && state.sca.daily.playSec >= DAILY_PLAY_SEC) syncDailyUI();
+      }
 
       const currentFiveMinMark = Math.floor(state.sca.playTimeSec / 300);
       if (currentFiveMinMark > lastAutoSaveMark && (activeCommanderNickname || state.sca.nickname)) {
@@ -8449,6 +8645,11 @@
       const contentEl = document.getElementById("modal-content");
       if (!titleEl || !contentEl) return;
 
+      if (type === "daily") {
+        setText(titleEl, "일일 퀘스트");
+        renderDailyBody(contentEl);
+        return;
+      }
       if (type === "ach") {
         setText(titleEl, "업적 · 사냥터 배치 확장");
         renderAchievementBody(contentEl);
@@ -8632,7 +8833,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.12";
+    const BUILD_ID = "2026-12-03.13";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
@@ -8676,6 +8877,8 @@
         refreshIdToken();
         requestScreenWakeLock();
         backgroundTick();
+        // 모바일에서 앱이 멈춰 있었으면 단조 시계도 멈췄을 수 있다 → 서버 시각을 다시 받는다
+        if (accountProfile && (!serverClock || performance.now() - serverClock.perf > SERVER_CLOCK_RESYNC_MS)) syncServerClock();
         if (!net.client && !net.connecting) netEnsureConnected();
       }
     });
