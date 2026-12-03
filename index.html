@@ -192,8 +192,151 @@
     body.is-portrait #party-members-list .text-amber-300 {
       display: none;
     }
+    /* 팝업 버튼 = 아이콘 하나(툴팁·aria-label로 이름 제공). 배지는 숫자·알림만 */
+    .icon-btn {
+      position: relative;
+      flex-shrink: 0;
+      width: 2.25rem;
+      height: 2.25rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      line-height: 1;
+      border-radius: 0.75rem;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      touch-action: manipulation;
+    }
+    .icon-btn:hover { background: rgba(30, 41, 59, 0.95); border-color: rgba(103, 232, 249, 0.8); }
+    .icon-btn:active { transform: scale(0.94); }
+    .icon-btn.is-ready { background: rgba(245, 158, 11, 0.9); border-color: #fde68a; animation: autoPulse 0.9s infinite alternate; }
+    .icon-badge {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      min-width: 1rem;
+      height: 1rem;
+      padding: 0 3px;
+      border-radius: 9999px;
+      background: #f43f5e;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1rem;
+      text-align: center;
+    }
+    .icon-sub {
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 0 3px;
+      border-radius: 4px;
+      background: rgba(2, 6, 23, 0.95);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      color: #fcd34d;
+      font-size: 9px;
+      font-weight: 800;
+      line-height: 12px;
+      white-space: nowrap;
+    }
+    .icon-dot {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: #34d399;
+    }
+
+    /* ===== 세로(모바일) 화면: 상단 바 압축 · 하단 콘솔은 서랍 · 맵 최대화 ===== */
+    #zoom-controls { display: none; }
+    body.is-portrait #zoom-controls { display: flex; }
+
+    body.is-portrait header {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 4px;
+      padding: 4px 6px;
+    }
+    body.is-portrait #hud-logo,
+    body.is-portrait #hud-title { display: none; }
+    body.is-portrait #hud-resources,
+    body.is-portrait #hud-toolbar {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      gap: 4px;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    body.is-portrait #hud-resources::-webkit-scrollbar,
+    body.is-portrait #hud-toolbar::-webkit-scrollbar { display: none; }
+    body.is-portrait #hud-resources { font-size: 12px; }
+    body.is-portrait #hud-resources > div {
+      flex-shrink: 0;
+      padding: 2px 7px;
+      gap: 4px;
+    }
+    body.is-portrait #hud-toolbar {
+      flex-direction: column;
+      align-items: stretch;
+      overflow: visible;
+      gap: 6px;
+      padding-bottom: 6px;
+      padding-top: 2px;
+    }
+    body.is-portrait #hud-toolbar-sep { display: none; }
+    body.is-portrait #hud-icons { order: -1; justify-content: space-between; padding: 4px 1px 2px; }
+    body.is-portrait #hud-actions {
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    body.is-portrait #hud-actions::-webkit-scrollbar { display: none; }
+    body.is-portrait #hud-actions > button {
+      flex-shrink: 0;
+      white-space: nowrap;
+      font-size: 12px;
+      padding: 7px 10px;
+    }
+    body.is-portrait #btn-toggle-dummy {
+      max-width: 10rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    body.is-portrait #bottom-console { position: relative; }
+    body.is-portrait #console-tabbar { padding: 3px 4px; }
+    body.is-portrait #console-tabs { flex: 1; gap: 3px; }
+    body.is-portrait #console-tabs > button {
+      flex: 1 1 0;
+      white-space: nowrap;
+      padding: 8px 4px;
+      font-size: 13px;
+      border-radius: 10px;
+    }
+    body.is-portrait #btn-collapse-console { display: none; }
     body.is-portrait #console-body {
-      max-height: 9.5rem;
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 100%;
+      max-height: 50vh;
+      background: rgba(2, 6, 23, 0.97);
+      border-top: 1px solid rgba(34, 211, 238, 0.45);
+      border-radius: 14px 14px 0 0;
+      box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.65);
+      z-index: 30;
+    }
+    body.is-portrait #selection-info {
+      left: 0.5rem;
+      right: 3.5rem;
+      bottom: 0.5rem;
+      flex-wrap: wrap;
+      gap: 6px;
     }
 
     @keyframes toastSlide {
@@ -211,11 +354,11 @@
   <header class="sc-panel z-20 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b border-cyan-500/40 shrink-0">
     <div class="flex items-center gap-3">
       <div class="flex items-center gap-2">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-700 flex items-center justify-center font-sc font-extrabold text-sm text-white shadow-lg shadow-cyan-500/30">
+        <div id="hud-logo" class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-700 flex items-center justify-center font-sc font-extrabold text-sm text-white shadow-lg shadow-cyan-500/30">
           무강
         </div>
         <div class="leading-tight">
-          <div class="font-sc font-bold text-xs sm:text-sm text-cyan-300 tracking-wide">무작정 강화하기</div>
+          <div id="hud-title" class="font-sc font-bold text-xs sm:text-sm text-cyan-300 tracking-wide">무작정 강화하기</div>
           <div class="text-[11px] text-slate-400 flex items-center gap-1.5">
             <span id="hud-nickname" class="text-emerald-400 font-semibold">Commander</span>
             <span>•</span>
@@ -254,7 +397,7 @@
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs sm:text-sm">
+    <div id="hud-resources" class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs sm:text-sm">
       <div class="flex items-center gap-1.5 bg-slate-900/90 border border-amber-500/40 px-2.5 py-1 rounded-lg">
         <span class="text-amber-400 font-bold">G</span>
         <span id="hud-gold" class="font-sc font-bold text-amber-300">200</span>
@@ -268,35 +411,33 @@
         <span id="hud-dps" class="font-sc font-bold text-rose-300">0</span>
       </div>
       <div id="hud-hunt-box" class="flex items-center gap-1.5 bg-slate-900/90 border border-emerald-500/50 px-2.5 py-1 rounded-lg" title="사냥터 최대 20기 제한">
-        <span class="text-emerald-400 font-bold">사냥터</span>
+        <span class="text-emerald-400 font-bold">⚔️</span>
         <span id="hud-hunt-count" class="font-sc font-bold text-emerald-300">0 / 20</span>
       </div>
       <div id="hud-buffs" class="hidden flex items-center gap-1"></div>
     </div>
 
-    <div class="flex items-center gap-1.5">
-      <button id="btn-room-info" onclick="openLobbyModal()" class="sc-btn px-2 py-1 rounded-lg bg-slate-800/90 border border-cyan-500/40 text-[11px] text-cyan-300 hover:bg-slate-700 flex items-center gap-1" title="멀티플레이어 방 / 로비">
-        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span id="hud-room-label">솔로 모드</span>
-      </button>
-      <button onclick="autoDeployTop20()" class="sc-btn sc-btn-emerald px-2 py-1 rounded-lg text-xs font-bold text-white" title="상위 유닛 최대 20기 사냥터 배치">
-        자동 사냥 배치
-      </button>
-      <button onclick="recallAllToBase()" class="sc-btn px-2 py-1 rounded-lg bg-slate-800/90 border border-cyan-500/40 text-xs font-semibold text-cyan-200 hover:bg-slate-700" title="전체 유닛 본진 복귀">
-        본진 복귀
-      </button>
-      <button onclick="cycleActiveDummy()" id="btn-toggle-dummy" class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-xs font-bold text-white" title="사냥터 허수아비 변경">
-        허수아비 변경: 1단계 [초급 허수아비]
-      </button>
-      <button onclick="toggleDanDummy()" id="btn-dan-dummy" class="sc-btn px-2 py-1 rounded-lg text-xs font-bold text-white bg-slate-800 border border-orange-500/60 text-orange-200 hover:bg-slate-700" title="단수 허수아비 (골드 대신 단수 경험치)">🥋 단수 허수아비</button>
-      <button onclick="openRoulette()" id="btn-roulette" class="sc-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 border border-amber-500/40 text-amber-200 hover:bg-slate-700" title="20분마다 1회 버프 룰렛">🎰 20:00</button>
-      <button onclick="openModal('stats')" class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-xs font-bold text-white" title="스탯 분배 — 플레이어·단수·숙련도 (단축키 O)">스탯(O)<span id="hud-any-points" class="hidden ml-1 px-1 rounded bg-white text-amber-700 text-[10px]">!</span></button>
-      <button onclick="openModal('sell')" class="sc-btn sc-btn-cyan px-2 py-1 rounded-lg text-xs font-bold text-white" title="유닛 판매 · 숙련도 (단축키 L)">판매(L)</button>
-      <button onclick="openModal('buffs')" class="sc-btn px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-semibold hover:bg-slate-700" title="버프 현황 (단축키 P)">버프(P)</button>
-      <button onclick="openModal('codex')" class="sc-btn px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-semibold hover:bg-slate-700" title="80종 유닛 도감 및 가이드 (단축키 B)">도감(B)</button>
-      <button onclick="openModal('mail')" class="relative sc-btn px-2 py-1 rounded-lg bg-slate-800 border border-cyan-500/50 text-cyan-200 text-xs font-bold hover:bg-slate-700" title="우편함">📮 우편<span id="hud-mail-badge" class="hidden ml-1 px-1 rounded bg-rose-500 text-white text-[10px]">0</span></button>
-      <button onclick="openModal('coupon')" class="sc-btn px-2 py-1 rounded-lg bg-slate-800 border border-amber-500/50 text-amber-200 text-xs font-bold hover:bg-slate-700" title="쿠폰 입력">🎟️ 쿠폰</button>
-      <button onclick="manualSaveSCA()" class="sc-btn sc-btn-emerald px-2 py-1 rounded-lg text-xs font-bold text-white" title="데이터 수동 저장 (단축키 F9)">저장(F9)</button>
+    <div id="hud-toolbar" class="flex items-center gap-1.5">
+      <!-- 실행·토글 버튼(텍스트 유지) -->
+      <div id="hud-actions" class="flex items-center gap-1.5">
+      <button onclick="autoDeployTop20()" class="sc-btn sc-btn-emerald px-2.5 py-1.5 rounded-lg text-xs font-bold text-white whitespace-nowrap" title="상위 유닛 최대 20기 사냥터 배치">사냥 배치</button>
+      <button onclick="recallAllToBase()" class="sc-btn px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-cyan-500/40 text-xs font-semibold text-cyan-200 hover:bg-slate-700 whitespace-nowrap" title="전체 유닛 본진 복귀">본진 복귀</button>
+      <button onclick="cycleActiveDummy()" id="btn-toggle-dummy" class="sc-btn sc-btn-gold px-2.5 py-1.5 rounded-lg text-xs font-bold text-white whitespace-nowrap" title="사냥터 허수아비 변경">1단계 초급 허수아비</button>
+      <button onclick="toggleDanDummy()" id="btn-dan-dummy" class="sc-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-white bg-slate-800 border border-orange-500/60 text-orange-200 hover:bg-slate-700 whitespace-nowrap" title="단수 허수아비 (골드 대신 단수 경험치)">🥋 단수 허수아비</button>
+      </div>
+      <span id="hud-toolbar-sep" class="w-px h-6 bg-slate-700 mx-0.5 shrink-0"></span>
+      <!-- 팝업 버튼: 아이콘 하나 -->
+      <div id="hud-icons" class="flex items-center gap-1.5">
+      <button id="btn-room-info" onclick="openLobbyModal()" class="icon-btn" title="멀티플레이어 방 / 로비" aria-label="멀티플레이어 방 / 로비">🌐<span class="icon-dot"></span><span id="hud-room-label" class="sr-only">솔로 모드</span></button>
+      <button onclick="openRoulette()" id="btn-roulette" class="icon-btn" title="20분마다 1회 버프 룰렛" aria-label="버프 룰렛">🎰<span id="btn-roulette-sub" class="icon-sub">20:00</span></button>
+      <button onclick="openModal('stats')" class="icon-btn" title="스탯 분배 — 플레이어·단수·숙련도 (단축키 O)" aria-label="스탯 분배">📊<span id="hud-any-points" class="hidden icon-badge">!</span></button>
+      <button onclick="openModal('sell')" class="icon-btn" title="유닛 판매 · 숙련도 (단축키 L)" aria-label="유닛 판매">💰</button>
+      <button onclick="openModal('buffs')" class="icon-btn" title="버프 현황 (단축키 P)" aria-label="버프 현황">✨</button>
+      <button onclick="openModal('codex')" class="icon-btn" title="80종 유닛 도감 및 가이드 (단축키 B)" aria-label="유닛 도감">📖</button>
+      <button onclick="openModal('mail')" class="icon-btn" title="우편함" aria-label="우편함">📮<span id="hud-mail-badge" class="hidden icon-badge">0</span></button>
+      <button onclick="openModal('coupon')" class="icon-btn" title="쿠폰 입력" aria-label="쿠폰 입력">🎟️</button>
+      <button onclick="manualSaveSCA()" class="icon-btn" title="데이터 수동 저장 (단축키 F9)" aria-label="저장">💾</button>
+      </div>
     </div>
   </header>
 
@@ -355,6 +496,13 @@
           </div>
         </div>
 
+        <!-- 세로(모바일) 화면 확대·축소 -->
+        <div id="zoom-controls" class="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-1.5">
+          <button type="button" onclick="zoomStageBy(1.35)" class="w-10 h-10 rounded-xl bg-slate-900/85 border border-cyan-500/50 text-cyan-200 text-lg font-bold shadow-lg active:bg-slate-700" aria-label="확대">＋</button>
+          <button type="button" onclick="zoomStageBy(1 / 1.35)" class="w-10 h-10 rounded-xl bg-slate-900/85 border border-cyan-500/50 text-cyan-200 text-lg font-bold shadow-lg active:bg-slate-700" aria-label="축소">－</button>
+          <button type="button" onclick="resetStageZoom()" id="zoom-reset-btn" class="w-10 h-10 rounded-xl bg-slate-900/85 border border-slate-600 text-slate-300 text-[10px] font-bold shadow-lg active:bg-slate-700" aria-label="전체 보기">전체</button>
+        </div>
+
         <!-- Mobile Quick Mode Toggle (Non-overlapping corner) -->
         <button id="btn-mobile-mode" onclick="toggleMobileMoveMode()" class="sm:hidden absolute bottom-3 right-3 z-10 sc-btn px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-amber-500/40 text-xs font-semibold text-amber-300 shadow-lg">
           👆 선택 모드
@@ -379,19 +527,19 @@
 
   <!-- ==================== BOTTOM COMMAND CONSOLE ==================== -->
   <footer id="bottom-console" class="sc-panel z-20 border-t border-cyan-500/40 shrink-0 transition-all duration-200">
-    <div class="flex items-center justify-between px-3 py-1 bg-slate-950/85 border-b border-slate-800">
-      <div class="flex items-center gap-1">
+    <div id="console-tabbar" class="flex items-center justify-between px-3 py-1 bg-slate-950/85 border-b border-slate-800">
+      <div id="console-tabs" class="flex items-center gap-1">
         <button onclick="switchConsoleTab('buy')" id="tab-buy" class="px-3 py-1 rounded-t-lg text-xs font-bold bg-cyan-600/30 text-cyan-300 border-b-2 border-cyan-400">
-          🏭 등급별 유닛 구매 & 자동구매
+          🏭 유닛 구매
         </button>
         <button onclick="switchConsoleTab('auto')" id="tab-auto" class="px-3 py-1 rounded-t-lg text-xs font-semibold text-slate-400 hover:text-cyan-200">
-          ⚙️ 단계별 자동강화 (<span id="auto-on-count" class="text-emerald-400">0</span>)
+          ⚙️ 자동 강화 (<span id="auto-on-count" class="text-emerald-400">0</span>)
         </button>
         <button onclick="switchConsoleTab('sell')" id="tab-sell" class="px-3 py-1 rounded-t-lg text-xs font-semibold text-slate-400 hover:text-violet-300">
-          💰 단계별 자동판매 (<span id="auto-sell-on-count" class="text-violet-300">0</span>)
+          💰 자동 판매 (<span id="auto-sell-on-count" class="text-violet-300">0</span>)
         </button>
         <button onclick="switchConsoleTab('boss')" id="tab-boss" class="px-3 py-1 rounded-t-lg text-xs font-semibold text-slate-400 hover:text-rose-300">
-          👹 개인 보스 · 파티 보스 존
+          👹 보스
         </button>
       </div>
       <div class="flex items-center gap-3">
@@ -3652,8 +3800,8 @@
       const ready = state.sca.rouletteReady;
       const btn = document.getElementById("btn-roulette");
       if (btn) {
-        setText(btn, ready ? "🎰 룰렛 READY" : `🎰 ${formatDuration(ROULETTE_INTERVAL_SEC - state.sca.rouletteCharge)}`);
-        setClass(btn, `sc-btn px-2 py-1 rounded-lg text-xs font-bold ${ready ? "bg-amber-500 text-slate-950 animate-pulse" : "bg-slate-800 border border-amber-500/40 text-amber-200 hover:bg-slate-700"}`);
+        setText(document.getElementById("btn-roulette-sub"), ready ? "GO!" : formatDuration(ROULETTE_INTERVAL_SEC - state.sca.rouletteCharge));
+        setClass(btn, `icon-btn${ready ? " is-ready" : ""}`);
       }
       const spin = document.getElementById("roulette-spin-btn");
       if (spin) {
@@ -3716,11 +3864,47 @@
     const moveMarkers = [];
     const hitEffects = [];
 
-    // 월드 → 화면 변환. 세로: 화면x = 월드y, 화면y = 1280 - 월드x
+    // 화면 카메라(확대·이동). 논리 화면 좌표 s → 표시 좌표 (s - cam) × zoom
+    const CAM_MAX_ZOOM = 3;
+    const camera = { zoom: 1, x: 0, y: 0 };
+    function clampCamera() {
+      camera.zoom = Math.max(1, Math.min(CAM_MAX_ZOOM, camera.zoom));
+      camera.x = Math.max(0, Math.min(screenW - screenW / camera.zoom, camera.x));
+      camera.y = Math.max(0, Math.min(screenH - screenH / camera.zoom, camera.y));
+    }
+    // 표시 좌표(fx, fy)를 고정점으로 배율을 바꾼다
+    function zoomCameraAt(factor, fx, fy) {
+      const sx = fx / camera.zoom + camera.x;
+      const sy = fy / camera.zoom + camera.y;
+      camera.zoom = Math.max(1, Math.min(CAM_MAX_ZOOM, camera.zoom * factor));
+      camera.x = sx - fx / camera.zoom;
+      camera.y = sy - fy / camera.zoom;
+      clampCamera();
+      syncZoomUI();
+    }
+    function syncZoomUI() {
+      const btn = document.getElementById("zoom-reset-btn");
+      if (btn) btn.textContent = camera.zoom > 1.01 ? `×${camera.zoom.toFixed(1)}` : "전체";
+    }
+    window.zoomStageBy = function (factor) {
+      zoomCameraAt(factor, screenW / 2, screenH / 2);
+    };
+    window.resetStageZoom = function () {
+      camera.zoom = 1;
+      camera.x = 0;
+      camera.y = 0;
+      syncZoomUI();
+    };
+    // 논리 화면 좌표 → 표시 좌표(카메라 적용)
+    function camToView(sx, sy) {
+      return [(sx - camera.x) * camera.zoom, (sy - camera.y) * camera.zoom];
+    }
+
+    // 월드 → 화면 변환. 세로: 화면x = 월드y, 화면y = 1280 - 월드x (카메라 포함)
     function applyWorldTransform() {
-      const d = canvasDpr;
-      if (isPortrait) ctx.setTransform(0, -d, d, 0, 0, DESIGN_WIDTH * d);
-      else ctx.setTransform(d, 0, 0, d, 0, 0);
+      const d = canvasDpr * camera.zoom;
+      if (isPortrait) ctx.setTransform(0, -d, d, 0, -d * camera.x, d * (DESIGN_WIDTH - camera.y));
+      else ctx.setTransform(d, 0, 0, d, -d * camera.x, -d * camera.y);
     }
 
     // 현재 원점에서 화면 기준으로 똑바로 서도록 회전(스프라이트·글자용)
@@ -3753,10 +3937,10 @@
     function zoneLabelPos(zone) {
       if (!isPortrait) {
         if (zone === "spectate") return [14, 24];
-        return zone === "base" ? [14, DESIGN_HEIGHT - 14] : [dividerX + 14, DESIGN_HEIGHT - 14];
+        return zone === "base" ? camToView(14, DESIGN_HEIGHT - 14) : camToView(dividerX + 14, DESIGN_HEIGHT - 14);
       }
-      if (zone === "spectate") return [14, screenH - dividerX - 44];
-      return zone === "base" ? [14, screenH - 16] : [14, screenH - dividerX - 16];
+      if (zone === "spectate") return [14, Math.min(screenH - 60, camToView(0, screenH - dividerX - 44)[1])];
+      return zone === "base" ? camToView(14, screenH - 16) : camToView(14, screenH - dividerX - 16);
     }
     // 세로 화면은 표시 배율이 작아 구역 라벨 글자를 키운다
     function zoneLabelFont() {
@@ -3790,6 +3974,7 @@
       canvas.height = Math.round(screenH * dpr);
       canvasDpr = dpr;
 
+      clampCamera();
       applyWorldTransform();
       dividerX = Math.floor(cw * 0.44);
       rebuildStageBackground();
@@ -3859,7 +4044,9 @@
         return;
       }
       isPortrait = next;
+      resetStageZoom();
       syncOrientationUI();
+      setConsoleCollapsed(isPortrait);
       resizeCanvas();
       showToast(isPortrait ? "📱 세로(9:16) 화면으로 전환했습니다." : "🖥️ 가로(16:9) 화면으로 전환했습니다.", "info");
     };
@@ -4206,11 +4393,11 @@
     function syncDummyButtons() {
       const d = DUMMIES[state.activeDummyIdx] || DUMMIES[0];
       const btn = document.getElementById("btn-toggle-dummy");
-      if (btn) setText(btn, `허수아비 변경: ${d.stageLabel} [${d.name}]`);
+      if (btn) setText(btn, `${d.stageLabel} ${d.name}`);
       const danBtn = document.getElementById("btn-dan-dummy");
       if (danBtn) {
         setText(danBtn, d.isDan ? "🥋 단수 수련 중 (해제)" : "🥋 단수 허수아비");
-        setClass(danBtn, `sc-btn px-2 py-1 rounded-lg text-xs font-bold text-white ${d.isDan ? "bg-orange-600 border border-orange-300" : "bg-slate-800 border border-orange-500/60 text-orange-200 hover:bg-slate-700"}`);
+        setClass(danBtn, `sc-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-white whitespace-nowrap ${d.isDan ? "bg-orange-600 border border-orange-300" : "bg-slate-800 border border-orange-500/60 text-orange-200 hover:bg-slate-700"}`);
       }
     }
 
@@ -4281,8 +4468,8 @@
       if (!rect.width || !rect.height) {
         return { x: 0, y: 0 };
       }
-      const sx = ((clientX - rect.left) / rect.width) * screenW;
-      const sy = ((clientY - rect.top) / rect.height) * screenH;
+      const sx = ((clientX - rect.left) / rect.width) * screenW / camera.zoom + camera.x;
+      const sy = ((clientY - rect.top) / rect.height) * screenH / camera.zoom + camera.y;
       // 화면 좌표 → 월드 좌표 (세로 모드는 회전 역변환)
       const x = isPortrait ? DESIGN_WIDTH - sy : sx;
       const y = isPortrait ? sx : sy;
@@ -4369,7 +4556,39 @@
       updateSelectionUI();
     });
 
+    // 표시 좌표(카메라 적용 전 화면 픽셀 → 논리 화면 크기)
+    function getViewCoords(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return [((clientX - rect.left) / (rect.width || 1)) * screenW, ((clientY - rect.top) / (rect.height || 1)) * screenH];
+    }
+    // 두 손가락: 확대·이동. 손가락을 모두 뗄 때까지 단일 터치 입력은 무시한다
+    let pinch = null;
+    let pinchLock = false;
+    function pinchMetrics(e) {
+      const a = getViewCoords(e.touches[0].clientX, e.touches[0].clientY);
+      const b = getViewCoords(e.touches[1].clientX, e.touches[1].clientY);
+      return { dist: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 };
+    }
+    function findTouchedUnit(pt, pad) {
+      // 확대할수록 손가락 판정은 월드 기준으로 작아진다
+      const extra = pad / camera.zoom;
+      for (let i = state.units.length - 1; i >= 0; i--) {
+        const u = state.units[i];
+        if (u.inZone) continue;
+        if (Math.hypot(u.x - pt.x, u.y - pt.y) <= UNITS_DB[u.tier - 1].radius * unitDrawScale() + extra) return u;
+      }
+      return null;
+    }
+
     canvas.addEventListener("touchstart", (e) => {
+      if (isPortrait && !state.consoleCollapsed) setConsoleCollapsed(true);
+      if (e.touches.length >= 2) {
+        state.isDragging = false;
+        pinchLock = true;
+        pinch = pinchMetrics(e);
+        return;
+      }
+      if (pinchLock) return;
       if (spectatingMemberKey || state.zone.viewing) return;
       if (e.touches.length === 0) return;
       const t = e.touches[0];
@@ -4385,29 +4604,49 @@
     }, { passive: true });
 
     canvas.addEventListener("touchmove", (e) => {
+      if (pinch && e.touches.length >= 2) {
+        e.preventDefault();
+        const m = pinchMetrics(e);
+        // 이전 중점의 논리 좌표가 새 중점에 오도록: 배율 → 이동
+        const sx = pinch.cx / camera.zoom + camera.x;
+        const sy = pinch.cy / camera.zoom + camera.y;
+        camera.zoom = Math.max(1, Math.min(CAM_MAX_ZOOM, camera.zoom * (m.dist / pinch.dist)));
+        camera.x = sx - m.cx / camera.zoom;
+        camera.y = sy - m.cy / camera.zoom;
+        clampCamera();
+        syncZoomUI();
+        pinch = m;
+        return;
+      }
       if (!state.isDragging || e.touches.length === 0) return;
       const t = e.touches[0];
       state.dragEnd = getCanvasCoords(t.clientX, t.clientY);
-    }, { passive: true });
+    }, { passive: false });
 
-    canvas.addEventListener("touchend", () => {
+    canvas.addEventListener("touchend", (e) => {
+      if (e.touches.length < 2) pinch = null;
+      if (pinchLock) {
+        if (e.touches.length === 0) pinchLock = false;
+        return;
+      }
       if (!state.isDragging) return;
       state.isDragging = false;
       const pt = state.dragEnd;
       const dist = Math.hypot(pt.x - state.dragStart.x, pt.y - state.dragStart.y);
-      if (dist < 10) {
-        let clicked = null;
-        for (let i = state.units.length - 1; i >= 0; i--) {
-          const u = state.units[i];
-          if (u.inZone) continue;
-          if (Math.hypot(u.x - pt.x, u.y - pt.y) <= UNITS_DB[u.tier - 1].radius + 10) {
-            clicked = u;
-            break;
-          }
-        }
+      if (dist < 10 / camera.zoom) {
+        const clicked = findTouchedUnit(pt, 16);
+        const now = performance.now();
         if (clicked) {
-          state.units.forEach((u) => { u.selected = false; });
-          clicked.selected = true;
+          if (state.lastClickedUnitId === clicked.id && now - state.lastClickTime < 400) {
+            // 두 번 탭: 같은 강화 단계 전체 선택
+            const targetTier = clicked.tier;
+            state.units.forEach((u) => { u.selected = !u.inZone && u.tier === targetTier; });
+          } else {
+            state.units.forEach((u) => { u.selected = false; });
+            clicked.selected = true;
+          }
+          state.lastClickedUnitId = clicked.id;
+          state.lastClickTime = now;
         } else {
           const selected = state.units.filter((u) => u.selected);
           if (selected.length > 0) issueMoveCommand(selected, pt.x, pt.y);
@@ -4423,6 +4662,18 @@
       }
       updateSelectionUI();
     });
+    canvas.addEventListener("touchcancel", () => {
+      pinch = null;
+      pinchLock = false;
+      state.isDragging = false;
+    });
+
+    // 마우스 휠: 커서 위치를 기준으로 확대·축소
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const [fx, fy] = getViewCoords(e.clientX, e.clientY);
+      zoomCameraAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, fx, fy);
+    }, { passive: false });
 
     // =========================================================================
     // 10. BOSS SUMMONING & VICTORY HANDLING (30 PERSONAL / 30 PARTY BOSSES)
@@ -4483,6 +4734,11 @@
     // =========================================================================
     // 11. 80 DISTINCT CHARACTER/MECHA SPRITES & 10 DUMMY SPRITES RENDERER
     // =========================================================================
+    // 세로 화면은 표시 배율이 작아 유닛을 키워 그린다(판정 반경도 같이 커진다)
+    function unitDrawScale() {
+      return isPortrait ? 1.3 : 1;
+    }
+
     function drawUnitSprite(ctx, u, cfg, time) {
       const r = cfg.radius;
       const tier = cfg.tier;
@@ -4494,6 +4750,8 @@
       ctx.save();
       ctx.translate(u.x, u.y);
       uprightRotate();
+      const drawScale = unitDrawScale();
+      if (drawScale !== 1) ctx.scale(drawScale, drawScale);
       ctx.translate(recoilOff, bob);
 
       ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
@@ -5298,7 +5556,12 @@
       // 정적 배경(구역 그라데이션·격자·경계선)은 캐시 1장을 그대로 복사한다
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(stageBgCanvas, 0, 0);
+      if (camera.zoom > 1.001) {
+        const d = canvasDpr;
+        ctx.drawImage(stageBgCanvas, camera.x * d, camera.y * d, (screenW / camera.zoom) * d, (screenH / camera.zoom) * d, 0, 0, canvas.width, canvas.height);
+      } else {
+        ctx.drawImage(stageBgCanvas, 0, 0);
+      }
       ctx.restore();
 
       const watched = state.zone.viewing ? null : getWatchedMemberData();
@@ -5551,6 +5814,14 @@
     };
 
     window.switchConsoleTab = function (tab) {
+      // 세로 화면 서랍: 열린 탭을 다시 누르면 닫고, 닫힌 상태에서 누르면 연다
+      if (isPortrait) {
+        if (!state.consoleCollapsed && state.activeTab === tab) {
+          setConsoleCollapsed(true);
+          return;
+        }
+        if (state.consoleCollapsed) setConsoleCollapsed(false);
+      }
       state.activeTab = tab;
       ["buy", "auto", "sell", "boss"].forEach((name) => {
         const panel = document.getElementById(`panel-${name}`);
@@ -5569,7 +5840,11 @@
     };
 
     window.toggleConsoleCollapse = function () {
-      state.consoleCollapsed = !state.consoleCollapsed;
+      setConsoleCollapsed(!state.consoleCollapsed);
+    };
+    function setConsoleCollapsed(collapsed) {
+      state.consoleCollapsed = collapsed;
+      document.body.classList.toggle("is-console-open", !collapsed);
       const body = document.getElementById("console-body");
       const btn = document.getElementById("btn-collapse-console");
       if (state.consoleCollapsed) {
@@ -5579,8 +5854,13 @@
         body.classList.remove("hidden");
         btn.textContent = "▼ 접기";
       }
+      if (!collapsed) {
+        if (state.activeTab === "buy") renderTierBuyGrid();
+        if (state.activeTab === "auto") buildAutoEnhanceGrid();
+        if (state.activeTab === "sell") buildAutoSellGrid();
+      }
       resizeCanvas();
-    };
+    }
 
     function updateHUD() {
       const displayNick = activeCommanderNickname || state.sca.nickname || "미등록 사령관";
@@ -5960,7 +6240,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.3";
+    const BUILD_ID = "2026-12-03.4";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
@@ -6002,6 +6282,8 @@
     window.addEventListener("pointerdown", requestScreenWakeLock, { once: true });
     requestScreenWakeLock();
 
+    // 세로 화면은 하단 패널을 서랍으로 접은 채 시작한다(맵을 최대한 넓게)
+    if (isPortrait) setConsoleCollapsed(true);
     startNetTicker();
     initAccountSystem().finally(() => {
       netEnsureConnected();
