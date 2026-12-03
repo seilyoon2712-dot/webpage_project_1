@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>무작정 강화하기 - RTS Defense & Enhancement</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Noto+Sans+KR:wght@400;500;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
@@ -151,7 +151,7 @@
 
     #stage-frame {
       position: relative;
-      width: min(100%, calc(100vh * (16 / 9)));
+      width: min(100%, calc(100dvh * (16 / 9)));
       height: 100%;
       aspect-ratio: 16 / 9;
       max-width: 100%;
@@ -162,6 +162,14 @@
 
     body.is-portrait #stage-frame {
       aspect-ratio: 9 / 16;
+    }
+    /* 세로: 게임 화면 전체(HUD + 맵 + 콘솔)를 보이는 영역 안의 9:16 프레임 하나에 담는다(기획 지시서 04-B).
+       크기·위치는 fitPortraitFrame()이 visualViewport와 안전 영역으로 계산한다. transform 으로 fixed 자식(모달·로그인·토스트)도 프레임 안에 가둔다 */
+    html.is-portrait-frame { background: #000; }
+    body.is-portrait {
+      position: fixed;
+      transform: translateZ(0);
+      box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.12);
     }
     /* 세로: 파티 HUD를 프레임 상단에 한 줄로 도킹(허수아비·유닛을 덮지 않도록).
        방 코드·인원은 상단 바 「방」 버튼에, 관전 상태는 캔버스 헤더에 이미 있으므로 멤버 칸만 남긴다 */
@@ -345,7 +353,7 @@
       left: 0;
       right: 0;
       bottom: 100%;
-      max-height: 50vh;
+      max-height: 50%;
       background: rgba(2, 6, 23, 0.97);
       border-top: 1px solid rgba(34, 211, 238, 0.45);
       border-radius: 14px 14px 0 0;
@@ -369,7 +377,7 @@
     }
   </style>
 </head>
-<body class="flex flex-col h-screen w-screen overflow-hidden">
+<body class="flex flex-col w-full overflow-hidden">
 
   <!-- ==================== TOP HUD BAR ==================== -->
   <header class="sc-panel z-20 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b border-cyan-500/40 shrink-0">
@@ -694,7 +702,7 @@
         <div class="text-3xl">🎁</div>
         <h2 id="reward-title" class="font-sc font-bold text-lg text-amber-300 mt-1">획득 아이템</h2>
       </div>
-      <div id="reward-list" class="space-y-2 max-h-[50vh] overflow-y-auto"></div>
+      <div id="reward-list" class="space-y-2 max-h-[50%] overflow-y-auto"></div>
       <button type="button" onclick="closeRewardPopup()" class="w-full sc-btn sc-btn-gold py-2.5 rounded-xl text-sm font-bold text-white">확인</button>
     </div>
   </div>
@@ -800,7 +808,7 @@
 
   <!-- ==================== GENERIC MODAL ==================== -->
   <div id="game-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-3 sm:p-5">
-    <div class="sc-panel rounded-2xl w-full max-w-3xl max-h-[86vh] flex flex-col overflow-hidden border-cyan-400/50">
+    <div class="sc-panel rounded-2xl w-full max-w-3xl max-h-[86%] flex flex-col overflow-hidden border-cyan-400/50">
       <div class="flex items-center justify-between px-4 py-3 bg-slate-950/90 border-b border-cyan-500/30">
         <h2 id="modal-title" class="font-sc font-bold text-base sm:text-lg text-cyan-300">제목</h2>
         <button onclick="closeModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white font-bold transition">✕</button>
@@ -5118,12 +5126,64 @@
       isPortrait = next;
       resetStageZoom();
       syncOrientationUI();
+      fitPortraitFrame();
       setConsoleCollapsed(isPortrait);
       resizeCanvas();
       showToast(isPortrait ? "📱 세로(9:16) 화면으로 전환했습니다." : "🖥️ 가로(16:9) 화면으로 전환했습니다.", "info");
     };
+    // 세로 9:16 프레임: 실제로 보이는 영역(visualViewport) − 안전 영역 안에서 가장 큰 9:16, 가운데 정렬. 100vh 미사용
+    const safeAreaProbe = document.createElement("div");
+    safeAreaProbe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+    document.documentElement.appendChild(safeAreaProbe);
+    function fitPortraitFrame() {
+      const b = document.body;
+      document.documentElement.classList.toggle("is-portrait-frame", isPortrait);
+      if (!isPortrait) {
+        b.style.left = b.style.top = b.style.width = b.style.height = "";
+        return;
+      }
+      const vv = window.visualViewport;
+      const vw = vv ? vv.width : window.innerWidth;
+      const vh = vv ? vv.height : window.innerHeight;
+      const ox = vv ? vv.offsetLeft : 0;
+      const oy = vv ? vv.offsetTop : 0;
+      const cs = getComputedStyle(safeAreaProbe);
+      const sl = parseFloat(cs.paddingLeft) || 0;
+      const sr = parseFloat(cs.paddingRight) || 0;
+      const st = parseFloat(cs.paddingTop) || 0;
+      const sb = parseFloat(cs.paddingBottom) || 0;
+      const aw = Math.max(90, vw - sl - sr);
+      const ah = Math.max(160, vh - st - sb);
+      let w = Math.floor(Math.min(aw, (ah * 9) / 16));
+      let h = Math.round((w * 16) / 9);
+      if (h > ah) {
+        h = Math.floor(ah);
+        w = Math.round((h * 9) / 16);
+      }
+      b.style.width = `${w}px`;
+      b.style.height = `${h}px`;
+      b.style.left = `${Math.round(ox + sl + (aw - w) / 2)}px`;
+      b.style.top = `${Math.round(oy + st + (ah - h) / 2)}px`;
+    }
+    let fitFrameTimer = 0;
+    function scheduleFitFrame() {
+      clearTimeout(fitFrameTimer);
+      fitFrameTimer = setTimeout(() => {
+        fitPortraitFrame();
+        resizeCanvas();
+      }, 100);
+    }
     syncOrientationUI();
-    window.addEventListener("resize", resizeCanvas);
+    fitPortraitFrame();
+    window.addEventListener("resize", () => {
+      resizeCanvas();
+      scheduleFitFrame();
+    });
+    window.addEventListener("orientationchange", scheduleFitFrame);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", scheduleFitFrame);
+      window.visualViewport.addEventListener("scroll", scheduleFitFrame);
+    }
     resizeCanvas();
 
     function getActiveDummyPosition() {
@@ -8484,7 +8544,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.10";
+    const BUILD_ID = "2026-12-03.11";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
