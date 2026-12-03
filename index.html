@@ -173,6 +173,9 @@
     }
     /* 세로: 파티 HUD를 프레임 상단에 한 줄로 도킹(허수아비·유닛을 덮지 않도록).
        방 코드·인원은 상단 바 「방」 버튼에, 관전 상태는 캔버스 헤더에 이미 있으므로 멤버 칸만 남긴다 */
+    /* 가로 파티 HUD 접힘: 머리줄(방 코드 · 인원 · 파티 보너스)만. 세로는 별도 도킹 규칙이라 해당 없음 */
+    body:not(.is-portrait) #party-hud.is-folded > :not(:first-child) { display: none; }
+    body:not(.is-portrait) #party-hud.is-folded > :first-child { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
     body.is-portrait #party-hud {
       width: auto;
       top: 0.3rem;
@@ -331,21 +334,20 @@
       font-size: 12px;
       padding: 7px 10px;
     }
-    body.is-portrait #btn-toggle-dummy {
-      max-width: 10rem;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
 
     body.is-portrait #bottom-console { position: relative; }
     body.is-portrait #console-tabbar { padding: 3px 4px; }
     body.is-portrait #console-tabs { flex: 1; gap: 3px; }
+    body.is-portrait #console-tabs { min-width: 0; }
     body.is-portrait #console-tabs > button {
-      flex: 1 1 0;
+      flex: 1 1 auto;
+      min-width: 0;
       white-space: nowrap;
-      padding: 8px 4px;
-      font-size: 13px;
+      padding: 8px 2px;
+      font-size: 11px;
+      letter-spacing: -0.2px;
       border-radius: 10px;
+      gap: 2px;
     }
     body.is-portrait #btn-collapse-console { display: none; }
     body.is-portrait #console-body {
@@ -371,12 +373,20 @@
       gap: 6px;
     }
 
-    @keyframes toastSlide {
-      0% { opacity: 0; transform: translateY(-12px) scale(0.95); }
-      100% { opacity: 1; transform: translateY(0) scale(1); }
+    /* 토스트: 같은 출발점에서 위로 약 48px 떠오르며 2.0초 안에 사라진다(줄 세우기 없음, 처음 0.6초 불투명) */
+    @keyframes toastFloat {
+      0% { opacity: 1; transform: translate(-50%, 0); }
+      30% { opacity: 1; transform: translate(-50%, -14px); }
+      100% { opacity: 0; transform: translate(-50%, -48px); }
     }
     .toast-anim {
-      animation: toastSlide 0.22s ease-out forwards;
+      position: absolute;
+      left: 50%;
+      top: 0;
+      width: max-content;
+      max-width: 100%;
+      text-align: center;
+      animation: toastFloat 2s linear forwards;
     }
   </style>
 </head>
@@ -454,8 +464,6 @@
       <div id="hud-actions" class="flex items-center gap-1.5">
       <button onclick="autoDeployTop20()" id="btn-auto-deploy" class="sc-btn sc-btn-emerald px-2.5 py-1.5 rounded-lg text-xs font-bold text-white whitespace-nowrap" title="상위 유닛 사냥터 배치">사냥 배치</button>
       <button onclick="recallAllToBase()" class="sc-btn px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-cyan-500/40 text-xs font-semibold text-cyan-200 hover:bg-slate-700 whitespace-nowrap" title="전체 유닛 본진 복귀">본진 복귀</button>
-      <button onclick="cycleActiveDummy()" id="btn-toggle-dummy" class="sc-btn sc-btn-gold px-2.5 py-1.5 rounded-lg text-xs font-bold text-white whitespace-nowrap" title="사냥터 허수아비 변경">1단계 초급 허수아비</button>
-      <button onclick="toggleDanDummy()" id="btn-dan-dummy" class="sc-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-white bg-slate-800 border border-orange-500/60 text-orange-200 hover:bg-slate-700 whitespace-nowrap" title="단수 허수아비 (골드 대신 단수 경험치)">🥋 단수 허수아비</button>
       </div>
       <span id="hud-toolbar-sep" class="w-px h-6 bg-slate-700 mx-0.5 shrink-0"></span>
       <!-- 팝업 버튼: 아이콘 하나 -->
@@ -467,7 +475,6 @@
       <button onclick="openModal('daily')" id="btn-daily" class="icon-btn" title="일일 퀘스트 (매일 00:00 한국 시간 초기화)" aria-label="일일 퀘스트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="9" y="7" width="30" height="36" rx="4" fill="#0e7490" stroke="#a5f3fc" stroke-width="2.4"/><rect x="17" y="4" width="14" height="7" rx="2" fill="#155e75" stroke="#a5f3fc" stroke-width="2.2"/><path d="M14 19 L17 22 L22 16 M14 29 L17 32 L22 26" fill="none" stroke="#6ee7b7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 19 H34 M26 29 H34 M14 37 H34" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/></svg><span id="btn-daily-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('inv')" id="btn-inv" class="icon-btn" title="인벤토리" aria-label="인벤토리"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M17 12 Q17 5 24 5 Q31 5 31 12" fill="none" stroke="#fde68a" stroke-width="2.6" stroke-linecap="round"/><path d="M10 20 Q10 12 18 12 H30 Q38 12 38 20 V39 Q38 43 34 43 H14 Q10 43 10 39 Z" fill="#92400e" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M10 24 H38" stroke="#fcd34d" stroke-width="2.2"/><rect x="17" y="27" width="14" height="9" rx="2" fill="#b45309" stroke="#fde68a" stroke-width="2"/><path d="M24 27 V31" stroke="#fde68a" stroke-width="2.2" stroke-linecap="round"/></svg><span id="btn-inv-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('stats')" class="icon-btn" title="스탯 분배 — 플레이어·단수·숙련도 (단축키 O)" aria-label="스탯 분배">📊<span id="hud-any-points" class="hidden icon-badge">!</span></button>
-      <button onclick="openModal('sell')" class="icon-btn" title="유닛 판매 · 숙련도 (단축키 L)" aria-label="유닛 판매">💰</button>
       <button onclick="openModal('buffs')" class="icon-btn" title="버프 현황 (단축키 P)" aria-label="버프 현황">✨</button>
       <button onclick="openModal('codex')" class="icon-btn" title="80종 유닛 도감 및 가이드 (단축키 B)" aria-label="유닛 도감">📖</button>
       <button onclick="openModal('mail')" class="icon-btn" title="우편함" aria-label="우편함">📮<span id="hud-mail-badge" class="hidden icon-badge">0</span></button>
@@ -491,7 +498,10 @@
               <span id="party-room-code" class="text-amber-300 select-all cursor-pointer" title="클릭하여 복사">----</span>
               <span id="party-headcount-badge" class="text-[10px] font-bold text-cyan-200 bg-cyan-950/80 border border-cyan-500/40 px-1.5 py-0.2 rounded">1/4</span>
             </span>
-            <span id="party-buff-badge" class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold">파티 +0%</span>
+            <span class="flex items-center gap-1">
+              <span id="party-buff-badge" class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold">파티 +0%</span>
+              <button type="button" id="btn-party-hud-fold" onclick="togglePartyHudCollapsed()" class="w-5 h-5 flex items-center justify-center rounded bg-slate-800/90 border border-cyan-500/40 hover:bg-slate-700" title="파티 창 접기/펴기" aria-label="파티 창 접기/펴기"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path id="party-hud-fold-path" d="M3.5 6 L8 10.5 L12.5 6" fill="none" stroke="#a5f3fc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </span>
           </div>
           <div class="flex items-center justify-between mb-1.5">
             <span id="spectate-status-label" class="text-[10px] text-cyan-300 font-semibold">내 게임 화면 보는 중</span>
@@ -550,10 +560,11 @@
           <button onclick="enhanceSelectedUnits()" class="sc-btn sc-btn-gold px-3 py-1.5 rounded-lg font-bold text-white text-xs">
             ⚡ 선택 유닛 강화 (E)
           </button>
+          <button id="btn-sell-selected" onclick="sellSelectedUnits()" class="hidden sc-btn sc-btn-crimson px-3 py-1.5 rounded-lg font-bold text-white text-xs whitespace-nowrap" title="선택한 유닛 중 판매 가능한 단계만 판매 → 숙련도 경험치">선택 유닛 판매</button>
         </div>
 
         <!-- Toast Notifications Container -->
-        <div id="toast-container" class="absolute top-16 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-1.5 pointer-events-none w-[92%] max-w-md"></div>
+        <div id="toast-container" class="absolute top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none w-[92%] max-w-md h-0"></div>
       </div>
     </div>
   </main>
@@ -573,6 +584,9 @@
         </button>
         <button onclick="switchConsoleTab('boss')" id="tab-boss" class="px-3 py-1 rounded-t-lg text-xs font-semibold text-slate-400 hover:text-rose-300">
           👹 보스
+        </button>
+        <button onclick="switchConsoleTab('dummy')" id="tab-dummy" class="px-3 py-1 rounded-t-lg text-xs font-semibold text-slate-400 hover:text-amber-200 inline-flex items-center justify-center gap-1">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" class="shrink-0"><circle cx="12" cy="5" r="3.2" fill="#f59e0b"/><path d="M12 8.5 V21 M4 11.5 H20 M8 21 H16" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>허수아비
         </button>
       </div>
       <div class="flex items-center gap-3">
@@ -665,6 +679,15 @@
             <button type="button" onclick="recallZoneUnit()" class="sc-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 border border-slate-600 text-slate-200">돌아오기</button>
           </div>
         </div>
+      </div>
+
+      <!-- TAB 5: 허수아비(기획 지시서 07-A4) — 하위 탭: 허수아비 1~12단계 / 단수 허수아비 -->
+      <div id="panel-dummy" class="hidden flex-col gap-2 text-xs">
+        <div class="flex gap-1.5">
+          <button type="button" id="dummy-sub-normal" onclick="setDummySubTab('normal')" class="sc-btn flex-1 px-2 py-1 rounded-lg text-xs font-bold">허수아비</button>
+          <button type="button" id="dummy-sub-dan" onclick="setDummySubTab('dan')" class="sc-btn flex-1 px-2 py-1 rounded-lg text-xs font-bold">단수 허수아비</button>
+        </div>
+        <div id="dummy-panel-body"></div>
       </div>
     </div>
   </footer>
@@ -2482,18 +2505,17 @@
       return box.table[box.table.length - 1][0];
     }
     let lastInvDotOn = null;
+    // 레드닷 = 개봉할 상자가 남아 있음(창을 열어도 유지) 또는 아직 확인 안 한 새 아이템(창을 열면 꺼짐) — 07-A5
     function syncInventoryUI() {
-      const on = !!state.sca.invNew;
+      const invOpen = activeModalType === "inv" && !document.getElementById("game-modal").classList.contains("hidden");
+      if (invOpen) state.sca.invNew = false;
+      const hasBox = UNIT_BOXES.some((b) => invCount(b.id) > 0);
+      const on = !!state.sca.invNew || hasBox;
       if (on !== lastInvDotOn) {
         lastInvDotOn = on;
         toggleHidden(document.getElementById("btn-inv-dot"), !on);
       }
-      if (activeModalType === "inv" && !document.getElementById("game-modal").classList.contains("hidden")) {
-        state.sca.invNew = false;
-        lastInvDotOn = null;
-        toggleHidden(document.getElementById("btn-inv-dot"), true);
-        renderInventoryBody(document.getElementById("modal-content"));
-      }
+      if (invOpen) renderInventoryBody(document.getElementById("modal-content"));
     }
     function afterInventoryChange() {
       invalidateDPSCache();
@@ -2845,6 +2867,7 @@
     // =========================================================================
     // 3. TOAST NOTIFICATIONS
     // =========================================================================
+    const TOAST_LIFE_MS = 2000;
     function showToast(msg, type = "info") {
       const container = document.getElementById("toast-container");
       if (!container) return;
@@ -2864,7 +2887,7 @@
       }
       setTimeout(() => {
         if (el.parentNode) el.parentNode.removeChild(el);
-      }, 2800);
+      }, TOAST_LIFE_MS);
     }
 
     // =========================================================================
@@ -3796,6 +3819,25 @@
       resetZoneForRoom();
       refreshRoomUI(true);
     }
+
+    // 가로 파티 HUD 접기/펴기(기획 지시서 07-A2). 기본 = 접힘, 바꾼 상태는 이 기기에 기억
+    const PARTY_HUD_FOLD_KEY = "mujakjeong_party_hud_folded_v1";
+    function applyPartyHudFolded(folded) {
+      const hud = document.getElementById("party-hud");
+      if (hud) hud.classList.toggle("is-folded", folded);
+      const path = document.getElementById("party-hud-fold-path");
+      if (path) path.setAttribute("d", folded ? "M3.5 6 L8 10.5 L12.5 6" : "M3.5 10 L8 5.5 L12.5 10");
+      const btn = document.getElementById("btn-party-hud-fold");
+      if (btn) btn.title = folded ? "파티 창 펼치기" : "파티 창 접기";
+    }
+    let partyHudFolded = true;
+    try { partyHudFolded = localStorage.getItem(PARTY_HUD_FOLD_KEY) !== "0"; } catch (e) {}
+    applyPartyHudFolded(partyHudFolded);
+    window.togglePartyHudCollapsed = function () {
+      partyHudFolded = !partyHudFolded;
+      try { localStorage.setItem(PARTY_HUD_FOLD_KEY, partyHudFolded ? "1" : "0"); } catch (e) {}
+      applyPartyHudFolded(partyHudFolded);
+    };
 
     function refreshRoomUI(force = false) {
       net.lastUiRefresh = Date.now();
@@ -6169,15 +6211,59 @@
     };
 
     let lastNormalDummyIdx = 0;
+    // 상단 허수아비 버튼 2개는 하단 「허수아비」 탭으로 이관(기획 지시서 07-A4). 이름은 이전 호출처 호환용
     function syncDummyButtons() {
-      const d = DUMMIES[state.activeDummyIdx] || DUMMIES[0];
-      const btn = document.getElementById("btn-toggle-dummy");
-      if (btn) setText(btn, `${d.stageLabel} ${d.name}`);
-      const danBtn = document.getElementById("btn-dan-dummy");
-      if (danBtn) {
-        setText(danBtn, d.isDan ? "🥋 단수 수련 중 (해제)" : "🥋 단수 허수아비");
-        setClass(danBtn, `sc-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-white whitespace-nowrap ${d.isDan ? "bg-orange-600 border border-orange-300" : "bg-slate-800 border border-orange-500/60 text-orange-200 hover:bg-slate-700"}`);
+      renderDummyPanel();
+    }
+    let dummySubTab = null; // null = 현재 허수아비 기준(단수면 단수 탭)
+    window.setDummySubTab = function (sub) {
+      dummySubTab = sub;
+      renderDummyPanel();
+    };
+    window.selectDummy = function (idx) {
+      const d = DUMMIES[idx];
+      if (!d || d.isDan) return;
+      if (state.activeDummyIdx === idx) return;
+      state.activeDummyIdx = idx;
+      lastNormalDummyIdx = idx;
+      syncDummyButtons();
+      showToast(`사냥터 허수아비가 [${d.stageLabel} - ${d.name}](으)로 변경되었습니다.`, "info");
+    };
+    function renderDummyPanel() {
+      const body = document.getElementById("dummy-panel-body");
+      if (!body) return;
+      const cur = DUMMIES[state.activeDummyIdx] || DUMMIES[0];
+      const sub = dummySubTab || (cur.isDan ? "dan" : "normal");
+      const subBtn = (id, on) => {
+        const el = document.getElementById(id);
+        if (el) setClass(el, `sc-btn flex-1 px-2 py-1 rounded-lg text-xs font-bold ${on ? "bg-amber-600 border border-amber-300 text-white" : "bg-slate-800 border border-slate-600 text-slate-300"}`);
+      };
+      subBtn("dummy-sub-normal", sub === "normal");
+      subBtn("dummy-sub-dan", sub === "dan");
+      const dps = getTotalDPS();
+      if (sub === "dan") {
+        const dan = DUMMIES[DAN_DUMMY_IDX];
+        const ok = dps > dan.defenseDPS;
+        setHtmlIfChanged(body, `
+          <div class="bg-slate-900/80 border border-orange-500/40 rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-orange-200">단수 허수아비 <span class="text-[10px] font-normal text-slate-400">골드 대신 단수 경험치</span></div>
+              <div class="text-[11px] ${ok ? "text-emerald-300" : "text-rose-300"}">방어 DPS ${formatNum(dan.defenseDPS)}</div>
+            </div>
+            <button type="button" onclick="toggleDanDummy()" class="sc-btn px-3 py-1.5 rounded-lg text-xs font-bold text-white whitespace-nowrap ${cur.isDan ? "bg-orange-600 border border-orange-300" : "sc-btn-emerald"}">${cur.isDan ? "단수 수련 해제" : "단수 수련 시작"}</button>
+          </div>`);
+        return;
       }
+      setHtmlIfChanged(body, `<div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-1.5">${NORMAL_DUMMY_ORDER.map((i) => {
+        const d = DUMMIES[i];
+        const on = i === state.activeDummyIdx;
+        const ok = dps > d.defenseDPS;
+        return `<button type="button" onclick="selectDummy(${i})" class="sc-btn py-1.5 px-1 rounded-lg text-center flex flex-col items-center min-w-0 border-2 ${ok ? "border-emerald-500/80" : "border-rose-500/70"} ${on ? "bg-amber-600/90 ring-2 ring-amber-200" : "bg-slate-900/90"}" title="${d.name} · 방어 DPS ${formatNum(d.defenseDPS)}">
+          <span class="font-sc font-bold ${on ? "text-white" : "text-amber-200"}">${d.stageLabel}</span>
+          <span class="text-[10px] ${on ? "text-amber-50" : "text-slate-300"} truncate max-w-full">${d.name}</span>
+          <span class="text-[9px] ${ok ? "text-emerald-300" : "text-rose-300"}">방어 ${formatNum(d.defenseDPS)}</span>
+        </button>`;
+      }).join("")}</div>`);
     }
 
     window.cycleActiveDummy = function () {
@@ -6187,12 +6273,14 @@
       const next = NORMAL_DUMMY_ORDER[(pos + 1) % NORMAL_DUMMY_ORDER.length];
       state.activeDummyIdx = next;
       lastNormalDummyIdx = next;
+      dummySubTab = null;
       const d = DUMMIES[next];
       syncDummyButtons();
       showToast(`사냥터 허수아비가 [${d.stageLabel} - ${d.name}](으)로 변경되었습니다.`, "info");
     };
 
     window.toggleDanDummy = function () {
+      dummySubTab = null;
       const cur = DUMMIES[state.activeDummyIdx];
       if (cur && cur.isDan) {
         state.activeDummyIdx = lastNormalDummyIdx;
@@ -6228,7 +6316,26 @@
           `<span class="text-cyan-300 ml-1">공속 ${effAspd.toFixed(2)}/s</span> ` +
           `<span class="text-rose-300 ml-1">DPS ${formatNum(unitDPS)}</span>`;
       }
+      // 선택 유닛 중 판매 가능(MASTERY_MIN_SELL_TIER강 이상, 존 제외)이 있으면 판매 버튼(사용자 2026-12-03)
+      const sellBtn = document.getElementById("btn-sell-selected");
+      if (sellBtn) {
+        const n = spectatingMemberKey ? 0 : selected.filter((u) => u.tier >= MASTERY_MIN_SELL_TIER && !u.inZone).length;
+        toggleHidden(sellBtn, n === 0);
+        if (n) setText(sellBtn, `선택 유닛 판매 (${n}기)`);
+      }
     }
+
+    window.sellSelectedUnits = function () {
+      if (spectatingMemberKey) return;
+      const pick = state.units.filter((u) => u.selected && u.tier >= MASTERY_MIN_SELL_TIER && !u.inZone);
+      if (!pick.length) return;
+      const top = pick.reduce((m, u) => Math.max(m, u.tier), 0);
+      const r = sellUnitsInternal(pick);
+      if (!r.count) return;
+      scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
+      showToast(`선택 유닛 ${r.count}기 판매(최고 ${top}강) → 숙련도 경험치 +${formatNum(r.exp)}`, "success");
+      updateHUD();
+    };
 
     // =========================================================================
     // 9-0. 파티 보스 존 — 내 존 유닛 1기 이동(기획 지시서 01 §5). 저장하지 않음, 존 재입장·유닛 교체 시 슬롯으로
@@ -8722,18 +8829,18 @@
         if (state.consoleCollapsed) setConsoleCollapsed(false);
       }
       state.activeTab = tab;
-      ["buy", "auto", "sell", "boss"].forEach((name) => {
+      ["buy", "auto", "sell", "boss", "dummy"].forEach((name) => {
         const panel = document.getElementById(`panel-${name}`);
         const btn = document.getElementById(`tab-${name}`);
         if (name === tab) {
           panel.classList.remove("hidden");
           if (name === "boss") panel.classList.add("grid");
           else panel.classList.add("flex");
-          btn.className = "px-3 py-1 rounded-t-lg text-xs font-bold bg-cyan-600/30 text-cyan-300 border-b-2 border-cyan-400";
+          btn.className = "px-3 py-1 rounded-t-lg text-xs font-bold bg-cyan-600/30 text-cyan-300 border-b-2 border-cyan-400 inline-flex items-center justify-center gap-1";
         } else {
           panel.classList.add("hidden");
           panel.classList.remove("flex", "grid");
-          btn.className = "px-3 py-1 rounded-t-lg text-xs font-semibold text-slate-400 hover:text-cyan-200";
+          btn.className = "px-3 py-1 rounded-t-lg text-xs font-semibold text-slate-400 hover:text-cyan-200 inline-flex items-center justify-center gap-1";
         }
       });
     };
@@ -8754,6 +8861,7 @@
         btn.textContent = "▼ 접기";
       }
       if (!collapsed) {
+        if (state.activeTab === "dummy") renderDummyPanel();
         if (state.activeTab === "buy") renderTierBuyGrid();
         if (state.activeTab === "auto") buildAutoEnhanceGrid();
         if (state.activeTab === "sell") buildAutoSellGrid();
@@ -8841,6 +8949,7 @@
       if (state.activeTab === "buy" && !state.consoleCollapsed) renderTierBuyGrid();
       if (state.activeTab === "auto" && !state.consoleCollapsed) buildAutoEnhanceGrid();
       if (state.activeTab === "sell" && !state.consoleCollapsed) buildAutoSellGrid();
+      if (state.activeTab === "dummy" && !state.consoleCollapsed) renderDummyPanel();
       refreshOpenModalIfNeeded();
     }
 
@@ -8973,7 +9082,6 @@
       if (type === "inv") {
         setText(titleEl, "인벤토리");
         state.sca.invNew = false;
-        lastInvDotOn = null;
         syncInventoryUI();
         renderInventoryBody(contentEl);
         return;
@@ -9132,7 +9240,6 @@
       if (!accountProfile) return;
       const k = e.key.toLowerCase();
       if (k === "o") window.openModal("stats");
-      else if (k === "l") window.openModal("sell");
       else if (k === "p") window.openModal("buffs");
       else if (k === "b" || k === "m") window.openModal("codex");
       else if (k === "e") window.enhanceSelectedUnits();
@@ -9166,7 +9273,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.14";
+    const BUILD_ID = "2026-12-03.15";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
