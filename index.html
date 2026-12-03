@@ -335,13 +335,29 @@
       padding: 7px 10px;
     }
 
+    /* 하단 탭 줄(지시서 11 §3): 글자는 접지도 줄이지도 않고, 넘치면 탭 줄만 가로 스크롤(스크롤바 숨김) */
+    #console-tabs {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+    }
+    #console-tabs::-webkit-scrollbar { display: none; }
+    #console-tabs > button {
+      flex: 0 0 auto;
+      white-space: nowrap;
+    }
+    #console-tabbar > :last-child { flex-shrink: 0; }
+
     body.is-portrait #bottom-console { position: relative; }
     body.is-portrait #console-tabbar { padding: 3px 4px; }
     body.is-portrait #console-tabs { flex: 1; gap: 3px; }
     body.is-portrait #console-tabs { min-width: 0; }
     body.is-portrait #console-tabs > button {
-      flex: 1 1 auto;
-      min-width: 0;
+      flex: 1 0 auto;
       white-space: nowrap;
       padding: 8px 2px;
       font-size: 11px;
@@ -803,7 +819,7 @@
           <button onclick="startSoloMode()" class="sc-btn sc-btn-emerald px-4 py-2 rounded-xl text-sm font-bold text-white whitespace-nowrap">솔로 플레이 시작</button>
           <button onclick="logoutAccount()" class="sc-btn px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 border border-slate-600 text-slate-300 hover:bg-slate-700 whitespace-nowrap">로그아웃</button>
         </div>
-        <div id="nickname-status-msg" class="w-full text-[11px] text-slate-400">진행 정보는 계정 서버에 자동 저장됩니다(최소 1분 간격 · F9 즉시 저장).</div>
+        <div id="nickname-status-msg" class="w-full text-[11px] text-slate-400">진행 정보는 계정 서버에 자동 저장됩니다(F9 즉시 저장).</div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
@@ -2343,7 +2359,7 @@
               ${ACHIEVEMENTS.filter((a) => a.group === g).map((a) => {
                 const ok = !!got[a.id];
                 return `<div class="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 border text-xs ${ok ? "bg-emerald-950/60 border-emerald-500/50" : "bg-slate-900/80 border-slate-700"}">
-                  <span class="${ok ? "text-emerald-200 font-bold" : "text-slate-300"}">${ok ? "달성 · " : ""}${a.label}${a.boss && !ok ? '<span class="text-[10px] text-slate-500"> (이번 빌드 이후 처치)</span>' : ""}</span>
+                  <span class="${ok ? "text-emerald-200 font-bold" : "text-slate-300"}">${ok ? "달성 · " : ""}${a.label}</span>
                   <span class="text-[11px] whitespace-nowrap ${ok ? "text-amber-300 font-bold" : "text-slate-500"}">배치 +1</span>
                 </div>`;
               }).join("")}
@@ -3582,7 +3598,7 @@
           text = "매칭 서버 연결 중...";
           cls = "bg-slate-800 text-slate-300 border-slate-600";
         } else if (net.mode === "mqtt") {
-          text = `온라인 매칭 연결됨 (${net.brokerName})`;
+          text = "온라인 매칭 연결됨";
           cls = "bg-emerald-950 text-emerald-300 border-emerald-500/50";
         } else if (net.mode === "local") {
           text = "오프라인 · 같은 브라우저 탭만";
@@ -5122,7 +5138,7 @@
       saveOnRoomChange();
       refreshRoomUI(true);
       closeLobbyModal();
-      showToast(`${nick} 사령관님, 솔로 플레이를 시작합니다! (5분마다 자동 저장)`, "success");
+      showToast(`${nick} 사령관님, 솔로 플레이를 시작합니다!`, "success");
     };
 
     window.createMultiplayerRoom = async function () {
@@ -8514,9 +8530,7 @@
       if (currentFiveMinMark > lastAutoSaveMark && (activeCommanderNickname || state.sca.nickname)) {
         lastAutoSaveMark = currentFiveMinMark;
         const targetNick = activeCommanderNickname || state.sca.nickname;
-        saveCommanderRecord(targetNick, true).then((ok) => {
-          if (ok && fx) showToast(`⏱️ 인게임 5분 경과! [${targetNick}] 데이터가 자동 저장되었습니다.`, "info");
-        });
+        saveCommanderRecord(targetNick, true);
       }
 
       tickBuffsAndRoulette(dt);
@@ -9162,7 +9176,18 @@
           btn.className = "px-3 py-1 rounded-t-lg text-xs font-semibold text-slate-400 hover:text-cyan-200 inline-flex items-center justify-center gap-1";
         }
       });
+      scrollConsoleTabIntoView(tab);
     };
+    // 선택한 탭이 탭 줄 밖에 있으면 보이도록 가로 스크롤(세로 페이지 스크롤은 건드리지 않음)
+    function scrollConsoleTabIntoView(tab) {
+      const bar = document.getElementById("console-tabs");
+      const btn = document.getElementById(`tab-${tab}`);
+      if (!bar || !btn || bar.scrollWidth <= bar.clientWidth) return;
+      const left = btn.offsetLeft - bar.offsetLeft;
+      const right = left + btn.offsetWidth;
+      if (left < bar.scrollLeft) bar.scrollLeft = Math.max(0, left - 6);
+      else if (right > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = right - bar.clientWidth + 6;
+    }
 
     window.toggleConsoleCollapse = function () {
       setConsoleCollapsed(!state.consoleCollapsed);
@@ -9312,8 +9337,7 @@
           ? `<div>현재 <b class="text-purple-200">${zoneBoss.name}</b> · 남은 체력 ${hpPct.toFixed(1)}% (${formatNum(zoneBoss.hp - dealt)} / ${formatNum(zoneBoss.hp)})</div>
              <div>최소 요구 DPS(보스 피해 기준) <b class="text-rose-300">${formatNum(zoneBoss.defenseDPS)}</b> · 파티 DPS ${formatNum(partyDps)} · 예상 ${eta}</div>
              <div>${myLine} · 처치 보상(피해를 1이라도 준 사람 각자 전액): ${formatNum(zoneBoss.rewardGold)} G · ${zoneBoss.rewardExp.toLocaleString()} EXP · 단수 경험치 ${formatNum(zoneBoss.rewardDanExp)}</div>`
-          : `<div class="text-amber-300">멀티플레이 방에 참가하면 방마다 파티 보스 존이 열립니다(방 생성 시 Lv.1부터, 최대 Lv.20).</div>
-             <div>Lv.1 기준: 31강 1기가 혼자 약 30분 · Lv.20 기준: 스탯을 키운 76강 1기가 혼자 약 6시간</div>`;
+          : `<div class="text-amber-300">멀티플레이 방에 참가하면 방마다 파티 보스 존이 열립니다(방 생성 시 Lv.1부터, 최대 Lv.20).</div>`;
         setHtmlIfChanged(summary, html);
       }
     }
@@ -9344,7 +9368,7 @@
       if (poolKey === "dan") {
         return { lv: `${(sca.danLevel || 0).toLocaleString()}단`, exp: sca.danLevel >= DAN_MAX ? "MAX" : `${formatNum(sca.danExp || 0)} / ${formatNum(getDanExpNeeded(sca.danLevel || 0))}`, note: "단 1 상승마다 1포인트 · 최대 10억 단 · 단수 허수아비·파티 보스 존에서 경험치 획득" };
       }
-      return { lv: `Lv.${(sca.masteryLevel || 1).toLocaleString()}`, exp: sca.masteryLevel >= MASTERY_MAX ? "MAX" : `${formatNum(sca.masteryExp || 0)} / ${formatNum(getMasteryExpNeeded(sca.masteryLevel || 1))}`, note: `레벨당 ${MASTERY_POINTS_PER_LEVEL}포인트 · 최대 Lv.${MASTERY_MAX.toLocaleString()} · ${MASTERY_MIN_SELL_TIER}강 이상 유닛 판매로 경험치 획득(필요치: Lv.30까지 ×1.2, 이후 완만한 곡선)` };
+      return { lv: `Lv.${(sca.masteryLevel || 1).toLocaleString()}`, exp: sca.masteryLevel >= MASTERY_MAX ? "MAX" : `${formatNum(sca.masteryExp || 0)} / ${formatNum(getMasteryExpNeeded(sca.masteryLevel || 1))}`, note: `레벨당 ${MASTERY_POINTS_PER_LEVEL}포인트 · 최대 Lv.${MASTERY_MAX.toLocaleString()} · ${MASTERY_MIN_SELL_TIER}강 이상 유닛 판매로 경험치 획득` };
     }
 
     function renderStatsBody(contentEl) {
@@ -9440,8 +9464,8 @@
         const tiers = Object.keys(groups).map(Number).sort((a, b) => b - a);
         setHtmlIfChanged(contentEl, `
           <div class="bg-slate-900/90 border border-violet-500/40 rounded-xl p-3 text-xs text-slate-300 space-y-1">
-            <div><b class="text-violet-200">${MASTERY_MIN_SELL_TIER}강 이상</b> 유닛을 팔면 <b class="text-violet-200">숙련도 경험치</b>를 얻습니다(${MASTERY_MIN_SELL_TIER}~${MASTERY_CURVE_TIER - 1}강 1기 = ${UNITS_DB[MASTERY_MIN_SELL_TIER - 1].masteryExp}~${UNITS_DB[MASTERY_CURVE_TIER - 2].masteryExp}, ${MASTERY_CURVE_TIER}강 1기 = ${UNITS_DB[MASTERY_CURVE_TIER - 1].masteryExp} · 이후 단계당 ×${MASTERY_EXP_TIER_GROWTH}). 판매권은 필요 없습니다.</div>
-            <div>숙련도 경험치 <span id="modal-mastery-exp" class="font-bold text-violet-200"></span> · 레벨당 ${MASTERY_POINTS_PER_LEVEL} 숙련 포인트 → 스탯(O) 창 「숙련도」 탭에서 분배 · 단계별 자동 판매는 하단 「💰 단계별 자동판매」 탭</div>
+            <div><b class="text-violet-200">${MASTERY_MIN_SELL_TIER}강 이상</b> 유닛을 팔면 <b class="text-violet-200">숙련도 경험치</b>를 얻습니다.</div>
+            <div>숙련도 경험치 <span id="modal-mastery-exp" class="font-bold text-violet-200"></span> · 레벨당 ${MASTERY_POINTS_PER_LEVEL} 숙련 포인트 → 스탯(O) 창 「숙련도」 탭에서 분배 · 단계별 자동 판매는 하단 「자동 판매」 탭</div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto">
             ${tiers.length === 0
@@ -9596,7 +9620,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.22";
+    const BUILD_ID = "2026-12-03.23";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
