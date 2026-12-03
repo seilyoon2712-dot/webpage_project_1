@@ -242,6 +242,27 @@
       line-height: 12px;
       white-space: nowrap;
     }
+    /* 준비 완료 레드닷(지름 9px) */
+    .icon-reddot {
+      position: absolute;
+      top: -3px;
+      right: -3px;
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      background: #ef4444;
+      border: 1.5px solid #0b1020;
+    }
+    .icon-btn:disabled { opacity: 0.35; filter: grayscale(1); cursor: not-allowed; }
+    body.is-portrait .icon-btn { width: 2.1rem; height: 2.1rem; font-size: 1.05rem; }
+    body.is-portrait #hud-icons > .icon-btn { flex: 0 1 2.1rem; width: auto; min-width: 1.7rem; }
+    .shell-slot { position: absolute; bottom: 0; width: 64px; height: 120px; transition: left 0.17s ease-in-out; }
+    .shell-cup { position: absolute; left: 0; bottom: 26px; width: 64px; height: 64px; transition: transform 0.35s ease-out; }
+    .shell-cup.is-lifted { transform: translateY(-38px); }
+    .shell-cup:not(:disabled) { cursor: pointer; }
+    .shell-cup:not(:disabled):hover { transform: translateY(-6px); }
+    .shell-label { position: absolute; left: 0; bottom: 26px; width: 64px; text-align: center; font-weight: 900; font-size: 15px; opacity: 0; transition: opacity 0.25s; }
+    .shell-label.is-shown { opacity: 1; }
     .icon-dot {
       position: absolute;
       top: 3px;
@@ -290,7 +311,7 @@
       padding-top: 2px;
     }
     body.is-portrait #hud-toolbar-sep { display: none; }
-    body.is-portrait #hud-icons { order: -1; justify-content: space-between; padding: 4px 1px 2px; }
+    body.is-portrait #hud-icons { order: -1; justify-content: space-between; gap: 3px; padding: 4px 1px 2px; }
     body.is-portrait #hud-actions {
       overflow-x: auto;
       scrollbar-width: none;
@@ -429,7 +450,8 @@
       <!-- 팝업 버튼: 아이콘 하나 -->
       <div id="hud-icons" class="flex items-center gap-1.5">
       <button id="btn-room-info" onclick="openLobbyModal()" class="icon-btn" title="멀티플레이어 방 / 로비" aria-label="멀티플레이어 방 / 로비">🌐<span class="icon-dot"></span><span id="hud-room-label" class="sr-only">솔로 모드</span></button>
-      <button onclick="openRoulette()" id="btn-roulette" class="icon-btn" title="20분마다 1회 버프 룰렛" aria-label="버프 룰렛">🎰<span id="btn-roulette-sub" class="icon-sub">20:00</span></button>
+      <button onclick="openRoulette()" id="btn-roulette" class="icon-btn" title="20분마다 1회 버프 룰렛" aria-label="버프 룰렛">🎰<span id="btn-roulette-sub" class="icon-sub">20:00</span><span id="btn-roulette-dot" class="icon-reddot hidden"></span></button>
+      <button onclick="openShellGame()" id="btn-shell" class="icon-btn" title="야바위" aria-label="야바위"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M9 38 L14 9 Q23 4 32 9 L37 38 Z" fill="#b45309" stroke="#fde68a" stroke-width="2.6" stroke-linejoin="round"/><path d="M6 38 H40" stroke="#fde68a" stroke-width="3.2" stroke-linecap="round"/><path d="M16 17 Q23 14 30 17" stroke="#fcd34d" stroke-width="2" fill="none" opacity=".75"/><circle cx="42" cy="34" r="4.5" fill="#f8fafc" stroke="#0b1020" stroke-width="1.5"/></svg><span id="btn-shell-sub" class="icon-sub">30:00</span><span id="btn-shell-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('stats')" class="icon-btn" title="스탯 분배 — 플레이어·단수·숙련도 (단축키 O)" aria-label="스탯 분배">📊<span id="hud-any-points" class="hidden icon-badge">!</span></button>
       <button onclick="openModal('sell')" class="icon-btn" title="유닛 판매 · 숙련도 (단축키 L)" aria-label="유닛 판매">💰</button>
       <button onclick="openModal('buffs')" class="icon-btn" title="버프 현황 (단축키 P)" aria-label="버프 현황">✨</button>
@@ -759,6 +781,23 @@
     </div>
   </div>
 
+  <!-- ==================== 야바위 MODAL ==================== -->
+  <div id="shell-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-3">
+    <div class="sc-panel rounded-2xl w-full max-w-sm p-4 border-amber-400/60 flex flex-col items-center gap-3">
+      <div class="flex w-full items-center justify-between">
+        <h2 class="font-sc font-bold text-base text-amber-300">야바위 (30분마다 1회)</h2>
+        <button type="button" onclick="closeShellGame()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white font-bold transition" aria-label="닫기">✕</button>
+      </div>
+      <div id="shell-stage" class="relative" style="width:300px;height:130px"></div>
+      <div id="shell-status" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
+      <div id="shell-result" class="hidden w-full rounded-xl border border-amber-400/60 bg-amber-500/10 py-3 text-center">
+        <div id="shell-result-pct" class="text-3xl font-black text-amber-300"></div>
+        <div id="shell-result-exp" class="text-sm text-slate-200 font-bold mt-1"></div>
+      </div>
+      <div class="text-[10px] text-slate-400 text-center">컵 4개 중 1개 · 꽝 / +5% / +20% / +50% · 현재 레벨 필요 경험치 기준</div>
+    </div>
+  </div>
+
   <!-- ==================== GENERIC MODAL ==================== -->
   <div id="game-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-3 sm:p-5">
     <div class="sc-panel rounded-2xl w-full max-w-3xl max-h-[86vh] flex flex-col overflow-hidden border-cyan-400/50">
@@ -954,17 +993,687 @@
       return 4;
     }
 
+    // =========================================================================
+    // 11-A. 유닛 모델 42종 · 레벨색 80종 (기획 지시서 01 §3)
+    //  구간: 1–48 3단계씩 16 · 49–60 2단계씩 6 · 61–80 단계마다 20 = 42. 같은 구간 = 같은 형상, 색만 레벨별
+    //  좌표는 반경 1 기준(오른쪽 = 정면, 위 = −y). 정적 몸체는 오프스크린 캔버스에 1회 그려 캐시,
+    //  움직이는 부위(MODEL_ANIM)만 매 프레임 그린다. 이름에 의존하지 않는다(리네임 예정)
+    // =========================================================================
+    function getModelBucket(tier) {
+      if (tier <= 48) return Math.floor((tier - 1) / 3);
+      if (tier <= 60) return 16 + Math.floor((tier - 49) / 2);
+      return 22 + (tier - 61);
+    }
+    function hslToHex(h, s, l) {
+      s /= 100;
+      l /= 100;
+      const k = (n) => (n + h / 30) % 12;
+      const a = s * Math.min(l, 1 - l);
+      const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))));
+      return "#" + [f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, "0")).join("");
+    }
+    // 레벨색: 황금각 색상환 + 구간이 오를수록 채도·명도 상승(명도 ≥ 56%)
     function getColorByTier(tier) {
-      const group = getGroupByTier(tier);
-      const palette = [
-        ["#38bdf8", "#22d3ee", "#60a5fa", "#34d399", "#38bdf8", "#818cf8", "#2dd4bf", "#60a5fa"],
-        ["#34d399", "#2dd4bf", "#a3e635", "#38bdf8", "#60a5fa", "#c084fc", "#fb923c", "#f472b6", "#22d3ee", "#a78bfa"],
-        ["#fbbf24", "#38bdf8", "#f59e0b", "#22d3ee", "#fb923c", "#34d399", "#a855f7", "#eab308", "#06b6d4", "#f97316", "#facc15", "#38bdf8"],
-        ["#c084fc", "#e879f9", "#818cf8", "#38bdf8", "#2dd4bf", "#fbbf24", "#f43f5e", "#a855f7", "#22d3ee", "#f59e0b", "#e879f9", "#60a5fa"],
-        ["#fb7185", "#f43f5e", "#fbbf24", "#e879f9", "#c084fc", "#38bdf8", "#f43f5e", "#fde047"]
-      ];
-      const arr = palette[group];
-      return arr[(tier - 1) % arr.length];
+      const f = getModelBucket(tier) / 41;
+      return hslToHex((tier * 137.508) % 360, 62 + 30 * f, 56 + 12 * f);
+    }
+    function shadeHex(hex, amt) {
+      const n = parseInt(hex.slice(1), 16);
+      const src = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      const dst = amt < 0 ? [11, 16, 32] : [255, 255, 255];
+      const a = Math.abs(amt);
+      return "#" + src.map((v, i) => Math.round(v + (dst[i] - v) * a).toString(16).padStart(2, "0")).join("");
+    }
+    const modelPaletteCache = {};
+    function modelPalette(tier) {
+      if (!modelPaletteCache[tier]) {
+        const col = getColorByTier(tier);
+        modelPaletteCache[tier] = { col, dk: shadeHex(col, -0.55), md: shadeHex(col, -0.25), lt: shadeHex(col, 0.5) };
+      }
+      return modelPaletteCache[tier];
+    }
+
+    // ── 도형 도우미(반경 1 좌표)
+    const M_OUT = "#0b1020";
+    const M_SKIN = "#f2c6a0";
+    const M_METAL = "#94a3b8";
+    const M_STEEL = "#cbd5e1";
+    const M_WOOD = "#8b5a2b";
+    function mPath(g, pts) {
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.closePath();
+    }
+    function mFS(g, fill, stroke, lw) {
+      if (fill) {
+        g.fillStyle = fill;
+        g.fill();
+      }
+      if (stroke) {
+        g.strokeStyle = stroke;
+        g.lineWidth = lw || 0.05;
+        g.stroke();
+      }
+    }
+    function mPoly(g, pts, fill, stroke, lw) {
+      mPath(g, pts);
+      mFS(g, fill, stroke, lw);
+    }
+    function mCirc(g, x, y, rad, fill, stroke, lw) {
+      g.beginPath();
+      g.arc(x, y, rad, 0, Math.PI * 2);
+      mFS(g, fill, stroke, lw);
+    }
+    function mEll(g, x, y, rx, ry, rot, fill, stroke, lw) {
+      g.beginPath();
+      g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+      mFS(g, fill, stroke, lw);
+    }
+    function mRect(g, x, y, w, h, fill, stroke, lw) {
+      g.beginPath();
+      g.rect(x, y, w, h);
+      mFS(g, fill, stroke, lw);
+    }
+    function mLine(g, x1, y1, x2, y2, color, lw) {
+      g.beginPath();
+      g.moveTo(x1, y1);
+      g.lineTo(x2, y2);
+      g.strokeStyle = color;
+      g.lineWidth = lw;
+      g.lineCap = "round";
+      g.stroke();
+    }
+    function mStroke(g, pts, color, lw) {
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.strokeStyle = color;
+      g.lineWidth = lw;
+      g.lineCap = "round";
+      g.lineJoin = "round";
+      g.stroke();
+    }
+    function mStar(g, x, y, ro, ri, n, rot, fill, stroke, lw) {
+      const pts = [];
+      for (let i = 0; i < n * 2; i++) {
+        const a = rot + (i * Math.PI) / n;
+        const rr = i % 2 ? ri : ro;
+        pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]);
+      }
+      mPoly(g, pts, fill, stroke, lw);
+    }
+    // 사람형 기본 몸: 다리(또는 로브) · 몸통 · 머리. o.wide = 넓은 몸통, o.robe = 로브, o.slim = 가는 몸
+    function mHuman(g, P, o = {}) {
+      if (o.robe) {
+        mPoly(g, [[-0.3, -0.14], [0.3, -0.14], [0.44, 0.64], [-0.44, 0.64]], o.torso || P.dk, M_OUT, 0.05);
+        mLine(g, 0, -0.1, 0, 0.6, o.trim || P.col, 0.07);
+      } else {
+        const lx = o.slim ? 0.14 : 0.17;
+        mRect(g, -0.06 - lx, 0.22, lx, 0.42, "#1f2937", M_OUT, 0.04);
+        mRect(g, 0.06, 0.22, lx, 0.42, "#1f2937", M_OUT, 0.04);
+        const w = o.wide ? 0.44 : o.slim ? 0.22 : 0.3;
+        mPoly(g, [[-w, -0.15], [w, -0.15], [w * 0.82, 0.3], [-w * 0.82, 0.3]], o.torso || P.dk, M_OUT, 0.05);
+        mLine(g, -w * 0.6, 0.05, w * 0.6, 0.05, P.col, 0.06);
+      }
+      mCirc(g, 0, -0.4, 0.22, o.head || M_SKIN, M_OUT, 0.04);
+      if (!o.noEye) mCirc(g, 0.1, -0.42, 0.035, M_OUT);
+    }
+
+    // ── 42구간 정적 몸체 (색: P.col 레벨색 · P.dk 어두운 · P.md 중간 · P.lt 밝은)
+    const MODEL_DRAW = [
+      // 1  1–3 견습 보병 · 둥근 투구 · 짧은 막대
+      (g, P) => {
+        mHuman(g, P);
+        g.beginPath();
+        g.arc(0, -0.43, 0.25, Math.PI, 0);
+        mFS(g, P.col, M_OUT, 0.04);
+        mLine(g, 0.25, 0.05, 0.58, 0.3, M_WOOD, 0.1);
+      },
+      // 2  4–6 창병 · 긴 창
+      (g, P) => {
+        mHuman(g, P);
+        mPoly(g, [[-0.22, -0.5], [0.22, -0.5], [0, -0.78]], P.col, M_OUT, 0.04);
+        mLine(g, 0.36, 0.62, 0.52, -1.1, M_WOOD, 0.08);
+        mPoly(g, [[0.46, -1.06], [0.6, -1.08], [0.55, -1.38]], M_STEEL, M_OUT, 0.03);
+      },
+      // 3  7–9 궁수 · 후드 · 활
+      (g, P) => {
+        mHuman(g, P, { torso: shadeHex(P.col, -0.4) });
+        mPoly(g, [[-0.27, -0.28], [-0.05, -0.75], [0.25, -0.5], [0.22, -0.3]], P.col, M_OUT, 0.04);
+        g.beginPath();
+        g.arc(0.3, 0, 0.62, -1.15, 1.15);
+        g.strokeStyle = M_WOOD;
+        g.lineWidth = 0.09;
+        g.stroke();
+        mLine(g, 0.3 + 0.62 * Math.cos(-1.15), 0.62 * Math.sin(-1.15), 0.3 + 0.62 * Math.cos(1.15), 0.62 * Math.sin(1.15), M_STEEL, 0.025);
+      },
+      // 4  10–12 방패병 · 큰 사각 방패
+      (g, P) => {
+        mHuman(g, P);
+        mRect(g, -0.22, -0.66, 0.44, 0.16, M_METAL, M_OUT, 0.04);
+        mRect(g, 0.22, -0.55, 0.42, 1.12, P.col, M_OUT, 0.06);
+        mRect(g, 0.3, -0.45, 0.26, 0.92, null, P.dk, 0.05);
+        mCirc(g, 0.43, 0, 0.09, M_STEEL, M_OUT, 0.03);
+      },
+      // 5  13–15 석궁병 · 챙모자
+      (g, P) => {
+        mHuman(g, P);
+        mEll(g, 0, -0.56, 0.42, 0.08, 0, P.col, M_OUT, 0.04);
+        mRect(g, -0.15, -0.78, 0.3, 0.22, P.col, M_OUT, 0.04);
+        mLine(g, 0.05, 0, 0.78, 0, M_WOOD, 0.1);
+        mLine(g, 0.62, -0.3, 0.62, 0.3, M_STEEL, 0.07);
+        mLine(g, 0.62, -0.3, 0.2, 0, M_STEEL, 0.02);
+        mLine(g, 0.62, 0.3, 0.2, 0, M_STEEL, 0.02);
+      },
+      // 6  16–18 투척병 · 배낭
+      (g, P) => {
+        mRect(g, -0.62, -0.2, 0.34, 0.5, M_WOOD, M_OUT, 0.05);
+        mLine(g, -0.6, -0.05, -0.3, -0.05, P.col, 0.05);
+        mHuman(g, P);
+        mCirc(g, 0.48, -0.05, 0.2, "#1f2937", M_OUT, 0.04);
+        mStroke(g, [[0.55, -0.24], [0.62, -0.38], [0.72, -0.4]], "#a16207", 0.04);
+        mCirc(g, 0.74, -0.42, 0.05, P.col);
+      },
+      // 7  19–21 기사 · 깃털 투구 · 망토
+      (g, P) => {
+        mPoly(g, [[-0.2, -0.18], [-0.75, 0.6], [-0.25, 0.5], [0.1, -0.1]], P.col, M_OUT, 0.04);
+        mHuman(g, P, { torso: M_METAL, head: M_STEEL, noEye: true });
+        mRect(g, 0.05, -0.45, 0.18, 0.06, M_OUT);
+        mStroke(g, [[-0.05, -0.6], [-0.2, -0.95], [-0.45, -1.05]], P.col, 0.12);
+        mLine(g, 0.3, 0.1, 0.88, -0.4, M_STEEL, 0.07);
+      },
+      // 8  22–24 중장갑 기사 · 두꺼운 어깨
+      (g, P) => {
+        mHuman(g, P, { wide: true, torso: shadeHex(P.col, -0.35), head: M_METAL, noEye: true });
+        mCirc(g, -0.45, -0.12, 0.22, M_STEEL, M_OUT, 0.05);
+        mCirc(g, 0.45, -0.12, 0.22, M_STEEL, M_OUT, 0.05);
+        mRect(g, -0.18, -0.48, 0.36, 0.07, P.col);
+        mLine(g, 0.5, 0.2, 1.0, -0.6, M_STEEL, 0.12);
+        mLine(g, 0.42, 0.05, 0.62, 0.32, P.col, 0.08);
+      },
+      // 9  25–27 마법 견습 · 뾰족 모자 · 지팡이
+      (g, P) => {
+        mHuman(g, P, { robe: true });
+        mPoly(g, [[-0.32, -0.5], [0.32, -0.5], [-0.12, -1.25]], P.col, M_OUT, 0.04);
+        mLine(g, 0.42, 0.62, 0.48, -0.75, M_WOOD, 0.07);
+        mCirc(g, 0.48, -0.85, 0.13, P.lt, M_OUT, 0.03);
+      },
+      // 10 28–30 화염 술사
+      (g, P) => {
+        mHuman(g, P, { robe: true, torso: "#7c2d12", trim: P.col });
+        mPoly(g, [[-0.3, -0.3], [0, -0.8], [0.28, -0.3]], "#9a3412", M_OUT, 0.04);
+        mPoly(g, [[0.4, 0.05], [0.62, -0.25], [0.55, -0.6], [0.75, -0.35], [0.8, -0.05], [0.62, 0.1]], "#f97316", M_OUT, 0.03);
+        mPoly(g, [[0.55, 0.02], [0.66, -0.2], [0.72, 0.0]], P.col);
+      },
+      // 11 31–33 냉기 술사 · 결정 지팡이
+      (g, P) => {
+        mHuman(g, P, { robe: true, torso: "#1e3a5f", trim: P.col });
+        mPoly(g, [[-0.4, -0.15], [-0.52, -0.5], [-0.3, -0.25]], P.lt, M_OUT, 0.03);
+        mLine(g, 0.45, 0.62, 0.45, -0.6, "#e0f2fe", 0.07);
+        mPoly(g, [[0.45, -1.15], [0.62, -0.8], [0.45, -0.55], [0.28, -0.8]], P.col, M_OUT, 0.04);
+      },
+      // 12 34–36 번개 술사 · 뿔 장식
+      (g, P) => {
+        mHuman(g, P, { robe: true, torso: "#312e81", trim: P.col });
+        mStroke(g, [[-0.15, -0.58], [-0.35, -0.85], [-0.25, -1.0]], "#e2e8f0", 0.08);
+        mStroke(g, [[0.12, -0.58], [0.3, -0.88], [0.22, -1.02]], "#e2e8f0", 0.08);
+        mStroke(g, [[0.4, 0.6], [0.55, 0.1], [0.38, -0.1], [0.58, -0.6], [0.45, -0.95]], P.col, 0.09);
+      },
+      // 13 37–39 소형 기계병 · 외눈 렌즈
+      (g, P) => {
+        mLine(g, -0.2, 0.3, -0.3, 0.66, M_METAL, 0.1);
+        mLine(g, 0.2, 0.3, 0.3, 0.66, M_METAL, 0.1);
+        mRect(g, -0.42, -0.52, 0.84, 0.85, "#334155", M_OUT, 0.06);
+        mCirc(g, 0.08, -0.15, 0.24, "#0f172a", M_STEEL, 0.06);
+        mCirc(g, 0.08, -0.15, 0.13, P.col);
+        mLine(g, -0.25, -0.52, -0.35, -0.85, M_METAL, 0.05);
+        mCirc(g, -0.35, -0.88, 0.06, P.col);
+        mLine(g, 0.42, 0.1, 0.8, 0.1, M_METAL, 0.1);
+      },
+      // 14 40–42 2족 포탑 보행기
+      (g, P) => {
+        mStroke(g, [[-0.15, -0.1], [-0.45, 0.25], [-0.3, 0.68]], M_METAL, 0.11);
+        mStroke(g, [[0.15, -0.1], [0.4, 0.25], [0.3, 0.68]], M_METAL, 0.11);
+        mEll(g, 0, -0.25, 0.5, 0.3, 0, "#3f3f46", M_OUT, 0.06);
+        mRect(g, -0.25, -0.62, 0.5, 0.3, P.dk, M_OUT, 0.05);
+        mRect(g, 0.2, -0.55, 0.85, 0.14, M_STEEL, M_OUT, 0.04);
+        mCirc(g, -0.05, -0.47, 0.07, P.col);
+      },
+      // 15 43–45 드론 운용병 (드론 2기는 움직이는 부위)
+      (g, P) => {
+        mHuman(g, P, { torso: "#475569" });
+        mStroke(g, [[-0.22, -0.45], [-0.18, -0.68], [0.18, -0.68], [0.22, -0.45]], P.col, 0.06);
+        mRect(g, 0.22, -0.05, 0.32, 0.2, "#1f2937", M_OUT, 0.04);
+        mCirc(g, 0.38, 0.05, 0.05, P.col);
+      },
+      // 16 46–48 중장 기계 · 어깨 포 2문
+      (g, P) => {
+        mRect(g, -0.38, 0.25, 0.25, 0.42, "#3f3f46", M_OUT, 0.05);
+        mRect(g, 0.13, 0.25, 0.25, 0.42, "#3f3f46", M_OUT, 0.05);
+        mPoly(g, [[-0.55, -0.35], [0.55, -0.35], [0.45, 0.32], [-0.45, 0.32]], P.dk, M_OUT, 0.06);
+        mRect(g, -0.5, -0.78, 0.3, 0.4, "#52525b", M_OUT, 0.04);
+        mRect(g, 0.2, -0.78, 0.3, 0.4, "#52525b", M_OUT, 0.04);
+        mCirc(g, -0.35, -0.82, 0.08, P.col);
+        mCirc(g, 0.35, -0.82, 0.08, P.col);
+        mRect(g, -0.15, -0.25, 0.3, 0.16, P.col);
+      },
+      // 17 49–50 바람 정령 · 소용돌이 몸
+      (g, P) => {
+        for (let i = 0; i < 3; i++) {
+          g.beginPath();
+          g.arc(0, 0.1 - i * 0.28, 0.55 - i * 0.12, 0.3 + i, Math.PI * 1.6 + i);
+          g.strokeStyle = i === 1 ? P.lt : P.col;
+          g.lineWidth = 0.12;
+          g.lineCap = "round";
+          g.stroke();
+        }
+        mCirc(g, 0, -0.42, 0.2, P.lt, M_OUT, 0.03);
+        mCirc(g, 0.08, -0.45, 0.04, M_OUT);
+        mStroke(g, [[-0.3, 0.55], [0, 0.75], [0.3, 0.55]], P.md, 0.1);
+      },
+      // 18 51–52 대지 정령 · 바위 몸
+      (g, P) => {
+        mPoly(g, [[-0.6, 0.62], [-0.68, 0.0], [-0.42, -0.55], [0.05, -0.72], [0.5, -0.45], [0.66, 0.1], [0.5, 0.62]], "#78716c", M_OUT, 0.06);
+        mStroke(g, [[-0.3, -0.35], [-0.1, 0.05], [-0.25, 0.45]], P.col, 0.06);
+        mStroke(g, [[0.25, -0.4], [0.15, 0.0], [0.35, 0.35]], P.col, 0.06);
+        mCirc(g, 0.15, -0.3, 0.08, P.lt);
+        mCirc(g, 0.38, -0.25, 0.06, P.lt);
+      },
+      // 19 53–54 물 정령 · 출렁이는 몸
+      (g, P) => {
+        g.beginPath();
+        g.moveTo(0, -0.95);
+        g.bezierCurveTo(0.55, -0.3, 0.62, 0.35, 0, 0.62);
+        g.bezierCurveTo(-0.62, 0.35, -0.55, -0.3, 0, -0.95);
+        mFS(g, P.md, P.lt, 0.06);
+        mStroke(g, [[-0.4, 0.15], [-0.2, 0.0], [0, 0.15], [0.2, 0.0], [0.4, 0.15]], P.lt, 0.06);
+        mCirc(g, 0.15, -0.3, 0.06, "#ffffff");
+      },
+      // 20 55–56 빛 정령 · 코어 + 고리
+      (g, P) => {
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          mLine(g, Math.cos(a) * 0.4, Math.sin(a) * 0.4, Math.cos(a) * 0.72, Math.sin(a) * 0.72, P.lt, 0.05);
+        }
+        mEll(g, 0, 0, 0.78, 0.26, -0.35, null, P.col, 0.08);
+        mCirc(g, 0, 0, 0.36, "#fffbe6", P.col, 0.08);
+      },
+      // 21 57–58 어둠 정령 · 그림자 망토 · 눈 2
+      (g, P) => {
+        mPoly(g, [[0, -0.9], [0.5, -0.2], [0.6, 0.65], [0.3, 0.45], [0.05, 0.68], [-0.2, 0.45], [-0.5, 0.66], [-0.45, -0.2]], "#18122b", P.md, 0.06);
+        mCirc(g, 0.02, -0.35, 0.07, P.lt);
+        mCirc(g, 0.25, -0.35, 0.07, P.lt);
+      },
+      // 22 59–60 쌍검 무희 · 긴 리본
+      (g, P) => {
+        mStroke(g, [[-0.1, -0.1], [-0.55, -0.3], [-0.85, 0.1], [-0.65, 0.5], [-0.95, 0.7]], P.col, 0.08);
+        mHuman(g, P, { slim: true, torso: P.dk });
+        mStroke(g, [[0.15, 0.1], [0.55, -0.45], [0.85, -0.6]], M_STEEL, 0.07);
+        mStroke(g, [[0.15, 0.1], [0.6, 0.35], [0.85, 0.25]], M_STEEL, 0.07);
+      },
+      // 23 61 수호 골렘 · 문양 선
+      (g, P) => {
+        mRect(g, -0.5, 0.25, 0.32, 0.42, "#57534e", M_OUT, 0.05);
+        mRect(g, 0.18, 0.25, 0.32, 0.42, "#57534e", M_OUT, 0.05);
+        mPoly(g, [[-0.62, -0.45], [0.62, -0.45], [0.52, 0.32], [-0.52, 0.32]], "#78716c", M_OUT, 0.06);
+        mRect(g, -0.2, -0.78, 0.4, 0.33, "#a8a29e", M_OUT, 0.05);
+        mCirc(g, -0.82, -0.05, 0.22, "#78716c", M_OUT, 0.05);
+        mCirc(g, 0.82, -0.05, 0.22, "#78716c", M_OUT, 0.05);
+      },
+      // 24 62 소형 비행선 · 프로펠러
+      (g, P) => {
+        mEll(g, 0, -0.35, 0.78, 0.38, 0, P.md, M_OUT, 0.05);
+        mLine(g, -0.7, -0.35, 0.7, -0.35, P.lt, 0.05);
+        mPoly(g, [[-0.78, -0.35], [-1.05, -0.65], [-1.0, -0.05]], P.dk, M_OUT, 0.04);
+        mLine(g, -0.2, 0.02, -0.15, 0.25, M_METAL, 0.04);
+        mLine(g, 0.2, 0.02, 0.15, 0.25, M_METAL, 0.04);
+        mRect(g, -0.3, 0.25, 0.6, 0.25, M_WOOD, M_OUT, 0.04);
+      },
+      // 25 63 6족 거미 기계 (다리는 움직이는 부위)
+      (g, P) => {
+        mEll(g, -0.1, -0.05, 0.5, 0.36, 0, "#3f3f46", M_OUT, 0.06);
+        mCirc(g, 0.42, -0.1, 0.24, "#27272a", M_OUT, 0.05);
+        mCirc(g, 0.5, -0.17, 0.06, P.col);
+        mCirc(g, 0.56, -0.04, 0.05, P.col);
+        mCirc(g, 0.42, -0.02, 0.04, P.col);
+        mLine(g, -0.4, -0.05, 0.2, -0.05, P.col, 0.05);
+      },
+      // 26 64 불새 · 불 날개 (날개는 움직이는 부위)
+      (g, P) => {
+        mPoly(g, [[-0.35, 0.05], [-0.95, 0.35], [-0.7, 0.05], [-0.95, -0.15]], "#f97316", M_OUT, 0.03);
+        mEll(g, 0, 0, 0.42, 0.26, -0.15, P.col, M_OUT, 0.05);
+        mCirc(g, 0.42, -0.25, 0.18, P.col, M_OUT, 0.04);
+        mPoly(g, [[0.58, -0.25], [0.8, -0.18], [0.58, -0.15]], "#fde047", M_OUT, 0.02);
+        mCirc(g, 0.46, -0.28, 0.035, M_OUT);
+        mStroke(g, [[0.35, -0.42], [0.3, -0.65], [0.45, -0.55]], "#fde047", 0.05);
+      },
+      // 27 65 서리 거인 · 얼음 왕관
+      (g, P) => {
+        mHuman(g, P, { wide: true, torso: "#1e3a5f", head: "#bfdbfe" });
+        mPoly(g, [[-0.22, -0.55], [-0.2, -0.82], [-0.08, -0.62], [0, -0.92], [0.08, -0.62], [0.2, -0.82], [0.22, -0.55]], P.lt, M_OUT, 0.03);
+        mCirc(g, -0.5, -0.1, 0.18, "#93c5fd", M_OUT, 0.04);
+        mCirc(g, 0.5, -0.1, 0.18, "#93c5fd", M_OUT, 0.04);
+        mLine(g, 0.5, 0.15, 0.62, 0.62, "#e0f2fe", 0.1);
+      },
+      // 28 66 번개 고리 기수 (고리는 움직이는 부위)
+      (g, P) => {
+        mHuman(g, P, { torso: "#1e1b4b" });
+        mPoly(g, [[-0.25, -0.55], [0.25, -0.55], [0.15, -0.72], [-0.15, -0.72]], P.col, M_OUT, 0.03);
+        mLine(g, 0.25, 0.0, 0.6, -0.2, "#fde047", 0.07);
+      },
+      // 29 67 시간술사 (톱니 링은 움직이는 부위)
+      (g, P) => {
+        mHuman(g, P, { robe: true, torso: "#3b2f1e", trim: P.col });
+        mCirc(g, 0, -0.4, 0.26, null, "#d4a72c", 0.04);
+        mLine(g, 0.4, 0.62, 0.4, -0.45, "#d4a72c", 0.06);
+        mCirc(g, 0.4, -0.55, 0.12, "#fef3c7", "#d4a72c", 0.04);
+        mLine(g, 0.4, -0.55, 0.4, -0.63, M_OUT, 0.025);
+        mLine(g, 0.4, -0.55, 0.46, -0.55, M_OUT, 0.025);
+      },
+      // 30 68 수정 기사 · 판 갑옷
+      (g, P) => {
+        mHuman(g, P, { torso: P.md, head: P.lt, noEye: true });
+        mPoly(g, [[-0.3, -0.15], [0, 0.3], [0.3, -0.15]], P.lt, M_OUT, 0.03);
+        mPoly(g, [[-0.15, -0.62], [0, -0.95], [0.15, -0.62]], P.col, M_OUT, 0.03);
+        mPoly(g, [[0.35, 0.15], [0.55, -0.85], [0.7, -0.85], [0.55, 0.15]], P.lt, M_OUT, 0.04);
+        mRect(g, 0.05, -0.45, 0.18, 0.05, M_OUT);
+      },
+      // 31 69 새끼 용 · 작은 날개 (날개는 움직이는 부위)
+      (g, P) => {
+        mStroke(g, [[-0.35, 0.2], [-0.75, 0.35], [-0.95, 0.15]], P.md, 0.14);
+        mPoly(g, [[-0.98, 0.15], [-1.1, 0.0], [-0.9, 0.05]], P.col);
+        mEll(g, -0.05, 0.12, 0.45, 0.32, 0, P.col, M_OUT, 0.05);
+        mEll(g, -0.05, 0.2, 0.28, 0.18, 0, P.lt);
+        mEll(g, 0.45, -0.25, 0.27, 0.2, -0.3, P.col, M_OUT, 0.05);
+        mPoly(g, [[0.35, -0.42], [0.3, -0.62], [0.45, -0.45]], "#f8fafc", M_OUT, 0.02);
+        mCirc(g, 0.52, -0.3, 0.04, M_OUT);
+        mRect(g, -0.25, 0.4, 0.12, 0.25, P.md, M_OUT, 0.03);
+        mRect(g, 0.1, 0.4, 0.12, 0.25, P.md, M_OUT, 0.03);
+      },
+      // 32 70 고대 거포 · 바퀴 2
+      (g, P) => {
+        mPoly(g, [[-0.55, 0.15], [0.3, 0.15], [0.1, 0.45], [-0.6, 0.45]], M_WOOD, M_OUT, 0.05);
+        mPoly(g, [[-0.5, -0.1], [1.05, -0.4], [1.1, -0.12], [-0.45, 0.25]], "#44403c", M_OUT, 0.06);
+        mRect(g, 0.98, -0.45, 0.14, 0.38, P.col, M_OUT, 0.04);
+        for (const wx of [-0.45, 0.15]) {
+          mCirc(g, wx, 0.45, 0.24, "#57534e", M_OUT, 0.05);
+          mLine(g, wx - 0.2, 0.45, wx + 0.2, 0.45, M_OUT, 0.04);
+          mLine(g, wx, 0.25, wx, 0.65, M_OUT, 0.04);
+        }
+        mCirc(g, -0.2, -0.05, 0.08, P.col);
+      },
+      // 33 71 후광 대검사 (후광은 움직이는 부위)
+      (g, P) => {
+        mHuman(g, P, { torso: "#f1f5f9", head: M_SKIN });
+        mLine(g, 0.3, 0.2, 0.3, 0.38, M_WOOD, 0.08);
+        mPoly(g, [[0.2, 0.2], [0.4, 0.2], [0.36, -1.05], [0.3, -1.2], [0.24, -1.05]], M_STEEL, M_OUT, 0.04);
+        mLine(g, 0.12, 0.2, 0.48, 0.2, P.col, 0.08);
+      },
+      // 34 72 혜성 기수 (꼬리는 움직이는 부위)
+      (g, P) => {
+        mCirc(g, 0.05, 0.35, 0.32, P.lt, P.col, 0.08);
+        g.save();
+        g.translate(0, -0.15);
+        g.scale(0.7, 0.7);
+        mHuman(g, P, { torso: P.dk });
+        g.restore();
+        mLine(g, 0.15, -0.15, 0.55, -0.45, M_STEEL, 0.06);
+      },
+      // 35 73 공허 마도사 (부유 고리 3은 움직이는 부위)
+      (g, P) => {
+        mHuman(g, P, { robe: true, torso: "#1a1033", trim: P.col, head: "#2e1065", noEye: true });
+        mPoly(g, [[-0.28, -0.3], [0, -0.82], [0.28, -0.3]], "#1a1033", M_OUT, 0.04);
+        mCirc(g, 0.06, -0.42, 0.05, P.lt);
+      },
+      // 36 74 기계 천사 (금속 날개 4는 움직이는 부위)
+      (g, P) => {
+        mHuman(g, P, { torso: M_STEEL, head: "#e2e8f0", noEye: true });
+        mRect(g, 0.02, -0.45, 0.18, 0.05, P.col);
+        mLine(g, 0.32, 0.1, 0.65, -0.4, P.col, 0.07);
+      },
+      // 37 75 태양 정령 (플레어는 움직이는 부위)
+      (g, P) => {
+        mCirc(g, 0, 0, 0.5, "#fde68a", P.col, 0.1);
+        mCirc(g, 0, 0, 0.32, "#fffbeb");
+        mCirc(g, 0.12, -0.08, 0.05, M_OUT);
+        mCirc(g, -0.08, -0.08, 0.05, M_OUT);
+      },
+      // 38 76 성좌 사자 · 별자리 선 몸 (별 반짝임은 움직이는 부위)
+      (g, P) => {
+        const S = [[0.55, -0.35], [0.35, -0.6], [0.15, -0.35], [-0.5, -0.25], [-0.75, -0.45], [-0.55, 0.15], [-0.5, 0.6], [0.3, 0.1], [0.35, 0.6], [0.7, -0.15]];
+        mStroke(g, [S[4], S[3], S[2], S[1], S[0], S[9], S[7], S[2]], P.md, 0.04);
+        mStroke(g, [S[3], S[5], S[6]], P.md, 0.04);
+        mStroke(g, [S[7], S[8]], P.md, 0.04);
+        mStroke(g, [S[5], S[7]], P.md, 0.04);
+        g.globalAlpha = 0.25;
+        mPoly(g, [S[3], S[2], S[7], S[5]], P.col);
+        g.globalAlpha = 1;
+      },
+      // 39 77 차원 절단자 · 긴 낫
+      (g, P) => {
+        mHuman(g, P, { robe: true, torso: "#111827", trim: P.col, head: "#111827", noEye: true });
+        mPoly(g, [[-0.28, -0.3], [0.02, -0.78], [0.3, -0.3]], "#111827", M_OUT, 0.04);
+        mCirc(g, 0.08, -0.4, 0.05, P.col);
+        mLine(g, 0.45, 0.62, 0.55, -0.95, M_WOOD, 0.07);
+        g.beginPath();
+        g.moveTo(0.55, -0.95);
+        g.quadraticCurveTo(0.0, -1.25, -0.45, -0.75);
+        g.quadraticCurveTo(0.05, -0.98, 0.55, -0.82);
+        mFS(g, M_STEEL, M_OUT, 0.03);
+      },
+      // 40 78 세계수 수호자 · 가지 뿔 (잎은 움직이는 부위)
+      (g, P) => {
+        mHuman(g, P, { robe: true, torso: "#3f2a14", trim: "#4d7c0f", head: "#a3866a" });
+        mStroke(g, [[-0.12, -0.6], [-0.35, -0.95], [-0.55, -1.0]], M_WOOD, 0.07);
+        mStroke(g, [[-0.3, -0.88], [-0.25, -1.15]], M_WOOD, 0.05);
+        mStroke(g, [[0.1, -0.6], [0.3, -0.98], [0.5, -1.05]], M_WOOD, 0.07);
+        mStroke(g, [[0.27, -0.9], [0.22, -1.18]], M_WOOD, 0.05);
+        mLine(g, 0.45, 0.62, 0.5, -0.5, M_WOOD, 0.09);
+      },
+      // 41 79 오로라 용 · 긴 몸 · 갈기 (갈기 물결은 움직이는 부위)
+      (g, P) => {
+        mStroke(g, [[-1.05, 0.4], [-0.75, 0.15], [-0.45, 0.4], [-0.15, 0.15], [0.15, 0.1]], P.md, 0.24);
+        mStroke(g, [[-1.05, 0.4], [-0.75, 0.15], [-0.45, 0.4], [-0.15, 0.15], [0.15, 0.1]], P.lt, 0.06);
+        mEll(g, 0.4, -0.05, 0.34, 0.22, -0.2, P.col, M_OUT, 0.05);
+        mPoly(g, [[0.65, -0.12], [0.88, -0.02], [0.65, 0.08]], P.lt, M_OUT, 0.03);
+        mStroke(g, [[0.3, -0.25], [0.2, -0.55], [0.38, -0.42]], "#f8fafc", 0.05);
+        mCirc(g, 0.5, -0.12, 0.045, M_OUT);
+      },
+      // 42 80 신화 군주 · 왕관 · 다중 후광 (후광은 움직이는 부위)
+      (g, P) => {
+        mPoly(g, [[-0.25, -0.15], [-0.85, 0.66], [0.25, 0.66], [0.2, -0.1]], P.dk, M_OUT, 0.05);
+        mHuman(g, P, { wide: true, torso: "#f8fafc" });
+        mPoly(g, [[-0.24, -0.56], [-0.26, -0.82], [-0.12, -0.68], [0, -0.88], [0.12, -0.68], [0.26, -0.82], [0.24, -0.56]], "#fbbf24", M_OUT, 0.03);
+        mCirc(g, 0, -0.74, 0.05, P.col);
+        mLine(g, 0.4, 0.62, 0.45, -0.6, "#fbbf24", 0.08);
+        mStar(g, 0.45, -0.72, 0.2, 0.09, 4, 0, P.col, M_OUT, 0.03);
+      }
+    ];
+
+    // ── 움직이는 부위(매 프레임). 61+는 전부 1개 이상, 43–45 드론도 포함. t = 초
+    const MODEL_ANIM = {
+      14: (g, P, t) => {
+        for (let i = 0; i < 2; i++) {
+          const a = t * 2.4 + i * Math.PI;
+          const x = Math.cos(a) * 0.85;
+          const y = -0.55 + Math.sin(a) * 0.22;
+          mRect(g, x - 0.14, y - 0.05, 0.28, 0.1, "#334155", M_OUT, 0.03);
+          mCirc(g, x, y + 0.02, 0.04, P.col);
+          mLine(g, x - 0.2, y - 0.08, x - 0.05, y - 0.08, M_STEEL, 0.03);
+          mLine(g, x + 0.05, y - 0.08, x + 0.2, y - 0.08, M_STEEL, 0.03);
+        }
+      },
+      22: (g, P, t) => {
+        g.globalAlpha = 0.55 + Math.sin(t * 3) * 0.35;
+        mStroke(g, [[-0.4, -0.3], [-0.1, -0.05], [-0.4, 0.2]], P.col, 0.07);
+        mStroke(g, [[0.4, -0.3], [0.1, -0.05], [0.4, 0.2]], P.col, 0.07);
+        mRect(g, -0.12, -0.66, 0.24, 0.08, P.col);
+        g.globalAlpha = 1;
+      },
+      23: (g, P, t) => {
+        const s = Math.abs(Math.sin(t * 18));
+        mEll(g, -1.08, -0.35, 0.05, 0.3 * s + 0.04, 0, M_STEEL, M_OUT, 0.02);
+      },
+      24: (g, P, t) => {
+        for (let i = 0; i < 6; i++) {
+          const k = Math.sin(t * 8 + i * 1.9) * 0.05;
+          const bx = -0.5 + i * 0.16;
+          const side = i < 3 ? -1 : 1;
+          mStroke(g, [[bx, -0.05], [bx + side * 0.22 + k, -0.45], [bx + side * 0.42, 0.62]], "#71717a", 0.06);
+        }
+      },
+      25: (g, P, t) => {
+        const f = Math.sin(t * 9) * 0.35;
+        mPoly(g, [[-0.05, -0.1], [-0.55, -0.75 - f], [-0.15, -0.5 - f * 0.5], [0.25, -0.85 - f], [0.15, -0.1]], P.lt, "#f97316", 0.04);
+      },
+      26: (g, P, t) => {
+        for (let i = 0; i < 4; i++) {
+          const a = t * 1.6 + (i * Math.PI) / 2;
+          mStar(g, Math.cos(a) * 0.85, -0.1 + Math.sin(a) * 0.5, 0.09, 0.04, 4, a, "#e0f2fe");
+        }
+      },
+      27: (g, P, t) => {
+        g.save();
+        g.translate(-0.1, -0.05);
+        g.rotate(t * 2.5);
+        mCirc(g, 0, 0, 0.82, null, P.col, 0.07);
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * Math.PI * 2;
+          mStroke(g, [[Math.cos(a) * 0.82, Math.sin(a) * 0.82], [Math.cos(a + 0.15) * 0.98, Math.sin(a + 0.15) * 0.98], [Math.cos(a + 0.3) * 0.86, Math.sin(a + 0.3) * 0.86]], "#fde047", 0.05);
+        }
+        g.restore();
+      },
+      28: (g, P, t) => {
+        g.save();
+        g.translate(0, 0.05);
+        g.rotate(-t * 1.2);
+        mCirc(g, 0, 0, 0.88, null, "#d4a72c", 0.05);
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          mRect(g, Math.cos(a) * 0.88 - 0.04, Math.sin(a) * 0.88 - 0.04, 0.08, 0.08, P.col);
+        }
+        g.restore();
+      },
+      29: (g, P, t) => {
+        const k = (t * 0.8) % 1;
+        g.globalAlpha = 0.7;
+        mLine(g, 0.4 + k * 0.25, -0.85 + k * 0.9, 0.48 + k * 0.25, -0.85 + k * 0.9 - 0.15, "#ffffff", 0.06);
+        g.globalAlpha = 1;
+      },
+      30: (g, P, t) => {
+        const f = Math.sin(t * 7) * 0.25;
+        mPoly(g, [[-0.15, -0.05], [-0.55, -0.7 - f], [-0.35, -0.3], [-0.7, -0.4 - f], [-0.25, 0.05]], P.md, M_OUT, 0.04);
+      },
+      31: (g, P, t) => {
+        g.globalAlpha = 0.4 + Math.sin(t * 4) * 0.3;
+        mCirc(g, 1.05, -0.26, 0.12, P.lt);
+        g.globalAlpha = 1;
+      },
+      32: (g, P, t) => {
+        g.save();
+        g.translate(0, -0.4);
+        g.scale(1, 0.35);
+        mCirc(g, 0, -0.9, 0.42 + Math.sin(t * 3) * 0.03, null, "#fde047", 0.12);
+        g.restore();
+      },
+      33: (g, P, t) => {
+        for (let i = 0; i < 3; i++) {
+          const fl = Math.sin(t * 10 + i) * 0.08;
+          mStroke(g, [[-0.25, 0.25 + i * 0.12], [-0.7, 0.2 + i * 0.15 + fl], [-1.1, 0.3 + i * 0.18 - fl]], i === 1 ? P.lt : P.col, 0.12 - i * 0.03);
+        }
+      },
+      34: (g, P, t) => {
+        for (let i = 0; i < 3; i++) {
+          const a = t * 1.8 + (i * Math.PI * 2) / 3;
+          mEll(g, Math.cos(a) * 0.75, -0.2 + Math.sin(a) * 0.35, 0.16, 0.07, a, null, P.col, 0.05);
+        }
+      },
+      35: (g, P, t) => {
+        const s = Math.sin(t * 3) * 0.12;
+        for (const [ox, oy, rot] of [[-0.25, -0.3, -0.5], [-0.3, 0.0, -0.1]]) {
+          mPoly(g, [[ox, oy], [ox - 0.75, oy - 0.45 - s + rot * 0.3], [ox - 0.6, oy - 0.15], [ox - 0.85, oy + 0.05 - s], [ox - 0.1, oy + 0.15]], M_STEEL, M_OUT, 0.04);
+        }
+      },
+      36: (g, P, t) => {
+        g.save();
+        g.rotate(t * 0.8);
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          mPoly(g, [[Math.cos(a - 0.15) * 0.52, Math.sin(a - 0.15) * 0.52], [Math.cos(a) * 0.95, Math.sin(a) * 0.95], [Math.cos(a + 0.15) * 0.52, Math.sin(a + 0.15) * 0.52]], P.col);
+        }
+        g.restore();
+      },
+      37: (g, P, t) => {
+        const S = [[0.55, -0.35], [0.35, -0.6], [0.15, -0.35], [-0.5, -0.25], [-0.75, -0.45], [-0.55, 0.15], [-0.5, 0.6], [0.3, 0.1], [0.35, 0.6], [0.7, -0.15]];
+        S.forEach(([x, y], i) => mStar(g, x, y, 0.1 + Math.max(0, Math.sin(t * 4 + i * 1.7)) * 0.06, 0.04, 4, 0, i % 3 ? "#ffffff" : P.lt));
+      },
+      38: (g, P, t) => {
+        g.globalAlpha = 0.5 + Math.sin(t * 6) * 0.4;
+        g.beginPath();
+        g.moveTo(0.55, -0.95);
+        g.quadraticCurveTo(0.0, -1.25, -0.45, -0.75);
+        g.strokeStyle = P.col;
+        g.lineWidth = 0.06;
+        g.stroke();
+        g.globalAlpha = 1;
+      },
+      39: (g, P, t) => {
+        for (let i = 0; i < 5; i++) {
+          const a = i * 1.3 + Math.sin(t * 2 + i) * 0.15;
+          mEll(g, -0.2 + Math.cos(a) * 0.45, -1.0 + Math.sin(a) * 0.12, 0.1, 0.05, a, i % 2 ? "#65a30d" : P.col);
+        }
+      },
+      40: (g, P, t) => {
+        const pts = [];
+        for (let i = 0; i <= 8; i++) pts.push([0.25 - i * 0.16, -0.25 + Math.sin(t * 4 - i * 0.8) * 0.12]);
+        mStroke(g, pts, P.lt, 0.08);
+        g.globalAlpha = 0.6;
+        mStroke(g, pts.map(([x, y]) => [x, y - 0.12]), P.col, 0.05);
+        g.globalAlpha = 1;
+      },
+      41: (g, P, t) => {
+        for (let i = 0; i < 3; i++) {
+          g.save();
+          g.translate(0, -0.4);
+          g.rotate(t * (0.6 + i * 0.4) * (i % 2 ? -1 : 1));
+          g.scale(1, 0.4);
+          mCirc(g, 0, 0, 0.45 + i * 0.18, null, i === 1 ? P.col : "#fde047", 0.07);
+          g.restore();
+        }
+      }
+    };
+
+    // ── 정적 몸체 캐시: (단계, 화면상 반경 px) → 오프스크린 캔버스. 반경은 2px 단위로 묶는다
+    const MODEL_EXTENT = 1.45; // 반경 배수 — 캐시 캔버스가 담는 범위(무기·날개 포함)
+    const modelCache = new Map();
+    function getModelCanvas(tier, pxRadius) {
+      const qr = Math.max(4, Math.ceil(pxRadius / 2) * 2);
+      const key = tier * 10000 + qr;
+      let cv = modelCache.get(key);
+      if (cv) return cv;
+      if (modelCache.size > 480) modelCache.clear();
+      const size = Math.ceil(qr * MODEL_EXTENT * 2);
+      cv = document.createElement("canvas");
+      cv.width = size;
+      cv.height = size;
+      const g = cv.getContext("2d");
+      g.translate(size / 2, size / 2);
+      g.scale(qr, qr);
+      MODEL_DRAW[getModelBucket(tier)](g, modelPalette(tier));
+      modelCache.set(key, cv);
+      return cv;
+    }
+    // 현재 원점(유닛 중심, 정면 = +x)에 반경 r로 모델을 그린다. pxRadius = 그 반경이 실제 화면에서 차지하는 픽셀
+    function drawUnitModel(g, tier, r, pxRadius, time) {
+      const cv = getModelCanvas(tier, pxRadius);
+      const e = r * MODEL_EXTENT;
+      g.drawImage(cv, -e, -e, e * 2, e * 2);
+      const anim = MODEL_ANIM[getModelBucket(tier)];
+      if (anim) {
+        g.save();
+        g.scale(r, r);
+        anim(g, modelPalette(tier), time);
+        g.restore();
+      }
     }
 
     // 숙련도: 21강 이상 유닛을 팔면 숙련도 경험치. 21강 1기 = 10, 단계당 ×1.6
@@ -1193,6 +1902,9 @@
     //  시간별 확률: 1분 80% · 2분 12% · 3분 5% · 5분 3% (버프 종류는 각 1/3)
     // =========================================================================
     const ROULETTE_INTERVAL_SEC = 1200;
+    // 야바위: 30분마다 1회, 컵 4개에 0·5·20·50%(현재 레벨 필요 경험치 대비)를 무작위 1개씩
+    const SHELL_INTERVAL_SEC = 1800;
+    const SHELL_REWARD_PCTS = [0, 5, 20, 50];
     const BUFF_MULT = 3;
     const BUFF_META = {
       gold: { label: "골드 획득 3배", short: "골드×3", color: "#fbbf24" },
@@ -1255,6 +1967,8 @@
         buffs: { gold: 0, dan: 0, mastery: 0 },
         rouletteCharge: 0,
         rouletteReady: false,
+        shellCharge: 0,
+        shellReady: false,
         stats: Object.fromEntries(PLAYER_STAT_DEFS.map((d) => [d.key, 0]))
       }
     };
@@ -1540,6 +2254,8 @@
       sca.buffs = { gold: num(b.gold), dan: num(b.dan), mastery: num(b.mastery) };
       sca.rouletteCharge = Math.min(ROULETTE_INTERVAL_SEC, num(sca.rouletteCharge));
       sca.rouletteReady = !!sca.rouletteReady;
+      sca.shellCharge = Math.min(SHELL_INTERVAL_SEC, num(sca.shellCharge));
+      sca.shellReady = !!sca.shellReady;
       delete sca.tickets;
     }
 
@@ -2799,6 +3515,7 @@
       if (!("masteryLevel" in ps)) Object.assign(state.sca, { masteryLevel: 1, masteryExp: 0, masteryPoints: 0, masteryStats: {} });
       if (!("buffs" in ps)) state.sca.buffs = { gold: 0, dan: 0, mastery: 0 };
       if (!("rouletteCharge" in ps)) Object.assign(state.sca, { rouletteCharge: 0, rouletteReady: false });
+      if (!("shellCharge" in ps)) Object.assign(state.sca, { shellCharge: 0, shellReady: false });
       if (!("danLevel" in ps)) Object.assign(state.sca, { danLevel: 0, danExp: 0, danPoints: 0, danStats: {} });
       normalizeProgressFields();
       invalidateDPSCache();
@@ -2815,7 +3532,6 @@
       }
       state.autoSellTiers = payload.autoSellTiers && typeof payload.autoSellTiers === "object" ? { ...payload.autoSellTiers } : {};
       state.zone.unitId = null;
-      rouletteAutoOpenPending = !!state.sca.rouletteReady;
       if (typeof payload.autoBuyEnabled === "boolean") {
         state.autoBuyEnabled = payload.autoBuyEnabled;
         state.autoBuyTier = payload.autoBuyEnabled ? (payload.autoBuyTier ?? null) : null;
@@ -3942,12 +4658,18 @@
         if (state.sca.rouletteCharge >= ROULETTE_INTERVAL_SEC) {
           state.sca.rouletteCharge = ROULETTE_INTERVAL_SEC;
           state.sca.rouletteReady = true;
-          rouletteAutoOpenPending = true;
+        }
+      }
+      // 야바위: 만렙이면 충전 정지
+      if (!state.sca.shellReady && state.sca.level < MAX_LEVEL) {
+        state.sca.shellCharge += dt;
+        if (state.sca.shellCharge >= SHELL_INTERVAL_SEC) {
+          state.sca.shellCharge = SHELL_INTERVAL_SEC;
+          state.sca.shellReady = true;
         }
       }
     }
 
-    let rouletteAutoOpenPending = false;
     let rouletteSpinning = false;
 
     function pickRouletteCellIndex() {
@@ -3982,7 +4704,6 @@
     window.openRoulette = function () {
       const modal = document.getElementById("roulette-modal");
       if (!modal) return;
-      rouletteAutoOpenPending = false;
       modal.classList.remove("hidden");
       renderRouletteWheel(-1);
       syncRouletteUI();
@@ -4035,9 +4756,13 @@
       const ready = state.sca.rouletteReady;
       const btn = document.getElementById("btn-roulette");
       if (btn) {
-        setText(document.getElementById("btn-roulette-sub"), ready ? "GO!" : formatDuration(ROULETTE_INTERVAL_SEC - state.sca.rouletteCharge));
-        setClass(btn, `icon-btn${ready ? " is-ready" : ""}`);
+        // 준비 완료 = 레드닷만(팝업 강제 열기 없음), 타이머 칸은 비운다
+        const sub = document.getElementById("btn-roulette-sub");
+        setText(sub, ready ? "" : formatDuration(ROULETTE_INTERVAL_SEC - state.sca.rouletteCharge));
+        toggleHidden(sub, ready);
+        toggleHidden(document.getElementById("btn-roulette-dot"), !ready);
       }
+      syncShellUI();
       const spin = document.getElementById("roulette-spin-btn");
       if (spin) {
         spin.disabled = !ready || rouletteSpinning;
@@ -4052,10 +4777,125 @@
         setHtmlIfChanged(chips, html);
         toggleHidden(chips, !html);
       }
-      if (rouletteAutoOpenPending && !rouletteSpinning && !isLobbyOpen() && document.getElementById("game-modal")?.classList.contains("hidden")) {
-        window.openRoulette();
+    }
+
+    // ── 야바위
+    const SHELL_CUP_SVG = `<svg viewBox="0 0 48 48" width="64" height="64" aria-hidden="true"><path d="M9 40 L14 9 Q23 4 32 9 L37 40 Z" fill="#b45309" stroke="#fde68a" stroke-width="2.2" stroke-linejoin="round"/><path d="M6 40 H40" stroke="#fde68a" stroke-width="2.8" stroke-linecap="round"/><path d="M16 17 Q23 14 30 17" stroke="#fcd34d" stroke-width="1.8" fill="none" opacity=".75"/></svg>`;
+    const SHELL_SLOT_X = [6, 82, 158, 234];
+    let shellRound = null; // { phase: "shuffle" | "pick" | "done", order: [슬롯별 컵 번호] }
+
+    function syncShellUI() {
+      const btn = document.getElementById("btn-shell");
+      if (!btn) return;
+      const maxed = state.sca.level >= MAX_LEVEL;
+      const ready = !maxed && state.sca.shellReady;
+      btn.disabled = maxed;
+      btn.title = maxed ? "야바위 (만렙에서는 이용할 수 없음)" : "야바위";
+      const sub = document.getElementById("btn-shell-sub");
+      setText(sub, ready || maxed ? "" : formatDuration(SHELL_INTERVAL_SEC - state.sca.shellCharge));
+      toggleHidden(sub, ready || maxed);
+      toggleHidden(document.getElementById("btn-shell-dot"), !ready);
+      const status = document.getElementById("shell-status");
+      if (status && !document.getElementById("shell-modal").classList.contains("hidden") && !shellRound) {
+        setText(status, ready ? "" : `다음 야바위까지 ${formatDuration(SHELL_INTERVAL_SEC - state.sca.shellCharge)}`);
       }
     }
+
+    function renderShellStage() {
+      const stage = document.getElementById("shell-stage");
+      if (!stage) return;
+      stage.innerHTML = [0, 1, 2, 3].map((i) => `
+        <div class="shell-slot" data-slot-of="${i}" style="left:${SHELL_SLOT_X[i]}px">
+          <div class="shell-label" data-label-of="${i}"></div>
+          <button type="button" class="shell-cup" data-cup="${i}" onclick="pickShellCup(${i})" disabled aria-label="컵 ${i + 1}">${SHELL_CUP_SVG}</button>
+        </div>`).join("");
+    }
+
+    window.openShellGame = function () {
+      if (state.sca.level >= MAX_LEVEL) return;
+      const modal = document.getElementById("shell-modal");
+      if (!modal) return;
+      modal.classList.remove("hidden");
+      if (shellRound && shellRound.phase !== "done") return; // 진행 중인 판은 그대로
+      shellRound = null;
+      renderShellStage();
+      toggleHidden(document.getElementById("shell-result"), true);
+      if (state.sca.shellReady) startShellShuffle();
+      else syncShellUI();
+    };
+
+    window.closeShellGame = function () {
+      if (shellRound && shellRound.phase === "shuffle") return;
+      document.getElementById("shell-modal")?.classList.add("hidden");
+      if (shellRound && shellRound.phase === "done") shellRound = null;
+    };
+
+    // 섞는 연출 약 1.5초(보이는 것만 — 결과는 고르는 순간 정한다)
+    function startShellShuffle() {
+      const order = [0, 1, 2, 3]; // order[슬롯] = 컵 번호
+      shellRound = { phase: "shuffle", order };
+      setText(document.getElementById("shell-status"), "컵을 섞는 중…");
+      let n = 0;
+      const step = () => {
+        if (!shellRound || shellRound.phase !== "shuffle") return;
+        if (n >= 8) {
+          shellRound.phase = "pick";
+          document.querySelectorAll("#shell-stage .shell-cup").forEach((b) => { b.disabled = false; });
+          setText(document.getElementById("shell-status"), "컵 하나를 고르세요");
+          return;
+        }
+        const a = Math.floor(Math.random() * 4);
+        let b = Math.floor(Math.random() * 3);
+        if (b >= a) b++;
+        [order[a], order[b]] = [order[b], order[a]];
+        order.forEach((cup, slot) => {
+          const el = document.querySelector(`#shell-stage [data-slot-of="${cup}"]`);
+          if (el) el.style.left = `${SHELL_SLOT_X[slot]}px`;
+        });
+        n++;
+        setTimeout(step, 185);
+      };
+      setTimeout(step, 150);
+    }
+
+    window.pickShellCup = function (cup) {
+      if (!shellRound || shellRound.phase !== "pick" || !state.sca.shellReady || state.sca.level >= MAX_LEVEL) return;
+      shellRound.phase = "done";
+      // 선택 시점에 4개 컵에 보상을 무작위 1개씩 배정
+      const pcts = SHELL_REWARD_PCTS.slice();
+      for (let i = pcts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pcts[i], pcts[j]] = [pcts[j], pcts[i]];
+      }
+      const pct = pcts[cup];
+      // 보상량 = 현재 레벨 필요 경험치 × 비율, addExp 1회(남는 양은 다음 레벨로 이월, 버프 미적용)
+      const amount = Math.round(getExpNeeded(state.sca.level) * pct / 100);
+      state.sca.shellReady = false;
+      state.sca.shellCharge = 0;
+      if (amount > 0) addExp(amount);
+      document.querySelectorAll("#shell-stage .shell-cup").forEach((b) => {
+        const i = Number(b.dataset.cup);
+        b.disabled = true;
+        b.classList.add("is-lifted");
+        const lab = document.querySelector(`#shell-stage [data-label-of="${i}"]`);
+        if (lab) {
+          lab.textContent = pcts[i] ? `+${pcts[i]}%` : "꽝";
+          lab.style.color = i === cup ? (pcts[i] ? "#fcd34d" : "#94a3b8") : "#64748b";
+          lab.classList.add("is-shown");
+        }
+        if (i === cup) b.style.filter = "drop-shadow(0 0 0 #fff)";
+      });
+      const chosenSlot = document.querySelector(`#shell-stage [data-slot-of="${cup}"]`);
+      if (chosenSlot) chosenSlot.style.outline = "2px solid #fcd34d", chosenSlot.style.outlineOffset = "2px", chosenSlot.style.borderRadius = "12px";
+      setText(document.getElementById("shell-status"), "결과");
+      setText(document.getElementById("shell-result-pct"), pct ? `+${pct}%` : "꽝");
+      setText(document.getElementById("shell-result-exp"), pct ? `경험치 +${formatNum(amount)} 획득` : "이번에는 경험치를 얻지 못했습니다");
+      toggleHidden(document.getElementById("shell-result"), false);
+      writeJournal();
+      saveCommanderRecord(null, true, true);
+      syncShellUI();
+      updateHUD();
+    };
 
     // =========================================================================
     // 5. AUTO-ENHANCE TOGGLE HELPER
@@ -4517,6 +5357,7 @@
       const successRate = getFinalEnhanceChance(unit.tier);
       if (successRate > 0 && Math.random() * 100 < successRate) {
         unit.tier++;
+        if (!unit.inZone) spawnEnhanceFx(unit.x, unit.y, unit.tier, true);
         invalidateDPSCache();
         checkMilestone(unit.tier);
         if (!silent) {
@@ -4525,6 +5366,7 @@
         return true;
       } else {
         const idx = state.units.findIndex((item) => item.id === unit.id);
+        if (!unit.inZone) spawnEnhanceFx(unit.x, unit.y, unit.tier, false);
         if (idx !== -1) state.units.splice(idx, 1);
         invalidateDPSCache();
         updateSelectionUI();
@@ -5127,8 +5969,6 @@
     function drawUnitSprite(ctx, u, cfg, time) {
       const r = cfg.radius;
       const tier = cfg.tier;
-      const group = cfg.group;
-      const variant = (tier - 1) % 10;
       const bob = Math.sin(u.walkPhase) * 1.4;
       const recoilOff = -u.recoil * 5 * u.facing;
 
@@ -5152,99 +5992,8 @@
         ctx.stroke();
       }
 
-      if (group >= 3) {
-        const pulse = 0.28 + Math.sin(time * 4 + tier) * 0.12;
-        ctx.fillStyle = group === 4 ? `rgba(244, 63, 94, ${pulse})` : `rgba(192, 132, 252, ${pulse})`;
-        ctx.beginPath();
-        ctx.arc(0, 0, r * 1.25, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
       ctx.scale(u.facing, 1);
-
-      if (group === 0) {
-        ctx.fillStyle = variant % 2 === 0 ? "#1e3a8a" : "#0f766e";
-        ctx.fillRect(-r * 0.42, -r * 0.15, r * 0.84, r * 0.72);
-        ctx.fillStyle = "#94a3b8";
-        ctx.beginPath();
-        ctx.arc(0, -r * 0.42, r * 0.38, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = variant === 2 ? "#fb923c" : "#38bdf8";
-        ctx.fillRect(r * 0.08, -r * 0.52, r * 0.28, r * 0.18);
-        ctx.fillStyle = "#334155";
-        ctx.fillRect(r * 0.15, -r * 0.05, r * 0.85, r * 0.22);
-      } else if (group === 1) {
-        ctx.fillStyle = variant % 3 === 0 ? "#065f46" : variant % 3 === 1 ? "#3730a3" : "#7c2d12";
-        ctx.beginPath();
-        ctx.moveTo(-r * 0.55, r * 0.55);
-        ctx.lineTo(-r * 0.45, -r * 0.45);
-        ctx.lineTo(r * 0.45, -r * 0.45);
-        ctx.lineTo(r * 0.55, r * 0.55);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = cfg.color;
-        ctx.beginPath();
-        ctx.arc(-r * 0.48, -r * 0.28, r * 0.28, 0, Math.PI * 2);
-        ctx.arc(r * 0.48, -r * 0.28, r * 0.28, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#cbd5e1";
-        ctx.fillRect(r * 0.2, -r * 0.18, r * 0.9, r * 0.14);
-        ctx.fillRect(r * 0.2, r * 0.04, r * 0.85, r * 0.14);
-      } else if (group === 2) {
-        ctx.fillStyle = "#1e293b";
-        ctx.fillRect(-r * 0.82, r * 0.2, r * 1.64, r * 0.42);
-        ctx.fillStyle = variant % 2 === 0 ? "#b45309" : "#0e7490";
-        ctx.fillRect(-r * 0.65, -r * 0.35, r * 1.3, r * 0.58);
-        ctx.fillStyle = "#fbbf24";
-        ctx.beginPath();
-        ctx.arc(0, -r * 0.38, r * 0.42, Math.PI, 0);
-        ctx.fill();
-        ctx.fillStyle = "#e2e8f0";
-        ctx.fillRect(r * 0.2, -r * 0.44, r * 1.05, r * 0.22);
-      } else if (group === 3) {
-        ctx.strokeStyle = cfg.color;
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(-r * 0.3, -r * 0.2);
-        ctx.lineTo(-r * 1.05, -r * 0.85);
-        ctx.lineTo(-r * 0.65, r * 0.15);
-        ctx.stroke();
-
-        ctx.fillStyle = "#312e81";
-        ctx.beginPath();
-        ctx.moveTo(0, -r * 0.82);
-        ctx.lineTo(r * 0.65, 0);
-        ctx.lineTo(0, r * 0.72);
-        ctx.lineTo(-r * 0.65, 0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = "#fde047";
-        ctx.fillRect(r * 0.25, -r * 0.12, r * 1.15, r * 0.2);
-      } else {
-        ctx.strokeStyle = "#fde047";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, -r * 0.78, r * 0.42, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.fillStyle = tier > 50 ? "rgba(168, 85, 247, 0.78)" : "rgba(244, 63, 94, 0.75)";
-        ctx.beginPath();
-        ctx.moveTo(-r * 0.2, -r * 0.3);
-        ctx.lineTo(-r * 1.25, -r * 0.95);
-        ctx.lineTo(-r * 0.85, r * 0.4);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = "#fff1f2";
-        ctx.beginPath();
-        ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = cfg.color;
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-      }
+      drawUnitModel(ctx, tier, r, r * canvasDpr * canvasCssScale * camera.zoom * drawScale, time);
 
       ctx.restore();
 
@@ -5371,6 +6120,353 @@
       hitEffects.length = 0;
       floatingTexts.length = 0;
       moveMarkers.length = 0;
+    }
+
+    // =========================================================================
+    // 12-A. 강화 결과 FX 10종 (기획 지시서 02-C) — 성공·실패 × 강 구간 5단. 순수 연출(수치 영향 없음)
+    //  구간 강수: 성공 = 올라간 강, 실패 = 파괴된 강. 동시 최대 24개(넘치면 낮은 구간부터 버림)
+    //  화면 섬광·흔들림(61강~)은 1초에 1회까지, 내 화면에만. shadowBlur 없이 lighter 합성만 쓴다
+    // =========================================================================
+    const ENH_FX_DUR = [0.4, 0.55, 0.7, 0.9, 1.2];
+    const ENH_FX_MAX = 24;
+    const enhanceFx = [];
+    let enhFxSeq = 0;
+    let lastScreenFxAt = 0;
+    let screenFlash = null;
+    function enhanceBand(tier) {
+      return tier <= 15 ? 0 : tier <= 30 ? 1 : tier <= 45 ? 2 : tier <= 60 ? 3 : 4;
+    }
+    function fxRand(seed, i) {
+      const x = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453;
+      return x - Math.floor(x);
+    }
+    function spawnEnhanceFx(x, y, tier, success) {
+      if (document.visibilityState !== "visible") return;
+      const band = enhanceBand(tier);
+      if (enhanceFx.length >= ENH_FX_MAX) {
+        let li = 0;
+        for (let i = 1; i < enhanceFx.length; i++) if (enhanceFx[i].band < enhanceFx[li].band) li = i;
+        if (enhanceFx[li].band > band) return;
+        enhanceFx.splice(li, 1);
+      }
+      const now = performance.now() / 1000;
+      enhanceFx.push({ x, y, tier, success, band, start: now, dur: ENH_FX_DUR[band], seed: ++enhFxSeq });
+      if (band === 4 && performance.now() - lastScreenFxAt >= 1000) {
+        lastScreenFxAt = performance.now();
+        if (success) screenFlash = { color: getColorByTier(tier), start: now };
+        else shakeStage();
+      }
+    }
+    function shakeStage() {
+      const t0 = performance.now();
+      const tick = () => {
+        const e = performance.now() - t0;
+        if (e > 150) {
+          canvas.style.transform = "";
+          return;
+        }
+        const a = 3 * (1 - e / 150);
+        canvas.style.transform = `translate(${((Math.random() - 0.5) * 2 * a).toFixed(1)}px, ${((Math.random() - 0.5) * 2 * a).toFixed(1)}px)`;
+        requestAnimationFrame(tick);
+      };
+      tick();
+    }
+
+    // 원점 = 유닛 위치, 위 = −y. S = 구간 크기 기준(월드 단위)
+    function drawEnhanceFxBody(g, f, p, S) {
+      const col = getColorByTier(f.tier);
+      const b = f.band;
+      const fade = 1 - p;
+      g.save();
+      if (f.success) {
+        g.globalCompositeOperation = "lighter";
+        if (b >= 2) {
+          // 빛기둥(46강~ 굵게)
+          const w = S * (b >= 3 ? 0.6 : 0.34) * (1 - p * 0.5);
+          const grd = g.createLinearGradient(0, 0, 0, -S * 3.4);
+          grd.addColorStop(0, col);
+          grd.addColorStop(1, "rgba(255,255,255,0)");
+          g.globalAlpha = 0.6 * fade;
+          g.fillStyle = grd;
+          g.fillRect(-w / 2, -S * 3.4, w, S * 3.4);
+        }
+        if (b === 4) {
+          // 날개형 광휘
+          g.globalAlpha = 0.5 * fade;
+          g.fillStyle = col;
+          for (const sd of [-1, 1]) {
+            g.beginPath();
+            g.moveTo(0, -S * 0.3);
+            g.quadraticCurveTo(sd * S * 1.6, -S * (1.6 + p * 0.5), sd * S * 2.2, -S * 0.45);
+            g.quadraticCurveTo(sd * S * 1.2, -S * 0.65, 0, -S * 0.05);
+            g.fill();
+          }
+        }
+        const rings = b >= 1 ? 2 : 1;
+        for (let k = 0; k < rings; k++) {
+          const q = Math.max(0, p - k * 0.18) / (1 - k * 0.18);
+          if (q <= 0) continue;
+          g.globalAlpha = (1 - q) * 0.9;
+          g.strokeStyle = k ? "#ffffff" : col;
+          g.lineWidth = S * 0.09 * (1 - q) + 1;
+          g.beginPath();
+          g.arc(0, 0, S * (0.3 + q * 1.1), 0, Math.PI * 2);
+          g.stroke();
+        }
+        if (b >= 3) {
+          // 회전 광륜
+          g.globalAlpha = 0.85 * fade;
+          g.strokeStyle = col;
+          g.lineWidth = S * 0.08;
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2 + p * 4;
+            g.beginPath();
+            g.arc(0, -S * 0.1, S * 0.95, a, a + 0.36);
+            g.stroke();
+          }
+        }
+        const n = [6, 10, 14, 20, 20][b];
+        g.globalAlpha = fade;
+        for (let i = 0; i < n; i++) {
+          const a = -Math.PI * (0.08 + fxRand(f.seed, i) * 0.84);
+          const sp = S * (0.8 + fxRand(f.seed, i + 50) * 1.1);
+          const x = Math.cos(a) * sp * p;
+          const y = Math.sin(a) * sp * p - S * 0.5 * p;
+          const sz = S * (0.07 + fxRand(f.seed, i + 90) * 0.05) * (1 - p * 0.4);
+          if (b >= 1) mStar(g, x, y, sz, sz * 0.42, 4, p * 3, i % 3 ? col : "#ffffff");
+          else mCirc(g, x, y, sz * 0.7, col);
+        }
+      } else {
+        const red = "#ef4444";
+        if (b === 0) {
+          // 회색 연기 퍼프
+          for (let k = 0; k < 3; k++) {
+            g.globalAlpha = 0.45 * fade;
+            mCirc(g, Math.cos(k * 2.1) * S * 0.3 * p, -S * 0.25 * p - k * S * 0.08, S * (0.25 + p * 0.5), "#64748b");
+          }
+        }
+        if (b >= 1 && b <= 2 && p < 0.3) {
+          // 금 가는 선
+          const q = p / 0.3;
+          g.globalAlpha = 1;
+          for (let i = 0; i < 5; i++) {
+            const a = i * 1.26 + fxRand(f.seed, i) * 0.6;
+            const m = 0.5 + (fxRand(f.seed, i + 20) - 0.5) * 0.5;
+            mStroke(g, [[0, 0], [Math.cos(a + 0.25) * S * 0.35 * q, Math.sin(a + 0.25) * S * 0.35 * q], [Math.cos(a) * S * 0.75 * q * m * 2, Math.sin(a) * S * 0.75 * q * m * 2]], "#f8fafc", S * 0.05 + 0.5);
+          }
+        }
+        if (b >= 3 && p < 0.35) {
+          // 내파(안으로 수축) / 61강~ 블랙홀
+          const q = p / 0.35;
+          if (b === 4) {
+            g.globalAlpha = 0.9;
+            mCirc(g, 0, 0, S * 0.7 * (1 - q * 0.8), "#0b0217");
+          }
+          g.globalAlpha = 0.9;
+          g.strokeStyle = b === 4 ? "#a855f7" : col;
+          g.lineWidth = S * 0.1;
+          g.beginPath();
+          g.arc(0, 0, S * 1.4 * (1 - q) + 1, 0, Math.PI * 2);
+          g.stroke();
+        }
+        const burstAt = b === 0 ? 0 : b >= 3 ? 0.35 : 0.3;
+        if (p >= burstAt) {
+          const q = (p - burstAt) / (1 - burstAt);
+          g.globalCompositeOperation = "lighter";
+          if (b >= 2) {
+            g.globalAlpha = (1 - q) * 0.7;
+            mCirc(g, 0, 0, S * (0.3 + q * (b === 4 ? 1.7 : 1.0)), red);
+          }
+          if (b >= 3) {
+            g.globalAlpha = 1 - q;
+            g.strokeStyle = "#fb923c";
+            g.lineWidth = S * 0.12 * (1 - q) + 1;
+            g.beginPath();
+            g.arc(0, 0, S * (0.4 + q * (b === 4 ? 2.1 : 1.4)), 0, Math.PI * 2);
+            g.stroke();
+          }
+          g.globalCompositeOperation = "source-over";
+          const n = [4, 8, 12, 16, 24][b];
+          g.globalAlpha = 1 - q;
+          for (let i = 0; i < n; i++) {
+            const a = fxRand(f.seed, i) * Math.PI * 2;
+            const d = S * (0.5 + fxRand(f.seed, i + 40) * 1.3) * q;
+            const x = Math.cos(a) * d;
+            const y = Math.sin(a) * d + S * 0.9 * q * q;
+            const sz = S * (0.08 + fxRand(f.seed, i + 70) * 0.06);
+            const rot = q * 6 + i;
+            mPoly(g, [[x + Math.cos(rot) * sz, y + Math.sin(rot) * sz], [x + Math.cos(rot + 2.3) * sz * 0.7, y + Math.sin(rot + 2.3) * sz * 0.7], [x + Math.cos(rot + 4.1) * sz * 0.8, y + Math.sin(rot + 4.1) * sz * 0.8]], i % 2 ? col : red);
+          }
+        }
+      }
+      g.restore();
+    }
+    function enhanceFxSize(band) {
+      return (22 + band * 10) * unitDrawScale();
+    }
+    // 내 화면(self)에만 그린다. 관전·존 화면에서는 그리지 않는다
+    function drawEnhanceFxWorld() {
+      const now = performance.now() / 1000;
+      for (let i = enhanceFx.length - 1; i >= 0; i--) {
+        const f = enhanceFx[i];
+        const p = (now - f.start) / f.dur;
+        if (p >= 1) {
+          enhanceFx.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        uprightRotate();
+        drawEnhanceFxBody(ctx, f, Math.max(0, p), enhanceFxSize(f.band));
+        ctx.restore();
+      }
+      if (screenFlash) {
+        const e = now - screenFlash.start;
+        if (e > 0.2) screenFlash = null;
+        else {
+          // 화면 가장자리 레벨색 섬광(0.2초)
+          ctx.save();
+          ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+          ctx.globalAlpha = 0.55 * (1 - e / 0.2);
+          const w = Math.min(screenW, screenH) * 0.08;
+          const edges = [[0, 0, screenW, w, 0, 0, 0, w], [0, screenH - w, screenW, w, 0, screenH, 0, screenH - w], [0, 0, w, screenH, 0, 0, w, 0], [screenW - w, 0, w, screenH, screenW, 0, screenW - w, 0]];
+          for (const [x, y, ww, hh, x0, y0, x1, y1] of edges) {
+            const gr = ctx.createLinearGradient(x0, y0, x1, y1);
+            gr.addColorStop(0, screenFlash.color);
+            gr.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = gr;
+            ctx.fillRect(x, y, ww, hh);
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    // =========================================================================
+    // 12-B. 확인용 갤러리 ?gallery=1 (일반 화면에는 진입점 없음)
+    //  모델: 80단계 격자(구간 경계마다 배경이 바뀐다) · 흑백 보기 / 강화 FX: 10종 반복 재생
+    // =========================================================================
+    function startModelGallery() {
+      const wrap = document.createElement("div");
+      wrap.className = "fixed inset-0 z-[95] bg-slate-950 flex flex-col";
+      const tabCls = "px-2.5 py-1 rounded-lg border border-slate-600 text-xs font-bold";
+      wrap.innerHTML = `
+        <div class="flex items-center gap-1.5 px-2 py-1.5 border-b border-slate-800 text-xs text-slate-300 flex-wrap">
+          <b class="text-cyan-300 mr-1">확인용 갤러리</b>
+          <button type="button" data-gal="model" class="${tabCls}">모델 80단계</button>
+          <button type="button" data-gal="enh" class="${tabCls}">강화 FX 10종</button>
+          <button type="button" data-gal="gray" class="${tabCls}">흑백</button>
+          <button type="button" data-gal="close" class="${tabCls} ml-auto">닫기</button>
+        </div>
+        <canvas class="flex-1 w-full block"></canvas>`;
+      document.body.appendChild(wrap);
+      const cv = wrap.querySelector("canvas");
+      const g = cv.getContext("2d");
+      let mode = "model";
+      let gray = false;
+      let alive = true;
+      const syncTabs = () => {
+        wrap.querySelectorAll("[data-gal]").forEach((b) => {
+          const on = b.dataset.gal === mode || (b.dataset.gal === "gray" && gray);
+          b.style.background = on ? "#0891b2" : "transparent";
+          b.style.color = on ? "#fff" : "";
+        });
+        cv.style.filter = gray ? "grayscale(1)" : "";
+      };
+      wrap.addEventListener("click", (e) => {
+        const k = e.target.closest("[data-gal]")?.dataset.gal;
+        if (!k) return;
+        if (k === "close") {
+          alive = false;
+          wrap.remove();
+          return;
+        }
+        if (k === "gray") gray = !gray;
+        else mode = k;
+        syncTabs();
+      });
+      syncTabs();
+      const bucketBg = ["#0f172a", "#1e293b"];
+      const frame = () => {
+        if (!alive) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const W = cv.clientWidth;
+        const H = cv.clientHeight;
+        if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+          cv.width = Math.round(W * dpr);
+          cv.height = Math.round(H * dpr);
+        }
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.clearRect(0, 0, W, H);
+        const t = performance.now() / 1000;
+        if (mode === "model") {
+          let best = { cols: 8, cell: 0 };
+          for (let cols = 4; cols <= 16; cols++) {
+            const rows = Math.ceil(MAX_UNIT_TIER / cols);
+            const cell = Math.min(W / cols, H / rows);
+            if (cell > best.cell) best = { cols, cell };
+          }
+          const { cols, cell } = best;
+          for (let tier = 1; tier <= MAX_UNIT_TIER; tier++) {
+            const i = tier - 1;
+            const x = (i % cols) * cell;
+            const y = Math.floor(i / cols) * cell;
+            const bucket = getModelBucket(tier);
+            g.fillStyle = bucketBg[bucket % 2];
+            g.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+            const rr = cell * 0.26;
+            const cx = x + cell / 2;
+            const cy = y + cell * 0.47;
+            g.fillStyle = "rgba(0,0,0,0.45)";
+            g.beginPath();
+            g.ellipse(cx, cy + rr * 0.72, rr * 0.78, rr * 0.34, 0, 0, Math.PI * 2);
+            g.fill();
+            g.save();
+            g.translate(cx, cy);
+            drawUnitModel(g, tier, rr, rr * dpr, t);
+            g.restore();
+            g.font = `bold ${Math.max(9, cell * 0.13).toFixed(0)}px Rajdhani, sans-serif`;
+            g.textAlign = "center";
+            g.fillStyle = getColorByTier(tier);
+            g.fillText(`${tier}강`, cx, y + cell - 4);
+            g.fillStyle = "#64748b";
+            g.textAlign = "left";
+            g.font = `bold ${Math.max(8, cell * 0.1).toFixed(0)}px Rajdhani, sans-serif`;
+            g.fillText(`#${bucket + 1}`, x + 4, y + Math.max(10, cell * 0.12));
+          }
+        } else {
+          const cols = W > H ? 5 : 2;
+          const rows = 10 / cols;
+          const cw2 = W / cols;
+          const ch2 = H / rows;
+          const sample = [8, 23, 38, 53, 70];
+          for (let k = 0; k < 10; k++) {
+            const band = cols === 5 ? k % 5 : Math.floor(k / 2);
+            const success = cols === 5 ? k < 5 : k % 2 === 0;
+            const x = (k % cols) * cw2;
+            const y = Math.floor(k / cols) * ch2;
+            g.fillStyle = bucketBg[(band + (success ? 0 : 1)) % 2];
+            g.fillRect(x + 1, y + 1, cw2 - 2, ch2 - 2);
+            const period = ENH_FX_DUR[band] + 0.6;
+            const p = ((t + k * 0.13) % period) / ENH_FX_DUR[band];
+            const tier = sample[band];
+            const S = Math.min(cw2, ch2) * (0.1 + band * 0.025);
+            const cx = x + cw2 / 2;
+            const cy = y + ch2 * 0.62;
+            g.save();
+            g.translate(cx, cy);
+            drawUnitModel(g, tier, S * 0.8, S * 0.8 * dpr, t);
+            if (p < 1) drawEnhanceFxBody(g, { tier, success, band, seed: 7 + k }, p, S);
+            g.restore();
+            g.font = "bold 12px 'Noto Sans KR', sans-serif";
+            g.textAlign = "left";
+            g.fillStyle = success ? "#fcd34d" : "#f87171";
+            g.fillText(`${success ? "성공" : "실패"} · ${["1–15", "16–30", "31–45", "46–60", "61–80"][band]}강`, x + 6, y + 16);
+          }
+        }
+        requestAnimationFrame(frame);
+      };
+      frame();
     }
 
     function spawnAttackFX(u, tx, ty, cfg, isCrit, blocked) {
@@ -6015,6 +7111,7 @@
           drawUnitSprite(ctx, u, UNITS_DB[u.tier - 1], timeSec);
         }
         flushUnitLabels();
+        drawEnhanceFxWorld();
       }
 
       const viewOwner = currentViewOwner();
@@ -6648,6 +7745,8 @@
           if (state.roomCode) window.returnToGameFromLobby();
         } else if (!document.getElementById("roulette-modal").classList.contains("hidden")) {
           window.closeRoulette();
+        } else if (!document.getElementById("shell-modal").classList.contains("hidden")) {
+          window.closeShellGame();
         } else {
           window.closeModal();
         }
@@ -6666,7 +7765,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.6";
+    const BUILD_ID = "2026-12-03.7";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
@@ -6723,6 +7822,7 @@
     initAccountSystem().finally(() => {
       netEnsureConnected();
     });
+    if (new URLSearchParams(location.search).get("gallery") === "1") startModelGallery();
     requestAnimationFrame(gameLoop);
   </script>
 </body>
