@@ -947,14 +947,14 @@
       { key: "enh3", line: "강화 확률", per: 0.1, unit: "%p", cap: 300, req: "enh2" }
     ];
 
-    // 숙련도 스탯 — 숙련도 레벨 1 상승마다 2포인트. 플레이어 스탯과 같은 계열(골드·보스·치명·강화·공속·치명확률)
+    // 숙련도 스탯 — 숙련도 레벨 1 상승마다 MASTERY_POINTS_PER_LEVEL포인트. 플레이어 스탯과 같은 계열(골드·보스·치명·강화·공속·치명확률)
     const MASTERY_STAT_DEFS = [
       { key: "gold", line: "골드 획득량", per: 5, unit: "%", cap: 40 },
       { key: "bossDmg", line: "보스 피해량", per: 10, unit: "%", cap: 40 },
       { key: "critDmg", line: "치명타 피해", per: 5, unit: "%", cap: 40 },
-      { key: "enh1", line: "강화 확률", per: 1, unit: "%p", cap: 20 },
-      { key: "enh2", line: "강화 확률", per: 0.5, unit: "%p", cap: 40, req: "enh1" },
-      { key: "enh3", line: "강화 확률", per: 0.2, unit: "%p", cap: 200, req: "enh2" },
+      { key: "enh1", line: "강화 확률", per: 0.5, unit: "%p", cap: 20 }, // 지시서 09: 1 → 0.5
+      { key: "enh2", line: "강화 확률", per: 0.25, unit: "%p", cap: 40, req: "enh1" }, // 0.5 → 0.25
+      { key: "enh3", line: "강화 확률", per: 0.1, unit: "%p", cap: 200, req: "enh2" }, // 0.2 → 0.1 (숙련도 강화 확률 최대 40%p)
       { key: "aspd1", line: "공격속도", per: 2, unit: "%", cap: 25 },
       { key: "aspd2", line: "공격속도", per: 1, unit: "%", cap: 50, req: "aspd1" },
       { key: "crit1", line: "치명타 확률", per: 1, unit: "%p", cap: 10 },
@@ -1839,7 +1839,8 @@
     //    (참고: Lv.10만에서 75강 1기 ≈ 55레벨 · 누적 Lv.1만 ≈ 75강 2기 · Lv.10만 ≈ 75강 약 720기(80강 약 70기) · Lv.100만 ≈ 80강 약 2.2만기)
     // =========================================================================
     const MASTERY_MAX = 1000000;
-    const MASTERY_POINTS_PER_LEVEL = 2;
+    const MASTERY_POINTS_PER_LEVEL = 1;
+    const PLAYER_POINTS_PER_LEVEL = 1; // 지시서 09: 플레이어 레벨 1 상승당 포인트
     const MASTERY_BASE_NEED = 50 * MASTERY_EXP_BASE;
     const MASTERY_CURVE_KNEE = 30;
     const MASTERY_EARLY_GROWTH = 1.2;
@@ -2874,13 +2875,13 @@
       while (state.sca.level < MAX_LEVEL && state.sca.exp >= getExpNeeded(state.sca.level)) {
         state.sca.exp -= getExpNeeded(state.sca.level);
         state.sca.level++;
-        state.sca.statPoints += 2;
+        state.sca.statPoints += PLAYER_POINTS_PER_LEVEL;
         gained++;
       }
       if (state.sca.level >= MAX_LEVEL) state.sca.exp = 0;
       if (gained > 0) {
         const maxNote = state.sca.level >= MAX_LEVEL ? " · 만렙 달성!" : "";
-        showToast(`🎊 레벨 업! Lv.${state.sca.level} 달성 (+${gained * 2} 스탯 포인트 획득)${maxNote}`, "celebrate");
+        showToast(`🎊 레벨 업! Lv.${state.sca.level} 달성 (+${gained * PLAYER_POINTS_PER_LEVEL} 스탯 포인트 획득)${maxNote}`, "celebrate");
         onStatPointsChanged();
         checkAchievements();
       }
@@ -9221,12 +9222,12 @@
     function statPoolHeader(poolKey) {
       const sca = state.sca;
       if (poolKey === "player") {
-        return { lv: sca.level >= MAX_LEVEL ? `Lv.${MAX_LEVEL} (MAX)` : `Lv.${sca.level.toLocaleString()}`, exp: sca.level >= MAX_LEVEL ? "MAX" : `${formatNum(sca.exp)} / ${formatNum(getExpNeeded(sca.level))}`, note: `레벨당 2포인트 · 만렙 ${MAX_LEVEL.toLocaleString()} · 보스·파티 보스 존 처치로 경험치 획득` };
+        return { lv: sca.level >= MAX_LEVEL ? `Lv.${MAX_LEVEL} (MAX)` : `Lv.${sca.level.toLocaleString()}`, exp: sca.level >= MAX_LEVEL ? "MAX" : `${formatNum(sca.exp)} / ${formatNum(getExpNeeded(sca.level))}`, note: `레벨당 ${PLAYER_POINTS_PER_LEVEL}포인트 · 만렙 ${MAX_LEVEL.toLocaleString()} · 보스·파티 보스 존 처치로 경험치 획득` };
       }
       if (poolKey === "dan") {
         return { lv: `${(sca.danLevel || 0).toLocaleString()}단`, exp: sca.danLevel >= DAN_MAX ? "MAX" : `${formatNum(sca.danExp || 0)} / ${formatNum(getDanExpNeeded(sca.danLevel || 0))}`, note: "단 1 상승마다 1포인트 · 최대 10억 단 · 단수 허수아비·파티 보스 존에서 경험치 획득" };
       }
-      return { lv: `Lv.${(sca.masteryLevel || 1).toLocaleString()}`, exp: sca.masteryLevel >= MASTERY_MAX ? "MAX" : `${formatNum(sca.masteryExp || 0)} / ${formatNum(getMasteryExpNeeded(sca.masteryLevel || 1))}`, note: `레벨당 ${MASTERY_POINTS_PER_LEVEL}포인트 · 최대 Lv.${MASTERY_MAX.toLocaleString()} · 21강 이상 유닛 판매로 경험치 획득(필요치: Lv.30까지 ×1.2, 이후 완만한 곡선)` };
+      return { lv: `Lv.${(sca.masteryLevel || 1).toLocaleString()}`, exp: sca.masteryLevel >= MASTERY_MAX ? "MAX" : `${formatNum(sca.masteryExp || 0)} / ${formatNum(getMasteryExpNeeded(sca.masteryLevel || 1))}`, note: `레벨당 ${MASTERY_POINTS_PER_LEVEL}포인트 · 최대 Lv.${MASTERY_MAX.toLocaleString()} · ${MASTERY_MIN_SELL_TIER}강 이상 유닛 판매로 경험치 획득(필요치: Lv.30까지 ×1.2, 이후 완만한 곡선)` };
     }
 
     function renderStatsBody(contentEl) {
@@ -9488,7 +9489,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.19";
+    const BUILD_ID = "2026-12-03.20";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
