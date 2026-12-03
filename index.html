@@ -981,7 +981,8 @@
       const enhanceCost = getEnhanceCostForTier(tier);
       const directBuyCost = BUY_BASE_PRICES[tier] || null;
       const masteryExp = tier >= MASTERY_MIN_SELL_TIER ? Math.round(MASTERY_EXP_BASE * Math.pow(MASTERY_EXP_TIER_GROWTH, tier - MASTERY_MIN_SELL_TIER)) : 0;
-      const radius = Math.min(22, 10 + group * 2 + (tier % 3) * 0.5);
+      // 반경: 1강 17 → 80강 36, 단계마다 연속 증가(기획 지시서 01 §2)
+      const radius = 17 + (19 * (tier - 1)) / 79;
 
       return {
         tier,
@@ -2130,7 +2131,7 @@
         activeDummyIdx: state.activeDummyIdx,
         dummyLabel: `${activeDummy.stageLabel} · ${activeDummy.name}`,
         boss: bossSnapshot,
-        zone: { k: state.zone.kills, d: state.zone.dmg, s: getZoneTotalDmg(), t: zu ? zu.tier : 0, p: zu ? Math.round(getZoneUnitDPS(zu)) : 0 },
+        zone: { k: state.zone.kills, d: state.zone.dmg, s: getZoneTotalDmg(), t: zu ? zu.tier : 0, p: zu ? Math.round(getZoneUnitDPS(zu)) : 0, ...(getZoneMoveNorm() || {}) },
         joinedAt: net.joinedAt,
         lastSeen: nowMs
       };
@@ -3834,6 +3835,7 @@
         return;
       }
       state.zone.viewing = next;
+      zoneMove = null;
       if (next) {
         spectatingMemberKey = null;
         state.units.forEach((u) => { u.selected = false; });
@@ -4091,6 +4093,11 @@
     let screenW = DESIGN_WIDTH;
     let screenH = DESIGN_HEIGHT;
     let canvasDpr = 1;
+    let canvasCssScale = 1; // 표시 px / 논리 화면 px (카메라 배율 제외)
+    // 화면상 px 크기를 월드 글자 크기로 바꾼다(확대하면 작아진다)
+    function worldFontForScreenPx(px) {
+      return px / Math.max(0.05, canvasCssScale * camera.zoom);
+    }
 
     const projectiles = [];
     const floatingTexts = [];
@@ -4199,6 +4206,7 @@
       }
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvasCssScale = Math.floor(frameW) / (isPortrait ? DESIGN_HEIGHT : DESIGN_WIDTH);
       cw = DESIGN_WIDTH;
       ch = DESIGN_HEIGHT;
       screenW = isPortrait ? DESIGN_HEIGHT : DESIGN_WIDTH;
@@ -4298,30 +4306,78 @@
       };
     }
 
+    // ── 크기(기획 지시서 01 §2): 허수아비 48~ · 개인 보스 85~114 · 파티 보스 121~150(항상 개인 보스보다 크다)
+    function getDummyRadius(idx) {
+      return 48 + idx * 2.4;
+    }
+    function getPersonalBossRadius(stage) {
+      return 84 + (stage || 1);
+    }
+    function getZoneBossRadius(level) {
+      return 120 + (level || 1) * 1.5;
+    }
+    function getPersonalBossPos() {
+      // 허수아비와 같은 자리(사냥터 안쪽) — 보스가 커져도 전선이 설 폭을 남긴다
+      return { x: dividerX + (cw - dividerX) * 0.59, y: ch * 0.5 };
+    }
+    // 그림 기준 유닛 최대 반경(80강 × 세로 배율) — 전선이 목표 몸과 겹치지 않게 하는 여유
+    function getMaxUnitVisualRadius() {
+      return UNITS_DB[MAX_UNIT_TIER - 1].radius * unitDrawScale();
+    }
+    // 사냥 전선의 기준 목표: 개인 보스 전투 중이면 보스, 아니면 허수아비
+    function getHuntTarget() {
+      if (state.personalBoss) {
+        const p = getPersonalBossPos();
+        return { x: p.x, y: p.y, r: getPersonalBossRadius(state.personalBoss.stage) };
+      }
+      const dp = getActiveDummyPosition();
+      return { x: dp.x, y: dp.y, r: getDummyRadius(dp.idx) };
+    }
+
     function getBaseFormationCoords(index) {
       const col = index % 8;
       const row = Math.floor(index / 8) % 9;
       return {
-        x: Math.min(dividerX - 30, 45 + col * 34),
-        y: Math.min(ch - 32, 75 + row * 30)
+        x: Math.min(dividerX - 30, 45 + col * 48),
+        y: Math.min(ch - 32, 75 + row * 44)
       };
     }
 
-    function getFrontlineFormationCoords(slotIndex, totalCount, dummyPos) {
+    // 전선: 목표(허수아비/보스) 몸 바깥 = 목표 x − 목표 반경 − 20 − 유닛 그림 반경
+    //  간격: 지시값 44×48을 최소로, 실제 사냥 유닛 중 가장 큰 그림 반경(maxR)의 지름까지 넓힌다(사냥터 폭·높이 안에서)
+    function getFrontlineFormationCoords(slotIndex, totalCount, target, maxR = getMaxUnitVisualRadius()) {
       const cols = Math.min(4, Math.max(1, Math.ceil(Math.sqrt(Math.max(1, totalCount)))));
       const rows = Math.max(1, Math.ceil(totalCount / cols));
       const c = slotIndex % cols;
       const r = Math.floor(slotIndex / cols);
 
-      const frontBaseX = Math.max(dividerX + 38, dummyPos.x - 135 - (cols - 1 - c) * 28);
-      const spacingY = 34;
-      const startY = dummyPos.y - ((rows - 1) * spacingY) / 2;
-      const targetY = Math.max(66, Math.min(ch - 26, startY + r * spacingY));
+      const frontX = target.x - target.r - 20 - maxR;
+      const minX = dividerX + Math.max(38, maxR);
+      const spacingX = cols > 1 ? Math.max(0, Math.min(Math.max(44, maxR * 2), (frontX - minX) / (cols - 1))) : 0;
+      const spacingY = rows > 1 ? Math.min(Math.max(48, maxR * 2), (ch - 106) / (rows - 1)) : 0;
+      const startY = target.y - ((rows - 1) * spacingY) / 2;
+      const targetY = Math.max(53, Math.min(ch - 53, startY + r * spacingY));
 
       return {
-        x: Math.min(dummyPos.x - 52, frontBaseX),
+        x: Math.max(minX, frontX - (cols - 1 - c) * spacingX),
         y: targetY
       };
+    }
+
+    // 보스 소환·종료 때 사냥 중인 유닛을 새 목표 기준 전선으로 다시 세운다(위치만 — 공격은 사냥터 안이면 동일)
+    function getUnitsVisualRadius(list) {
+      return list.reduce((m, u) => Math.max(m, UNITS_DB[u.tier - 1].radius), 17) * unitDrawScale();
+    }
+    function reformHunters() {
+      const hunters = state.units.filter((u) => !u.inZone && (u.inHunt || u.tx >= dividerX));
+      if (!hunters.length) return;
+      const target = getHuntTarget();
+      const maxR = getUnitsVisualRadius(hunters);
+      hunters.forEach((u, idx) => {
+        const spot = getFrontlineFormationCoords(idx, hunters.length, target, maxR);
+        u.tx = spot.x;
+        u.ty = spot.y;
+      });
     }
 
     // =========================================================================
@@ -4344,8 +4400,8 @@
       const count = state.units.length;
       const col = count % 8;
       const row = Math.floor(count / 8) % 9;
-      const x = Math.min(dividerX - 30, 42 + col * 34 + (Math.random() - 0.5) * 10);
-      const y = Math.min(ch - 32, 78 + row * 32 + (Math.random() - 0.5) * 10);
+      const x = Math.min(dividerX - 30, 42 + col * 48 + (Math.random() - 0.5) * 10);
+      const y = Math.min(ch - 32, 78 + row * 44 + (Math.random() - 0.5) * 10);
 
       const u = {
         id: state.nextUnitId++,
@@ -4574,7 +4630,7 @@
     }
 
     window.autoDeployTop20 = function () {
-      const targetDp = getActiveDummyPosition();
+      const targetDp = getHuntTarget();
       const isCurrentlyHunting = (u) => !u.inZone && (u.inHunt || u.tx >= dividerX);
 
       const currentHunters = state.units.filter(isCurrentlyHunting);
@@ -4601,8 +4657,9 @@
         }
       }
 
+      const huntersR = getUnitsVisualRadius(finalHunters);
       finalHunters.forEach((u, idx) => {
-        const spot = getFrontlineFormationCoords(idx, finalHunters.length, targetDp);
+        const spot = getFrontlineFormationCoords(idx, finalHunters.length, targetDp, huntersR);
         u.tx = spot.x;
         u.ty = spot.y;
       });
@@ -4695,6 +4752,45 @@
     }
 
     // =========================================================================
+    // 9-0. 파티 보스 존 — 내 존 유닛 1기 이동(기획 지시서 01 §5). 저장하지 않음, 존 재입장·유닛 교체 시 슬롯으로
+    // =========================================================================
+    let zoneMove = null; // { unitId, x, y } 월드 좌표
+    const ZONE_BOSS_POS = () => ({ x: cw * 0.72, y: ch * 0.5 });
+    function clampZonePoint(x, y, tier) {
+      const ur = UNITS_DB[Math.max(1, tier) - 1].radius * unitDrawScale();
+      let px = Math.max(ur, Math.min(cw - ur, x));
+      let py = Math.max(ur + 20, Math.min(ch - ur, y));
+      const b = ZONE_BOSS_POS();
+      const minD = getZoneBossRadius(getZoneBoss(state.zone.kills).level) + 20 + ur;
+      const dx = px - b.x;
+      const dy = py - b.y;
+      const d = Math.hypot(dx, dy);
+      if (d < minD) {
+        const nx = d > 0.001 ? dx / d : -1;
+        const ny = d > 0.001 ? dy / d : 0;
+        px = b.x + nx * minD;
+        py = b.y + ny * minD;
+      }
+      return { x: px, y: py };
+    }
+    function issueZoneMove(pt) {
+      const zu = getZoneUnit();
+      if (!zu) return;
+      const c = clampZonePoint(pt.x, pt.y, zu.tier);
+      zoneMove = { unitId: zu.id, x: c.x, y: c.y };
+      moveMarkers.push({ owner: "zone", x: c.x, y: c.y, life: 0.55, color: "#c084fc" });
+    }
+    // 하트비트에 실어 보낼 정규화 좌표(0~1). 이동한 적 없으면 생략 → 상대 화면은 슬롯 위치
+    function getZoneMoveNorm() {
+      const zu = getZoneUnit();
+      if (!zoneMove || !zu || zoneMove.unitId !== zu.id) return null;
+      const sim = zoneSims.get(getLocalMemberKey());
+      const x = sim ? sim.x : zoneMove.x;
+      const y = sim ? sim.y : zoneMove.y;
+      return { x: Math.round((x / cw) * 1000) / 1000, y: Math.round((y / ch) * 1000) / 1000 };
+    }
+
+    // =========================================================================
     // 9. CANVAS MOUSE & TOUCH INPUT HANDLERS
     // =========================================================================
     function getCanvasCoords(clientX, clientY) {
@@ -4716,7 +4812,12 @@
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
     canvas.addEventListener("mousedown", (e) => {
-      if (spectatingMemberKey || state.zone.viewing) return; // 관전·존 화면에서는 내 유닛 선택·이동 입력 차단
+      if (state.zone.viewing) {
+        // 존: 우클릭 = 내 존 유닛 이동. 좌클릭·드래그 선택은 무시
+        if (e.button === 2) issueZoneMove(getCanvasCoords(e.clientX, e.clientY));
+        return;
+      }
+      if (spectatingMemberKey) return; // 관전·존 화면에서는 내 유닛 선택·이동 입력 차단
       const pt = getCanvasCoords(e.clientX, e.clientY);
       if (e.button === 2) {
         const selected = state.units.filter((u) => u.selected);
@@ -4746,7 +4847,7 @@
       if (dist < 6) {
         const dp = getActiveDummyPosition();
         if (!state.personalBoss) {
-          if (Math.hypot(dp.x - pt.x, dp.y - pt.y) <= 38) {
+          if (Math.hypot(dp.x - pt.x, dp.y - pt.y) <= getDummyRadius(dp.idx) + 10) {
             window.cycleActiveDummy();
             return;
           }
@@ -4756,7 +4857,7 @@
         for (let i = state.units.length - 1; i >= 0; i--) {
           const u = state.units[i];
           if (u.inZone) continue;
-          const r = UNITS_DB[u.tier - 1].radius + 6;
+          const r = UNITS_DB[u.tier - 1].radius * unitDrawScale() + 6;
           if (Math.hypot(u.x - pt.x, u.y - pt.y) <= r) {
             clickedUnit = u;
             break;
@@ -4823,8 +4924,14 @@
         return;
       }
       if (pinchLock) return;
-      if (spectatingMemberKey || state.zone.viewing) return;
       if (e.touches.length === 0) return;
+      if (state.zone.viewing) {
+        const t0 = e.touches[0];
+        state.zoneTapStart = getCanvasCoords(t0.clientX, t0.clientY);
+        state.zoneTapEnd = state.zoneTapStart;
+        return;
+      }
+      if (spectatingMemberKey) return;
       const t = e.touches[0];
       const pt = getCanvasCoords(t.clientX, t.clientY);
       if (state.mobileMoveMode) {
@@ -4852,6 +4959,10 @@
         pinch = m;
         return;
       }
+      if (state.zone.viewing && state.zoneTapStart && e.touches.length === 1) {
+        state.zoneTapEnd = getCanvasCoords(e.touches[0].clientX, e.touches[0].clientY);
+        return;
+      }
       if (!state.isDragging || e.touches.length === 0) return;
       const t = e.touches[0];
       state.dragEnd = getCanvasCoords(t.clientX, t.clientY);
@@ -4861,6 +4972,15 @@
       if (e.touches.length < 2) pinch = null;
       if (pinchLock) {
         if (e.touches.length === 0) pinchLock = false;
+        state.zoneTapStart = null;
+        return;
+      }
+      if (state.zone.viewing) {
+        // 존: 탭 = 내 존 유닛 이동(끌기는 무시)
+        const a = state.zoneTapStart;
+        const b = state.zoneTapEnd;
+        state.zoneTapStart = null;
+        if (a && b && Math.hypot(a.x - b.x, a.y - b.y) < 12 / camera.zoom) issueZoneMove(b);
         return;
       }
       if (!state.isDragging) return;
@@ -4930,6 +5050,7 @@
       const cfg = PERSONAL_BOSSES[stage - 1];
       if (!cfg) return;
       state.personalBoss = { ...cfg, maxHp: cfg.hp, timer: 30.0 };
+      reformHunters();
       showToast(`👹 ${cfg.name} 소환! (제한시간 30초 · 권장 DPS ${formatNum(cfg.minRequiredDPS)})`, "warn");
       updateHUD();
     };
@@ -4938,6 +5059,7 @@
       if (state.personalBoss) {
         const canceledName = state.personalBoss.name;
         state.personalBoss = null;
+        reformHunters();
         showToast(`🚫 ${canceledName} 소환을 취소하고 허수아비로 복귀했습니다.`, "info");
         updateHUD();
       }
@@ -4950,6 +5072,7 @@
     function handleBossDefeated(boss) {
       const cfg = PERSONAL_BOSSES[boss.stage - 1] || boss;
       state.personalBoss = null;
+        reformHunters();
       const gainedCredits = cfg.creditChancePct > 0 && Math.random() * 100 < cfg.creditChancePct ? 1 : 0;
       const gold = cfg.rewardGold * getGoldBuffFactor();
       state.gold += gold;
@@ -4971,6 +5094,34 @@
     // 세로 화면은 표시 배율이 작아 유닛을 키워 그린다(판정 반경도 같이 커진다)
     function unitDrawScale() {
       return isPortrait ? 1.3 : 1;
+    }
+
+    // 강 라벨을 유닛 그림보다 위 층에 모아 그린다(다른 유닛 몸에 가려지지 않게)
+    let unitLabelQueue = null;
+    function flushUnitLabels() {
+      const q = unitLabelQueue;
+      unitLabelQueue = null;
+      if (q) for (const it of q) drawUnitLabel(it.x, it.y, it.r, it.tier, it.color);
+    }
+    function drawUnitLabel(x, y, r, tier, color) {
+      // 강 라벨: 반경에 비례, 화면상 최소 11px. 박스 폭은 글자 폭 기준
+      const ds = unitDrawScale();
+      const fontPx = Math.max(r * 0.55, worldFontForScreenPx(11) / ds);
+      ctx.save();
+      ctx.translate(x, y);
+      uprightRotate();
+      if (ds !== 1) ctx.scale(ds, ds);
+      ctx.font = `bold ${fontPx.toFixed(1)}px Rajdhani, sans-serif`;
+      ctx.textAlign = "center";
+      const label = `${tier}강`;
+      const boxW = ctx.measureText(label).width + fontPx * 0.5;
+      const boxH = fontPx * 1.15;
+      const boxTop = -r - boxH - 2;
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-boxW / 2, boxTop, boxW, boxH);
+      ctx.fillStyle = color;
+      ctx.fillText(label, 0, boxTop + boxH * 0.8);
+      ctx.restore();
     }
 
     function drawUnitSprite(ctx, u, cfg, time) {
@@ -5097,21 +5248,13 @@
 
       ctx.restore();
 
-      ctx.font = "bold 10px Rajdhani, sans-serif";
-      ctx.textAlign = "center";
-      ctx.save();
-      ctx.translate(u.x, u.y);
-      uprightRotate();
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-13, -r - 15, 26, 12);
-      ctx.fillStyle = cfg.color;
-      ctx.fillText(`${tier}강`, 0, -r - 6);
-      ctx.restore();
+      if (unitLabelQueue) unitLabelQueue.push({ x: u.x, y: u.y, r, tier, color: cfg.color });
+      else drawUnitLabel(u.x, u.y, r, tier, cfg.color);
     }
 
     function drawDummySprite(ctx, dp, time) {
       const { x, y, dummy, idx } = dp;
-      const r = 30 + idx * 1.5;
+      const r = getDummyRadius(idx);
 
       ctx.save();
       ctx.translate(x, y);
@@ -5205,9 +5348,10 @@
       ctx.restore();
 
       ctx.textAlign = "center";
-      ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
+      const dFont = Math.max(12, worldFontForScreenPx(12));
+      ctx.font = `bold ${dFont.toFixed(1)}px 'Noto Sans KR', sans-serif`;
       ctx.fillStyle = dummy.accent;
-      fillTextUpright(`${dummy.stageLabel} · ${dummy.name}`, x, y, 0, -r - 14);
+      fillTextUpright(`${dummy.stageLabel} · ${dummy.name}`, x, y, 0, -r - 14 - dFont * 0.3);
     }
 
     // =========================================================================
@@ -5405,16 +5549,17 @@
       let hitY = wDummyPos.y;
 
       if (watched.boss) {
-        const bx = dividerX + (cw - dividerX) * 0.5;
+        const bx = getPersonalBossPos().x;
         const by = ch * 0.5;
         hitX = bx;
         hitY = by;
         const isPartyB = watched.boss.type === "party";
-        const pulseR = 42 + Math.sin(timeSec * 5) * 4;
+        const baseR = isPartyB ? getZoneBossRadius(watched.boss.level) : getPersonalBossRadius(watched.boss.stage);
+        const pulseR = baseR + Math.sin(timeSec * 5) * baseR * 0.095;
 
         ctx.fillStyle = isPartyB ? "rgba(168, 85, 247, 0.25)" : "rgba(239, 68, 68, 0.25)";
         ctx.beginPath();
-        ctx.arc(bx, by, pulseR + 14, 0, Math.PI * 2);
+        ctx.arc(bx, by, pulseR + baseR * 0.33, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = isPartyB ? "#581c87" : "#7f1d1d";
@@ -5426,14 +5571,22 @@
         ctx.stroke();
 
         ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
+        let sbFont = Math.max(baseR * 0.2, worldFontForScreenPx(13));
+        ctx.font = `bold ${sbFont.toFixed(1)}px 'Noto Sans KR', sans-serif`;
+        const sbw = ctx.measureText(watched.boss.name || "보스 전투 중").width;
+        if (sbw > baseR * 1.8) {
+          sbFont *= (baseR * 1.8) / sbw;
+          ctx.font = `bold ${sbFont.toFixed(1)}px 'Noto Sans KR', sans-serif`;
+        }
         ctx.textAlign = "center";
-        fillTextUpright(watched.boss.name || "보스 전투 중", bx, by, 0, 4);
+        fillTextUpright(watched.boss.name || "보스 전투 중", bx, by, 0, sbFont * 0.35);
       } else {
         drawDummySprite(ctx, wDummyPos, timeSec);
       }
 
+      unitLabelQueue = [];
       syncSpectatedUnitsAndCombat(watched, dt, timeSec, hitX, hitY);
+      flushUnitLabels();
     }
 
     const FPS_FOCUSED = 60;
@@ -5482,6 +5635,7 @@
         if (state.personalBoss.timer <= 0) {
           showToast(`⏰ ${state.personalBoss.name} 제한시간(30초) 초과! 허수아비로 돌아갑니다.`, "error");
           state.personalBoss = null;
+        reformHunters();
         }
       }
 
@@ -5532,7 +5686,7 @@
             const rawDmg = cfg.atk * atkMult * (isCrit ? critMult : 1);
 
             if (state.personalBoss) {
-              const bx = dividerX + (cw - dividerX) * 0.5;
+              const bx = getPersonalBossPos().x;
               const by = ch * 0.5;
               const dmg = rawDmg * bossDmgMult;
               state.personalBoss.hp -= dmg;
@@ -5609,6 +5763,7 @@
           farmSec -= Math.min(gap, state.personalBoss.timer);
           bossNote = " · 개인 보스는 제한시간 초과";
           state.personalBoss = null;
+        reformHunters();
         }
       }
       farmSec = Math.max(0, farmSec);
@@ -5692,11 +5847,11 @@
       requestAnimationFrame(gameLoop);
     }
 
-    function drawBossOrb(bx, by, timeSec, fill, stroke, hex, label) {
-      const pulseR = 42 + Math.sin(timeSec * 5) * 4;
+    function drawBossOrb(bx, by, timeSec, fill, stroke, hex, label, radius = 42) {
+      const pulseR = radius + Math.sin(timeSec * 5) * radius * 0.095;
       ctx.fillStyle = fill.replace("1)", "0.25)");
       ctx.beginPath();
-      ctx.arc(bx, by, pulseR + 14, 0, Math.PI * 2);
+      ctx.arc(bx, by, pulseR + radius * 0.33, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = fill;
       ctx.strokeStyle = stroke;
@@ -5717,23 +5872,30 @@
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
+      let bFont = Math.max(radius * 0.2, worldFontForScreenPx(13));
+      ctx.font = `bold ${bFont.toFixed(1)}px 'Noto Sans KR', sans-serif`;
+      // 이름이 보스 몸(지름의 90%)보다 길면 몸 안에 들어오게 줄인다
+      const bw = ctx.measureText(label).width;
+      if (bw > radius * 1.8) {
+        bFont *= (radius * 1.8) / bw;
+        ctx.font = `bold ${bFont.toFixed(1)}px 'Noto Sans KR', sans-serif`;
+      }
       ctx.textAlign = "center";
-      fillTextUpright(label, bx, by, 0, 4);
+      fillTextUpright(label, bx, by, 0, bFont * 0.35);
     }
 
     // 파티 보스 존 화면: 왼쪽 슬롯 4칸(방 인원별 유닛 1기) · 오른쪽 보스. 공격 연출은 각자 로컬
     const zoneSims = new Map();
     function drawZoneScene(dt, timeSec) {
       const boss = getZoneBoss(state.zone.kills);
-      const bx = cw * 0.72;
-      const by = ch * 0.5;
+      const { x: bx, y: by } = ZONE_BOSS_POS();
+      const bossR = getZoneBossRadius(boss.level);
       ctx.font = zoneLabelFont();
       ctx.textAlign = "left";
       ctx.fillStyle = "rgba(192, 132, 252, 0.9)";
       fillTextScreen(`🛡️ 파티 보스 존 · ${boss.name} · 최소 요구 DPS ${formatNum(boss.defenseDPS)}`, ...zoneLabelPos("spectate"));
 
-      drawBossOrb(bx, by, timeSec, "rgba(88, 28, 135, 1)", "#c084fc", boss.level > 10, `Lv.${boss.level}`);
+      drawBossOrb(bx, by, timeSec, "rgba(88, 28, 135, 1)", "#c084fc", boss.level > 10, `Lv.${boss.level}`, bossR);
 
       const members = state.roomCode ? getAliveMembers() : [];
       const myKey = getLocalMemberKey();
@@ -5743,11 +5905,12 @@
         const tier = isMe ? (getZoneUnit() ? getZoneUnit().tier : 0) : (m.zone ? m.zone.t : 0);
         const sx = cw * 0.3;
         const sy = ch * (0.2 + i * 0.2);
-        ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
+        const nickFont = Math.max(12, worldFontForScreenPx(12));
+        ctx.font = `bold ${nickFont.toFixed(1)}px 'Noto Sans KR', sans-serif`;
         ctx.textAlign = "center";
-        ctx.fillStyle = isMe ? "#67e8f9" : "#e2e8f0";
-        fillTextUpright(`${m.nickname}${isMe ? " (나)" : ""}`, sx, sy, 0, -30);
         if (!tier) {
+          ctx.fillStyle = isMe ? "#67e8f9" : "#e2e8f0";
+          fillTextUpright(`${m.nickname}${isMe ? " (나)" : ""}`, sx, sy, 0, -30);
           ctx.fillStyle = "rgba(148, 163, 184, 0.7)";
           fillTextUpright("대기 중 (유닛 없음)", sx, sy, 0, 4);
           return;
@@ -5759,9 +5922,33 @@
           sim = { tier, x: sx, y: sy, tx: sx, ty: sy, facing: 1, recoil: 0, walkPhase: Math.random() * 6, cd: Math.random() };
           zoneSims.set(key, sim);
         }
-        sim.x = sx;
-        sim.y = sy;
+        // 목표 위치: 나 = 내가 찍은 지점, 타인 = 하트비트 정규화 좌표(없으면 슬롯)
+        let tx = sx;
+        let ty = sy;
+        if (isMe) {
+          const zu = getZoneUnit();
+          if (zoneMove && zu && zoneMove.unitId === zu.id) {
+            tx = zoneMove.x;
+            ty = zoneMove.y;
+          }
+        } else if (m.zone && typeof m.zone.x === "number" && typeof m.zone.y === "number") {
+          const c = clampZonePoint(m.zone.x * cw, m.zone.y * ch, tier);
+          tx = c.x;
+          ty = c.y;
+        }
+        const ddx = tx - sim.x;
+        const ddy = ty - sim.y;
+        const dd = Math.hypot(ddx, ddy);
+        if (dd > 1) {
+          // 나 = 유닛 이동 속도, 타인 = 1초 하트비트 사이를 부드럽게 보간
+          const step = isMe ? Math.min(dd, UNIT_MOVE_SPEED * dt) : dd * Math.min(1, dt * 4);
+          sim.x += (ddx / dd) * step;
+          sim.y += (ddy / dd) * step;
+          sim.walkPhase += dt * 8;
+        }
+        sim.facing = bx >= sim.x ? 1 : -1;
         const cfg = UNITS_DB[tier - 1];
+        const ur = cfg.radius * unitDrawScale();
         const dps = isMe ? getZoneUnitDPS(getZoneUnit()) : (m.zone ? m.zone.p : 0);
         if (sim.recoil > 0) sim.recoil = Math.max(0, sim.recoil - dt * 6);
         sim.walkPhase += dt * 3.5;
@@ -5776,9 +5963,13 @@
           fxOwner = prev;
         }
         drawUnitSprite(ctx, { ...sim, selected: false }, cfg, timeSec);
-        ctx.font = "bold 11px Rajdhani, 'Noto Sans KR', sans-serif";
+        ctx.font = `bold ${nickFont.toFixed(1)}px 'Noto Sans KR', sans-serif`;
+        ctx.fillStyle = isMe ? "#67e8f9" : "#e2e8f0";
+        fillTextUpright(`${m.nickname}${isMe ? " (나)" : ""}`, sim.x, sim.y, 0, -ur - nickFont * 1.9);
+        const infoFont = Math.max(11, worldFontForScreenPx(11));
+        ctx.font = `bold ${infoFont.toFixed(1)}px Rajdhani, 'Noto Sans KR', sans-serif`;
         ctx.fillStyle = dps > 0 ? "#fbbf24" : "#f87171";
-        fillTextUpright(`${tier}강 · ${dps > 0 ? `DPS ${formatNum(dps)}` : "요구 DPS 미달"}`, sx, sy, 0, 34);
+        fillTextUpright(`${tier}강 · ${dps > 0 ? `DPS ${formatNum(dps)}` : "요구 DPS 미달"}`, sim.x, sim.y, 0, ur + infoFont * 1.3);
       });
       for (const k of [...zoneSims.keys()]) if (!seen.has(k)) zoneSims.delete(k);
     }
@@ -5812,17 +6003,18 @@
         fillTextScreen("⚔️ 사냥터 (HUNTING GROUND · 최대 20기)", ...zoneLabelPos("hunt"));
 
         if (state.personalBoss) {
-          const bx = dividerX + (cw - dividerX) * 0.5;
-          const by = ch * 0.5;
-          drawBossOrb(bx, by, timeSec, "rgba(127, 29, 29, 1)", "#f87171", (state.personalBoss.stage || 1) > 10, state.personalBoss.name);
+          const bp = getPersonalBossPos();
+          drawBossOrb(bp.x, bp.y, timeSec, "rgba(127, 29, 29, 1)", "#f87171", (state.personalBoss.stage || 1) > 10, state.personalBoss.name, getPersonalBossRadius(state.personalBoss.stage));
         } else {
           drawDummySprite(ctx, getActiveDummyPosition(), timeSec);
         }
 
+        unitLabelQueue = [];
         for (const u of state.units) {
           if (u.inZone) continue;
           drawUnitSprite(ctx, u, UNITS_DB[u.tier - 1], timeSec);
         }
+        flushUnitLabels();
       }
 
       const viewOwner = currentViewOwner();
@@ -6474,7 +6666,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.5";
+    const BUILD_ID = "2026-12-03.6";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
