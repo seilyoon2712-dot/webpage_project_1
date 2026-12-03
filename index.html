@@ -470,7 +470,7 @@
         <canvas id="gameCanvas"></canvas>
 
         <!-- Floating Party HUD -->
-        <div id="party-hud" class="hidden absolute top-3 right-3 z-10 w-64 sc-panel rounded-xl p-2.5 text-xs pointer-events-auto">
+        <div id="party-hud" class="hidden absolute top-3 right-3 z-10 w-56 sc-panel rounded-xl p-2.5 text-xs pointer-events-auto">
           <div class="flex items-center justify-between border-b border-cyan-500/30 pb-1.5 mb-2">
             <span class="font-sc font-bold text-cyan-300 flex items-center gap-1.5">
               <span>방 코드:</span>
@@ -5597,7 +5597,8 @@
     // 9-0. 파티 보스 존 — 내 존 유닛 1기 이동(기획 지시서 01 §5). 저장하지 않음, 존 재입장·유닛 교체 시 슬롯으로
     // =========================================================================
     let zoneMove = null; // { unitId, x, y } 월드 좌표
-    const ZONE_BOSS_POS = () => ({ x: cw * 0.72, y: ch * 0.5 });
+    // 보스 x = 0.56: 가로 화면 오른쪽 위 파티 HUD(w-56)에 가리지 않는 위치(기획 회신 12-03)
+    const ZONE_BOSS_POS = () => ({ x: cw * 0.56, y: ch * 0.5 });
     function clampZonePoint(x, y, tier) {
       const ur = UNITS_DB[Math.max(1, tier) - 1].radius * unitDrawScale();
       let px = Math.max(ur, Math.min(cw - ur, x));
@@ -6125,7 +6126,7 @@
     // =========================================================================
     // 12-A. 강화 결과 FX 10종 (기획 지시서 02-C) — 성공·실패 × 강 구간 5단. 순수 연출(수치 영향 없음)
     //  구간 강수: 성공 = 올라간 강, 실패 = 파괴된 강. 동시 최대 24개(넘치면 낮은 구간부터 버림)
-    //  화면 섬광·흔들림(61강~)은 1초에 1회까지, 내 화면에만. shadowBlur 없이 lighter 합성만 쓴다
+    //  화면 섬광(61강~)은 1초에 1회까지, 내 화면에만. 카메라 흔들림 없음. shadowBlur 없이 lighter 합성만 쓴다
     // =========================================================================
     const ENH_FX_DUR = [0.4, 0.55, 0.7, 0.9, 1.2];
     const ENH_FX_MAX = 24;
@@ -6151,25 +6152,11 @@
       }
       const now = performance.now() / 1000;
       enhanceFx.push({ x, y, tier, success, band, start: now, dur: ENH_FX_DUR[band], seed: ++enhFxSeq });
-      if (band === 4 && performance.now() - lastScreenFxAt >= 1000) {
+      // 61강~: 화면 가장자리 섬광(성공 = 레벨색, 실패 = 붉은색). 내 화면에서만, 1초에 1회. 카메라 흔들림은 쓰지 않는다(사용자 확정)
+      if (band === 4 && currentViewOwner() === "self" && performance.now() - lastScreenFxAt >= 1000) {
         lastScreenFxAt = performance.now();
-        if (success) screenFlash = { color: getColorByTier(tier), start: now };
-        else shakeStage();
+        screenFlash = { color: success ? getColorByTier(tier) : "#ef4444", start: now };
       }
-    }
-    function shakeStage() {
-      const t0 = performance.now();
-      const tick = () => {
-        const e = performance.now() - t0;
-        if (e > 150) {
-          canvas.style.transform = "";
-          return;
-        }
-        const a = 3 * (1 - e / 150);
-        canvas.style.transform = `translate(${((Math.random() - 0.5) * 2 * a).toFixed(1)}px, ${((Math.random() - 0.5) * 2 * a).toFixed(1)}px)`;
-        requestAnimationFrame(tick);
-      };
-      tick();
     }
 
     // 원점 = 유닛 위치, 위 = −y. S = 구간 크기 기준(월드 단위)
@@ -6355,10 +6342,11 @@
           <b class="text-cyan-300 mr-1">확인용 갤러리</b>
           <button type="button" data-gal="model" class="${tabCls}">모델 80단계</button>
           <button type="button" data-gal="enh" class="${tabCls}">강화 FX 10종</button>
+          <button type="button" data-gal="atk" class="${tabCls}">공격 FX 42종</button>
           <button type="button" data-gal="gray" class="${tabCls}">흑백</button>
           <button type="button" data-gal="close" class="${tabCls} ml-auto">닫기</button>
         </div>
-        <canvas class="flex-1 w-full block"></canvas>`;
+        <canvas class="flex-1 min-h-0 w-full block"></canvas>`;
       document.body.appendChild(wrap);
       const cv = wrap.querySelector("canvas");
       const g = cv.getContext("2d");
@@ -6434,6 +6422,55 @@
             g.font = `bold ${Math.max(8, cell * 0.1).toFixed(0)}px Rajdhani, sans-serif`;
             g.fillText(`#${bucket + 1}`, x + 4, y + Math.max(10, cell * 0.12));
           }
+        } else if (mode === "atk") {
+          axDens = 1;
+          // 구간별 공격 FX 반복 재생(세 번째 반복마다 치명타)
+          let best = { cols: 6, sc: 0 };
+          for (let cols = 2; cols <= 10; cols++) {
+            const rows = Math.ceil(ATK_FX.length / cols);
+            const sc = Math.min(W / cols / 260, H / rows / 150);
+            if (sc > best.sc) best = { cols, sc };
+          }
+          const { cols, sc } = best;
+          const cwc = W / cols;
+          const chc = H / Math.ceil(ATK_FX.length / cols);
+          for (let b = 0; b < ATK_FX.length; b++) {
+            const x = (b % cols) * cwc;
+            const y = Math.floor(b / cols) * chc;
+            g.fillStyle = bucketBg[b % 2];
+            g.fillRect(x + 1, y + 1, cwc - 2, chc - 2);
+            const tier = atkSampleTier(b);
+            const spec = ATK_FX[b];
+            const period = spec[0] + spec[1] + 0.35;
+            const tt = t + b * 0.17;
+            const loop = Math.floor(tt / period);
+            const crit = loop % 3 === 2;
+            g.save();
+            g.beginPath();
+            g.rect(x + 1, y + 1, cwc - 2, chc - 2);
+            g.clip();
+            g.translate(x + cwc / 2, y + chc * 0.56);
+            g.scale(sc, sc);
+            g.strokeStyle = "rgba(148, 163, 184, 0.45)";
+            g.lineWidth = 2;
+            g.beginPath();
+            g.arc(95, 0, 26, 0, Math.PI * 2);
+            g.stroke();
+            const ur = 17 + (19 * (tier - 1)) / 79;
+            g.save();
+            g.translate(-95, 0);
+            drawUnitModel(g, tier, ur, ur * sc * dpr, t);
+            g.restore();
+            const f = makeAtkFx(-95 + ur * 0.6, 0, 95, 0, tier, crit, false);
+            f.seed = 11 + b * 7 + loop;
+            f.t = tt % period;
+            if (f.t < f.end) drawAttackFx(g, f);
+            g.restore();
+            g.font = `bold ${Math.max(9, Math.min(13, chc * 0.11)).toFixed(0)}px 'Noto Sans KR', sans-serif`;
+            g.textAlign = "left";
+            g.fillStyle = getColorByTier(tier);
+            g.fillText(`#${b + 1} · ${tier}강${crit ? " · 치명" : ""}`, x + 5, y + Math.max(12, chc * 0.13));
+          }
         } else {
           const cols = W > H ? 5 : 2;
           const rows = 10 / cols;
@@ -6469,30 +6506,731 @@
       frame();
     }
 
+    // =========================================================================
+    // 12-B. 공격 FX 42종 (기획 지시서 01 §4 · P3) — 모델 구간별 발사체/착탄, 색 = 레벨색. 순수 연출(피해·숫자 타이밍 불변)
+    //  공격 1회 = 객체 1개(다발 FX도 객체 안에서 그린다). 비행 ≤ 0.25초. shadowBlur 없이 겹선 + lighter 합성.
+    //  치명타 = ×1.4 크게·밝게, 방어됨 = 회색. 카메라 흔들림은 쓰지 않는다(사용자 확정 12-03)
+    // =========================================================================
+    const ATK_FX_MAX = 120;
+    const A_TAU = Math.PI * 2;
+    // 착탄이 한 점에 몰리면(80강 20기 등) lighter 합성이 흰 덩어리가 된다 → 동시 FX 수에 따라 착탄 밝기를 낮춘다
+    let axDens = 1;
+    let axK = 1;
+    function axClamp(v) {
+      return v < 0 ? 0 : v > 1 ? 1 : v;
+    }
+    function axLighten(hex, k) {
+      const n = parseInt(String(hex).replace("#", ""), 16);
+      const ch = (s) => Math.round(((n >> s) & 255) + (255 - ((n >> s) & 255)) * k);
+      return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+    }
+    function axAt(f, p) {
+      return [f.x1 + (f.x2 - f.x1) * p, f.y1 + (f.y2 - f.y1) * p];
+    }
+    function axLob(f, p, h) {
+      return [f.x1 + (f.x2 - f.x1) * p, f.y1 + (f.y2 - f.y1) * p - Math.sin(p * Math.PI) * h];
+    }
+    function axCurve(f, p, bend) {
+      const cx = (f.x1 + f.x2) / 2 + f.nx * bend * f.dist;
+      const cy = (f.y1 + f.y2) / 2 + f.ny * bend * f.dist;
+      const u = 1 - p;
+      return [u * u * f.x1 + 2 * u * p * cx + p * p * f.x2, u * u * f.y1 + 2 * u * p * cy + p * p * f.y2];
+    }
+    function axLine(g, x1, y1, x2, y2, c, lw, a) {
+      if (a <= 0) return;
+      g.globalAlpha = Math.min(1, a * axK);
+      g.strokeStyle = c;
+      g.lineWidth = Math.max(0.5, lw);
+      g.beginPath();
+      g.moveTo(x1, y1);
+      g.lineTo(x2, y2);
+      g.stroke();
+    }
+    function axGlow(g, x1, y1, x2, y2, c, lw, a) {
+      axLine(g, x1, y1, x2, y2, c, lw * 2.6, a * 0.22);
+      axLine(g, x1, y1, x2, y2, c, lw, a);
+      axLine(g, x1, y1, x2, y2, "#ffffff", lw * 0.35, a * 0.7);
+    }
+    function axPath(g, pts, c, lw, a) {
+      if (a <= 0 || pts.length < 2) return;
+      g.globalAlpha = Math.min(1, a * axK);
+      g.strokeStyle = c;
+      g.lineWidth = Math.max(0.5, lw);
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.stroke();
+    }
+    function axGlowPath(g, pts, c, lw, a) {
+      axPath(g, pts, c, lw * 2.6, a * 0.22);
+      axPath(g, pts, c, lw, a);
+      axPath(g, pts, "#ffffff", lw * 0.35, a * 0.7);
+    }
+    function axDot(g, x, y, r, c, a) {
+      if (a <= 0 || r <= 0) return;
+      g.globalAlpha = Math.min(1, a * axK);
+      g.fillStyle = c;
+      g.beginPath();
+      g.arc(x, y, r, 0, A_TAU);
+      g.fill();
+    }
+    function axOrb(g, x, y, r, c, a) {
+      axDot(g, x, y, r * 1.9, c, a * 0.2);
+      axDot(g, x, y, r, c, a);
+      axDot(g, x, y, r * 0.45, "#ffffff", a * 0.85);
+    }
+    function axRing(g, x, y, r, c, lw, a, a0 = 0, a1 = A_TAU) {
+      if (a <= 0 || r <= 0) return;
+      g.globalAlpha = Math.min(1, a * axK);
+      g.strokeStyle = c;
+      g.lineWidth = Math.max(0.5, lw);
+      g.beginPath();
+      g.arc(x, y, r, a0, a1);
+      g.stroke();
+    }
+    function axEllipse(g, x, y, rx, ry, c, lw, a) {
+      if (a <= 0 || rx <= 0 || ry <= 0) return;
+      g.globalAlpha = Math.min(1, a * axK);
+      g.strokeStyle = c;
+      g.lineWidth = Math.max(0.5, lw);
+      g.beginPath();
+      g.ellipse(x, y, rx, ry, 0, 0, A_TAU);
+      g.stroke();
+    }
+    function axPoly(g, pts, c, a, stroke = 0) {
+      if (a <= 0) return;
+      g.globalAlpha = Math.min(1, a * axK);
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.closePath();
+      if (stroke) {
+        g.strokeStyle = c;
+        g.lineWidth = stroke;
+        g.stroke();
+      } else {
+        g.fillStyle = c;
+        g.fill();
+      }
+    }
+    function axStar(g, x, y, ro, ri, n, rot, c, a) {
+      const pts = [];
+      for (let i = 0; i < n * 2; i++) {
+        const r = i % 2 ? ri : ro;
+        const an = rot + (i * Math.PI) / n;
+        pts.push([x + Math.cos(an) * r, y + Math.sin(an) * r]);
+      }
+      axPoly(g, pts, c, a);
+    }
+    function axDiamond(g, x, y, len, wid, an, c, a) {
+      const cs = Math.cos(an);
+      const sn = Math.sin(an);
+      axPoly(g, [[x + cs * len, y + sn * len], [x - sn * wid, y + cs * wid], [x - cs * len * 0.6, y - sn * len * 0.6], [x + sn * wid, y - cs * wid]], c, a);
+    }
+    // 방사 파편: n개 짧은 선이 바깥으로. c 가 배열이면 번갈아 칠한다
+    function axShards(g, f, x, y, n, R, q, c, lw, salt = 0) {
+      for (let i = 0; i < n; i++) {
+        const an = (i / n) * A_TAU + fxRand(f.seed, i + salt) * 0.9;
+        const d0 = R * (0.25 + 0.95 * q);
+        const len = R * 0.38 * (1 - q);
+        const col = Array.isArray(c) ? c[i % c.length] : c;
+        axLine(g, x + Math.cos(an) * d0, y + Math.sin(an) * d0, x + Math.cos(an) * (d0 + len), y + Math.sin(an) * (d0 + len), col, lw, 1 - q);
+      }
+    }
+    function axSparks(g, f, x, y, n, R, q, c, salt = 0) {
+      for (let i = 0; i < n; i++) {
+        const an = fxRand(f.seed, i * 3 + salt) * A_TAU;
+        const sp = 0.5 + fxRand(f.seed, i * 3 + 1 + salt) * 0.7;
+        const d = R * sp * (0.2 + q);
+        axDot(g, x + Math.cos(an) * d, y + Math.sin(an) * d + R * 0.5 * q * q, R * 0.09 * (1 - q) + 0.6, c, 1 - q);
+      }
+    }
+    function axZigPts(f, x1, y1, x2, y2, segs, amp, salt = 0) {
+      const flick = Math.floor(f.t / 0.045);
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const L = Math.hypot(dx, dy) || 1;
+      const nx = -dy / L;
+      const ny = dx / L;
+      const pts = [[x1, y1]];
+      for (let i = 1; i < segs; i++) {
+        const o = (fxRand(f.seed + flick * 31, i + salt) - 0.5) * 2 * amp;
+        pts.push([x1 + (dx * i) / segs + nx * o, y1 + (dy * i) / segs + ny * o]);
+      }
+      pts.push([x2, y2]);
+      return pts;
+    }
+    function axCrescent(g, x, y, r, dir, c, lw, a) {
+      const cx = x - Math.cos(dir) * r * 0.5;
+      const cy = y - Math.sin(dir) * r * 0.5;
+      axRing(g, cx, cy, r, c, lw * 2.4, a * 0.22, dir - 1.1, dir + 1.1);
+      axRing(g, cx, cy, r, c, lw, a, dir - 1.1, dir + 1.1);
+      axRing(g, cx, cy, r, "#ffffff", lw * 0.35, a * 0.7, dir - 0.9, dir + 0.9);
+    }
+    function axCurvePts(f, p0, p1, bend, n = 8) {
+      const pts = [];
+      for (let i = 0; i <= n; i++) pts.push(axCurve(f, p0 + ((p1 - p0) * i) / n, bend));
+      return pts;
+    }
+    // 빔류: 비행 중엔 전체 세기, 착탄 뒤 fadeQ 동안 사라진다
+    function axBeamA(q, fadeQ = 0.6) {
+      return q < 0 ? 1 : 1 - q / fadeQ;
+    }
+    function axSourceOver(g, fn) {
+      g.globalCompositeOperation = "source-over";
+      fn();
+      g.globalCompositeOperation = "lighter";
+    }
+
+    // [비행 초, 착탄 초, 그리기(g, f, p 0~1 비행 진행, q 착탄 진행(<0 = 비행 중))]
+    const ATK_FX = [
+      // 1  1–3 돌팔매 작은 탄 / 점 튐
+      [0.16, 0.22, (g, f, p, q) => {
+        if (q < 0) { const [x, y] = axLob(f, p, f.dist * 0.08); axOrb(g, x, y, f.R * 0.2, f.c, 1); }
+        else axSparks(g, f, f.x2, f.y2, 6, f.R, q, f.c);
+      }],
+      // 2  4–6 찌르기 잔상 / 작은 X
+      [0.1, 0.2, (g, f, p, q) => {
+        if (q < 0) { const [ax, ay] = axAt(f, Math.max(0, p - 0.3)); const [bx, by] = axAt(f, p); axGlow(g, ax, ay, bx, by, f.c, f.R * 0.12, 1); }
+        else { const s = f.R * 0.5 * (0.7 + 0.3 * q); for (const k of [1, -1]) axGlow(g, f.x2 - s, f.y2 - s * k, f.x2 + s, f.y2 + s * k, f.c, f.R * 0.1, 1 - q); }
+      }],
+      // 3  7–9 화살 / 파편 3
+      [0.16, 0.22, (g, f, p, q) => {
+        if (q < 0) {
+          const [x, y] = axAt(f, p);
+          axLine(g, x - f.cos * f.R * 1.4, y - f.sin * f.R * 1.4, x, y, f.c, f.R * 0.07, 1);
+          axPoly(g, [[x + f.cos * f.R * 0.3, y + f.sin * f.R * 0.3], [x + f.nx * f.R * 0.16, y + f.ny * f.R * 0.16], [x - f.nx * f.R * 0.16, y - f.ny * f.R * 0.16]], f.c, 1);
+        } else axShards(g, f, f.x2, f.y2, 3, f.R, q, f.c, f.R * 0.08);
+      }],
+      // 4  10–12 방패 충격파(짧은 호) / 반원 링
+      [0.14, 0.26, (g, f, p, q) => {
+        if (q < 0) { const [x, y] = axAt(f, p); axCrescent(g, x, y, f.R * 0.7, f.ang, f.c, f.R * 0.12, 1); }
+        else axRing(g, f.x2, f.y2, f.R * (0.5 + 0.8 * q), f.c, f.R * 0.12, 1 - q, f.ang + Math.PI / 2, f.ang + Math.PI * 1.5);
+      }],
+      // 5  13–15 볼트 2연발 / 점 2
+      [0.2, 0.2, (g, f, p, q) => {
+        if (q < 0) {
+          for (let k = 0; k < 2; k++) {
+            const pk = axClamp(p * 1.5 - k * 0.5);
+            if (pk <= 0 || pk >= 1) continue;
+            const [ax, ay] = axAt(f, Math.max(0, pk - 0.18));
+            const [bx, by] = axAt(f, pk);
+            axGlow(g, ax, ay, bx, by, f.c, f.R * 0.09, 1);
+          }
+        } else for (const k of [1, -1]) axOrb(g, f.x2 + f.nx * f.R * 0.3 * k, f.y2 + f.ny * f.R * 0.3 * k, f.R * 0.16 * (1 - q) + 0.5, f.c, 1 - q);
+      }],
+      // 6  16–18 포물선 폭탄 / 작은 폭발 원
+      [0.22, 0.28, (g, f, p, q) => {
+        if (q < 0) { const [x, y] = axLob(f, p, f.dist * 0.25); axOrb(g, x, y, f.R * 0.26, f.c, 1); axDot(g, x + f.R * 0.2, y - f.R * 0.3, f.R * 0.08, "#fde68a", (p * 20) % 2 < 1 ? 1 : 0.3); }
+        else { axDot(g, f.x2, f.y2, f.R * (0.3 + 0.7 * q), f.c, (1 - q) * 0.5); axRing(g, f.x2, f.y2, f.R * (0.4 + 0.8 * q), f.c, f.R * 0.1, 1 - q); }
+      }],
+      // 7  19–21 초승달 참격 / 십자 섬광
+      [0.14, 0.22, (g, f, p, q) => {
+        if (q < 0) { const [x, y] = axAt(f, p); axCrescent(g, x, y, f.R * 0.6, f.ang, f.c, f.R * 0.1, 1); }
+        else { const s = f.R * 1.1 * (1 - 0.3 * q); axGlow(g, f.x2 - s, f.y2, f.x2 + s, f.y2, f.c, f.R * 0.1, 1 - q); axGlow(g, f.x2, f.y2 - s, f.x2, f.y2 + s, f.c, f.R * 0.1, 1 - q); }
+      }],
+      // 8  22–24 참격 2연 / 지면 균열선
+      [0.18, 0.3, (g, f, p, q) => {
+        if (q < 0) {
+          for (let k = 0; k < 2; k++) {
+            const pk = axClamp(p * 1.3 - k * 0.3);
+            if (pk <= 0 || pk >= 1) continue;
+            const [x, y] = axAt(f, pk);
+            const o = (k ? -1 : 1) * f.R * 0.2;
+            axCrescent(g, x + f.nx * o, y + f.ny * o, f.R * 0.6, f.ang + (k ? 0.5 : -0.5), f.c, f.R * 0.1, 1);
+          }
+        } else {
+          const L = f.R * 1.4 * Math.min(1, q * 3);
+          for (let k = 0; k < 3; k++) {
+            const an = [0.12, Math.PI - 0.12, Math.PI / 2][k];
+            const pts = [[f.x2, f.y2 + f.R * 0.3]];
+            for (let s = 1; s <= 4; s++) {
+              const d = (L * s) / 4;
+              const j = (fxRand(f.seed, k * 5 + s) - 0.5) * f.R * 0.35;
+              pts.push([f.x2 + Math.cos(an) * d - Math.sin(an) * j, f.y2 + f.R * 0.3 + Math.sin(an) * d * 0.45 + Math.cos(an) * j]);
+            }
+            axGlowPath(g, pts, f.c, f.R * 0.05, 1 - q);
+          }
+        }
+      }],
+      // 9  25–27 마력 구체 / 확산 링
+      [0.17, 0.3, (g, f, p, q) => {
+        if (q < 0) { const [x, y] = axAt(f, p); axOrb(g, x, y, f.R * 0.3, f.c, 1); }
+        else { axRing(g, f.x2, f.y2, f.R * (0.3 + 1.0 * q), f.c, f.R * 0.1, 1 - q); axRing(g, f.x2, f.y2, f.R * (0.2 + 0.6 * q), "#ffffff", f.R * 0.04, (1 - q) * 0.6); }
+      }],
+      // 10 28–30 화염구 + 꼬리 입자 / 불꽃 파편 5
+      [0.18, 0.32, (g, f, p, q) => {
+        if (q < 0) {
+          for (let k = 4; k >= 1; k--) {
+            const pk = p - k * 0.07;
+            if (pk <= 0) continue;
+            const [x, y] = axAt(f, pk);
+            axDot(g, x + f.nx * Math.sin(f.t * 40 + k) * f.R * 0.08, y + f.ny * Math.sin(f.t * 40 + k) * f.R * 0.08, f.R * 0.28 * (1 - k * 0.17), f.c, 0.9 - k * 0.18);
+          }
+          const [x, y] = axAt(f, p);
+          axOrb(g, x, y, f.R * 0.34, f.c, 1);
+        } else { axShards(g, f, f.x2, f.y2, 5, f.R, q, f.c, f.R * 0.1); axSparks(g, f, f.x2, f.y2, 5, f.R * 0.8, q, "#fde68a", 9); }
+      }],
+      // 11 31–33 얼음 창(삼각 결정) / 결정 6방향
+      [0.16, 0.3, (g, f, p, q) => {
+        if (q < 0) { const [x, y] = axAt(f, p); axDiamond(g, x, y, f.R * 0.7, f.R * 0.14, f.ang, f.c, 1); axLine(g, x - f.cos * f.R * 0.4, y - f.sin * f.R * 0.4, x + f.cos * f.R * 0.6, y + f.sin * f.R * 0.6, "#ffffff", f.R * 0.04, 0.8); }
+        else for (let i = 0; i < 6; i++) { const an = (i * Math.PI) / 3 + 0.3; const d = f.R * (0.3 + 0.9 * q); axDiamond(g, f.x2 + Math.cos(an) * d, f.y2 + Math.sin(an) * d, f.R * 0.22 * (1 - q * 0.5), f.R * 0.08, an, f.c, 1 - q); }
+      }],
+      // 12 34–36 지그재그 번개 / 섬광 원
+      [0.06, 0.26, (g, f, p, q) => {
+        const a = q < 0 ? 1 : 1 - q / 0.55;
+        if (a > 0) axGlowPath(g, axZigPts(f, f.x1, f.y1, f.x2, f.y2, 7, f.R * 0.45), f.c, f.R * 0.06, a);
+        if (q >= 0) { axDot(g, f.x2, f.y2, f.R * 0.8 * (1 - q * 0.4), f.c, (1 - q) * 0.45); axDot(g, f.x2, f.y2, f.R * 0.3, "#ffffff", 1 - q); }
+      }],
+      // 13 37–39 연사 3발 / 스파크
+      [0.2, 0.2, (g, f, p, q) => {
+        if (q < 0) {
+          for (let k = 0; k < 3; k++) {
+            const pk = axClamp(p * 1.6 - k * 0.3);
+            if (pk <= 0 || pk >= 1) continue;
+            const [ax, ay] = axAt(f, Math.max(0, pk - 0.1));
+            const [bx, by] = axAt(f, pk);
+            axGlow(g, ax, ay, bx, by, f.c, f.R * 0.07, 1);
+          }
+        } else axSparks(g, f, f.x2, f.y2, 7, f.R * 0.9, q, f.c);
+      }],
+      // 14 40–42 저각 포탄 / 2겹 폭발 링
+      [0.18, 0.32, (g, f, p, q) => {
+        if (q < 0) { const [x, y] = axLob(f, p, f.dist * 0.06); axOrb(g, x, y, f.R * 0.3, f.c, 1); }
+        else {
+          axDot(g, f.x2, f.y2, f.R * (0.3 + 0.5 * q), f.c, (1 - q) * 0.4);
+          axRing(g, f.x2, f.y2, f.R * (0.3 + 0.9 * q), f.c, f.R * 0.1, 1 - q);
+          const q2 = axClamp(q * 1.4 - 0.3);
+          if (q2 > 0) axRing(g, f.x2, f.y2, f.R * (0.3 + 1.2 * q2), f.c, f.R * 0.06, 1 - q2);
+        }
+      }],
+      // 15 43–45 드론별 광선 2줄 / 점 2
+      [0.05, 0.28, (g, f, p, q) => {
+        const a = axBeamA(q);
+        for (const k of [1, -1]) {
+          const ox = f.x1 + k * f.R * 0.8;
+          const oy = f.y1 - f.R * 1.1 + Math.sin(f.t * 20 + k) * f.R * 0.1;
+          if (a > 0) axGlow(g, ox, oy, f.x2 + k * f.R * 0.2, f.y2, f.c, f.R * 0.06, a);
+          axDot(g, ox, oy, f.R * 0.12, "#ffffff", Math.max(a, 0));
+          if (q >= 0) axOrb(g, f.x2 + k * f.R * 0.2, f.y2, f.R * 0.16 * (1 - q) + 0.5, f.c, 1 - q);
+        }
+      }],
+      // 16 46–48 유도 미사일 2발 + 연기 / 폭발 + 연기
+      [0.24, 0.4, (g, f, p, q) => {
+        if (q < 0) {
+          for (const k of [1, -1]) {
+            for (let s = 4; s >= 1; s--) {
+              const ps = p - s * 0.07;
+              if (ps <= 0) continue;
+              const [sx, sy] = axCurve(f, ps, 0.28 * k);
+              axDot(g, sx, sy, f.R * 0.11 * (1 + s * 0.3), "#94a3b8", 0.3 * (1 - s * 0.2));
+            }
+            const [ax, ay] = axCurve(f, Math.max(0, p - 0.06), 0.28 * k);
+            const [bx, by] = axCurve(f, p, 0.28 * k);
+            axGlow(g, ax, ay, bx, by, f.c, f.R * 0.09, 1);
+          }
+        } else {
+          axDot(g, f.x2, f.y2, f.R * (0.4 + 0.6 * q), f.c, (1 - q) * 0.5);
+          axRing(g, f.x2, f.y2, f.R * (0.4 + 0.8 * q), f.c, f.R * 0.1, 1 - q);
+          for (let i = 0; i < 5; i++) axDot(g, f.x2 + (fxRand(f.seed, i) - 0.5) * f.R * 1.4, f.y2 - q * f.R * (0.6 + fxRand(f.seed, i + 7)), f.R * 0.2 * (0.6 + q), "#94a3b8", 0.35 * (1 - q));
+        }
+      }],
+      // 17 49–50 회전 칼바람 원판 / 원형 베임
+      [0.18, 0.3, (g, f, p, q) => {
+        if (q < 0) {
+          const [x, y] = axAt(f, p);
+          axRing(g, x, y, f.R * 0.3, f.c, f.R * 0.05, 1);
+          for (let k = 0; k < 3; k++) axRing(g, x, y, f.R * 0.48, f.c, f.R * 0.08, 1, f.t * 25 + k * 2.09, f.t * 25 + k * 2.09 + 0.9);
+        } else {
+          const sw = 5.4 * Math.min(1, q * 2.5);
+          axRing(g, f.x2, f.y2, f.R * 0.8, f.c, f.R * 0.12 * (1 - q), 1 - q * 0.6, f.ang, f.ang + sw);
+          axRing(g, f.x2, f.y2, f.R * 0.8, "#ffffff", f.R * 0.04, 1 - q, f.ang, f.ang + sw);
+        }
+      }],
+      // 18 51–52 회전 바위 투척 / 파편 + 먼지
+      [0.2, 0.34, (g, f, p, q) => {
+        if (q < 0) {
+          const [x, y] = axLob(f, p, f.dist * 0.12);
+          const pts = [];
+          for (let i = 0; i < 5; i++) { const an = f.t * 14 + (i * A_TAU) / 5; const r = f.R * 0.32 * (0.8 + fxRand(f.seed, i) * 0.4); pts.push([x + Math.cos(an) * r, y + Math.sin(an) * r]); }
+          axPoly(g, pts, f.c, 1);
+          axPoly(g, pts, "#ffffff", 0.6, f.R * 0.03);
+        } else {
+          axShards(g, f, f.x2, f.y2, 6, f.R, q, f.c, f.R * 0.1);
+          for (let i = 0; i < 6; i++) { const an = (i / 6) * A_TAU; axDot(g, f.x2 + Math.cos(an) * f.R * 0.6 * (0.5 + q), f.y2 + f.R * 0.3 + Math.sin(an) * f.R * 0.2, f.R * 0.16 * (1 + q), "#a8a29e", 0.35 * (1 - q)); }
+        }
+      }],
+      // 19 53–54 곡선 물줄기 / 물보라 호
+      [0.2, 0.3, (g, f, p, q) => {
+        if (q < 0) { axGlowPath(g, axCurvePts(f, Math.max(0, p - 0.45), p, -0.22), f.c, f.R * 0.12, 1); }
+        else {
+          if (q < 0.3) axGlowPath(g, axCurvePts(f, 0.55 + q * 1.5, 1, -0.22, 4), f.c, f.R * 0.12, 1 - q / 0.3);
+          for (let i = 0; i < 7; i++) { const an = Math.PI + (i / 6) * Math.PI; const d = f.R * (0.3 + 0.8 * q); axDot(g, f.x2 + Math.cos(an) * d, f.y2 + Math.sin(an) * d + q * q * f.R * 0.8, f.R * 0.1, f.c, 1 - q); }
+        }
+      }],
+      // 20 55–56 빛살 3갈래 / 별형 섬광
+      [0.06, 0.28, (g, f, p, q) => {
+        const a = axBeamA(q, 0.5);
+        if (a > 0) for (const k of [-1, 0, 1]) axGlow(g, f.x1 + f.nx * f.R * 0.6 * k, f.y1 + f.ny * f.R * 0.6 * k, f.x2, f.y2, f.c, f.R * 0.06, a);
+        if (q >= 0) { axStar(g, f.x2, f.y2, f.R * (0.6 + 0.5 * q), f.R * 0.18, 6, q * 1.5, f.c, 1 - q); axStar(g, f.x2, f.y2, f.R * 0.35, f.R * 0.1, 6, q * 1.5, "#ffffff", 1 - q); }
+      }],
+      // 21 57–58 수축하며 나는 구체 / 내파 링
+      [0.2, 0.3, (g, f, p, q) => {
+        if (q < 0) {
+          const [x, y] = axAt(f, p);
+          const r = f.R * 0.48 * (1 - 0.55 * p);
+          axDot(g, x, y, r * 1.6, f.c, 0.25);
+          axSourceOver(g, () => axDot(g, x, y, r * 0.75, "#1e1b4b", 0.9));
+          axRing(g, x, y, r, f.c, f.R * 0.06, 1);
+        } else {
+          axRing(g, f.x2, f.y2, f.R * 1.3 * (1 - q), f.c, f.R * 0.1, 0.4 + 0.6 * q);
+          if (q > 0.75) axDot(g, f.x2, f.y2, f.R * 0.4 * (1 - q) * 4, "#ffffff", 1);
+        }
+      }],
+      // 22 59–60 X자 원격 참격 / X 잔상
+      [0.17, 0.3, (g, f, p, q) => {
+        const drawX = (x, y, s, rot, a, lw) => {
+          for (const k of [0, Math.PI / 2]) axGlow(g, x - Math.cos(rot + k) * s, y - Math.sin(rot + k) * s, x + Math.cos(rot + k) * s, y + Math.sin(rot + k) * s, f.c, lw, a);
+        };
+        if (q < 0) { const [x, y] = axAt(f, p); drawX(x, y, f.R * 0.45, f.ang + f.t * 18, 1, f.R * 0.07); }
+        else { drawX(f.x2, f.y2, f.R * 0.75, Math.PI / 4, 1 - q, f.R * 0.09); drawX(f.x2, f.y2, f.R * 0.75 * (1 + 0.5 * q), Math.PI / 4, (1 - q) * 0.35, f.R * 0.05); }
+      }],
+      // 23 61 직선 충격파 / 지면 원형 충격
+      [0.18, 0.34, (g, f, p, q) => {
+        if (q < 0) {
+          for (let k = 0; k < 3; k++) {
+            const pk = p - k * 0.12;
+            if (pk <= 0) continue;
+            const [x, y] = axAt(f, pk);
+            axCrescent(g, x, y, f.R * (0.45 + k * 0.1), f.ang, f.c, f.R * 0.09, 1 - k * 0.3);
+          }
+        } else {
+          axEllipse(g, f.x2, f.y2 + f.R * 0.3, f.R * (0.4 + 1.1 * q), f.R * (0.15 + 0.4 * q), f.c, f.R * 0.12, 1 - q);
+          axEllipse(g, f.x2, f.y2 + f.R * 0.3, f.R * (0.3 + 0.7 * q), f.R * (0.1 + 0.25 * q), "#ffffff", f.R * 0.04, (1 - q) * 0.7);
+        }
+      }],
+      // 24 62 폭탄 3발 낙하 / 연쇄 폭발 3
+      [0.24, 0.42, (g, f, p, q) => {
+        const offs = [-0.9, 0, 0.9];
+        for (let k = 0; k < 3; k++) {
+          const bx = f.x2 + offs[k] * f.R;
+          const pk = axClamp(p * 1.5 - k * 0.25);
+          if (q < 0 && pk > 0 && pk < 1) { const top = f.y2 - f.R * 7; axOrb(g, bx, top + (f.y2 - top) * pk * pk, f.R * 0.18, f.c, 1); }
+          const qk = axClamp(q * 1.5 - k * 0.25);
+          if (q >= 0 && qk > 0 && qk < 1) { axDot(g, bx, f.y2, f.R * 0.5 * (0.3 + 0.7 * qk), f.c, 0.5 * (1 - qk)); axRing(g, bx, f.y2, f.R * 0.6 * (0.3 + 0.9 * qk), f.c, f.R * 0.08, 1 - qk); }
+        }
+      }],
+      // 25 63 그물 탄 / 그물 무늬
+      [0.2, 0.4, (g, f, p, q) => {
+        if (q < 0) {
+          const [x, y] = axAt(f, p);
+          const s = f.R * (0.3 + 0.4 * p);
+          const rot = f.t * 6;
+          const cs = Math.cos(rot);
+          const sn = Math.sin(rot);
+          const P = (u, v) => [x + (u * cs - v * sn) * s, y + (u * sn + v * cs) * s];
+          for (const u of [-1, 0, 1]) { axPath(g, [P(u, -1), P(u, 1)], f.c, f.R * 0.04, 1); axPath(g, [P(-1, u), P(1, u)], f.c, f.R * 0.04, 1); }
+        } else {
+          const a = 1 - q * q;
+          for (let i = 0; i < 6; i++) { const an = (i * Math.PI) / 3; axLine(g, f.x2, f.y2, f.x2 + Math.cos(an) * f.R * 1.1, f.y2 + Math.sin(an) * f.R * 1.1, f.c, f.R * 0.04, a); }
+          for (const rr of [0.5, 1.0]) { const pts = []; for (let i = 0; i < 6; i++) { const an = (i * Math.PI) / 3; pts.push([f.x2 + Math.cos(an) * f.R * rr, f.y2 + Math.sin(an) * f.R * rr]); } axPoly(g, pts, f.c, a, f.R * 0.04); }
+        }
+      }],
+      // 26 64 깃털 5발 부채꼴 / 화염 점
+      [0.2, 0.3, (g, f, p, q) => {
+        if (q < 0) {
+          for (let k = -2; k <= 2; k++) {
+            const [ax, ay] = axCurve(f, Math.max(0, p - 0.08), k * 0.12);
+            const [bx, by] = axCurve(f, p, k * 0.12);
+            axGlow(g, ax, ay, bx, by, f.c, f.R * 0.07, 1);
+            axDot(g, bx, by, f.R * 0.08, "#ffffff", 1);
+          }
+        } else for (let i = 0; i < 5; i++) { const x = f.x2 + (fxRand(f.seed, i) - 0.5) * f.R * 1.4; const y = f.y2 + (fxRand(f.seed, i + 5) - 0.5) * f.R - q * f.R * 0.8; axOrb(g, x, y, f.R * 0.16 * (1 - q) + 0.4, f.c, 1 - q); }
+      }],
+      // 27 65 위에서 얼음 운석 / 얼음 파편 원
+      [0.22, 0.36, (g, f, p, q) => {
+        const sx = f.x2 - f.R * 2.6;
+        const sy = f.y2 - f.R * 7;
+        if (q < 0) {
+          const x = sx + (f.x2 - sx) * p;
+          const y = sy + (f.y2 - sy) * p;
+          const an = Math.atan2(f.y2 - sy, f.x2 - sx);
+          axGlow(g, x - Math.cos(an) * f.R * 2.2, y - Math.sin(an) * f.R * 2.2, x, y, f.c, f.R * 0.1, 0.7);
+          axDiamond(g, x, y, f.R * 0.5, f.R * 0.26, an, f.c, 1);
+        } else {
+          axRing(g, f.x2, f.y2, f.R * (0.3 + 1.0 * q), f.c, f.R * 0.1, 1 - q);
+          for (let i = 0; i < 8; i++) { const an = (i * Math.PI) / 4; const d = f.R * (0.3 + 1.0 * q); axDiamond(g, f.x2 + Math.cos(an) * d, f.y2 + Math.sin(an) * d, f.R * 0.2, f.R * 0.07, an, f.c, 1 - q); }
+        }
+      }],
+      // 28 66 연쇄 번개(분기 2) / 다중 섬광
+      [0.06, 0.3, (g, f, p, q) => {
+        const a = axBeamA(q, 0.55);
+        const sx = f.cos >= 0 ? 1 : -1;
+        const ends = [[f.x2 + sx * f.R * 1.6, f.y2 - f.R * 1.1], [f.x2 + sx * f.R * 1.3, f.y2 + f.R * 1.2]];
+        if (a > 0) {
+          axGlowPath(g, axZigPts(f, f.x1, f.y1, f.x2, f.y2, 7, f.R * 0.45), f.c, f.R * 0.06, a);
+          ends.forEach(([ex, ey], i) => axGlowPath(g, axZigPts(f, f.x2, f.y2, ex, ey, 4, f.R * 0.3, 20 + i * 7), f.c, f.R * 0.04, a));
+        }
+        if (q >= 0) [[f.x2, f.y2], ...ends].forEach(([x, y], i) => axOrb(g, x, y, f.R * (i ? 0.3 : 0.5) * (1 - q) + 0.5, f.c, 1 - q));
+      }],
+      // 29 67 교차 톱니 원반 2 / 바늘 회전 잔상
+      [0.2, 0.34, (g, f, p, q) => {
+        if (q < 0) {
+          for (const k of [1, -1]) {
+            const [x, y] = axCurve(f, p, 0.25 * k);
+            axStar(g, x, y, f.R * 0.34, f.R * 0.24, 8, f.t * 20 * k, f.c, 1);
+            axDot(g, x, y, f.R * 0.1, "#ffffff", 1);
+          }
+        } else {
+          axRing(g, f.x2, f.y2, f.R * 0.9, f.c, f.R * 0.04, (1 - q) * 0.6);
+          for (let j = 0; j < 4; j++) { const an = q * 9 - j * 0.35; axGlow(g, f.x2, f.y2, f.x2 + Math.cos(an) * f.R * 0.9, f.y2 + Math.sin(an) * f.R * 0.9, f.c, f.R * 0.06, (1 - q) * (1 - j * 0.25)); }
+        }
+      }],
+      // 30 68 굵기 진동 빔 / 프리즘 파편(레벨색 계조)
+      [0.05, 0.34, (g, f, p, q) => {
+        const a = axBeamA(q);
+        if (a > 0) axGlow(g, f.x1, f.y1, f.x2, f.y2, f.c, f.R * 0.16 * (1 + 0.6 * Math.sin(f.t * 70)), a);
+        if (q >= 0) axShards(g, f, f.x2, f.y2, 9, f.R * 1.1, q, [f.c, axLighten(f.c, 0.35), axLighten(f.c, 0.7)], f.R * 0.1);
+      }],
+      // 31 69 원뿔 브레스 / 그을림 원
+      [0.12, 0.4, (g, f, p, q) => {
+        const a = axBeamA(q, 0.5);
+        if (a > 0) {
+          const [ex, ey] = q < 0 ? axAt(f, p) : [f.x2, f.y2];
+          const w = f.R * 0.9 * (0.3 + 0.7 * (q < 0 ? p : 1));
+          axPoly(g, [[f.x1, f.y1], [ex + f.nx * w, ey + f.ny * w], [ex - f.nx * w, ey - f.ny * w]], f.c, 0.3 * a);
+          axPoly(g, [[f.x1, f.y1], [ex + f.nx * w * 0.45, ey + f.ny * w * 0.45], [ex - f.nx * w * 0.45, ey - f.ny * w * 0.45]], f.c, 0.5 * a);
+          for (let i = 0; i < 6; i++) { const s = (fxRand(f.seed, i) + f.t * 3) % 1; const [x, y] = axAt(f, s * (q < 0 ? p : 1)); const o = (fxRand(f.seed, i + 9) - 0.5) * 2 * w * s; axDot(g, x + f.nx * o, y + f.ny * o, f.R * 0.1, "#fde68a", a); }
+        }
+        if (q >= 0) { axSourceOver(g, () => axDot(g, f.x2, f.y2, f.R * 0.8, "#0c0a09", 0.45 * (1 - q))); axRing(g, f.x2, f.y2, f.R * 0.8, f.c, f.R * 0.05, 1 - q); }
+      }],
+      // 32 70 거대 포탄 / 2겹 링 + 파편
+      [0.22, 0.4, (g, f, p, q) => {
+        if (q < 0) {
+          for (let k = 3; k >= 1; k--) { const pk = p - k * 0.06; if (pk > 0) { const [x, y] = axLob(f, pk, f.dist * 0.1); axDot(g, x, y, f.R * 0.3 * (1 - k * 0.2), f.c, 0.5 - k * 0.12); } }
+          const [x, y] = axLob(f, p, f.dist * 0.1);
+          axOrb(g, x, y, f.R * 0.42, f.c, 1);
+        } else {
+          axDot(g, f.x2, f.y2, f.R * (0.4 + 0.6 * q), f.c, (1 - q) * 0.45);
+          axRing(g, f.x2, f.y2, f.R * (0.4 + 1.0 * q), f.c, f.R * 0.12, 1 - q);
+          const q2 = axClamp(q * 1.3 - 0.2);
+          if (q2 > 0) axRing(g, f.x2, f.y2, f.R * (0.4 + 1.4 * q2), "#ffffff", f.R * 0.05, 1 - q2);
+          axShards(g, f, f.x2, f.y2, 8, f.R * 1.2, q, f.c, f.R * 0.1);
+        }
+      }],
+      // 33 71 하늘 빛기둥 / 십자 광휘
+      [0.12, 0.36, (g, f, p, q) => {
+        const top = f.y2 - f.R * 14;
+        const bot = q < 0 ? top + (f.y2 - top) * p : f.y2;
+        const a = q < 0 ? 1 : 1 - q;
+        axLine(g, f.x2, top, f.x2, bot, f.c, f.R * 0.9, 0.18 * a);
+        axGlow(g, f.x2, top, f.x2, bot, f.c, f.R * 0.3 * (q < 0 ? 1 : 1 - q * 0.6), a);
+        if (q >= 0) {
+          const s = f.R * 1.6 * (0.6 + 0.4 * q);
+          axGlow(g, f.x2 - s, f.y2, f.x2 + s, f.y2, f.c, f.R * 0.1, 1 - q);
+          axGlow(g, f.x2, f.y2 - s, f.x2, f.y2 + s, f.c, f.R * 0.1, 1 - q);
+          const d = s * 0.55;
+          axLine(g, f.x2 - d, f.y2 - d, f.x2 + d, f.y2 + d, f.c, f.R * 0.06, 1 - q);
+          axLine(g, f.x2 - d, f.y2 + d, f.x2 + d, f.y2 - d, f.c, f.R * 0.06, 1 - q);
+        }
+      }],
+      // 34 72 긴 꼬리 혜성 / 별 파편
+      [0.2, 0.34, (g, f, p, q) => {
+        if (q < 0) {
+          const n = 6;
+          for (let i = 0; i < n; i++) {
+            const pa = Math.max(0, p - 0.45 + (0.45 * i) / n);
+            const pb = Math.max(0, p - 0.45 + (0.45 * (i + 1)) / n);
+            const [ax, ay] = axAt(f, pa);
+            const [bx, by] = axAt(f, pb);
+            axLine(g, ax, ay, bx, by, f.c, f.R * 0.06 * (1 + i), (i + 1) / n);
+          }
+          const [x, y] = axAt(f, p);
+          axOrb(g, x, y, f.R * 0.3, f.c, 1);
+        } else for (let i = 0; i < 6; i++) { const an = (i / 6) * A_TAU + 0.4; const d = f.R * (0.3 + 1.0 * q); axStar(g, f.x2 + Math.cos(an) * d, f.y2 + Math.sin(an) * d, f.R * 0.18 * (1 - q) + 0.5, f.R * 0.07, 5, q * 4, f.c, 1 - q); }
+      }],
+      // 35 73 착탄점 소용돌이 0.3초 / 내파
+      [0.1, 0.5, (g, f, p, q) => {
+        if (q < 0) { const [x, y] = axAt(f, p); axOrb(g, x, y, f.R * 0.22, f.c, 1); return; }
+        if (q < 0.6) {
+          const qq = q / 0.6;
+          for (let k = 0; k < 3; k++) { const rot = f.t * 14 + k * 2.09; axRing(g, f.x2, f.y2, f.R * (1.0 - k * 0.28) * (1 - qq * 0.3), f.c, f.R * 0.07, 0.9, rot, rot + 3.6); }
+          axSourceOver(g, () => axDot(g, f.x2, f.y2, f.R * 0.35, "#0f0a1e", 0.8));
+        } else {
+          const qq = (q - 0.6) / 0.4;
+          axRing(g, f.x2, f.y2, f.R * 1.1 * (1 - qq), f.c, f.R * 0.12, 1 - qq * 0.5);
+          if (qq > 0.7) axDot(g, f.x2, f.y2, f.R * 0.5 * (1 - qq) * 3, "#ffffff", 1);
+        }
+      }],
+      // 36 74 깃털 탄 8발 순차 / 점 연쇄
+      [0.24, 0.4, (g, f, p, q) => {
+        if (q < 0) {
+          for (let k = 0; k < 8; k++) {
+            const pk = axClamp((p - k * 0.09) / 0.37);
+            if (pk <= 0 || pk >= 1) continue;
+            const bend = (k % 2 ? 1 : -1) * (0.1 + k * 0.03);
+            const [ax, ay] = axCurve(f, Math.max(0, pk - 0.12), bend);
+            const [bx, by] = axCurve(f, pk, bend);
+            axGlow(g, ax, ay, bx, by, f.c, f.R * 0.06, 1);
+          }
+        } else for (let k = 0; k < 8; k++) { if (q * 1.6 < k / 8) continue; const an = (k * Math.PI) / 4; axOrb(g, f.x2 + Math.cos(an) * f.R * 0.7, f.y2 + Math.sin(an) * f.R * 0.7, f.R * 0.12, f.c, 1 - q); }
+      }],
+      // 37 75 넓은 빔 + 외곽 광 / 플레어 링
+      [0.05, 0.4, (g, f, p, q) => {
+        const a = axBeamA(q);
+        if (a > 0) {
+          axLine(g, f.x1, f.y1, f.x2, f.y2, f.c, f.R * 1.1, a * 0.15);
+          axLine(g, f.x1, f.y1, f.x2, f.y2, f.c, f.R * 0.55, a * 0.35);
+          axLine(g, f.x1, f.y1, f.x2, f.y2, f.c, f.R * 0.2, a);
+          axLine(g, f.x1, f.y1, f.x2, f.y2, "#ffffff", f.R * 0.08, a);
+        }
+        if (q >= 0) {
+          axRing(g, f.x2, f.y2, f.R * (0.4 + 1.0 * q), f.c, f.R * 0.1, 1 - q);
+          for (let i = 0; i < 12; i++) { const an = (i * Math.PI) / 6; const d = f.R * (0.5 + 0.6 * q); axLine(g, f.x2 + Math.cos(an) * d, f.y2 + Math.sin(an) * d, f.x2 + Math.cos(an) * (d + f.R * 0.35 * (1 - q)), f.y2 + Math.sin(an) * (d + f.R * 0.35 * (1 - q)), f.c, f.R * 0.05, 1 - q); }
+        }
+      }],
+      // 38 76 별 5개 수렴 / 별자리 선 섬광
+      [0.22, 0.4, (g, f, p, q) => {
+        if (q < 0) {
+          const e = p * p;
+          for (let i = 0; i < 5; i++) {
+            const an = (i * A_TAU) / 5 - Math.PI / 2;
+            const sx = f.x2 + Math.cos(an) * f.R * 3.2;
+            const sy = f.y2 + Math.sin(an) * f.R * 3.2;
+            const x = sx + (f.x2 - sx) * e;
+            const y = sy + (f.y2 - sy) * e;
+            axLine(g, sx + (f.x2 - sx) * Math.max(0, e - 0.15), sy + (f.y2 - sy) * Math.max(0, e - 0.15), x, y, f.c, f.R * 0.04, 0.6);
+            axStar(g, x, y, f.R * 0.2, f.R * 0.08, 5, f.t * 6, f.c, 1);
+          }
+        } else {
+          const pts = [];
+          for (let i = 0; i < 5; i++) { const an = (i * A_TAU) / 5 + (fxRand(f.seed, i) - 0.5) * 0.6; const r = f.R * (0.7 + fxRand(f.seed, i + 5) * 0.4); pts.push([f.x2 + Math.cos(an) * r, f.y2 + Math.sin(an) * r]); }
+          axGlowPath(g, [...pts, pts[0]], f.c, f.R * 0.04, 1 - q);
+          pts.forEach(([x, y]) => axOrb(g, x, y, f.R * 0.1, f.c, 1 - q));
+        }
+      }],
+      // 39 77 남는 균열 참격 / 균열 닫힘
+      [0.08, 0.5, (g, f, p, q) => {
+        const L = f.R * 1.3;
+        const ux = f.nx * 0.8 + f.cos * 0.6;
+        const uy = f.ny * 0.8 + f.sin * 0.6;
+        const ax = f.x2 - ux * L;
+        const ay = f.y2 - uy * L;
+        if (q < 0) { axGlow(g, ax, ay, ax + ux * L * 2 * p, ay + uy * L * 2 * p, f.c, f.R * 0.08, 1); return; }
+        const w = f.R * 0.35 * (1 - q);
+        const vx = -uy;
+        const vy = ux;
+        const lens = [[ax, ay], [f.x2 + vx * w, f.y2 + vy * w], [f.x2 + ux * L, f.y2 + uy * L], [f.x2 - vx * w, f.y2 - vy * w]];
+        axSourceOver(g, () => axPoly(g, lens, "#020617", 0.85 * (1 - q * 0.5)));
+        axPoly(g, lens, f.c, 1 - q * 0.6, f.R * 0.06);
+        axLine(g, ax, ay, f.x2 + ux * L, f.y2 + uy * L, "#ffffff", f.R * 0.03, 1 - q);
+      }],
+      // 40 78 자라는 덩굴 채찍 / 꽃잎 파편
+      [0.2, 0.4, (g, f, p, q) => {
+        const end = q < 0 ? p : 1;
+        const a = q < 0 ? 1 : 1 - q / 0.5;
+        if (a > 0) {
+          const pts = [];
+          for (let i = 0; i <= 10; i++) { const s = (end * i) / 10; const [x, y] = axAt(f, s); const o = Math.sin(s * 12 + f.t * 10) * f.R * 0.25 * Math.sin(s * Math.PI); pts.push([x + f.nx * o, y + f.ny * o]); }
+          axGlowPath(g, pts, f.c, f.R * 0.07, a);
+          for (let i = 2; i <= 10; i += 3) axDot(g, pts[i][0], pts[i][1], f.R * 0.1, f.c, a);
+        }
+        if (q >= 0) for (let i = 0; i < 8; i++) {
+          const an = (i / 8) * A_TAU + fxRand(f.seed, i);
+          const d = f.R * (0.3 + 0.9 * q);
+          g.save();
+          g.globalAlpha = Math.max(0, (1 - q) * axK);
+          g.fillStyle = i % 2 ? f.c : axLighten(f.c, 0.5);
+          g.beginPath();
+          g.ellipse(f.x2 + Math.cos(an) * d, f.y2 + Math.sin(an) * d + q * q * f.R * 0.6, f.R * 0.15, f.R * 0.07, an + q * 6, 0, A_TAU);
+          g.fill();
+          g.restore();
+        }
+      }],
+      // 41 79 사인파 띠 빔 / 3겹 파동 링
+      [0.06, 0.45, (g, f, p, q) => {
+        const a = axBeamA(q);
+        if (a > 0) for (const ph of [0, Math.PI]) {
+          const pts = [];
+          for (let i = 0; i <= 16; i++) { const s = i / 16; const [x, y] = axAt(f, s); const o = Math.sin(s * 14 - f.t * 25 + ph) * f.R * 0.3 * (Math.sin(s * Math.PI) * 0.8 + 0.2); pts.push([x + f.nx * o, y + f.ny * o]); }
+          axGlowPath(g, pts, f.c, f.R * 0.06, a);
+        }
+        if (q >= 0) for (let k = 0; k < 3; k++) { const qk = axClamp(q * 1.5 - k * 0.25); if (qk > 0 && qk < 1) axRing(g, f.x2, f.y2, f.R * (0.3 + 1.1 * qk), f.c, f.R * 0.08, 1 - qk); }
+      }],
+      // 42 80 빛구체 수렴 → 3갈래 광선 → 대폭발 / 큰 링 + 파편
+      [0.25, 0.6, (g, f, p, q) => {
+        const cx = f.x1 + f.cos * f.R * 0.6;
+        const cy = f.y1 + f.sin * f.R * 0.6 - f.R * 0.3;
+        if (q < 0) {
+          if (p < 0.45) {
+            const pc = p / 0.45;
+            for (let k = 0; k < 6; k++) { const an = (k * Math.PI) / 3 + pc * 4; const d = f.R * 1.6 * (1 - pc); axOrb(g, cx + Math.cos(an) * d, cy + Math.sin(an) * d, f.R * 0.1, f.c, 1); }
+            axOrb(g, cx, cy, f.R * 0.35 * pc + 0.5, f.c, 1);
+          } else {
+            const pb = (p - 0.45) / 0.55;
+            axOrb(g, cx, cy, f.R * 0.35, f.c, 1);
+            for (const k of [-1, 0, 1]) {
+              const sx = cx + f.nx * f.R * 0.7 * k;
+              const sy = cy + f.ny * f.R * 0.7 * k;
+              axGlow(g, sx, sy, sx + (f.x2 - sx) * pb, sy + (f.y2 - sy) * pb, f.c, f.R * 0.08, 1);
+            }
+          }
+          return;
+        }
+        axDot(g, f.x2, f.y2, f.R * 1.4 * (0.3 + 0.7 * q), f.c, 0.55 * (1 - q));
+        axDot(g, f.x2, f.y2, f.R * 0.6, "#ffffff", (1 - q) * (1 - q));
+        axRing(g, f.x2, f.y2, f.R * (0.5 + 1.8 * q), f.c, f.R * 0.14, 1 - q);
+        const q2 = axClamp(q * 1.3 - 0.2);
+        if (q2 > 0) axRing(g, f.x2, f.y2, f.R * (0.5 + 2.2 * q2), "#ffffff", f.R * 0.05, 1 - q2);
+        axShards(g, f, f.x2, f.y2, 12, f.R * 1.6, q, f.c, f.R * 0.1);
+      }]
+    ];
+
+    function atkSampleTier(b) {
+      return b < 16 ? b * 3 + 2 : b < 22 ? 49 + (b - 16) * 2 : 61 + (b - 22);
+    }
+    // upright = 세로 화면: 월드가 90° 돌아 화면 위 = 월드 +x. FX를 화면 기준 좌표계(위 = −y)로 바꿔 그리고 그릴 때 되돌린다
+    function makeAtkFx(x1, y1, x2, y2, tier, isCrit, blocked, upright = false) {
+      if (upright) {
+        [x1, y1] = [y1, -x1];
+        [x2, y2] = [y2, -x2];
+      }
+      const b = getModelBucket(tier);
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const dist = Math.hypot(dx, dy) || 1;
+      const base = getColorByTier(tier);
+      const spec = ATK_FX[b];
+      return {
+        b, tier, x1, y1, x2, y2, dist,
+        cos: dx / dist, sin: dy / dist, nx: -dy / dist, ny: dx / dist, ang: Math.atan2(dy, dx),
+        c: blocked ? "#64748b" : isCrit ? axLighten(base, 0.35) : base,
+        R: (9 + b * 0.55) * unitDrawScale() * (isCrit ? 1.4 : 1) * (blocked ? 0.75 : 1),
+        t: 0,
+        rot: upright,
+        end: spec[0] + spec[1],
+        seed: (Math.random() * 1e6) | 0
+      };
+    }
+    function drawAttackFx(g, f) {
+      const spec = ATK_FX[f.b];
+      const p = spec[0] > 0 ? axClamp(f.t / spec[0]) : 1;
+      const q = (f.t - spec[0]) / spec[1];
+      g.save();
+      if (f.rot) g.rotate(Math.PI / 2);
+      g.globalCompositeOperation = "lighter";
+      g.lineCap = "round";
+      g.lineJoin = "round";
+      axK = q >= 0 ? axDens : Math.sqrt(axDens);
+      spec[2](g, f, p, q);
+      axK = 1;
+      g.restore();
+    }
+
     function spawnAttackFX(u, tx, ty, cfg, isCrit, blocked) {
       if (ownFxSuppressed && fxOwner === "self") return;
-      if (projectiles.length >= 90) projectiles.shift();
-      projectiles.push({
-        owner: fxOwner,
-        x1: u.x,
-        y1: u.y,
-        x2: tx,
-        y2: ty,
-        color: cfg.color,
-        group: cfg.group,
-        life: 0.14,
-        maxLife: 0.14
-      });
-      if (hitEffects.length >= 60) hitEffects.shift();
-      hitEffects.push({
-        owner: fxOwner,
-        x: tx + (Math.random() - 0.5) * 14,
-        y: ty + (Math.random() - 0.5) * 14,
-        color: blocked ? "#64748b" : isCrit ? "#fde047" : cfg.color,
-        radius: blocked ? 6 : (8 + cfg.group * 3) * (isCrit ? 1.4 : 1),
-        life: 0.2,
-        maxLife: 0.2
-      });
+      if (projectiles.length >= ATK_FX_MAX) projectiles.shift();
+      const f = makeAtkFx(u.x, u.y, tx + (Math.random() - 0.5) * 14, ty + (Math.random() - 0.5) * 14, cfg.tier, isCrit, blocked, isPortrait);
+      f.owner = fxOwner;
+      projectiles.push(f);
     }
 
     function addFloatingText(x, y, text, color) {
@@ -7115,23 +7853,15 @@
       }
 
       const viewOwner = currentViewOwner();
+      axDens = Math.max(0.25, Math.min(1, 10 / Math.max(1, projectiles.length)));
       for (let i = projectiles.length - 1; i >= 0; i--) {
         const p = projectiles[i];
-        p.life -= dt;
-        if (p.life <= 0 || p.owner !== viewOwner) {
+        p.t += dt;
+        if (p.t >= p.end || p.owner !== viewOwner) {
           projectiles.splice(i, 1);
           continue;
         }
-        const alpha = p.life / p.maxLife;
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = 1.6 + p.group * 0.8;
-        ctx.beginPath();
-        ctx.moveTo(p.x1, p.y1);
-        ctx.lineTo(p.x2, p.y2);
-        ctx.stroke();
-        ctx.restore();
+        drawAttackFx(ctx, p);
       }
 
       for (let i = hitEffects.length - 1; i >= 0; i--) {
@@ -7765,7 +8495,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.7";
+    const BUILD_ID = "2026-12-03.8";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
