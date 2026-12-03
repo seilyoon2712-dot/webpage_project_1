@@ -294,6 +294,8 @@
       <button onclick="openModal('sell')" class="sc-btn sc-btn-cyan px-2 py-1 rounded-lg text-xs font-bold text-white" title="유닛 판매 · 숙련도 (단축키 L)">판매(L)</button>
       <button onclick="openModal('buffs')" class="sc-btn px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-semibold hover:bg-slate-700" title="버프 현황 (단축키 P)">버프(P)</button>
       <button onclick="openModal('codex')" class="sc-btn px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-semibold hover:bg-slate-700" title="80종 유닛 도감 및 가이드 (단축키 B)">도감(B)</button>
+      <button onclick="openModal('mail')" class="relative sc-btn px-2 py-1 rounded-lg bg-slate-800 border border-cyan-500/50 text-cyan-200 text-xs font-bold hover:bg-slate-700" title="우편함">📮 우편<span id="hud-mail-badge" class="hidden ml-1 px-1 rounded bg-rose-500 text-white text-[10px]">0</span></button>
+      <button onclick="openModal('coupon')" class="sc-btn px-2 py-1 rounded-lg bg-slate-800 border border-amber-500/50 text-amber-200 text-xs font-bold hover:bg-slate-700" title="쿠폰 입력">🎟️ 쿠폰</button>
       <button onclick="manualSaveSCA()" class="sc-btn sc-btn-emerald px-2 py-1 rounded-lg text-xs font-bold text-white" title="데이터 수동 저장 (단축키 F9)">저장(F9)</button>
     </div>
   </header>
@@ -486,8 +488,49 @@
     </div>
   </footer>
 
-  <!-- ==================== LOBBY / MULTIPLAYER MODAL ==================== -->
-  <div id="lobby-modal" class="fixed inset-0 z-50 bg-slate-950/95 flex items-center justify-center p-4">
+  <!-- ==================== ① 로그인 / 회원가입 ==================== -->
+  <div id="auth-screen" class="fixed inset-0 z-[60] bg-slate-950 flex items-center justify-center p-4">
+    <div class="sc-panel rounded-2xl w-full max-w-sm p-5 border-cyan-400/50 shadow-2xl space-y-4">
+      <div class="text-center">
+        <h1 class="font-sc font-extrabold text-2xl text-cyan-300 tracking-wider">무작정 강화하기</h1>
+        <p class="text-[11px] text-slate-400 mt-1">계정으로 로그인해야 로비에 들어갈 수 있습니다</p>
+      </div>
+      <div class="flex rounded-xl overflow-hidden border border-cyan-500/40">
+        <button type="button" id="auth-tab-login" onclick="setAuthTab('login')" class="flex-1 py-2 text-sm font-bold transition bg-cyan-600 text-white">로그인</button>
+        <button type="button" id="auth-tab-signup" onclick="setAuthTab('signup')" class="flex-1 py-2 text-sm font-bold transition bg-slate-900 text-slate-400 hover:text-slate-200">회원가입</button>
+      </div>
+      <form id="auth-form-login" onsubmit="event.preventDefault(); submitLogin();" class="space-y-2.5">
+        <input id="auth-login-id" type="text" maxlength="16" autocomplete="username" placeholder="아이디" class="w-full bg-slate-900 border border-cyan-500/40 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400" />
+        <input id="auth-login-pw" type="password" maxlength="64" autocomplete="current-password" placeholder="비밀번호" class="w-full bg-slate-900 border border-cyan-500/40 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400" />
+        <label class="flex items-center gap-2 text-xs text-slate-300"><input id="auth-keep" type="checkbox" checked class="accent-cyan-500" /> 로그인 상태 유지 (공용 PC에서는 끄세요)</label>
+        <button type="submit" data-auth-submit class="w-full sc-btn sc-btn-cyan py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-50">로그인</button>
+      </form>
+      <form id="auth-form-signup" onsubmit="event.preventDefault(); submitSignup();" class="hidden space-y-2.5">
+        <input id="auth-signup-id" type="text" maxlength="16" autocomplete="username" placeholder="아이디 (영문 소문자·숫자·_ 4~16자)" class="w-full bg-slate-900 border border-cyan-500/40 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400" />
+        <input id="auth-signup-pw" type="password" maxlength="64" autocomplete="new-password" placeholder="비밀번호 (6자 이상)" class="w-full bg-slate-900 border border-cyan-500/40 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400" />
+        <input id="auth-signup-pw2" type="password" maxlength="64" autocomplete="new-password" placeholder="비밀번호 확인" class="w-full bg-slate-900 border border-cyan-500/40 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400" />
+        <input id="auth-signup-nick" type="text" maxlength="14" placeholder="사령관 닉네임 (2~14자 · 중복 불가)" class="w-full bg-slate-900 border border-emerald-500/40 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
+        <button type="submit" data-auth-submit class="w-full sc-btn sc-btn-emerald py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-50">회원가입 후 시작</button>
+        <p class="text-[10px] text-slate-500 leading-relaxed">이 게임 전용 비밀번호를 쓰세요(다른 사이트와 같은 비밀번호 금지). 비밀번호 찾기 기능은 없으니 잊으면 운영자에게 문의하세요.</p>
+      </form>
+      <div id="auth-status-msg" class="text-xs font-semibold min-h-[1rem] text-slate-400"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 획득 아이템 팝업 ==================== -->
+  <div id="reward-modal" class="hidden fixed inset-0 z-[55] bg-slate-950/85 flex items-center justify-center p-4">
+    <div class="sc-panel rounded-2xl w-full max-w-sm p-5 border-amber-400/70 shadow-2xl space-y-3">
+      <div class="text-center">
+        <div class="text-3xl">🎁</div>
+        <h2 id="reward-title" class="font-sc font-bold text-lg text-amber-300 mt-1">획득 아이템</h2>
+      </div>
+      <div id="reward-list" class="space-y-2 max-h-[50vh] overflow-y-auto"></div>
+      <button type="button" onclick="closeRewardPopup()" class="w-full sc-btn sc-btn-gold py-2.5 rounded-xl text-sm font-bold text-white">확인</button>
+    </div>
+  </div>
+
+  <!-- ==================== ② LOBBY / MULTIPLAYER MODAL ==================== -->
+  <div id="lobby-modal" class="hidden fixed inset-0 z-50 bg-slate-950/95 flex items-center justify-center p-4">
     <div class="sc-panel rounded-2xl w-full max-w-xl p-5 sm:p-6 border-cyan-400/50 shadow-2xl">
       <div class="flex items-center justify-between mb-4">
         <div>
@@ -510,20 +553,16 @@
         </div>
       </div>
 
-      <div class="mb-4">
-        <label class="block text-xs font-semibold text-slate-300 mb-1">사령관 닉네임 (중복 불가 · 저장/불러오기 키)</label>
-        <div class="flex flex-wrap gap-2">
-          <input id="lobby-nickname" type="text" maxlength="14" placeholder="닉네임을 입력하세요" class="flex-1 min-w-[150px] bg-slate-900 border border-cyan-500/40 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400" />
-          <button onclick="loadCommanderByNickname()" class="sc-btn sc-btn-cyan px-3 py-2 rounded-xl text-xs font-bold text-white whitespace-nowrap">
-            닉네임 불러오기
-          </button>
-          <button onclick="startSoloMode()" class="sc-btn sc-btn-emerald px-4 py-2 rounded-xl text-sm font-bold text-white whitespace-nowrap">
-            솔로 플레이 시작
-          </button>
+      <div class="mb-4 bg-slate-900/80 border border-emerald-500/30 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs">
+          <div class="text-slate-400">로그인한 사령관</div>
+          <div class="font-bold text-emerald-300 text-sm"><span id="lobby-account-nick">-</span> <span class="text-slate-500 font-normal text-xs">(아이디 <span id="lobby-account-id">-</span>)</span></div>
         </div>
-        <div id="nickname-status-msg" class="text-[11px] text-slate-400 mt-1">
-          새 닉네임으로 시작하거나 기존 닉네임을 불러오세요. (인게임 5분마다 자동 저장)
+        <div class="flex gap-2">
+          <button onclick="startSoloMode()" class="sc-btn sc-btn-emerald px-4 py-2 rounded-xl text-sm font-bold text-white whitespace-nowrap">솔로 플레이 시작</button>
+          <button onclick="logoutAccount()" class="sc-btn px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 border border-slate-600 text-slate-300 hover:bg-slate-700 whitespace-nowrap">로그아웃</button>
         </div>
+        <div id="nickname-status-msg" class="w-full text-[11px] text-slate-400">진행 정보는 계정 서버에 자동 저장됩니다(최소 1분 간격 · F9 즉시 저장).</div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
@@ -586,8 +625,8 @@
   <!-- ==================== MAIN GAME ENGINE ==================== -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence, browserSessionPersistence, deleteUser } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { initializeFirestore, doc, getDoc, updateDoc, runTransaction, onSnapshot, collection, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================================
     // 1. CONSTANTS, 80-TIER UNIT DATABASE & 10 DUMMY CONFIGURATIONS
@@ -1293,12 +1332,12 @@
       if (sca.danLevel >= DAN_MAX) sca.danExp = 0;
       if (gained > 0) {
         showToast(`🥋 단수 상승! ${sca.danLevel.toLocaleString()}단 달성 (+${gained} 단수 포인트)`, "celebrate");
-        saveCommanderRecord(activeCommanderNickname || sca.nickname, true);
+        scheduleBackgroundSave();
         onStatPointsChanged();
       }
     }
 
-    function addMasteryExp(amount) {
+    function addMasteryExp(amount, noBuff = false) {
       if (!(amount > 0)) return 0;
       const sca = state.sca;
       if (sca.masteryLevel >= MASTERY_MAX) {
@@ -1306,7 +1345,7 @@
         sca.masteryExp = 0;
         return 0;
       }
-      const gainedExp = amount * (isBuffActive("mastery") ? BUFF_MULT : 1);
+      const gainedExp = amount * (!noBuff && isBuffActive("mastery") ? BUFF_MULT : 1);
       sca.masteryExp += gainedExp;
       let gained = 0;
       while (sca.masteryLevel < MASTERY_MAX && sca.masteryExp >= getMasteryExpNeeded(sca.masteryLevel)) {
@@ -1383,11 +1422,30 @@
     // =========================================================================
     // 4. FIREBASE & PERSISTENT SAVE / 4-PLAYER MULTIPLAYER LOBBY
     // =========================================================================
-    const appId = typeof __app_id !== "undefined" ? __app_id : "dps-enhancement-web";
+    // Firebase 웹 앱 설정값(공개용 식별자 — 비밀이 아니다. 접근 통제는 Firestore 보안 규칙이 한다)
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyC6QMsZs43--bPoM9cZPltDbySxY5N5dWw",
+      authDomain: "mujakjeong-ganghwa.firebaseapp.com",
+      projectId: "mujakjeong-ganghwa",
+      storageBucket: "mujakjeong-ganghwa.firebasestorage.app",
+      messagingSenderId: "413167925340",
+      appId: "1:413167925340:web:f88facda23aff0509b4e99"
+    };
+    const LOGIN_EMAIL_DOMAIN = "mujakjeong.game";
+    const RESERVED_LOGIN_IDS = ["km27712", "admin", "administrator", "root", "gm", "operator"];
+    const CLOUD_SAVE_MIN_INTERVAL_MS = 60000;
     let db = null;
     let auth = null;
-    let currentUser = null;
-    let firebaseReady = false;
+    let accountProfile = null;
+    let accountAdminRev = 0;
+    let accountReloading = false;
+    let lastCloudSaveAt = 0;
+    let unsubAccountDoc = null;
+    let unsubMail = null;
+    let unclaimedMail = [];
+    let authBusy = false;
+    let mailClaimBusy = false;
+    let couponBusy = false;
     let activeCommanderNickname = "";
     let lastAutoSaveMark = 0;
     let saveDebounceTimer = null;
@@ -2438,44 +2496,32 @@
 
     window.addEventListener("pagehide", () => {
       netLeaveRoom();
+      if (accountProfile && !accountReloading) saveCommanderRecord(null, true, true);
     });
 
-    function getNicknameStorageKey(nick) {
-      return `dps_game_cmd_db_v1_${encodeURIComponent(nick.toLowerCase())}`;
+    // =========================================================================
+    // 4-A. 계정(회원가입·로그인) · 클라우드 저장 — Firebase Auth + Firestore
+    //  화면 순서: ① 로그인/회원가입 → ② 로비 → ③ 게임. 로그인하지 않으면 로비로 들어갈 수 없다
+    //  아이디는 내부적으로 `<아이디>@mujakjeong.game` 이메일로 Firebase Auth에 등록한다(메일 발송 없음)
+    //  DB: users/{uid} { loginId, nickname, nicknameLower, save, adminRev, 요약 필드 }
+    //      nicknames/{닉네임 소문자} { uid } · users/{uid}/mail/{id} · coupons/{코드}/claims/{uid}
+    //  관리자가 계정을 고치면 adminRev가 오른다 → 접속 중인 게임은 즉시 다시 불러오고,
+    //  옛 상태로 덮어쓰는 저장(adminRev 불일치)은 보안 규칙이 거부한다
+    // =========================================================================
+    function loginIdToEmail(id) {
+      return `${id.toLowerCase()}@${LOGIN_EMAIL_DOMAIN}`;
     }
 
-    function getNicknameRegistry() {
-      try {
-        const raw = localStorage.getItem("dps_game_cmd_registry_v1");
-        return raw ? JSON.parse(raw) : {};
-      } catch (e) {
-        return {};
-      }
+    function normalizeLoginId(raw) {
+      return typeof raw === "string" ? raw.trim().toLowerCase() : "";
     }
 
-    function saveNicknameRegistry(reg) {
-      try {
-        localStorage.setItem("dps_game_cmd_registry_v1", JSON.stringify(reg));
-      } catch (e) {}
-    }
-
-    function setNicknameStatus(text, tone = "neutral") {
-      const el = document.getElementById("nickname-status-msg");
-      if (!el) return;
-      const map = {
-        neutral: "text-slate-400",
-        ok: "text-emerald-300",
-        warn: "text-amber-300",
-        err: "text-rose-400"
-      };
-      el.className = `text-[11px] mt-1 font-semibold ${map[tone] || map.neutral}`;
-      el.textContent = text;
+    function isValidLoginId(id) {
+      return /^[a-z0-9_]{4,16}$/.test(id);
     }
 
     function getCurrentSessionOwnerUid() {
-      if (firebaseReady && currentUser && currentUser.uid) {
-        return currentUser.uid;
-      }
+      if (accountProfile) return accountProfile.uid;
       let localUid = localStorage.getItem("dps_game_local_device_uid_v1");
       if (!localUid) {
         localUid = "dev_" + Math.random().toString(36).substring(2, 12);
@@ -2484,26 +2530,43 @@
       return localUid;
     }
 
-    function isNicknameTakenByOther(nick) {
-      const normKey = nick.toLowerCase();
-      const ownerUid = getCurrentSessionOwnerUid();
-      const reg = getNicknameRegistry();
-      if (reg[normKey] && reg[normKey].ownerUid && reg[normKey].ownerUid !== ownerUid) {
-        return true;
-      }
-      return false;
+    function setNicknameStatus(text, tone = "neutral") {
+      const el = document.getElementById("nickname-status-msg");
+      if (!el) return;
+      const map = { neutral: "text-slate-400", ok: "text-emerald-300", warn: "text-amber-300", err: "text-rose-400" };
+      el.className = `w-full text-[11px] font-semibold ${map[tone] || map.neutral}`;
+      el.textContent = text;
     }
 
-    function claimNicknameOwnership(nick) {
-      const normKey = nick.toLowerCase();
-      const reg = getNicknameRegistry();
-      reg[normKey] = {
-        nickname: nick,
-        ownerUid: getCurrentSessionOwnerUid(),
-        updatedAt: Date.now()
-      };
-      saveNicknameRegistry(reg);
+    function setAuthStatus(text, tone = "neutral") {
+      const el = document.getElementById("auth-status-msg");
+      if (!el) return;
+      const map = { neutral: "text-slate-400", ok: "text-emerald-300", warn: "text-amber-300", err: "text-rose-400" };
+      el.className = `text-xs font-semibold min-h-[1rem] ${map[tone] || map.neutral}`;
+      el.textContent = text;
     }
+
+    function setAuthBusy(busy) {
+      authBusy = busy;
+      document.querySelectorAll("#auth-screen button[data-auth-submit]").forEach((b) => { b.disabled = busy; });
+    }
+
+    function showAuthScreen(show) {
+      toggleHidden(document.getElementById("auth-screen"), !show);
+      if (show) {
+        const lobby = document.getElementById("lobby-modal");
+        if (lobby) lobby.classList.add("hidden");
+      }
+    }
+
+    window.setAuthTab = function (tab) {
+      const login = tab !== "signup";
+      toggleHidden(document.getElementById("auth-form-login"), !login);
+      toggleHidden(document.getElementById("auth-form-signup"), login);
+      setClass(document.getElementById("auth-tab-login"), `flex-1 py-2 text-sm font-bold transition ${login ? "bg-cyan-600 text-white" : "bg-slate-900 text-slate-400 hover:text-slate-200"}`);
+      setClass(document.getElementById("auth-tab-signup"), `flex-1 py-2 text-sm font-bold transition ${!login ? "bg-cyan-600 text-white" : "bg-slate-900 text-slate-400 hover:text-slate-200"}`);
+      setAuthStatus("");
+    };
 
     function buildFullSavePayload(nick) {
       return {
@@ -2556,7 +2619,6 @@
         }
       };
       if (!payload.sca || payload.sca.danStatVer !== 2) state.sca.danStatVer = payload.sca && payload.sca.danStatVer;
-      // 신규 필드가 없는 구 기록: 다른 사령관 값이 섞이지 않도록 기본값으로
       const ps = payload.sca || {};
       if (!("masteryLevel" in ps)) Object.assign(state.sca, { masteryLevel: 1, masteryExp: 0, masteryPoints: 0, masteryStats: {} });
       if (!("buffs" in ps)) state.sca.buffs = { gold: 0, dan: 0, mastery: 0 };
@@ -2576,7 +2638,6 @@
         state.autoEnhanceTiers = { ...payload.autoEnhanceTiers };
       }
       state.autoSellTiers = payload.autoSellTiers && typeof payload.autoSellTiers === "object" ? { ...payload.autoSellTiers } : {};
-      // 파티 보스 존에 보냈던 유닛은 불러올 때 본진으로(존은 방이 열려 있을 때만 존재)
       state.zone.unitId = null;
       rouletteAutoOpenPending = !!state.sca.rouletteReady;
       if (typeof payload.autoBuyEnabled === "boolean") {
@@ -2606,222 +2667,493 @@
       }
       activeCommanderNickname = nick;
       lastAutoSaveMark = Math.floor((state.sca.playTimeSec || 0) / 300);
-      localStorage.setItem("dps_game_last_nick_v1", nick);
       updateSelectionUI();
       updateHUD();
     }
 
-    function loadLocalSCA() {
-      const lastNick = normalizeNickname(localStorage.getItem("dps_game_last_nick_v1") || "");
-      const nickInput = document.getElementById("lobby-nickname");
-      if (lastNick) {
-        const raw = localStorage.getItem(getNicknameStorageKey(lastNick));
-        if (raw) {
-          try {
-            const parsed = JSON.parse(raw);
-            applyLoadedPayload(parsed, lastNick);
-            if (nickInput) nickInput.value = lastNick;
-            setNicknameStatus(`저장된 사령관 [${lastNick}] 데이터가 준비되었습니다.`, "ok");
-            return;
-          } catch (e) {}
-        }
-        state.sca.nickname = lastNick;
-        activeCommanderNickname = lastNick;
-        if (nickInput) nickInput.value = lastNick;
-      } else {
-        state.sca.nickname = "";
-        activeCommanderNickname = "";
-        if (nickInput) nickInput.value = "";
+    // 클라우드 저장. silent 저장은 최소 1분 간격으로 묶는다(무료 쓰기 한도 보호). force = 우편·쿠폰·수동 저장처럼 즉시
+    async function saveCommanderRecord(nick, silent = false, force = false) {
+      if (!accountProfile || !db) {
+        if (!silent) showToast("로그인 후 저장할 수 있습니다.", "warn");
+        return false;
       }
-    }
-
-    function saveLocalSCA(nick) {
-      const targetNick = normalizeNickname(nick || activeCommanderNickname || state.sca.nickname);
-      if (!targetNick) return false;
-      const payload = buildFullSavePayload(targetNick);
+      if (accountReloading) return false;
+      if (silent && !force && Date.now() - lastCloudSaveAt < CLOUD_SAVE_MIN_INTERVAL_MS) {
+        scheduleBackgroundSave();
+        return true;
+      }
+      const name = accountProfile.nickname;
+      const payload = buildFullSavePayload(name);
+      lastCloudSaveAt = Date.now();
       try {
-        localStorage.setItem(getNicknameStorageKey(targetNick), JSON.stringify(payload));
-        localStorage.setItem("dps_game_last_nick_v1", targetNick);
-        claimNicknameOwnership(targetNick);
+        await updateDoc(doc(db, "users", accountProfile.uid), {
+          save: payload,
+          adminRev: accountAdminRev,
+          updatedAt: Date.now(),
+          level: state.sca.level || 1,
+          danLevel: state.sca.danLevel || 0,
+          masteryLevel: state.sca.masteryLevel || 1,
+          gold: Number.isFinite(state.gold) ? state.gold : Number.MAX_VALUE,
+          credits: state.sca.credits || 0,
+          topTier: state.units.reduce((m, u) => Math.max(m, u.tier), 0),
+          playTimeSec: Math.floor(state.sca.playTimeSec || 0)
+        });
+        if (!silent) {
+          showToast(`💾 [${name}] 계정 서버에 저장되었습니다.`, "success");
+          setNicknameStatus(`마지막 저장 ${new Date().toLocaleTimeString()}`, "ok");
+        }
         return true;
       } catch (e) {
-        return false;
-      }
-    }
-
-    async function saveCommanderRecord(nick, silent = false) {
-      const targetNick = normalizeNickname(nick || activeCommanderNickname || state.sca.nickname);
-      if (!targetNick) {
-        if (!silent) showToast("저장할 사령관 닉네임을 먼저 입력하세요!", "warn");
-        return false;
-      }
-
-      if (firebaseReady && db) {
-        try {
-          const docId = encodeURIComponent(targetNick.toLowerCase());
-          const cmdRef = doc(db, "artifacts", appId, "public", "data", "commanders", docId);
-          const existingSnap = await getDoc(cmdRef);
-          const myUid = getCurrentSessionOwnerUid();
-          if (existingSnap.exists()) {
-            const exData = existingSnap.data();
-            if (exData.ownerUid && exData.ownerUid !== myUid) {
-              if (!silent) {
-                showToast(`🚫 [${targetNick}] 닉네임은 이미 다른 사령관이 사용 중입니다!`, "error");
-                setNicknameStatus(`[${targetNick}] 중복 불가: 이미 등록된 닉네임입니다.`, "err");
-              }
-              return false;
-            }
-          }
-          const payload = buildFullSavePayload(targetNick);
-          await setDoc(cmdRef, payload, { merge: true });
-        } catch (e) {
-          if (!silent) showToast("서버 저장 중 오류가 발생해 로컬 DB에 저장합니다.", "warn");
+        if (e && e.code === "permission-denied") {
+          // 관리자가 먼저 계정을 고쳤다(adminRev 불일치) — 서버 기준으로 다시 불러온다
+          reloadForAdminChange();
+        } else if (!silent) {
+          showToast("서버 저장에 실패했습니다. 네트워크 상태를 확인하세요.", "error");
         }
+        return false;
       }
-
-      const localOk = saveLocalSCA(targetNick);
-      activeCommanderNickname = targetNick;
-      state.sca.nickname = targetNick;
-      updateHUD();
-
-      if (!silent) {
-        showToast(`💾 [${targetNick}] 닉네임으로 모든 진행 정보가 저장되었습니다!`, "success");
-        setNicknameStatus(`[${targetNick}] 저장 완료 (${new Date().toLocaleTimeString()})`, "ok");
-      }
-      return localOk;
     }
 
-    function scheduleBackgroundSave(nick) {
-      const targetNick = normalizeNickname(nick || activeCommanderNickname || state.sca.nickname);
-      if (!targetNick) return;
-      if (saveDebounceTimer) return;
+    function scheduleBackgroundSave() {
+      if (!accountProfile || saveDebounceTimer) return;
+      const wait = Math.max(3000, CLOUD_SAVE_MIN_INTERVAL_MS - (Date.now() - lastCloudSaveAt));
       saveDebounceTimer = setTimeout(() => {
         saveDebounceTimer = null;
-        saveCommanderRecord(targetNick, true);
-      }, 3000);
+        saveCommanderRecord(null, true, true);
+      }, wait);
     }
 
     window.manualSaveSCA = function () {
-      saveCommanderRecord(activeCommanderNickname || state.sca.nickname || document.getElementById("lobby-nickname")?.value, false);
+      saveCommanderRecord(null, false, true);
     };
 
-    async function fetchCommanderByNickname(nick) {
-      const targetNick = normalizeNickname(nick);
-      if (!targetNick) return null;
-
-      if (firebaseReady && db) {
-        try {
-          const docId = encodeURIComponent(targetNick.toLowerCase());
-          const cmdRef = doc(db, "artifacts", appId, "public", "data", "commanders", docId);
-          const snap = await getDoc(cmdRef);
-          if (snap.exists()) {
-            return snap.data();
-          }
-        } catch (e) {}
-      }
-
-      try {
-        const raw = localStorage.getItem(getNicknameStorageKey(targetNick));
-        if (raw) return JSON.parse(raw);
-      } catch (e) {}
-
-      return null;
+    function reloadForAdminChange() {
+      if (accountReloading) return;
+      accountReloading = true;
+      showToast("🛠️ 관리자가 계정 데이터를 변경했습니다. 서버 기준으로 다시 불러옵니다…", "warn");
+      setTimeout(() => location.reload(), 1600);
     }
 
-    window.loadCommanderByNickname = async function () {
-      const input = document.getElementById("lobby-nickname");
-      const targetNick = normalizeNickname(input ? input.value : "");
-      if (!targetNick) {
-        showToast("불러올 사령관 닉네임을 입력하세요.", "warn");
-        setNicknameStatus("닉네임을 입력해 주세요.", "warn");
+    function stopAccountWatchers() {
+      if (unsubAccountDoc) unsubAccountDoc();
+      if (unsubMail) unsubMail();
+      unsubAccountDoc = null;
+      unsubMail = null;
+    }
+
+    function watchAccount(uid) {
+      stopAccountWatchers();
+      unsubAccountDoc = onSnapshot(doc(db, "users", uid), (snap) => {
+        if (!snap.exists()) {
+          if (accountReloading) return;
+          accountReloading = true;
+          showToast("⚠️ 계정이 관리자에 의해 삭제되었습니다. 로그인 화면으로 돌아갑니다.", "error");
+          setTimeout(() => { signOut(auth).finally(() => location.reload()); }, 1800);
+          return;
+        }
+        const rev = snap.data().adminRev || 0;
+        if (rev > accountAdminRev) reloadForAdminChange();
+      }, () => {});
+      unsubMail = onSnapshot(query(collection(db, "users", uid, "mail"), where("claimedAt", "==", null)), (snap) => {
+        unclaimedMail = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        updateMailBadge();
+        if (activeModalType === "mail" && !document.getElementById("game-modal").classList.contains("hidden")) renderModalBody("mail");
+      }, () => {});
+    }
+
+    async function enterAccount(user) {
+      let snap;
+      try {
+        snap = await getDoc(doc(db, "users", user.uid));
+      } catch (e) {
+        setAuthStatus("계정 정보를 불러오지 못했습니다. 네트워크를 확인하세요.", "err");
         return false;
       }
-
-      const record = await fetchCommanderByNickname(targetNick);
-      if (!record) {
-        showToast(`[${targetNick}] 저장된 기록을 찾을 수 없습니다.`, "warn");
-        setNicknameStatus(`[${targetNick}] 저장된 데이터가 없습니다. 새 닉네임으로 시작 가능`, "warn");
+      if (!snap.exists()) {
+        setAuthStatus("계정 데이터가 없습니다(관리자가 삭제했을 수 있습니다). 새로 가입해 주세요.", "err");
         return false;
       }
-
-      applyLoadedPayload(record, targetNick);
-      if (input) input.value = targetNick;
-      showToast(`📂 [${targetNick}] 사령관 데이터를 불러왔습니다! (Lv.${state.sca.level})`, "success");
-      setNicknameStatus(`[${targetNick}] 불러오기 완료 (Lv.${state.sca.level}, ${state.sca.credits.toLocaleString()} CR)`, "ok");
+      const d = snap.data();
+      accountProfile = { uid: user.uid, loginId: d.loginId || "", nickname: d.nickname || "Commander" };
+      accountAdminRev = d.adminRev || 0;
+      activeCommanderNickname = accountProfile.nickname;
+      state.sca.nickname = accountProfile.nickname;
+      if (d.save && typeof d.save === "object") {
+        applyLoadedPayload(d.save, accountProfile.nickname);
+      } else {
+        lastAutoSaveMark = Math.floor((state.sca.playTimeSec || 0) / 300);
+        await saveCommanderRecord(null, true, true);
+      }
+      lastSimWall = Date.now();
+      watchAccount(user.uid);
+      showAuthScreen(false);
+      window.openLobbyModal();
+      updateHUD();
+      showToast(`👋 ${accountProfile.nickname} 사령관님, 환영합니다!`, "success");
       return true;
+    }
+
+    async function applyAuthPersistence() {
+      const keep = document.getElementById("auth-keep");
+      await setPersistence(auth, keep && !keep.checked ? browserSessionPersistence : browserLocalPersistence);
+    }
+
+    function authErrorMessage(e) {
+      const code = (e && e.code) || "";
+      if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found" || code === "auth/invalid-email") return "아이디 또는 비밀번호가 올바르지 않습니다.";
+      if (code === "auth/email-already-in-use") return "이미 사용 중인 아이디입니다.";
+      if (code === "auth/weak-password") return "비밀번호는 6자 이상이어야 합니다.";
+      if (code === "auth/too-many-requests") return "시도가 너무 많습니다. 잠시 후 다시 시도하세요.";
+      if (code === "auth/network-request-failed") return "네트워크 연결을 확인하세요.";
+      return `처리 중 오류가 발생했습니다 (${code || "unknown"}).`;
+    }
+
+    window.submitLogin = async function () {
+      if (authBusy) return;
+      if (!auth) {
+        setAuthStatus("계정 서버가 준비되지 않았습니다.", "err");
+        return;
+      }
+      const id = normalizeLoginId(document.getElementById("auth-login-id").value);
+      const pw = document.getElementById("auth-login-pw").value;
+      if (!isValidLoginId(id) || !pw) {
+        setAuthStatus("아이디(영문 소문자·숫자·_ 4~16자)와 비밀번호를 입력하세요.", "warn");
+        return;
+      }
+      setAuthBusy(true);
+      setAuthStatus("로그인 중…");
+      try {
+        await applyAuthPersistence();
+        const cred = await signInWithEmailAndPassword(auth, loginIdToEmail(id), pw);
+        const ok = await enterAccount(cred.user);
+        if (!ok) await signOut(auth);
+      } catch (e) {
+        setAuthStatus(authErrorMessage(e), "err");
+      } finally {
+        setAuthBusy(false);
+      }
     };
 
-    async function initFirebase() {
-      loadLocalSCA();
-      const badge = document.getElementById("firebase-status-badge");
+    window.submitSignup = async function () {
+      if (authBusy) return;
+      if (!auth) {
+        setAuthStatus("계정 서버가 준비되지 않았습니다.", "err");
+        return;
+      }
+      const id = normalizeLoginId(document.getElementById("auth-signup-id").value);
+      const pw = document.getElementById("auth-signup-pw").value;
+      const pw2 = document.getElementById("auth-signup-pw2").value;
+      const nick = normalizeNickname(document.getElementById("auth-signup-nick").value);
+      if (!isValidLoginId(id)) return setAuthStatus("아이디는 영문 소문자·숫자·_ 4~16자입니다.", "warn");
+      if (RESERVED_LOGIN_IDS.includes(id)) return setAuthStatus("사용할 수 없는 아이디입니다.", "warn");
+      if (pw.length < 6) return setAuthStatus("비밀번호는 6자 이상이어야 합니다.", "warn");
+      if (pw !== pw2) return setAuthStatus("비밀번호 확인이 일치하지 않습니다.", "warn");
+      if (nick.length < 2) return setAuthStatus("닉네임은 2~14자로 입력하세요.", "warn");
+      if (/[\/\\]/.test(nick) || /^__.*__$/.test(nick) || /^\.+$/.test(nick)) return setAuthStatus("닉네임에 / \\ 기호는 쓸 수 없습니다.", "warn");
+      setAuthBusy(true);
+      setAuthStatus("가입 처리 중…");
+      const nickRef = doc(db, "nicknames", nick.toLowerCase());
       try {
-        if (typeof __firebase_config !== "undefined" && __firebase_config) {
-          const cfg = typeof __firebase_config === "string" ? JSON.parse(__firebase_config) : __firebase_config;
-          const app = initializeApp(cfg);
-          auth = getAuth(app);
-          db = getFirestore(app);
-          if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
-            await signInWithCustomToken(auth, __initial_auth_token);
-          } else {
-            await signInAnonymously(auth);
-          }
-          currentUser = auth.currentUser;
-          firebaseReady = !!currentUser;
-          if (badge) {
-            badge.textContent = "닉네임 DB 동기화 활성";
-            badge.className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/50";
-          }
-        } else if (badge) {
-          badge.textContent = "닉네임 로컬 DB 활성";
+        const pre = await getDoc(nickRef);
+        if (pre.exists()) {
+          setAuthStatus(`[${nick}] 닉네임은 이미 사용 중입니다.`, "err");
+          setAuthBusy(false);
+          return;
+        }
+        await applyAuthPersistence();
+      } catch (e) {
+        setAuthStatus("서버 확인에 실패했습니다. 네트워크를 확인하세요.", "err");
+        setAuthBusy(false);
+        return;
+      }
+      let cred;
+      try {
+        cred = await createUserWithEmailAndPassword(auth, loginIdToEmail(id), pw);
+      } catch (e) {
+        setAuthStatus(authErrorMessage(e), "err");
+        setAuthBusy(false);
+        return;
+      }
+      try {
+        const now = Date.now();
+        await runTransaction(db, async (tx) => {
+          const n = await tx.get(nickRef);
+          if (n.exists()) throw new Error("NICK_TAKEN");
+          tx.set(nickRef, { uid: cred.user.uid, nickname: nick, createdAt: now });
+          tx.set(doc(db, "users", cred.user.uid), {
+            loginId: id,
+            nickname: nick,
+            nicknameLower: nick.toLowerCase(),
+            save: null,
+            adminRev: 0,
+            createdAt: now,
+            updatedAt: now,
+            level: 1,
+            danLevel: 0,
+            masteryLevel: 1,
+            gold: 0,
+            credits: 0,
+            topTier: 0,
+            playTimeSec: 0
+          });
+        });
+      } catch (e) {
+        try { await deleteUser(cred.user); } catch (e2) {}
+        setAuthStatus(e && e.message === "NICK_TAKEN" ? `[${nick}] 닉네임은 이미 사용 중입니다.` : "가입 처리에 실패했습니다. 다시 시도하세요.", "err");
+        setAuthBusy(false);
+        return;
+      }
+      setAuthStatus("가입 완료! 접속 중…", "ok");
+      const ok = await enterAccount(cred.user);
+      if (!ok) await signOut(auth);
+      setAuthBusy(false);
+    };
+
+    window.logoutAccount = async function () {
+      if (!accountProfile) return;
+      if (!confirm("로그아웃할까요? 현재 진행 정보를 저장한 뒤 로그인 화면으로 돌아갑니다.")) return;
+      netLeaveRoom();
+      await saveCommanderRecord(null, true, true);
+      accountReloading = true;
+      stopAccountWatchers();
+      try { await signOut(auth); } catch (e) {}
+      location.reload();
+    };
+
+    async function initAccountSystem() {
+      const badge = document.getElementById("firebase-status-badge");
+      showAuthScreen(true);
+      if (!FIREBASE_CONFIG) {
+        setAuthStatus("계정 서버 설정이 아직 없습니다(관리자 설정 대기).", "err");
+        setAuthBusy(true);
+        return;
+      }
+      try {
+        const app = initializeApp(FIREBASE_CONFIG);
+        auth = getAuth(app);
+        db = initializeFirestore(app, { ignoreUndefinedProperties: true });
+        setAuthStatus("로그인 상태 확인 중…");
+        await auth.authStateReady();
+        if (badge) {
+          badge.textContent = "계정 서버 연결됨";
+          badge.className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/50";
+        }
+        if (auth.currentUser) {
+          const ok = await enterAccount(auth.currentUser);
+          if (!ok) await signOut(auth);
+        } else {
+          setAuthStatus("");
         }
       } catch (e) {
-        if (badge) badge.textContent = "닉네임 로컬 DB 활성";
-      }
-      if (badge && badge.textContent === "준비 완료") {
-        badge.textContent = "멀티플레이 브릿지 활성";
-        badge.className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/50";
+        setAuthStatus("계정 서버에 연결하지 못했습니다. 새로고침해 주세요.", "err");
       }
       window.refreshRoomList();
     }
 
     async function validateAndRegisterNicknameForSession() {
-      const input = document.getElementById("lobby-nickname");
-      const targetNick = normalizeNickname(input ? input.value : state.sca.nickname);
-      if (!targetNick) {
-        showToast("사령관 닉네임을 반드시 입력해주세요!", "warn");
-        setNicknameStatus("닉네임은 필수 입력 항목입니다.", "err");
-        return null;
-      }
-
-      if (isNicknameTakenByOther(targetNick)) {
-        showToast(`🚫 [${targetNick}] 닉네임은 이미 사용 중입니다! 다른 닉네임을 입력하세요.`, "error");
-        setNicknameStatus(`[${targetNick}] 중복 불가! 다른 닉네임을 사용해 주세요.`, "err");
-        return null;
-      }
-
-      const existing = await fetchCommanderByNickname(targetNick);
-      const myUid = getCurrentSessionOwnerUid();
-      if (existing && existing.ownerUid && existing.ownerUid !== myUid) {
-        showToast(`🚫 [${targetNick}] 닉네임은 이미 등록된 사령관 닉네임입니다!`, "error");
-        setNicknameStatus(`[${targetNick}] 중복 불가! 이미 존재하는 닉네임입니다.`, "err");
-        return null;
-      }
-
-      if (existing) {
-        applyLoadedPayload(existing, targetNick);
-        showToast(`📂 기존 [${targetNick}] 사령관 기록이 자동으로 로드되었습니다.`, "info");
-      } else {
-        activeCommanderNickname = targetNick;
-        state.sca.nickname = targetNick;
-        lastAutoSaveMark = Math.floor((state.sca.playTimeSec || 0) / 300);
-        await saveCommanderRecord(targetNick, true);
-      }
-
-      if (input) input.value = targetNick;
-      setNicknameStatus(`[${targetNick}] 사령관으로 접속 준비 완료`, "ok");
-      updateHUD();
-      return targetNick;
+      if (accountProfile) return accountProfile.nickname;
+      showAuthScreen(true);
+      setAuthStatus("먼저 로그인하세요.", "warn");
+      return null;
     }
+
+    // =========================================================================
+    // 4-B. 우편 · 쿠폰 · 획득 아이템 팝업
+    //  우편: 관리자가 users/{uid}/mail 에 넣는다. 받기 = claimedAt을 먼저 기록(트랜잭션)한 뒤 지급 → 중복 수령 불가
+    //  쿠폰: coupons/{코드} { items, active, expiresAt } · 계정당 1회(coupons/{코드}/claims/{uid})
+    // =========================================================================
+    const REWARD_ITEM_DEFS = {
+      gold: { label: "골드", icon: "💰", unit: "G" },
+      credits: { label: "크레딧", icon: "💎", unit: "CR" },
+      exp: { label: "플레이어 경험치", icon: "⭐", unit: "EXP" },
+      danExp: { label: "단수 경험치", icon: "🥋", unit: "" },
+      masteryExp: { label: "숙련도 경험치", icon: "🛠️", unit: "" },
+      buffGold: { label: "골드 3배 버프", icon: "🟡", unit: "분" },
+      buffDan: { label: "단수 경험치 3배 버프", icon: "🟠", unit: "분" },
+      buffMastery: { label: "숙련도 경험치 3배 버프", icon: "🟣", unit: "분" }
+    };
+
+    function normalizeRewardItems(items) {
+      if (!Array.isArray(items)) return [];
+      return items
+        .filter((it) => it && REWARD_ITEM_DEFS[it.type] && Number.isFinite(Number(it.amount)) && Number(it.amount) > 0)
+        .map((it) => ({ type: it.type, amount: Math.min(1e300, Number(it.amount)) }));
+    }
+
+    function grantRewardItems(items) {
+      for (const it of items) {
+        const a = it.amount;
+        if (it.type === "gold") state.gold += a;
+        else if (it.type === "credits") state.sca.credits = (state.sca.credits || 0) + Math.floor(a);
+        else if (it.type === "exp") addExp(a);
+        else if (it.type === "danExp") addDanExp(a, true);
+        else if (it.type === "masteryExp") addMasteryExp(a, true);
+        else if (it.type === "buffGold") state.sca.buffs.gold = (state.sca.buffs.gold || 0) + a * 60;
+        else if (it.type === "buffDan") state.sca.buffs.dan = (state.sca.buffs.dan || 0) + a * 60;
+        else if (it.type === "buffMastery") state.sca.buffs.mastery = (state.sca.buffs.mastery || 0) + a * 60;
+      }
+      invalidateDPSCache();
+      updateHUD();
+    }
+
+    function mergeRewardItems(items) {
+      const map = {};
+      for (const it of items) map[it.type] = (map[it.type] || 0) + it.amount;
+      return Object.keys(REWARD_ITEM_DEFS).filter((k) => map[k] > 0).map((k) => ({ type: k, amount: map[k] }));
+    }
+
+    function formatRewardAmount(it) {
+      const def = REWARD_ITEM_DEFS[it.type];
+      const n = it.type === "credits" ? Math.floor(it.amount).toLocaleString() : formatNum(it.amount);
+      return `${n}${def.unit ? " " + def.unit : ""}`;
+    }
+
+    function rewardItemsInlineHtml(items) {
+      return normalizeRewardItems(items).map((it) => `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-[11px]">${REWARD_ITEM_DEFS[it.type].icon} ${REWARD_ITEM_DEFS[it.type].label} ${formatRewardAmount(it)}</span>`).join(" ");
+    }
+
+    function showRewardPopup(title, items) {
+      const list = mergeRewardItems(items);
+      if (!list.length) return;
+      const modal = document.getElementById("reward-modal");
+      setText(document.getElementById("reward-title"), title);
+      document.getElementById("reward-list").innerHTML = list.map((it) => `
+        <div class="flex items-center gap-3 bg-slate-900/90 border border-amber-400/40 rounded-xl px-3 py-2">
+          <div class="text-2xl">${REWARD_ITEM_DEFS[it.type].icon}</div>
+          <div class="flex-1 text-sm text-slate-200 font-semibold">${REWARD_ITEM_DEFS[it.type].label}</div>
+          <div class="font-sc font-bold text-amber-300">+${formatRewardAmount(it)}</div>
+        </div>`).join("");
+      modal.classList.remove("hidden");
+    }
+
+    window.closeRewardPopup = function () {
+      document.getElementById("reward-modal").classList.add("hidden");
+    };
+
+    function updateMailBadge() {
+      const badge = document.getElementById("hud-mail-badge");
+      if (!badge) return;
+      setText(badge, String(unclaimedMail.length));
+      toggleHidden(badge, unclaimedMail.length === 0);
+    }
+
+    function renderMailBody(contentEl) {
+      if (!accountProfile) {
+        setHtmlIfChanged(contentEl, `<div class="text-slate-400 text-xs">로그인 후 이용할 수 있습니다.</div>`);
+        return;
+      }
+      const rows = unclaimedMail.map((m) => `
+        <div class="bg-slate-900/90 border border-cyan-500/30 rounded-xl p-3 space-y-1.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-sm font-bold text-cyan-200">${escapeHtml(m.title || "우편")}</div>
+              <div class="text-[11px] text-slate-500">${m.createdAt ? new Date(m.createdAt).toLocaleString() : ""}</div>
+            </div>
+            <button type="button" onclick="claimMail('${m.id}')" class="sc-btn sc-btn-emerald px-3 py-1.5 rounded-lg text-xs font-bold text-white whitespace-nowrap">받기</button>
+          </div>
+          ${m.body ? `<div class="text-xs text-slate-300 whitespace-pre-line">${escapeHtml(m.body)}</div>` : ""}
+          <div class="flex flex-wrap gap-1">${rewardItemsInlineHtml(m.items)}</div>
+        </div>`).join("");
+      setHtmlIfChanged(contentEl, `
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-400">받지 않은 우편 ${unclaimedMail.length}통 · 받은 우편은 목록에서 사라집니다</span>
+          ${unclaimedMail.length ? `<button type="button" onclick="claimMail('all')" class="sc-btn sc-btn-gold px-3 py-1.5 rounded-lg text-xs font-bold text-white">모두 받기</button>` : ""}
+        </div>
+        ${rows || `<div class="text-center text-slate-500 text-xs py-8">도착한 우편이 없습니다.</div>`}`);
+    }
+
+    window.claimMail = async function (mailId) {
+      if (!accountProfile || mailClaimBusy) return;
+      const targets = mailId === "all" ? unclaimedMail.slice() : unclaimedMail.filter((m) => m.id === mailId);
+      if (!targets.length) return;
+      mailClaimBusy = true;
+      const gained = [];
+      try {
+        for (const m of targets) {
+          const ref = doc(db, "users", accountProfile.uid, "mail", m.id);
+          try {
+            const items = await runTransaction(db, async (tx) => {
+              const s = await tx.get(ref);
+              if (!s.exists() || s.data().claimedAt != null) throw new Error("CLAIMED");
+              tx.update(ref, { claimedAt: Date.now() });
+              return s.data().items;
+            });
+            gained.push(...normalizeRewardItems(items));
+          } catch (e) {}
+        }
+      } finally {
+        mailClaimBusy = false;
+      }
+      if (!gained.length) {
+        showToast("받을 수 있는 우편이 없습니다(이미 받았거나 네트워크 오류).", "warn");
+        return;
+      }
+      grantRewardItems(gained);
+      await saveCommanderRecord(null, true, true);
+      showRewardPopup(`📮 우편 ${targets.length > 1 ? `${targets.length}통 ` : ""}수령`, gained);
+    };
+
+    function renderCouponBody(contentEl) {
+      if (contentEl.querySelector("#coupon-code-input")) return;
+      contentEl.innerHTML = `
+        <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-4 space-y-3">
+          <div class="text-xs text-slate-300">쿠폰 번호를 입력하세요. 쿠폰은 계정당 1번만 사용할 수 있습니다.</div>
+          <form onsubmit="event.preventDefault(); redeemCoupon();" class="flex gap-2">
+            <input id="coupon-code-input" type="text" maxlength="24" autocomplete="off" placeholder="쿠폰 번호" class="flex-1 bg-slate-950 border border-amber-500/40 rounded-xl px-3 py-2 text-sm uppercase font-sc text-amber-200 focus:outline-none focus:border-amber-400" />
+            <button type="submit" class="sc-btn sc-btn-gold px-4 py-2 rounded-xl text-sm font-bold text-white whitespace-nowrap">사용</button>
+          </form>
+          <div id="coupon-status" class="text-xs min-h-[1rem] text-slate-400"></div>
+        </div>`;
+    }
+
+    window.redeemCoupon = async function () {
+      const statusEl = document.getElementById("coupon-status");
+      const say = (t, cls) => { if (statusEl) { statusEl.textContent = t; statusEl.className = `text-xs min-h-[1rem] ${cls}`; } };
+      if (!accountProfile || couponBusy) return;
+      const input = document.getElementById("coupon-code-input");
+      const code = String(input ? input.value : "").trim().toUpperCase();
+      if (!/^[A-Z0-9_-]{4,24}$/.test(code)) {
+        say("쿠폰 번호는 영문·숫자 4~24자입니다.", "text-amber-300");
+        return;
+      }
+      couponBusy = true;
+      say("확인 중…", "text-slate-400");
+      const cRef = doc(db, "coupons", code);
+      const claimRef = doc(db, "coupons", code, "claims", accountProfile.uid);
+      let items;
+      let title = "";
+      try {
+        items = await runTransaction(db, async (tx) => {
+          const c = await tx.get(cRef);
+          if (!c.exists()) throw new Error("NOT_FOUND");
+          const d = c.data();
+          if (d.active === false) throw new Error("INACTIVE");
+          if (d.expiresAt && Date.now() > d.expiresAt) throw new Error("EXPIRED");
+          const cl = await tx.get(claimRef);
+          if (cl.exists()) throw new Error("USED");
+          tx.set(claimRef, { at: Date.now(), nickname: accountProfile.nickname, loginId: accountProfile.loginId });
+          title = d.title || "";
+          return d.items;
+        });
+      } catch (e) {
+        const msg = {
+          NOT_FOUND: "존재하지 않는 쿠폰 번호입니다.",
+          INACTIVE: "사용이 중지된 쿠폰입니다.",
+          EXPIRED: "기간이 만료된 쿠폰입니다.",
+          USED: "이미 사용한 쿠폰입니다."
+        }[e && e.message] || "쿠폰 확인에 실패했습니다. 잠시 후 다시 시도하세요.";
+        say(msg, "text-rose-400");
+        couponBusy = false;
+        return;
+      }
+      couponBusy = false;
+      const gained = normalizeRewardItems(items);
+      grantRewardItems(gained);
+      await saveCommanderRecord(null, true, true);
+      say(`✅ [${code}] 쿠폰을 사용했습니다.`, "text-emerald-300");
+      if (input) input.value = "";
+      showRewardPopup(`🎟️ 쿠폰 보상${title ? ` · ${title}` : ""}`, gained);
+    };
 
     function closeLobbyModal() {
       const lobby = document.getElementById("lobby-modal");
@@ -2850,9 +3182,9 @@
       const lobby = document.getElementById("lobby-modal");
       if (lobby) lobby.classList.remove("hidden");
       syncLobbyReturnBox();
-      const input = document.getElementById("lobby-nickname");
-      if (input && (activeCommanderNickname || state.sca.nickname)) {
-        input.value = activeCommanderNickname || state.sca.nickname;
+      if (accountProfile) {
+        setText(document.getElementById("lobby-account-nick"), accountProfile.nickname);
+        setText(document.getElementById("lobby-account-id"), accountProfile.loginId);
       }
       window.refreshRoomList();
     };
@@ -4622,6 +4954,7 @@
     //  fx=false 면 연출 없이 판정만 한다
     // -------------------------------------------------------------------------
     function simulate(dt, fx) {
+      if (!accountProfile) return; // 로그인 전에는 게임 시간이 흐르지 않는다
       state.sca.playTimeSec += dt;
 
       const currentFiveMinMark = Math.floor(state.sca.playTimeSec / 300);
@@ -4807,6 +5140,10 @@
     // 워커 타이머(0.1초)가 부른다. rAF가 0.25초 넘게 안 돌면(탭 숨김·창 가림·절전 복귀) 여기서 로직을 진행
     function backgroundTick() {
       const nowWall = Date.now();
+      if (!accountProfile) {
+        lastSimWall = nowWall;
+        return;
+      }
       const gapMs = nowWall - lastSimWall;
       if (gapMs < 250) return;
       lastSimWall = nowWall;
@@ -5449,7 +5786,13 @@
       const contentEl = document.getElementById("modal-content");
       if (!titleEl || !contentEl) return;
 
-      if (type === "stats") {
+      if (type === "mail") {
+        setText(titleEl, "📮 우편함");
+        renderMailBody(contentEl);
+      } else if (type === "coupon") {
+        setText(titleEl, "🎟️ 쿠폰 입력");
+        renderCouponBody(contentEl);
+      } else if (type === "stats") {
         setText(titleEl, "📊 스탯 분배 (플레이어 레벨 · 단수 · 숙련도)");
         renderStatsBody(contentEl);
       } else if (type === "sell") {
@@ -5582,6 +5925,7 @@
     // =========================================================================
     window.addEventListener("keydown", (e) => {
       if (e.target.tagName === "INPUT") return;
+      if (!accountProfile) return;
       const k = e.key.toLowerCase();
       if (k === "o") window.openModal("stats");
       else if (k === "l") window.openModal("sell");
@@ -5592,7 +5936,9 @@
         e.preventDefault();
         window.manualSaveSCA();
       } else if (e.key === "Escape") {
-        if (isLobbyOpen()) {
+        if (!document.getElementById("reward-modal").classList.contains("hidden")) {
+          window.closeRewardPopup();
+        } else if (isLobbyOpen()) {
           if (state.roomCode) window.returnToGameFromLobby();
         } else if (!document.getElementById("roulette-modal").classList.contains("hidden")) {
           window.closeRoulette();
@@ -5614,7 +5960,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.2";
+    const BUILD_ID = "2026-12-03.3";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
@@ -5657,7 +6003,7 @@
     requestScreenWakeLock();
 
     startNetTicker();
-    initFirebase().finally(() => {
+    initAccountSystem().finally(() => {
       netEnsureConnected();
     });
     requestAnimationFrame(gameLoop);
