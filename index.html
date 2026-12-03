@@ -482,7 +482,7 @@
         <span class="text-amber-400 font-bold">G</span>
         <span id="hud-gold" class="font-sc font-bold text-amber-300">200</span>
       </div>
-      <div class="flex items-center gap-1.5 bg-slate-900/90 border border-cyan-500/40 px-2.5 py-1 rounded-lg" title="크레딧 (영구 저장)">
+      <div class="flex items-center gap-1.5 bg-slate-900/90 border border-cyan-500/40 px-2.5 py-1 rounded-lg" title="크레딧">
         <span class="text-cyan-400 font-bold">CR</span>
         <span id="hud-credits" class="font-sc font-bold text-cyan-300">0</span>
       </div>
@@ -792,7 +792,7 @@
       <div class="flex items-center justify-between mb-4">
         <div>
           <h1 class="font-sc font-extrabold text-xl sm:text-2xl text-cyan-300 tracking-wider">무작정 강화하기</h1>
-          <p class="text-xs text-slate-400 mt-0.5">Web RTS Enhancement Game • 데이터 영구 저장 & 최대 4인 멀티플레이 <span id="build-id-label" class="text-slate-500"></span></p>
+          <p class="text-xs text-slate-400 mt-0.5"><span id="build-id-label" class="text-slate-500"></span></p>
         </div>
         <span id="firebase-status-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-600">준비 완료</span>
       </div>
@@ -2309,10 +2309,14 @@
     //  개인 보스는 처치 기록이 세이브에 없어 이번 빌드 이후 처치부터 판정
     // =========================================================================
     const HUNT_CAP_BASE = 20;
+    const ENH_ACH_TIERS = [16, 25, 34, 40, 46, 50, 60, 65];
+    const ENH_ACH_SET = new Set(ENH_ACH_TIERS);
     const ACHIEVEMENTS = [
       ...[5, 10, 15, 20].map((n) => ({ id: `boss${n}`, group: "개인 보스", label: `개인 보스 ${n}단계 처치`, boss: n })),
       ...[13, 25, 40, 50, 55, 60].map((n) => ({ id: `lv${n}`, group: "플레이어 레벨", label: `플레이어 Lv.${n} 달성`, test: (sca) => sca.level >= n })),
-      ...[5, 10, 20, 30, 60, 100, 200, 400, 700, 1000].map((n) => ({ id: `ms${n}`, group: "숙련도", label: `숙련도 Lv.${n.toLocaleString()} 달성`, test: (sca) => (sca.masteryLevel || 1) >= n }))
+      ...[5, 10, 20, 30, 60, 100, 200, 400, 700, 1000].map((n) => ({ id: `ms${n}`, group: "숙련도", label: `숙련도 Lv.${n.toLocaleString()} 달성`, test: (sca) => (sca.masteryLevel || 1) >= n })),
+      // 지시서 12: 강화 성공으로만 달성(attemptEnhanceUnit 성공 분기 1곳). test 없음 → 로드 시 소급 판정 안 함
+      ...ENH_ACH_TIERS.map((n) => ({ id: `enh${n}`, group: "최초 강화", label: `강화로 ${n}강 달성`, enh: n }))
     ];
     function getAchievedCount() {
       const a = state.sca.achievements || {};
@@ -2330,6 +2334,7 @@
     function checkAchievements(bossStage = 0) {
       let changed = false;
       for (const a of ACHIEVEMENTS) {
+        if (a.enh) continue; // 최초 강화 업적은 onEnhanceSuccessAchievement 에서만
         if (a.boss ? bossStage === a.boss : a.test(state.sca)) changed = grantAchievement(a.id) || changed;
       }
       if (changed) {
@@ -2339,6 +2344,14 @@
       syncAchievementUI();
       return changed;
     }
+    // 강화 성공 직후 1회 호출: 올라간 강이 목록에 있으면 업적 달성(Set 조회 1번)
+    function onEnhanceSuccessAchievement(newTier) {
+      if (!ENH_ACH_SET.has(newTier)) return;
+      if (!grantAchievement(`enh${newTier}`)) return;
+      markJournalDirty();
+      scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
+      syncAchievementUI();
+    }
     function syncAchievementUI() {
       const dot = document.getElementById("btn-ach-dot");
       if (dot) dot.classList.toggle("hidden", getAchievedCount() <= (state.sca.achSeen || 0));
@@ -2346,7 +2359,7 @@
     function renderAchievementBody(el) {
       const got = state.sca.achievements || {};
       const cap = getHuntCap();
-      const groups = ["개인 보스", "플레이어 레벨", "숙련도"];
+      const groups = ["개인 보스", "플레이어 레벨", "숙련도", "최초 강화"];
       el.innerHTML = `
         <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-3 text-xs text-slate-300 mb-2 flex items-center justify-between gap-2">
           <span>업적 1개 달성마다 <b class="text-amber-200">사냥터 배치 +1</b> (자동 달성)</span>
@@ -3601,7 +3614,7 @@
           text = "온라인 매칭 연결됨";
           cls = "bg-emerald-950 text-emerald-300 border-emerald-500/50";
         } else if (net.mode === "local") {
-          text = "오프라인 · 같은 브라우저 탭만";
+          text = "오프라인 · 다른 기기와 연결되지 않음";
           cls = "bg-amber-950 text-amber-300 border-amber-500/50";
         }
         badge.textContent = text;
@@ -4306,6 +4319,7 @@
         activeDummyIdx: state.activeDummyIdx,
         autoBuyEnabled: state.autoBuyEnabled,
         autoBuyTier: state.autoBuyTier,
+        buyMultiplier: state.buyMultiplier,
         autoEnhanceTiers: { ...state.autoEnhanceTiers },
         autoSellTiers: { ...state.autoSellTiers },
         milestonesClaimed: state.milestonesClaimed,
@@ -4374,6 +4388,10 @@
         state.autoBuyTier = payload.autoBuyEnabled ? (payload.autoBuyTier ?? null) : null;
         syncAutoBuyMasterUI();
       }
+      // 구매 배율(없거나 목록에 없는 값이면 x1). 버튼 강조·구매 격자 가격 즉시 갱신
+      state.buyMultiplier = BUY_MULTIPLIERS.includes(payload.buyMultiplier) ? payload.buyMultiplier : 1;
+      if (document.getElementById("buy-mult-buttons")) buildMultiplierButtons();
+      renderTierBuyGrid();
       if (payload.milestonesClaimed && typeof payload.milestonesClaimed === "object") {
         state.milestonesClaimed = payload.milestonesClaimed;
       }
@@ -5159,7 +5177,7 @@
       if (net.mode === "mqtt") {
         showToast(`🏠 [${nick}] 님이 멀티플레이어 방 [${code}] 생성 완료! (최대 4인 · 온라인)`, "success");
       } else {
-        showToast(`🏠 방 [${code}] 생성 — 매칭 서버 미연결로 같은 브라우저 탭에서만 보입니다.`, "warn");
+        showToast(`🏠 방 [${code}] 생성 — 매칭 서버에 연결되지 않아 다른 기기에서는 이 방이 보이지 않습니다.`, "warn");
       }
     };
 
@@ -6103,7 +6121,7 @@
     // 전선: 목표(허수아비/보스) 몸 바깥 = 목표 x − 목표 반경 − 20 − 유닛 그림 반경
     //  간격: 지시값 44×48을 최소로, 실제 사냥 유닛 중 가장 큰 그림 반경(maxR)의 지름까지 넓힌다(사냥터 폭·높이 안에서)
     function getFrontlineFormationCoords(slotIndex, totalCount, target, maxR = getMaxUnitVisualRadius()) {
-      // 행이 세로 공간에 다 들어가지 않으면 열을 늘린다(업적으로 최대 40기 · 기획 지시서 04-C)
+      // 행이 세로 공간에 다 들어가지 않으면 열을 늘린다(업적으로 최대 48기 · 기획 지시서 04-C · 12)
       const rowPitch = Math.max(48, maxR * 2);
       const maxRows = Math.max(1, Math.floor((ch - 106) / rowPitch) + 1);
       const cols = Math.max(Math.min(4, Math.max(1, Math.ceil(Math.sqrt(Math.max(1, totalCount))))), Math.ceil(totalCount / maxRows));
@@ -6271,6 +6289,7 @@
       const successRate = roll.p;
       if (roll.ok) {
         unit.tier++;
+        onEnhanceSuccessAchievement(unit.tier);
         if (!unit.inZone) spawnEnhanceFx(unit.x, unit.y, unit.tier, true);
         invalidateDPSCache();
         checkMilestone(unit.tier);
@@ -8445,7 +8464,7 @@
       ctx.fillStyle = "rgba(251, 191, 36, 0.85)";
       fillTextScreen(`👁️ 관전 중: [${watched.nickname}] 사령관 (Lv.${watched.level} · 최고 ${watched.maxTier}강 · DPS ${formatNum(watched.dps || 0)})`, ...zoneLabelPos("spectate"));
       ctx.fillStyle = "rgba(56, 189, 248, 0.55)";
-      fillTextScreen("🛡️ 본진 (BASE)", ...zoneLabelPos("base"));
+      fillTextScreen("🛡️ 본진", ...zoneLabelPos("base"));
       ctx.fillStyle = "rgba(52, 211, 153, 0.65)";
       fillTextScreen(`⚔️ 사냥터 (${watched.dummyLabel || wDummyPos.dummy.stageLabel + " · " + wDummyPos.dummy.name})`, ...zoneLabelPos("hunt"));
 
@@ -8917,9 +8936,9 @@
         ctx.font = zoneLabelFont();
         ctx.textAlign = "left";
         ctx.fillStyle = "rgba(56, 189, 248, 0.55)";
-        fillTextScreen("🛡️ 본진 (BASE / 강화소)", ...zoneLabelPos("base"));
+        fillTextScreen("🛡️ 본진", ...zoneLabelPos("base"));
         ctx.fillStyle = "rgba(52, 211, 153, 0.65)";
-        fillTextScreen(`⚔️ 사냥터 (HUNTING GROUND · 최대 ${getHuntCap()}기)`, ...zoneLabelPos("hunt"));
+        fillTextScreen(`⚔️ 사냥터 (최대 ${getHuntCap()}기)`, ...zoneLabelPos("hunt"));
 
         if (state.personalBoss) {
           const bp = getPersonalBossPos();
@@ -9049,9 +9068,12 @@
     }
 
     window.setBuyMultiplier = function (m) {
+      if (!BUY_MULTIPLIERS.includes(m)) return;
       state.buyMultiplier = m;
       buildMultiplierButtons();
       renderTierBuyGrid();
+      markJournalDirty();
+      scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
     };
 
     function renderTierBuyGrid() {
@@ -9620,10 +9642,10 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.23";
+    const BUILD_ID = "2026-12-03.24";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
-      if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
+      if (label) label.textContent = `빌드 ${BUILD_ID}`;
       if (!/^https?:$/.test(location.protocol)) return;
       fetch(`${location.pathname}?bv=${Date.now()}`, { cache: "no-store" })
         .then((r) => (r.ok ? r.text() : ""))
