@@ -705,7 +705,7 @@
       <div id="panel-boss" class="hidden grid-cols-1 md:grid-cols-2 gap-3 text-xs">
         <div class="bg-slate-900/80 border border-rose-500/40 rounded-xl p-2.5">
           <div class="flex items-center justify-between mb-2">
-            <span class="font-bold text-rose-400">⚔️ 개인 보스 (1~30단계 · 제한 30초)</span>
+            <span class="font-bold text-rose-400">⚔️ 개인 보스 (1~60단계 · 제한 30초)</span>
           </div>
           <div id="personal-boss-grid" class="grid grid-cols-5 sm:grid-cols-6 gap-1.5 max-h-32 overflow-y-auto pr-0.5"></div>
         </div>
@@ -1773,12 +1773,19 @@
     const MASTERY_EXP_BASE = 10;
     const MASTERY_EXP_TIER_GROWTH = 1.6;
 
+    // 지시서 13 §1: 단계마다 기본 DPS가 직전 단계의 1.30배 이상이 되게, 미달 단계만 공격력을 올린다(공속은 그대로)
+    const UNIT_MIN_DPS_STEP = 1.30;
+    let prevUnitBaseDPS = 0;
     const UNITS_DB = Array.from({ length: MAX_UNIT_TIER }, (_, idx) => {
       const tier = idx + 1;
       const group = getGroupByTier(tier);
       const aspd = Number((ASPD_PATTERN[idx % ASPD_PATTERN.length] * (1 + (tier - 1) * 0.015)).toFixed(2));
-      const atk = Math.round(70 * Math.pow(1.42, tier - 1));
+      const atkCurve = Math.round(70 * Math.pow(1.42, tier - 1));
+      const atk = prevUnitBaseDPS > 0 && atkCurve * aspd < UNIT_MIN_DPS_STEP * prevUnitBaseDPS
+        ? Math.ceil((UNIT_MIN_DPS_STEP * prevUnitBaseDPS) / aspd)
+        : atkCurve;
       const baseDPS = atk * aspd;
+      prevUnitBaseDPS = baseDPS;
       const enhanceCost = getEnhanceCostForTier(tier);
       const directBuyCost = BUY_BASE_PRICES[tier] || null;
       const masteryExp = tier >= MASTERY_CURVE_TIER
@@ -1875,7 +1882,7 @@
     // =========================================================================
     // 숙련도 시스템 — 유닛 판매로만 오른다. Lv.1에서 시작, 최대 Lv.1,000,000
     // 필요 경험치 곡선(2구간):
-    //  · Lv.1~30  : Lv.1 → 2 = 21강 50기 판매량, 레벨당 ×1.2 복리 (초반 빠른 성장)
+    //  · Lv.1~30  : Lv.1 → 2 = 30, 레벨당 ×g 복리(g ≈ 1.322, Lv.30에서 아래 곡선과 만남 · 지시서 13 §3)
     //  · Lv.30 이후: 거듭제곱 곡선 need(Lv) = need(30) × (Lv/30)^1.5 — 복리가 아니라 다항식이라 멈추지 않는다
     //    판매 경험치는 단계당 ×1.6이므로, 후반 70~80강을 계속 팔면 수만~수십만 레벨까지 레벨업이 이어진다
     //    (참고: Lv.10만에서 75강 1기 ≈ 55레벨 · 누적 Lv.1만 ≈ 75강 2기 · Lv.10만 ≈ 75강 약 720기(80강 약 70기) · Lv.100만 ≈ 80강 약 2.2만기)
@@ -1888,28 +1895,39 @@
     const MASTERY_EARLY_GROWTH = 1.2;
     const MASTERY_LATE_POW = 1.5;
     const MASTERY_KNEE_NEED = MASTERY_BASE_NEED * Math.pow(MASTERY_EARLY_GROWTH, MASTERY_CURVE_KNEE - 1);
+    // 지시서 13 §3: Lv.1~30은 30에서 시작해 Lv.30에서 기존 곡선(MASTERY_KNEE_NEED)과 만나는 복리. Lv.30 이후는 그대로
+    const MASTERY_EARLY_START_NEED = 30;
+    const MASTERY_EARLY_G = Math.pow(MASTERY_KNEE_NEED / MASTERY_EARLY_START_NEED, 1 / (MASTERY_CURVE_KNEE - 1));
     function getMasteryExpNeeded(level) {
       const L = Math.max(1, level);
       const v = L <= MASTERY_CURVE_KNEE
-        ? MASTERY_BASE_NEED * Math.pow(MASTERY_EARLY_GROWTH, L - 1)
+        ? MASTERY_EARLY_START_NEED * Math.pow(MASTERY_EARLY_G, L - 1)
         : MASTERY_KNEE_NEED * Math.pow(L / MASTERY_CURVE_KNEE, MASTERY_LATE_POW);
       return Number.isFinite(v) ? Math.round(v) : Number.MAX_VALUE;
     }
 
 
+    // 지시서 14 §3: 60단계 이름(홀수 단계 = 기존 30종, 짝수 단계 = 신규)
     const PERSONAL_BOSS_TITLES = [
-      "강철 감시병", "화염 파수꾼", "고위 암살자", "공성 집행관", "심연의 마도사",
-      "황혼의 군주", "태양 기사단장", "폭풍의 집정관", "그림자 대공", "성좌의 수호자",
-      "성운의 파멸자", "은하의 포식자", "초신성 지휘관", "차원의 집행자", "시공의 군주",
-      "광휘의 심판관", "항성 파괴자", "공허의 사령관", "기원의 수호신", "불멸의 황제",
-      "태초의 집정관", "무한의 파수꾼", "절대 영도자", "천공의 군왕", "심연의 지배자",
-      "성역의 대천사", "월식의 마왕", "운명의 집행자", "초월의 신관", "궁극의 초월자"
+      "강철 감시병", "정찰 드론 편대장", "화염 파수꾼", "장갑 순찰기", "고위 암살자", "궤도 강하 병장", "공성 집행관", "플라스마 돌격대장", "심연의 마도사", "전자전 교란기",
+      "황혼의 군주", "중력 포격수", "태양 기사단장", "기계 거미 여왕", "폭풍의 집정관", "이온 폭풍 술사", "그림자 대공", "항성풍 기갑장", "성좌의 수호자", "결정체 거신",
+      "성운의 파멸자", "성간 해적 두목", "은하의 포식자", "암흑물질 추적자", "초신성 지휘관", "중성자 포대", "차원의 집행자", "웜홀 침입자", "시공의 군주", "퀘이사 기사",
+      "광휘의 심판관", "반물질 집행관", "항성 파괴자", "펄서 감시자", "공허의 사령관", "플라스마 비룡", "기원의 수호신", "특이점 사도", "불멸의 황제", "성운 요새 함장",
+      "태초의 집정관", "은하 핵 수호기", "무한의 파수꾼", "차원 균열체", "절대 영도자", "시간 역류자", "천공의 군왕", "초신성 잔해체", "심연의 지배자", "성간 거신병",
+      "성역의 대천사", "블랙홀 군주", "월식의 마왕", "우주 끈 직조자", "운명의 집행자", "다중우주 관측자", "초월의 신관", "엔트로피 화신", "궁극의 초월자", "최후의 특이점"
     ];
 
     const BOSS_EXP_BASE_PERSONAL = 25;
     const BOSS_EXP_STAGE_GROWTH = 1.2;
     
+    // 지시서 14 §1: 새 n단계 = 기존 식의 s = (n+1)/2 (기존 k단계 = 새 2k−1단계). 기존 식은 s 기준
+    function getPersonalBossOldStage(stage) {
+      return (stage + 1) / 2;
+    }
     function getPersonalBossTargetTier(stage) {
+      return getPersonalBossTargetTierOld(getPersonalBossOldStage(stage));
+    }
+    function getPersonalBossTargetTierOld(stage) {
       return stage <= 10 ? Math.min(MAX_UNIT_TIER, 6 + stage * 4) : Math.min(MAX_UNIT_TIER, 46 + (stage - 10) * 1.65);
     }
 
@@ -1917,12 +1935,16 @@
       return BOSS_EXP_BASE_PERSONAL * Math.pow(BOSS_EXP_STAGE_GROWTH, stageF - 1);
     }
 
-    // 지시서 10 §2: 개인 보스 처치 경험치 표(1~30단계, 유효숫자 3자리 고정값 · 실행 중 계산 금지 · 버프 미적용)
-    // 1→2 ×2.5, 2→3 ×2.4, 이후 단계마다 배율 −0.04, 23단계부터 ×1.6. (파티 존 보상은 getPersonalBossExp 그대로)
+    // 지시서 14 §2: 개인 보스 처치 경험치 표(1~60단계, 유효숫자 3자리 고정값 · 실행 중 계산 금지 · 버프 미적용)
+    // 1~3단계 10·25·60(사용자값), 4~6 = 60과 600 사이 기하 보간, 7단계 이후 = 지시서 13 곡선을 같은 기준 강에서 보간. (파티 존 보상은 getPersonalBossExp 그대로)
+    const PERSONAL_BOSS_COUNT = 60;
     const PERSONAL_BOSS_EXP_TABLE = [
-      10, 25, 60, 142, 329, 749, 1680, 3690, 7970, 16900,
-      35200, 71700, 143000, 281000, 540000, 1010000, 1870000, 3360000, 5920000, 10200000,
-      17100000, 28000000, 44900000, 71800000, 115000000, 184000000, 294000000, 470000000, 753000000, 1200000000
+      10, 25, 60, 107, 190, 337, 600, 1110, 2040, 3760,
+      6940, 12800, 23600, 43500, 80200, 148000, 273000, 503000, 928000, 1340000,
+      1930000, 2760000, 3940000, 5560000, 7850000, 11000000, 15400000, 21400000, 29700000, 40600000,
+      55500000, 75600000, 103000000, 138000000, 185000000, 245000000, 325000000, 427000000, 560000000, 725000000,
+      939000000, 1200000000, 1540000000, 1950000000, 2470000000, 3120000000, 3940000000, 4990000000, 6320000000, 7990000000,
+      10100000000, 12800000000, 16100000000, 20400000000, 25800000000, 32700000000, 41400000000, 52200000000, 65900000000, 83400000000
     ];
     // 지시서 10 §3: 방어 계수 — 허수아비와 같은 규칙(1단계 0.4, 2단계 이후 0.85)
     function getPersonalBossDefenseCoef(stage) {
@@ -1931,10 +1953,12 @@
     const PERSONAL_BOSS_COOLDOWN_SEC = 5; // 지시서 10 §1: 전투가 어떤 이유로든 끝나면 전 단계 소환 불가(게임 시간, 저장 안 함)
 
     function buildPersonalBossList() {
-      return Array.from({ length: 30 }, (_, i) => {
+      return Array.from({ length: PERSONAL_BOSS_COUNT }, (_, i) => {
         const stage = i + 1;
         const targetTier = getPersonalBossTargetTier(stage);
-        const refDPS = getReferenceDPSAtTier(targetTier);
+        // 홀수(기존) 단계 = 종전대로 기준 강 반올림. 짝수(신규) 단계 = 소수 기준 강 보간 —
+        //  반올림하면 21·22단계처럼 이웃 단계와 체력·방어가 같아지는 쌍(7쌍)이 생겨 높은 단계가 공짜가 된다
+        const refDPS = stage % 2 === 0 ? getReferenceDPSAtTierF(targetTier) : getReferenceDPSAtTier(targetTier);
         const fightWindowSec = 30;
         // 체력은 종전 식 그대로(기준 강 1기 DPS × 0.95 × 30초)
         const hp = Math.max(1000, Math.round(Math.round(refDPS * 0.95) * fightWindowSec));
@@ -1945,6 +1969,7 @@
         const rewardExp = PERSONAL_BOSS_EXP_TABLE[i];
         return {
           stage,
+          targetTier,
           name: `개인 보스 ${stage}단계 · ${PERSONAL_BOSS_TITLES[i]}`,
           hp,
           fightWindowSec,
@@ -2312,7 +2337,8 @@
     const ENH_ACH_TIERS = [16, 25, 34, 40, 46, 50, 60, 65];
     const ENH_ACH_SET = new Set(ENH_ACH_TIERS);
     const ACHIEVEMENTS = [
-      ...[5, 10, 15, 20].map((n) => ({ id: `boss${n}`, group: "개인 보스", label: `개인 보스 ${n}단계 처치`, boss: n })),
+      // 지시서 14 §4 + 사용자 결정: 60단계 확장 뒤 판정 단계 = 5·15·30·40(id는 기존 boss5·10·15·20 유지 → 이미 달성한 기록 인정)
+      ...[[5, 5], [10, 15], [15, 30], [20, 40]].map(([idN, st]) => ({ id: `boss${idN}`, group: "개인 보스", label: `개인 보스 ${st}단계 처치`, boss: st })),
       ...[13, 25, 40, 50, 55, 60].map((n) => ({ id: `lv${n}`, group: "플레이어 레벨", label: `플레이어 Lv.${n} 달성`, test: (sca) => sca.level >= n })),
       ...[5, 10, 20, 30, 60, 100, 200, 400, 700, 1000].map((n) => ({ id: `ms${n}`, group: "숙련도", label: `숙련도 Lv.${n.toLocaleString()} 달성`, test: (sca) => (sca.masteryLevel || 1) >= n })),
       // 지시서 12: 강화 성공으로만 달성(attemptEnhanceUnit 성공 분기 1곳). test 없음 → 로드 시 소급 판정 안 함
@@ -2826,6 +2852,211 @@
       return { got: +got.toFixed(3), lo: +(p - half).toFixed(3), hi: +(p + half).toFixed(3), inCI: got >= p - half - 1e-9 && got <= p + half + 1e-9 };
     }
     window.ganghwaSim = {
+      // 지시서 13 §5: 진행 모의 봇. 실제 게임 함수(유닛표·강화 확률·강화비·구매가·허수아비·개인 보스·경험치·숙련도·업적)로
+      //  신규 계정을 화면 없이 돌린다. 결과 판정 난수는 rollEnhance(=rollPct) 그대로. 실행 중에만 state.sca를 모의 계정으로 바꿔 끼우고 끝나면 원복
+      //  정책: 사냥 = 상위 유닛으로 상한까지 · 수익 최대 허수아비 / 강화 = 본진 유닛 중 높은 강부터(목표 = 사냥 최저 강 +1),
+      //  골드가 모자라면 그 틱은 멈춰 모은다 / 구매 = 강화할 본진 유닛이 없을 때 1강(구매가 ÷ 기대 강화비 비교) /
+      //  판매 = 15강↑ · 사냥 최저 강 −4 이하 본진 유닛 중 그 틱에 강화하지 못한 것 / 보스 = 30초 안 처치 가능한 최고 단계에 시간 1/3
+      //  스탯 = 플레이어·숙련도 포인트를 강화 확률 줄부터, 남으면 골드 / 업적 = 실제 목록(개인 보스는 그 단계 이상 처치 가능 시점에 달성 처리)
+      progress(opts = {}) {
+        const dt = opts.dt || 1;
+        const maxSec = (opts.maxHours || 120) * 3600;
+        const stopTier = opts.stopTier || 45;
+        const bossShare = opts.bossShare ?? 1 / 3;
+        const ENH_PER_SEC = opts.enhPerSec || Math.floor(45 / AUTO_TICK_SEC); // 실제 자동 강화 처리 상한(0.13초당 45기)
+        const BUY_PER_SEC = Math.floor(128 / AUTO_TICK_SEC);
+        const sim = {
+          level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2,
+          masteryLevel: 1, masteryExp: 0, masteryPoints: 0, masteryStats: {}, buffs: { gold: 0, dan: 0, mastery: 0 }, achievements: {}
+        };
+        const saved = { sca: state.sca, party: state.partyCount };
+        const cnt = new Array(MAX_UNIT_TIER + 2).fill(0); // 강별 보유 수(사냥 + 본진)
+        cnt[1] = 1;
+        let allTries = 0;
+        let gold = 0, t = 0, maxEnh = 1, bestBoss = 0, sold = 0, soldExp = 0, kills = 0, bossExpAcc = 0;
+        const reach = {};
+        const spend = (poolKey, order) => {
+          const pool = STAT_POOLS[poolKey];
+          const bag = sim[pool.statsKey];
+          while (sim[pool.pointsKey] > 0) {
+            const d = order.map((k) => pool.defs.find((x) => x.key === k)).find((x) => (bag[x.key] || 0) < x.cap && getStatGate(poolKey, x).unlocked);
+            if (!d) break;
+            const n = Math.min(sim[pool.pointsKey], d.cap - (bag[d.key] || 0));
+            bag[d.key] = (bag[d.key] || 0) + n;
+            sim[pool.pointsKey] -= n;
+          }
+        };
+        const P_ORDER = ["enhance05", "enhance025", "enhance01", "enhance005", "gold"];
+        const M_ORDER = ["enh1", "enh2", "enh3", "gold"];
+        const huntCap = () => HUNT_CAP_BASE + Object.keys(sim.achievements).length;
+        const checkAch = () => {
+          for (const a of ACHIEVEMENTS) {
+            if (sim.achievements[a.id]) continue;
+            const ok = a.boss ? bestBoss >= a.boss : a.enh ? maxEnh >= a.enh : a.test(sim);
+            if (ok) sim.achievements[a.id] = t;
+          }
+        };
+        // 사냥 군단 = 높은 강부터 상한까지. 반환: 군단 최저 강, 인원, 강별 사냥 수
+        const army = () => {
+          const cap = huntCap();
+          const h = new Array(MAX_UNIT_TIER + 2).fill(0);
+          let left = cap, low = 0;
+          for (let k = MAX_UNIT_TIER; k >= 1 && left > 0; k--) {
+            const n = Math.min(cnt[k], left);
+            if (n > 0) { h[k] = n; left -= n; low = k; }
+          }
+          return { h, low, n: cap - left, cap };
+        };
+        try {
+          state.sca = sim;
+          state.partyCount = 1;
+          checkAch();
+          while (t < maxSec) {
+            const A = army();
+            const full = A.n >= A.cap;
+            const minT = full ? A.low : 0; // 상한을 못 채웠으면 아직 최저 강 기준 없음
+            if (full) for (let k = 1; k <= minT; k++) if (reach[k] == null) reach[k] = { sec: t, level: sim.level, mastery: sim.masteryLevel, bonus: getEnhanceBonusPct(), cap: A.cap };
+            if (full && minT >= stopTier) break;
+            // 사냥 DPS · 허수아비 · 보스
+            let dps = 0;
+            for (let k = 1; k <= MAX_UNIT_TIER; k++) if (A.h[k]) dps += A.h[k] * getUnitEffectiveDPS(k);
+            let income = 0;
+            for (const d of DUMMIES) if (!d.isDan) income = Math.max(income, Math.max(0, dps - d.defenseDPS) * d.goldPerDmg);
+            income *= getGoldMult(false);
+            const bossArmy = dps * getBossDmgMult();
+            let pick = null;
+            for (const b of PERSONAL_BOSSES) {
+              const eff = bossArmy - b.defenseDPS;
+              if (eff > 0 && b.hp / eff <= b.fightWindowSec) pick = { b, ttk: b.hp / eff };
+            }
+            if (pick) {
+              bestBoss = Math.max(bestBoss, pick.b.stage);
+              gold += income * (1 - bossShare) * dt;
+              bossExpAcc += (bossShare * dt) / (pick.ttk + PERSONAL_BOSS_COOLDOWN_SEC);
+              while (bossExpAcc >= 1) { bossExpAcc -= 1; kills++; sim.exp += pick.b.rewardExp * (opts.expMult || 1); }
+            } else {
+              gold += income * dt;
+            }
+            while (sim.level < MAX_LEVEL && sim.exp >= getExpNeeded(sim.level)) { sim.exp -= getExpNeeded(sim.level); sim.level++; sim.statPoints += PLAYER_POINTS_PER_LEVEL; }
+            spend("player", P_ORDER);
+            // 본진 = 보유 − 사냥. 강화 목표 = 최저 강 + 1 (상한 미달이면 본진이 없으므로 구매로 채운다)
+            const base = cnt.map((c, k) => c - (A.h[k] || 0));
+            const touched = new Array(MAX_UNIT_TIER + 2).fill(0);
+            let tries = 0;
+            if (full) {
+              while (tries < ENH_PER_SEC * dt) {
+                let k = minT;
+                while (k >= 1 && base[k] <= 0) k--;
+                if (k < 1) break;
+                const cost = UNITS_DB[k - 1].enhanceCost;
+                if (gold < cost) break; // 가장 높은 본진 유닛 비용을 모은다
+                gold -= cost;
+                tries++;
+                allTries++;
+                base[k]--; cnt[k]--;
+                if (rollEnhance(k, false).ok) {
+                  base[k + 1]++; cnt[k + 1]++; touched[k + 1]++;
+                  if (k + 1 > maxEnh) maxEnh = k + 1;
+                }
+              }
+            }
+            // 비교안 B(opts.buy === "rich"): 목표(최저 강 +1) 1기를 만드는 시간이 가장 짧은 「구매 단계 × 구매 배율」을 고른다
+            //  1기당 시간 = max(기대 골드 ÷ 초당 수익, 기대 강화 시도 ÷ 초당 강화 상한, 필요 구매 수 ÷ 초당 구매 수)
+            //  배율 m = 0.13초당 m기, 1기 가격 = 기본가 × (1 + 0.5·log2 m)
+            let richTier = 0, richMult = 1;
+            if (opts.buy === "rich" && full) {
+              const T = minT + 1;
+              const net = Math.max(1, income * (pick ? 1 - bossShare : 1));
+              let bestTime = Infinity;
+              for (const k0 of BUYABLE_TIERS) {
+                if (k0 > minT) break;
+                let Eenh = 0, Att = 0, surv = 1;
+                for (let k = k0; k < T; k++) {
+                  const pr = getFinalEnhanceChance(k) / 100;
+                  if (!(pr > 0)) { surv = 0; break; }
+                  Eenh = (Eenh + UNITS_DB[k - 1].enhanceCost) / pr;
+                  Att = (Att + 1) / pr;
+                  surv *= pr;
+                }
+                if (!(surv > 0)) continue;
+                for (const m of [1, 8, 32, 128]) {
+                  const unitPrice = BUY_BASE_PRICES[k0] * (1 + 0.5 * Math.log2(m));
+                  const need = 1 / surv;
+                  const tm = Math.max((need * unitPrice + Eenh) / net, Att / ENH_PER_SEC, need / (m / AUTO_TICK_SEC));
+                  if (tm < bestTime) { bestTime = tm; richTier = k0; richMult = m; }
+                }
+              }
+              const total0 = cnt.reduce((a, b) => a + b, 0);
+              if (richTier > 0) {
+                const pr = BUY_BASE_PRICES[richTier] * (1 + 0.5 * Math.log2(richMult));
+                const n = Math.min(Math.floor(gold / pr), Math.floor((richMult * dt) / AUTO_TICK_SEC), MAX_TOTAL_UNITS - total0);
+                if (n > 0) { gold -= n * pr; cnt[richTier] += n; base[richTier] += n; }
+              }
+            }
+            // 구매: 강화할 본진 유닛이 없으면 1강(유리한 고단계가 있으면 그 단계)
+            let hasCand = false;
+            for (let k = 1; k <= minT; k++) if (base[k] > 0) { hasCand = true; break; }
+            const total = cnt.reduce((a, b) => a + b, 0);
+            if (!hasCand && total < MAX_TOTAL_UNITS && (opts.buy !== "rich" || !full)) {
+              // 자동 구매 x128(0.13초당 128기, 배율 할증 1 + 0.5·log2(128) = 4.5배). 골드가 적으면 x1 가격으로 살 수 있는 만큼
+              const room = Math.min(MAX_TOTAL_UNITS - total, BUY_PER_SEC * dt);
+              const pBulk = BUY_BASE_PRICES[1] * (1 + 0.5 * Math.log2(128));
+              const n = gold >= room * pBulk ? room : Math.min(room, Math.floor(gold / BUY_BASE_PRICES[1]), Math.floor(dt / AUTO_TICK_SEC));
+              const unit = n === room && gold >= room * pBulk ? pBulk : BUY_BASE_PRICES[1];
+              if (n > 0) { gold -= n * unit; cnt[1] += n; }
+            }
+            // 판매: 15강↑ · (최저 강 − 4) 이하 본진 유닛 중 이번 틱에 강화하지 못한 것
+            if (full) {
+              let exp = 0;
+              for (let k = MASTERY_MIN_SELL_TIER; k <= minT - 4; k++) {
+                const idle = Math.max(0, base[k] - touched[k]);
+                if (idle > 0) { cnt[k] -= idle; sold += idle; exp += idle * UNITS_DB[k - 1].masteryExp; }
+              }
+              if (exp > 0) {
+                soldExp += exp;
+                sim.masteryExp += exp;
+                while (sim.masteryExp >= getMasteryExpNeeded(sim.masteryLevel)) { sim.masteryExp -= getMasteryExpNeeded(sim.masteryLevel); sim.masteryLevel++; sim.masteryPoints += MASTERY_POINTS_PER_LEVEL; }
+                spend("mastery", M_ORDER);
+              }
+            }
+            if (cnt[1] <= 0 && cnt.every((c) => c <= 0)) cnt[1] = 1; // 파산 방지(실제 게임과 같이 1강 1기)
+            checkAch();
+            t += dt;
+          }
+        } finally {
+          state.sca = saved.sca;
+          state.partyCount = saved.party;
+          invalidateDPSCache();
+        }
+        const rows = [];
+        for (let k = 2; k <= stopTier; k++) {
+          const r = reach[k];
+          if (!r) break;
+          const prev = reach[k - 1];
+          rows.push({ tier: k, hours: +(r.sec / 3600).toFixed(2), stepMin: prev ? +((r.sec - prev.sec) / 60).toFixed(1) : null, level: r.level, mastery: r.mastery, bonusPct: r.bonus, cap: r.cap });
+        }
+        const avg = (a, b) => {
+          const xs = rows.filter((r) => r.tier > a && r.tier <= b).map((r) => r.stepMin);
+          return xs.length === b - a ? xs.reduce((x, y) => x + y, 0) / xs.length : null;
+        };
+        const to40 = reach[40] ? reach[40].sec / 3600 : null;
+        const steps = rows.filter((r) => r.tier >= 17 && r.tier <= 39);
+        const a30 = avg(29, 39), a40 = avg(40, 45);
+        return {
+          rows,
+          summary: {
+            to40Hours: to40 != null ? +to40.toFixed(2) : "미도달",
+            pass1: to40 != null && to40 >= 7 && to40 <= 13,
+            step16to39: steps.length === 23 ? { min: Math.min(...steps.map((r) => r.stepMin)), max: Math.max(...steps.map((r) => r.stepMin)) } : "미도달",
+            pass2: steps.length === 23 && steps.every((r) => r.stepMin >= 5 && r.stepMin <= 30),
+            avg30to39Min: a30 != null ? +a30.toFixed(1) : null,
+            avg40to45Min: a40 != null ? +a40.toFixed(1) : `미도달(${(t / 3600).toFixed(1)}시간 동안 ${Object.keys(reach).length}강까지)`,
+            pass3: a30 != null && (a40 == null ? true : a40 >= 3 * a30),
+            at40: reach[40] ? { level: reach[40].level, mastery: reach[40].mastery, bonusPct: reach[40].bonus } : null,
+            sold, soldExp: Math.round(soldExp), bossKills: kills, bestBoss, simHours: +(t / 3600).toFixed(2), endGold: formatNum(gold), totalTries: formatNum(allTries), units: cnt.reduce((x, y) => x + y, 0), dist: Object.fromEntries(cnt.map((c, k) => [k, c]).filter(([, c]) => c > 0))
+          }
+        };
+      },
       // 지시서 08 §3: 실제 강화 판정 경로(rollEnhance) n회. 골드·유닛 변화 없음, 세션 기록에도 안 남김
       enhance(tier, n = 1000000) {
         const p = getFinalEnhanceChance(tier);
@@ -3697,7 +3928,7 @@
 
     function sanitizeBossSnapshot(b) {
       if (!b || typeof b !== "object" || b.type !== "personal") return null;
-      const stage = clampInt(b.stage, 1, 30);
+      const stage = clampInt(b.stage, 1, PERSONAL_BOSS_COUNT);
       const cfg = PERSONAL_BOSSES[stage - 1];
       const maxHp = cfg ? cfg.hp : Math.max(1, Number(b.maxHp) || 1);
       return {
@@ -4370,6 +4601,9 @@
       if (!("danLevel" in ps)) Object.assign(state.sca, { danLevel: 0, danExp: 0, danPoints: 0, danStats: {} });
       normalizeProgressFields();
       invalidateDPSCache();
+      // 지시서 14 §5: 개인 보스 전투는 저장하지 않는다. 로드 때 진행 중이던 전투는 쿨타임 없이 취소(단계 번호 체계가 바뀌었으므로)
+      state.personalBoss = null;
+      personalBossCooldown = 0;
       if (typeof payload.gold === "number") {
         state.gold = payload.gold;
       }
@@ -6086,7 +6320,7 @@
       return 48 + idx * 2.4;
     }
     function getPersonalBossRadius(stage) {
-      return 84 + (stage || 1);
+      return 84 + getPersonalBossOldStage(stage || 1); // 60단계 확장 뒤에도 같은 기준 강이면 같은 크기
     }
     function getZoneBossRadius(level) {
       return 120 + (level || 1) * 1.5;
@@ -8942,7 +9176,7 @@
 
         if (state.personalBoss) {
           const bp = getPersonalBossPos();
-          drawBossOrb(bp.x, bp.y, timeSec, "rgba(127, 29, 29, 1)", "#f87171", (state.personalBoss.stage || 1) > 10, state.personalBoss.name, getPersonalBossRadius(state.personalBoss.stage));
+          drawBossOrb(bp.x, bp.y, timeSec, "rgba(127, 29, 29, 1)", "#f87171", getPersonalBossOldStage(state.personalBoss.stage || 1) > 10, state.personalBoss.name, getPersonalBossRadius(state.personalBoss.stage));
         } else {
           drawDummySprite(ctx, getActiveDummyPosition(), timeSec);
         }
@@ -9199,7 +9433,22 @@
         }
       });
       scrollConsoleTabIntoView(tab);
+      if (tab === "boss") requestAnimationFrame(scrollPersonalBossGridToBest);
     };
+    // 지시서 14 §1: 보스 탭을 열면 잡을 수 있는 가장 높은 단계(내 DPS ≥ 권장)가 보이게 격자만 세로 스크롤(페이지는 그대로)
+    function getBestKillablePersonalBossStage() {
+      let best = 1;
+      for (const b of PERSONAL_BOSSES) if (personalBossDpsGrade(b) === "ok") best = b.stage;
+      return best;
+    }
+    function scrollPersonalBossGridToBest() {
+      const grid = document.getElementById("personal-boss-grid");
+      if (!grid || grid.scrollHeight <= grid.clientHeight) return;
+      const btn = grid.querySelector(`[data-stage="${getBestKillablePersonalBossStage()}"]`);
+      if (!btn) return;
+      const top = btn.offsetTop - grid.offsetTop;
+      grid.scrollTop = Math.max(0, top - (grid.clientHeight - btn.offsetHeight) / 2);
+    }
     // 선택한 탭이 탭 줄 밖에 있으면 보이도록 가로 스크롤(세로 페이지 스크롤은 건드리지 않음)
     function scrollConsoleTabIntoView(tab) {
       const bar = document.getElementById("console-tabs");
@@ -9642,7 +9891,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.24";
+    const BUILD_ID = "2026-12-03.25";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
