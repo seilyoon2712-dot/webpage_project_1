@@ -457,8 +457,9 @@
             <span class="font-bold text-violet-300">단계별 자동 판매 (본진 유닛 · 21강 이상 → 숙련도 경험치)</span>
             <button onclick="setAllAutoSell(false)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-semibold">모두 OFF</button>
           </div>
-          <span class="text-[11px] text-slate-400">자동 판매로 지정한 단계는 자동 강화하지 않습니다 · 사냥터·파티 보스 존 유닛은 팔지 않습니다</span>
+          <span class="text-[11px] text-slate-400">사냥터·파티 보스 존 유닛은 팔지 않습니다</span>
         </div>
+        <div class="text-[11px] text-amber-200 bg-amber-900/30 border border-amber-500/40 rounded px-2 py-1">ⓘ 같은 단계에 <b>자동 강화</b>와 <b>자동 판매</b>가 함께 켜져 있으면 <b>자동 판매가 우선</b>합니다. 자동 강화 토글은 꺼지지 않고 그대로 유지되며, 자동 판매를 끄면 다시 강화됩니다.</div>
         <div id="auto-sell-grid" class="grid grid-cols-7 sm:grid-cols-10 md:grid-cols-15 lg:grid-cols-20 gap-1"></div>
       </div>
 
@@ -874,13 +875,24 @@
 
     // =========================================================================
     // 숙련도 시스템 — 유닛 판매로만 오른다. Lv.1에서 시작, 최대 Lv.1,000,000
-    // Lv.1 → 2 = 21강 50기 판매량. 레벨당 필요 경험치 복리 ×1.2
+    // 필요 경험치 곡선(2구간):
+    //  · Lv.1~30  : Lv.1 → 2 = 21강 50기 판매량, 레벨당 ×1.2 복리 (초반 빠른 성장)
+    //  · Lv.30 이후: 거듭제곱 곡선 need(Lv) = need(30) × (Lv/30)^1.5 — 복리가 아니라 다항식이라 멈추지 않는다
+    //    판매 경험치는 단계당 ×1.6이므로, 후반 70~80강을 계속 팔면 수만~수십만 레벨까지 레벨업이 이어진다
+    //    (참고: Lv.10만에서 75강 1기 ≈ 55레벨 · 누적 Lv.1만 ≈ 75강 2기 · Lv.10만 ≈ 75강 약 720기(80강 약 70기) · Lv.100만 ≈ 80강 약 2.2만기)
     // =========================================================================
     const MASTERY_MAX = 1000000;
     const MASTERY_POINTS_PER_LEVEL = 2;
     const MASTERY_BASE_NEED = 50 * MASTERY_EXP_BASE;
+    const MASTERY_CURVE_KNEE = 30;
+    const MASTERY_EARLY_GROWTH = 1.2;
+    const MASTERY_LATE_POW = 1.5;
+    const MASTERY_KNEE_NEED = MASTERY_BASE_NEED * Math.pow(MASTERY_EARLY_GROWTH, MASTERY_CURVE_KNEE - 1);
     function getMasteryExpNeeded(level) {
-      const v = MASTERY_BASE_NEED * Math.pow(1.2, Math.max(1, level) - 1);
+      const L = Math.max(1, level);
+      const v = L <= MASTERY_CURVE_KNEE
+        ? MASTERY_BASE_NEED * Math.pow(MASTERY_EARLY_GROWTH, L - 1)
+        : MASTERY_KNEE_NEED * Math.pow(L / MASTERY_CURVE_KNEE, MASTERY_LATE_POW);
       return Number.isFinite(v) ? Math.round(v) : Number.MAX_VALUE;
     }
 
@@ -951,9 +963,10 @@
     // 파티 보스 존 — 방마다 1개. 방을 만들면 Lv.1이 생성되고 처치할 때마다 다음 레벨(최대 Lv.20, 이후 Lv.20 반복)
     //  · 플레이어마다 유닛 1기만 입장. 최대 4인 대미지 합산 · 체력은 방 전체 공유 · 타이머 없음
     //  · Lv.1 = 31강 1기(스탯 없음)가 혼자 약 30분 · Lv.20 = 스탯을 키운 76강 1기가 혼자 약 6시간
-    //  · 최소 요구 DPS(방어력)보다 약한 유닛은 피해를 주지 못한다
+    //  · 최소 요구 DPS(방어력)보다 약한 유닛도 최소 피해(원래 DPS의 1%, 초당 최소 1)를 준다 — 피해를 1이라도 주면 처치 보상 전액(쩔)
     // =========================================================================
     const ZONE_MAX_LEVEL = 20;
+    const ZONE_CHIP_RATIO = 0.01;
     const ZONE_GROWN_STAT_MULT = 50;
     const ZONE_BOSS_TITLES = [
       "협동 철갑 거신", "연쇄 뇌전 드레이크", "심연 골렘", "성채 방어 코어", "균열의 수호자",
@@ -2958,10 +2971,16 @@
       return u;
     }
 
+    function isZoneUnitChip(u) {
+      if (!u) return false;
+      return getUnitEffectiveDPS(u.tier) * getBossDmgMult() <= getZoneBoss(state.zone.kills).defenseDPS;
+    }
+
     function getZoneUnitDPS(u) {
       if (!u) return 0;
-      const boss = getZoneBoss(state.zone.kills);
-      return Math.max(0, getUnitEffectiveDPS(u.tier) * getBossDmgMult() - boss.defenseDPS);
+      const raw = getUnitEffectiveDPS(u.tier) * getBossDmgMult();
+      const def = getZoneBoss(state.zone.kills).defenseDPS;
+      return raw > def ? raw - def : Math.max(1, raw * ZONE_CHIP_RATIO);
     }
 
     function getZoneTotalDmg() {
@@ -3076,10 +3095,10 @@
       invalidateDPSCache();
       updateSelectionUI();
       const dps = getZoneUnitDPS(u);
-      if (dps > 0) {
+      if (!isZoneUnitChip(u)) {
         showToast(`🛡️ ${u.tier}강 [${UNITS_DB[u.tier - 1].name}] 파티 보스 존 입장! (보스 대상 DPS ${formatNum(dps)})`, "success");
       } else {
-        showToast(`⚠️ ${u.tier}강은 최소 요구 DPS(${formatNum(getZoneBoss(state.zone.kills).defenseDPS)})에 못 미쳐 피해를 주지 못합니다.`, "warn");
+        showToast(`⚠️ ${u.tier}강은 최소 요구 DPS(${formatNum(getZoneBoss(state.zone.kills).defenseDPS)}) 미달 — 최소 피해 ${formatNum(dps)}/초만 줍니다. 처치되면 보상은 똑같이 받습니다.`, "warn");
       }
       netSendHeartbeat();
       updateHUD();
@@ -5314,7 +5333,7 @@
       let partyDps = myDps;
       for (const m of members) if (m.memberKey !== getLocalMemberKey() && m.zone && m.zone.k === state.zone.kills) partyDps += m.zone.p || 0;
       const eta = partyDps > 0 ? formatDuration((zoneBoss.hp - dealt) / partyDps) : "—";
-      const myLine = zu ? `내 유닛 ${zu.tier}강 · ${myDps > 0 ? `DPS ${formatNum(myDps)}` : "<span class=\"text-rose-300\">요구 DPS 미달</span>"}` : "내 유닛: 대기 중";
+      const myLine = zu ? `내 유닛 ${zu.tier}강 · ${!isZoneUnitChip(zu) ? `DPS ${formatNum(myDps)}` : `<span class="text-rose-300">요구 DPS 미달 · 최소 피해 ${formatNum(myDps)}/초 (보상 동일)</span>`}` : "내 유닛: 대기 중";
 
       const panel = document.getElementById("zone-panel");
       toggleHidden(panel, !(state.zone.viewing && inRoom));
@@ -5331,7 +5350,7 @@
         const html = inRoom
           ? `<div>현재 <b class="text-purple-200">${zoneBoss.name}</b> · 남은 체력 ${hpPct.toFixed(1)}% (${formatNum(zoneBoss.hp - dealt)} / ${formatNum(zoneBoss.hp)})</div>
              <div>최소 요구 DPS(보스 피해 기준) <b class="text-rose-300">${formatNum(zoneBoss.defenseDPS)}</b> · 파티 DPS ${formatNum(partyDps)} · 예상 ${eta}</div>
-             <div>${myLine} · 처치 보상(피해를 준 사람 각자): ${formatNum(zoneBoss.rewardGold)} G · ${zoneBoss.rewardExp.toLocaleString()} EXP · 단수 경험치 ${formatNum(zoneBoss.rewardDanExp)}</div>`
+             <div>${myLine} · 처치 보상(피해를 1이라도 준 사람 각자 전액): ${formatNum(zoneBoss.rewardGold)} G · ${zoneBoss.rewardExp.toLocaleString()} EXP · 단수 경험치 ${formatNum(zoneBoss.rewardDanExp)}</div>`
           : `<div class="text-amber-300">멀티플레이 방에 참가하면 방마다 파티 보스 존이 열립니다(방 생성 시 Lv.1부터, 최대 Lv.20).</div>
              <div>Lv.1 기준: 31강 1기가 혼자 약 30분 · Lv.20 기준: 스탯을 키운 76강 1기가 혼자 약 6시간</div>`;
         setHtmlIfChanged(summary, html);
@@ -5364,7 +5383,7 @@
       if (poolKey === "dan") {
         return { lv: `${(sca.danLevel || 0).toLocaleString()}단`, exp: sca.danLevel >= DAN_MAX ? "MAX" : `${formatNum(sca.danExp || 0)} / ${formatNum(getDanExpNeeded(sca.danLevel || 0))}`, note: "단 1 상승마다 1포인트 · 최대 10억 단 · 단수 허수아비·파티 보스 존에서 경험치 획득" };
       }
-      return { lv: `Lv.${(sca.masteryLevel || 1).toLocaleString()}`, exp: sca.masteryLevel >= MASTERY_MAX ? "MAX" : `${formatNum(sca.masteryExp || 0)} / ${formatNum(getMasteryExpNeeded(sca.masteryLevel || 1))}`, note: `레벨당 ${MASTERY_POINTS_PER_LEVEL}포인트 · 최대 Lv.${MASTERY_MAX.toLocaleString()} · 21강 이상 유닛 판매로 경험치 획득(필요치 레벨당 ×1.2)` };
+      return { lv: `Lv.${(sca.masteryLevel || 1).toLocaleString()}`, exp: sca.masteryLevel >= MASTERY_MAX ? "MAX" : `${formatNum(sca.masteryExp || 0)} / ${formatNum(getMasteryExpNeeded(sca.masteryLevel || 1))}`, note: `레벨당 ${MASTERY_POINTS_PER_LEVEL}포인트 · 최대 Lv.${MASTERY_MAX.toLocaleString()} · 21강 이상 유닛 판매로 경험치 획득(필요치: Lv.30까지 ×1.2, 이후 완만한 곡선)` };
     }
 
     function renderStatsBody(contentEl) {
@@ -5595,7 +5614,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.1";
+    const BUILD_ID = "2026-12-03.2";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
