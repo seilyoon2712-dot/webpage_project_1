@@ -439,9 +439,9 @@
         <span class="text-rose-400 font-bold">DPS</span>
         <span id="hud-dps" class="font-sc font-bold text-rose-300">0</span>
       </div>
-      <div id="hud-hunt-box" class="flex items-center gap-1.5 bg-slate-900/90 border border-emerald-500/50 px-2.5 py-1 rounded-lg" title="사냥터 최대 20기 제한">
+      <div id="hud-hunt-box" class="flex items-center gap-1.5 bg-slate-900/90 border border-emerald-500/50 px-2.5 py-1 rounded-lg" title="사냥터 배치 상한">
         <span class="text-emerald-400 font-bold">⚔️</span>
-        <span id="hud-hunt-count" class="font-sc font-bold text-emerald-300">0 / 20</span>
+        <span id="hud-hunt-count" class="font-sc font-bold text-emerald-300"></span>
       </div>
       <div id="hud-buffs" class="hidden flex items-center gap-1"></div>
     </div>
@@ -449,7 +449,7 @@
     <div id="hud-toolbar" class="flex items-center gap-1.5">
       <!-- 실행·토글 버튼(텍스트 유지) -->
       <div id="hud-actions" class="flex items-center gap-1.5">
-      <button onclick="autoDeployTop20()" class="sc-btn sc-btn-emerald px-2.5 py-1.5 rounded-lg text-xs font-bold text-white whitespace-nowrap" title="상위 유닛 최대 20기 사냥터 배치">사냥 배치</button>
+      <button onclick="autoDeployTop20()" id="btn-auto-deploy" class="sc-btn sc-btn-emerald px-2.5 py-1.5 rounded-lg text-xs font-bold text-white whitespace-nowrap" title="상위 유닛 사냥터 배치">사냥 배치</button>
       <button onclick="recallAllToBase()" class="sc-btn px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-cyan-500/40 text-xs font-semibold text-cyan-200 hover:bg-slate-700 whitespace-nowrap" title="전체 유닛 본진 복귀">본진 복귀</button>
       <button onclick="cycleActiveDummy()" id="btn-toggle-dummy" class="sc-btn sc-btn-gold px-2.5 py-1.5 rounded-lg text-xs font-bold text-white whitespace-nowrap" title="사냥터 허수아비 변경">1단계 초급 허수아비</button>
       <button onclick="toggleDanDummy()" id="btn-dan-dummy" class="sc-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-white bg-slate-800 border border-orange-500/60 text-orange-200 hover:bg-slate-700 whitespace-nowrap" title="단수 허수아비 (골드 대신 단수 경험치)">🥋 단수 허수아비</button>
@@ -460,6 +460,7 @@
       <button id="btn-room-info" onclick="openLobbyModal()" class="icon-btn" title="멀티플레이어 방 / 로비" aria-label="멀티플레이어 방 / 로비">🌐<span class="icon-dot"></span><span id="hud-room-label" class="sr-only">솔로 모드</span></button>
       <button onclick="openRoulette()" id="btn-roulette" class="icon-btn" title="20분마다 1회 버프 룰렛" aria-label="버프 룰렛">🎰<span id="btn-roulette-sub" class="icon-sub">20:00</span><span id="btn-roulette-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openShellGame()" id="btn-shell" class="icon-btn" title="야바위" aria-label="야바위"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M9 38 L14 9 Q23 4 32 9 L37 38 Z" fill="#b45309" stroke="#fde68a" stroke-width="2.6" stroke-linejoin="round"/><path d="M6 38 H40" stroke="#fde68a" stroke-width="3.2" stroke-linecap="round"/><path d="M16 17 Q23 14 30 17" stroke="#fcd34d" stroke-width="2" fill="none" opacity=".75"/><circle cx="42" cy="34" r="4.5" fill="#f8fafc" stroke="#0b1020" stroke-width="1.5"/></svg><span id="btn-shell-sub" class="icon-sub">30:00</span><span id="btn-shell-dot" class="icon-reddot hidden"></span></button>
+      <button onclick="openModal('ach')" id="btn-ach" class="icon-btn" title="업적 (달성마다 사냥터 배치 +1)" aria-label="업적"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M15 7 H33 V20 Q33 30 24 31 Q15 30 15 20 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 11 H8 Q8 21 16 22 M33 11 H40 Q40 21 32 22" fill="none" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round"/><path d="M24 31 V37 M16 41 H32 M18 37 H30 V41 H18 Z" stroke="#fde68a" stroke-width="2.4" fill="#b45309" stroke-linejoin="round"/><path d="M20 13 L22 18" stroke="#fff7d6" stroke-width="2" stroke-linecap="round" opacity=".8"/></svg><span id="btn-ach-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('stats')" class="icon-btn" title="스탯 분배 — 플레이어·단수·숙련도 (단축키 O)" aria-label="스탯 분배">📊<span id="hud-any-points" class="hidden icon-badge">!</span></button>
       <button onclick="openModal('sell')" class="icon-btn" title="유닛 판매 · 숙련도 (단축키 L)" aria-label="유닛 판매">💰</button>
       <button onclick="openModal('buffs')" class="icon-btn" title="버프 현황 (단축키 P)" aria-label="버프 현황">✨</button>
@@ -1964,6 +1965,8 @@
         rouletteReady: false,
         shellCharge: 0,
         shellReady: false,
+        achievements: {},
+        achSeen: 0,
         stats: Object.fromEntries(PLAYER_STAT_DEFS.map((d) => [d.key, 0]))
       }
     };
@@ -2148,6 +2151,70 @@
       return Math.round(EXP_AT_PIVOT * Math.pow(lv / EXP_EXPONENTIAL_UNTIL, 2));
     }
 
+    // =========================================================================
+    // 업적 20개(기획 지시서 04-C) — 달성 1개마다 사냥터 배치 상한 +1(20 + 달성 수, 저장은 달성 기록만)
+    //  자동 클리어 · 팝업 자동 열기 없음 → 업적 아이콘 레드닷(창을 열면 꺼짐)
+    //  개인 보스는 처치 기록이 세이브에 없어 이번 빌드 이후 처치부터 판정
+    // =========================================================================
+    const HUNT_CAP_BASE = 20;
+    const ACHIEVEMENTS = [
+      ...[5, 10, 15, 20].map((n) => ({ id: `boss${n}`, group: "개인 보스", label: `개인 보스 ${n}단계 처치`, boss: n })),
+      ...[13, 25, 40, 50, 55, 60].map((n) => ({ id: `lv${n}`, group: "플레이어 레벨", label: `플레이어 Lv.${n} 달성`, test: (sca) => sca.level >= n })),
+      ...[5, 10, 20, 30, 60, 100, 200, 400, 700, 1000].map((n) => ({ id: `ms${n}`, group: "숙련도", label: `숙련도 Lv.${n.toLocaleString()} 달성`, test: (sca) => (sca.masteryLevel || 1) >= n }))
+    ];
+    function getAchievedCount() {
+      const a = state.sca.achievements || {};
+      return ACHIEVEMENTS.reduce((n, x) => n + (a[x.id] ? 1 : 0), 0);
+    }
+    function getHuntCap() {
+      return HUNT_CAP_BASE + getAchievedCount();
+    }
+    function grantAchievement(id) {
+      if (!state.sca.achievements) state.sca.achievements = {};
+      if (state.sca.achievements[id]) return false;
+      state.sca.achievements[id] = Date.now();
+      return true;
+    }
+    function checkAchievements(bossStage = 0) {
+      let changed = false;
+      for (const a of ACHIEVEMENTS) {
+        if (a.boss ? bossStage === a.boss : a.test(state.sca)) changed = grantAchievement(a.id) || changed;
+      }
+      if (changed) {
+        markJournalDirty();
+        scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
+      }
+      syncAchievementUI();
+      return changed;
+    }
+    function syncAchievementUI() {
+      const dot = document.getElementById("btn-ach-dot");
+      if (dot) dot.classList.toggle("hidden", getAchievedCount() <= (state.sca.achSeen || 0));
+    }
+    function renderAchievementBody(el) {
+      const got = state.sca.achievements || {};
+      const cap = getHuntCap();
+      const groups = ["개인 보스", "플레이어 레벨", "숙련도"];
+      el.innerHTML = `
+        <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-3 text-xs text-slate-300 mb-2 flex items-center justify-between gap-2">
+          <span>업적 1개 달성마다 <b class="text-amber-200">사냥터 배치 +1</b> (자동 달성)</span>
+          <b class="font-sc text-emerald-300 text-sm whitespace-nowrap">사냥터 ${cap} / ${HUNT_CAP_BASE + ACHIEVEMENTS.length}</b>
+        </div>
+        <div class="space-y-2 max-h-[60%] overflow-y-auto">
+          ${groups.map((g) => `
+            <div class="text-[11px] font-bold text-cyan-300 mt-1">${g}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              ${ACHIEVEMENTS.filter((a) => a.group === g).map((a) => {
+                const ok = !!got[a.id];
+                return `<div class="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 border text-xs ${ok ? "bg-emerald-950/60 border-emerald-500/50" : "bg-slate-900/80 border-slate-700"}">
+                  <span class="${ok ? "text-emerald-200 font-bold" : "text-slate-300"}">${ok ? "달성 · " : ""}${a.label}${a.boss && !ok ? '<span class="text-[10px] text-slate-500"> (이번 빌드 이후 처치)</span>' : ""}</span>
+                  <span class="text-[11px] whitespace-nowrap ${ok ? "text-amber-300 font-bold" : "text-slate-500"}">배치 +1</span>
+                </div>`;
+              }).join("")}
+            </div>`).join("")}
+        </div>`;
+    }
+
     function addExp(amount) {
       if (!(amount > 0)) return;
       if (state.sca.level >= MAX_LEVEL) {
@@ -2168,6 +2235,7 @@
         const maxNote = state.sca.level >= MAX_LEVEL ? " · 만렙 달성!" : "";
         showToast(`🎊 레벨 업! Lv.${state.sca.level} 달성 (+${gained * 2} 스탯 포인트 획득)${maxNote}`, "celebrate");
         onStatPointsChanged();
+        checkAchievements();
       }
     }
 
@@ -2251,6 +2319,10 @@
       sca.rouletteReady = !!sca.rouletteReady;
       sca.shellCharge = Math.min(SHELL_INTERVAL_SEC, num(sca.shellCharge));
       sca.shellReady = !!sca.shellReady;
+      const ach = sca.achievements && typeof sca.achievements === "object" ? sca.achievements : {};
+      sca.achievements = {};
+      for (const a of ACHIEVEMENTS) if (Number(ach[a.id]) > 0) sca.achievements[a.id] = Number(ach[a.id]);
+      sca.achSeen = Math.max(0, Math.min(ACHIEVEMENTS.length, Math.floor(num(sca.achSeen))));
       delete sca.tickets;
     }
 
@@ -5237,7 +5309,10 @@
     // 전선: 목표(허수아비/보스) 몸 바깥 = 목표 x − 목표 반경 − 20 − 유닛 그림 반경
     //  간격: 지시값 44×48을 최소로, 실제 사냥 유닛 중 가장 큰 그림 반경(maxR)의 지름까지 넓힌다(사냥터 폭·높이 안에서)
     function getFrontlineFormationCoords(slotIndex, totalCount, target, maxR = getMaxUnitVisualRadius()) {
-      const cols = Math.min(4, Math.max(1, Math.ceil(Math.sqrt(Math.max(1, totalCount)))));
+      // 행이 세로 공간에 다 들어가지 않으면 열을 늘린다(업적으로 최대 40기 · 기획 지시서 04-C)
+      const rowPitch = Math.max(48, maxR * 2);
+      const maxRows = Math.max(1, Math.floor((ch - 106) / rowPitch) + 1);
+      const cols = Math.max(Math.min(4, Math.max(1, Math.ceil(Math.sqrt(Math.max(1, totalCount))))), Math.ceil(totalCount / maxRows));
       const rows = Math.max(1, Math.ceil(totalCount / cols));
       const c = slotIndex % cols;
       const r = Math.floor(slotIndex / cols);
@@ -5489,7 +5564,7 @@
         let finalY = destY;
 
         if (goingToHunt && !wasGoingHunt) {
-          if (currentHuntCount >= 20) {
+          if (currentHuntCount >= getHuntCap()) {
             blockedCount++;
             return;
           }
@@ -5511,7 +5586,7 @@
       moveMarkers.push({ owner: "self", x: destX, y: destY, life: 0.55, color: goingToHunt ? "#34d399" : "#38bdf8" });
 
       if (blockedCount > 0) {
-        showToast(`⚠️ 사냥터 정원 초과! 최대 20마리까지만 입장 가능합니다 (${blockedCount}기 제한됨).`, "warn");
+        showToast(`⚠️ 사냥터 정원 초과! 최대 ${getHuntCap()}기까지만 입장 가능합니다 (${blockedCount}기 제한됨).`, "warn");
       }
     }
 
@@ -5521,7 +5596,7 @@
 
       const currentHunters = state.units.filter(isCurrentlyHunting);
       const rankedCandidates = state.units.filter((u) => !u.inZone).sort((a, b) => b.tier - a.tier);
-      const desiredTop20 = rankedCandidates.slice(0, 20);
+      const desiredTop20 = rankedCandidates.slice(0, getHuntCap());
       const desiredIds = new Set(desiredTop20.map((u) => u.id));
 
       const keptHunters = currentHunters.filter((u) => desiredIds.has(u.id));
@@ -5530,7 +5605,7 @@
       const toRecall = currentHunters.filter((u) => !keptIds.has(u.id));
       const toDeploy = desiredTop20.filter((u) => !keptIds.has(u.id));
 
-      const finalHunters = [...keptHunters, ...toDeploy].slice(0, 20);
+      const finalHunters = [...keptHunters, ...toDeploy].slice(0, getHuntCap());
       const finalHunterIdSet = new Set(finalHunters.map((u) => u.id));
 
       let baseSlot = 0;
@@ -5961,6 +6036,7 @@
       state.personalBoss = null;
         reformHunters();
       addExp(cfg.rewardExp);
+      checkAchievements(boss.stage);
       scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
       showToast(`⚔️ ${cfg.name} 처치! (+${cfg.rewardExp.toLocaleString()} EXP)`, "success");
       updateHUD();
@@ -7883,7 +7959,7 @@
         ctx.fillStyle = "rgba(56, 189, 248, 0.55)";
         fillTextScreen("🛡️ 본진 (BASE / 강화소)", ...zoneLabelPos("base"));
         ctx.fillStyle = "rgba(52, 211, 153, 0.65)";
-        fillTextScreen("⚔️ 사냥터 (HUNTING GROUND · 최대 20기)", ...zoneLabelPos("hunt"));
+        fillTextScreen(`⚔️ 사냥터 (HUNTING GROUND · 최대 ${getHuntCap()}기)`, ...zoneLabelPos("hunt"));
 
         if (state.personalBoss) {
           const bp = getPersonalBossPos();
@@ -8165,6 +8241,7 @@
     }
 
     function updateHUD() {
+      checkAchievements();
       const displayNick = activeCommanderNickname || state.sca.nickname || "미등록 사령관";
       setText(document.getElementById("hud-nickname"), displayNick);
 
@@ -8195,7 +8272,11 @@
       const huntCount = state.units.filter((u) => u.inHunt && !u.inZone).length;
       const zoneCount = state.units.filter((u) => u.inZone).length;
       const baseCount = state.units.length - huntCount - zoneCount;
-      setText(document.getElementById("hud-hunt-count"), `${huntCount} / 20`);
+      setText(document.getElementById("hud-hunt-count"), `${huntCount} / ${getHuntCap()}`);
+      const huntBox = document.getElementById("hud-hunt-box");
+      if (huntBox) huntBox.title = `사냥터 최대 ${getHuntCap()}기 제한 (업적으로 확장)`;
+      const deployBtn = document.getElementById("btn-auto-deploy");
+      if (deployBtn) deployBtn.title = `상위 유닛 최대 ${getHuntCap()}기 사냥터 배치`;
       setText(document.getElementById("base-unit-count"), `본진: ${baseCount}기 | 전체: ${state.units.length}기${zoneCount ? ` | 존: ${zoneCount}기` : ""}`);
 
       const maxT = getMaxUnitTier();
@@ -8368,6 +8449,13 @@
       const contentEl = document.getElementById("modal-content");
       if (!titleEl || !contentEl) return;
 
+      if (type === "ach") {
+        setText(titleEl, "업적 · 사냥터 배치 확장");
+        renderAchievementBody(contentEl);
+        state.sca.achSeen = getAchievedCount();
+        syncAchievementUI();
+        return;
+      }
       if (type === "mail") {
         setText(titleEl, "📮 우편함");
         renderMailBody(contentEl);
@@ -8544,7 +8632,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.11";
+    const BUILD_ID = "2026-12-03.12";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
