@@ -365,6 +365,28 @@
       box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.65);
       z-index: 30;
     }
+    /* 가로: 맵 폭을 넘지 않게. 좁으면 버튼 줄이 요약 아래로 내려간다(버튼 글자는 접지 않음) */
+    #selection-info {
+      max-width: calc(100% - 1.5rem);
+    }
+    #selection-info.is-compact .sel-detail,
+    #selection-info.is-compact .sel-long,
+    #selection-info.is-compact .sel-info__label {
+      display: none;
+    }
+    #selection-info.is-compact {
+      padding: 4px 6px;
+      row-gap: 4px;
+      column-gap: 6px;
+    }
+    #selection-info.is-compact .sel-info__actions {
+      gap: 4px;
+      flex-wrap: nowrap;
+    }
+    #selection-info.is-compact .sel-info__actions button {
+      padding: 3px 6px;
+      font-size: 11px;
+    }
     body.is-portrait #selection-info {
       left: 0.5rem;
       right: 3.5rem;
@@ -552,16 +574,18 @@
         <!-- 터치 조작은 선택 모드 고정(드래그 = 선택, 다른 곳 탭 = 이동). 이동 모드 토글은 제거(사용자 2026-12-03) -->
 
         <!-- Selected Units Floating Mini Info -->
-        <div id="selection-info" class="hidden absolute bottom-3 left-3 z-10 sc-panel rounded-xl px-3 py-2 text-xs flex items-center gap-3">
-          <div>
-            <div class="text-slate-400 text-[10px]">선택된 유닛</div>
+        <div id="selection-info" class="hidden absolute bottom-3 left-3 z-10 sc-panel rounded-xl px-3 py-2 text-xs flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div class="sel-info__text min-w-0">
+            <div class="sel-info__label text-slate-400 text-[10px]">선택된 유닛</div>
             <div id="sel-summary" class="font-bold text-emerald-300">0기</div>
           </div>
-          <button onclick="enhanceSelectedUnits()" class="sc-btn sc-btn-gold px-3 py-1.5 rounded-lg font-bold text-white text-xs">
-            ⚡ 선택 유닛 강화 (E)
-          </button>
-          <span id="sel-enh-rate" class="hidden text-[11px] font-sc font-bold text-amber-300 whitespace-nowrap"></span>
-          <button id="btn-sell-selected" onclick="sellSelectedUnits()" class="hidden sc-btn sc-btn-crimson px-3 py-1.5 rounded-lg font-bold text-white text-xs whitespace-nowrap" title="선택한 유닛 중 판매 가능한 단계만 판매 → 숙련도 경험치">선택 유닛 판매</button>
+          <div class="sel-info__actions flex items-center gap-2 flex-wrap">
+            <button onclick="enhanceSelectedUnits()" class="sc-btn sc-btn-gold px-3 py-1.5 rounded-lg font-bold text-white text-xs whitespace-nowrap">
+              ⚡ <span class="sel-long">선택 유닛 </span>강화 (E)
+            </button>
+            <span id="sel-enh-rate" class="hidden text-[11px] font-sc font-bold text-amber-300 whitespace-nowrap"></span>
+            <button id="btn-sell-selected" onclick="sellSelectedUnits()" class="hidden sc-btn sc-btn-crimson px-3 py-1.5 rounded-lg font-bold text-white text-xs whitespace-nowrap" title="선택한 유닛 중 판매 가능한 단계만 판매 → 숙련도 경험치">선택 유닛 판매</button>
+          </div>
         </div>
 
         <!-- Toast Notifications Container -->
@@ -5810,8 +5834,12 @@
       const base = isPortrait ? document.body.getBoundingClientRect().top : 0;
       tc.style.top = `${Math.round(sr.top - base + 80)}px`;
     }
+    const SEL_COMPACT_STAGE_W = 560;
     function resizeCanvas() {
       positionToastContainer();
+      // 가로에서 맵이 좁으면(창 모드 등) 선택 창 압축: 수치 요약·「선택 유닛」 앞말 숨김
+      const selBox = document.getElementById("selection-info");
+      if (selBox && selBox.parentElement) selBox.classList.toggle("is-compact", !isPortrait && selBox.parentElement.getBoundingClientRect().width < SEL_COMPACT_STAGE_W);
       const containerRect = stageContainer ? stageContainer.getBoundingClientRect() : canvas.parentElement.getBoundingClientRect();
       const availW = Math.max(90, containerRect.width);
       const availH = Math.max(90, containerRect.height);
@@ -6472,9 +6500,9 @@
 
         document.getElementById("sel-summary").innerHTML =
           `${selected.length}기 · 최고 ${strongestUnit.tier}강 ${cfg.name} ` +
-          `<span class="text-amber-300 ml-1">공격력 ${formatNum(effAtk)}</span> ` +
+          `<span class="sel-detail"><span class="text-amber-300 ml-1">공격력 ${formatNum(effAtk)}</span> ` +
           `<span class="text-cyan-300 ml-1">공속 ${effAspd.toFixed(2)}/s</span> ` +
-          `<span class="text-rose-300 ml-1">DPS ${formatNum(unitDPS)}</span>`;
+          `<span class="text-rose-300 ml-1">DPS ${formatNum(unitDPS)}</span></span>`;
       }
       // 강화 버튼 옆 최종 확률(지시서 08 §2): 단계 1종 = 「성공 n%」, 여러 단계 = 「n%~m%」
       const rateEl = document.getElementById("sel-enh-rate");
@@ -6491,7 +6519,7 @@
       if (sellBtn) {
         const n = spectatingMemberKey ? 0 : selected.filter((u) => u.tier >= MASTERY_MIN_SELL_TIER && !u.inZone).length;
         toggleHidden(sellBtn, n === 0);
-        if (n) setText(sellBtn, `선택 유닛 판매 (${n}기)`);
+        if (n) setHtmlIfChanged(sellBtn, `<span class="sel-long">선택 유닛 </span>판매 (${n}기)`);
       }
     }
 
@@ -9247,22 +9275,12 @@
         const gate = getStatGate(poolKey, d);
         const can = pts > 0 && cur < d.cap && gate.unlocked;
         const maxed = cur >= d.cap;
-        const depth = (() => {
-          let n = 1;
-          let r = d.req;
-          while (r) {
-            n++;
-            const prev = pool.defs.find((x) => x.key === r);
-            r = prev && prev.req;
-          }
-          return n;
-        })();
         const total = cur * d.per;
         const btn = (n, label) => `<button type="button" onclick="investPoolStat('${poolKey}','${d.key}',${n})" ${can ? "" : "disabled"} class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">${label}</button>`;
         return `
           <div class="flex items-center justify-between gap-2 bg-slate-900/90 border ${maxed ? "border-emerald-500/50" : gate.unlocked ? "border-slate-700/80" : "border-slate-800 opacity-70"} rounded-xl px-3 py-2">
             <div class="min-w-0">
-              <div class="font-bold text-xs text-slate-100">${d.line} <span class="text-[10px] text-slate-400">${depth}뎁스</span> (+${d.per}${d.unit}/포인트)</div>
+              <div class="font-bold text-xs text-slate-100">${d.line} (+${d.per}${d.unit}/포인트)</div>
               <div class="text-[11px] ${gate.unlocked ? "text-cyan-300" : "text-amber-300"}">${cur.toLocaleString()} / ${d.cap.toLocaleString()} · 현재 +${Number(total.toFixed(2)).toLocaleString()}${d.unit}${maxed ? " · MAX" : ""}${gate.unlocked ? "" : ` · 잠금: ${gate.reason}`}</div>
             </div>
             <div class="flex gap-1 shrink-0">${btn(1, "+1")}${btn(10, "+10")}${btn(-1, "MAX")}</div>
@@ -9282,7 +9300,7 @@
           </div>
           ${danExtra}
         </div>
-        <div class="text-[11px] text-slate-400">같은 능력치는 1뎁스를 최대치까지 찍어야 다음 뎁스가 열립니다.</div>
+        <div class="text-[11px] text-slate-400">같은 능력치는 위 칸을 최대치까지 찍어야 다음 칸이 열립니다.</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${rows}</div>
       `);
       setText(document.getElementById("modal-pool-exp"), head.exp);
@@ -9489,7 +9507,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.20";
+    const BUILD_ID = "2026-12-03.21";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
