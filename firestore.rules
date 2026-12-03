@@ -3,6 +3,7 @@ rules_version = '2';
 //  · 관리자 = Firebase Auth 이메일이 km27712@mujakjeong.game 인 계정(콘솔에서 운영자가 직접 만든다)
 //  · 플레이어는 자기 계정 문서만 읽고 쓴다. 관리자가 올린 adminRev는 플레이어가 바꿀 수 없다
 //    → 관리자 수정 뒤 옛 상태로 덮어쓰는 저장은 거부된다
+//  · 마지막에 로그인한 기기(activeSession)만 저장할 수 있다
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -12,11 +13,16 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if isSelf(uid) || isAdmin();
       allow create: if isSelf(uid) && request.resource.data.adminRev == 0;
+      // 단일 기기 접속: 세션 필드만 바꾸는 쓰기(로그인·접속 넘기기·반납)는 본인이면 허용.
+      // 그 밖의 쓰기(저장)는 saveSession 이 현재 activeSession 과 같아야 한다 → 밀려난 기기의 저장은 거부
       allow update: if isAdmin()
         || (isSelf(uid)
             && request.resource.data.adminRev == resource.data.adminRev
             && request.resource.data.loginId == resource.data.loginId
-            && request.resource.data.nickname == resource.data.nickname);
+            && request.resource.data.nickname == resource.data.nickname
+            && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeSession', 'sessionRequest', 'sessionRequestAt'])
+                || !('activeSession' in resource.data)
+                || request.resource.data.saveSession == resource.data.activeSession));
       allow delete: if isAdmin();
 
       match /mail/{mailId} {

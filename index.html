@@ -1594,6 +1594,23 @@
     let authBusy = false;
     let mailClaimBusy = false;
     let couponBusy = false;
+    // 단일 기기 접속: 이 탭의 세션 ID(새로고침해도 같은 탭이면 유지). 마지막에 로그인한 세션만 저장할 수 있다
+    const SESSION_HANDOFF_WAIT_MS = 5000;
+    const SESSION_ID = (() => {
+      try {
+        const saved = sessionStorage.getItem("mujakjeong_session_id_v1");
+        if (saved) return saved;
+        const id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        sessionStorage.setItem("mujakjeong_session_id_v1", id);
+        return id;
+      } catch (e) {
+        return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      }
+    })();
+    let accountKicked = false;
+    let sessionHandoffBusy = false;
+    let cachedIdToken = "";
+    let journalTimer = null;
     let activeCommanderNickname = "";
     let lastAutoSaveMark = 0;
     let saveDebounceTimer = null;
@@ -2434,6 +2451,7 @@
 
     function netEnterRoom(code, isCreator) {
       if (state.roomCode && state.roomCode !== code) netLeaveRoom();
+      saveOnRoomChange();
       state.roomId = code;
       state.roomCode = code;
       spectatingMemberKey = null;
@@ -2455,6 +2473,7 @@
     function netLeaveRoom() {
       const code = state.roomCode;
       if (!code) return;
+      saveOnRoomChange();
       const now = Date.now();
       const othersAlive = Object.values(net.members).filter((m) => now - m.lastSeen <= MEMBER_TIMEOUT_MS).length;
       netEvent("leave");
@@ -2642,9 +2661,17 @@
       }, POS_SYNC_MS);
     }
 
+    // 창 닫기·새로고침·강제 종료: 로컬 저널 즉시 기록 + 종료 후에도 전송이 이어지는 keepalive 저장(세션 반납 포함)
     window.addEventListener("pagehide", () => {
+      if (accountProfile && !accountReloading) {
+        writeJournal();
+        sendKeepaliveSave(true);
+      }
       netLeaveRoom();
-      if (accountProfile && !accountReloading) saveCommanderRecord(null, true, true);
+    });
+    // 뒤로가기 캐시로 되살아난 페이지는 세션을 이미 반납했으므로 새로 접속한다
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) location.reload();
     });
 
     // =========================================================================
@@ -2819,6 +2846,113 @@
       updateHUD();
     }
 
+    // 클라우드에 쓰는 필드 묶음(SDK 저장·keepalive 저장 공용). saveSession = 이 저장을 보낸 세션(보안 규칙이 activeSession과 대조)
+    function buildCloudSaveFields() {
+      return {
+        save: buildFullSavePayload(accountProfile.nickname),
+        adminRev: accountAdminRev,
+        saveSession: SESSION_ID,
+        updatedAt: Date.now(),
+        level: state.sca.level || 1,
+        danLevel: state.sca.danLevel || 0,
+        masteryLevel: state.sca.masteryLevel || 1,
+        gold: Number.isFinite(state.gold) ? state.gold : Number.MAX_VALUE,
+        credits: state.sca.credits || 0,
+        topTier: state.units.reduce((m, u) => Math.max(m, u.tier), 0),
+        playTimeSec: Math.floor(state.sca.playTimeSec || 0)
+      };
+    }
+
+    // ── 로컬 저널: 강화할 때마다 이 기기에 최신 상태를 남긴다(통신 없음)
+    //    저장 전에 강제 종료·통신 차단으로 되돌리려 해도, 다음 로그인 때 저널이 서버 저장보다 새로우면 저널을 쓴다
+    function journalKey(uid) {
+      return `mujakjeong_journal_v1_${uid}`;
+    }
+    function writeJournal() {
+      if (journalTimer) {
+        clearTimeout(journalTimer);
+        journalTimer = null;
+      }
+      if (!accountProfile || accountReloading || accountKicked) return;
+      try {
+        localStorage.setItem(journalKey(accountProfile.uid), JSON.stringify({
+          uid: accountProfile.uid,
+          adminRev: accountAdminRev,
+          payload: buildFullSavePayload(accountProfile.nickname)
+        }));
+      } catch (e) {}
+    }
+    function markJournalDirty() {
+      if (!journalTimer && accountProfile) journalTimer = setTimeout(writeJournal, 0);
+    }
+    function readJournal(uid, adminRev) {
+      try {
+        const j = JSON.parse(localStorage.getItem(journalKey(uid)) || "null");
+        if (!j || j.uid !== uid || j.adminRev !== adminRev || !j.payload || typeof j.payload !== "object") return null;
+        return j.payload;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // ── keepalive 저장: 페이지가 닫힌 뒤에도 브라우저가 끝까지 보내는 REST 요청
+    function toFsValue(v) {
+      if (v === null || v === undefined) return { nullValue: null };
+      if (typeof v === "boolean") return { booleanValue: v };
+      if (typeof v === "number") {
+        if (Number.isSafeInteger(v)) return { integerValue: String(v) };
+        if (Number.isNaN(v)) return { doubleValue: "NaN" };
+        if (!Number.isFinite(v)) return { doubleValue: v > 0 ? "Infinity" : "-Infinity" };
+        return { doubleValue: v };
+      }
+      if (typeof v === "string") return { stringValue: v };
+      if (Array.isArray(v)) return { arrayValue: { values: v.filter((x) => x !== undefined).map(toFsValue) } };
+      if (typeof v === "object") {
+        const fields = {};
+        for (const k of Object.keys(v)) if (v[k] !== undefined) fields[k] = toFsValue(v[k]);
+        return { mapValue: { fields } };
+      }
+      return { nullValue: null };
+    }
+    async function refreshIdToken() {
+      try {
+        if (auth && auth.currentUser) cachedIdToken = await auth.currentUser.getIdToken();
+      } catch (e) {}
+    }
+    function sendKeepaliveSave(releaseSession) {
+      if (!accountProfile || !cachedIdToken || accountReloading || accountKicked) return false;
+      const fields = buildCloudSaveFields();
+      if (releaseSession) fields.activeSession = "";
+      const body = JSON.stringify({ fields: toFsValue(fields).mapValue.fields });
+      // keepalive 요청 본문 상한(64KB) — 넘으면 일반 저장·로컬 저널에 맡긴다
+      if (new Blob([body]).size > 60000) {
+        saveCommanderRecord(null, true, true);
+        return false;
+      }
+      const mask = Object.keys(fields).map((k) => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join("&");
+      const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents/users/${accountProfile.uid}?${mask}&currentDocument.exists=true`;
+      try {
+        fetch(url, {
+          method: "PATCH",
+          keepalive: true,
+          headers: { Authorization: `Bearer ${cachedIdToken}`, "Content-Type": "application/json" },
+          body
+        }).catch(() => {});
+        lastCloudSaveAt = Date.now();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    // 룸 입장·퇴장 때 즉시 저장(연달아 불리면 한 번만)
+    function saveOnRoomChange() {
+      if (!accountProfile || accountReloading) return;
+      if (Date.now() - lastCloudSaveAt < 2000) return;
+      writeJournal();
+      saveCommanderRecord(null, true, true);
+    }
+
     // 클라우드 저장. silent 저장은 최소 1분 간격으로 묶는다(무료 쓰기 한도 보호). force = 우편·쿠폰·수동 저장처럼 즉시
     async function saveCommanderRecord(nick, silent = false, force = false) {
       if (!accountProfile || !db) {
@@ -2831,21 +2965,10 @@
         return true;
       }
       const name = accountProfile.nickname;
-      const payload = buildFullSavePayload(name);
+      const uid = accountProfile.uid;
       lastCloudSaveAt = Date.now();
       try {
-        await updateDoc(doc(db, "users", accountProfile.uid), {
-          save: payload,
-          adminRev: accountAdminRev,
-          updatedAt: Date.now(),
-          level: state.sca.level || 1,
-          danLevel: state.sca.danLevel || 0,
-          masteryLevel: state.sca.masteryLevel || 1,
-          gold: Number.isFinite(state.gold) ? state.gold : Number.MAX_VALUE,
-          credits: state.sca.credits || 0,
-          topTier: state.units.reduce((m, u) => Math.max(m, u.tier), 0),
-          playTimeSec: Math.floor(state.sca.playTimeSec || 0)
-        });
+        await updateDoc(doc(db, "users", uid), buildCloudSaveFields());
         if (!silent) {
           showToast(`💾 [${name}] 계정 서버에 저장되었습니다.`, "success");
           setNicknameStatus(`마지막 저장 ${new Date().toLocaleTimeString()}`, "ok");
@@ -2853,8 +2976,14 @@
         return true;
       } catch (e) {
         if (e && e.code === "permission-denied") {
-          // 관리자가 먼저 계정을 고쳤다(adminRev 불일치) — 서버 기준으로 다시 불러온다
-          reloadForAdminChange();
+          // 다른 기기가 접속을 가져갔거나(세션 불일치), 관리자가 먼저 계정을 고쳤다(adminRev 불일치)
+          let kicked = false;
+          try {
+            const cur = await getDoc(doc(db, "users", uid));
+            kicked = cur.exists() && !!cur.data().activeSession && cur.data().activeSession !== SESSION_ID;
+          } catch (e2) {}
+          if (kicked) handleSessionKicked();
+          else reloadForAdminChange();
         } else if (!silent) {
           showToast("서버 저장에 실패했습니다. 네트워크 상태를 확인하세요.", "error");
         }
@@ -2899,7 +3028,17 @@
           setTimeout(() => { signOut(auth).finally(() => location.reload()); }, 1800);
           return;
         }
-        const rev = snap.data().adminRev || 0;
+        const data = snap.data();
+        if (data.activeSession && data.activeSession !== SESSION_ID) {
+          handleSessionKicked();
+          return;
+        }
+        // 다른 기기가 로그인을 요청했다 → 지금 상태를 저장하고 접속을 넘긴다
+        if (data.sessionRequest && data.sessionRequest !== SESSION_ID && data.activeSession === SESSION_ID) {
+          handOffSession(data.sessionRequest);
+          return;
+        }
+        const rev = data.adminRev || 0;
         if (rev > accountAdminRev) reloadForAdminChange();
       }, () => {});
       unsubMail = onSnapshot(query(collection(db, "users", uid, "mail"), where("claimedAt", "==", null)), (snap) => {
@@ -2907,6 +3046,79 @@
         updateMailBadge();
         if (activeModalType === "mail" && !document.getElementById("game-modal").classList.contains("hidden")) renderModalBody("mail");
       }, () => {});
+    }
+
+    // ── 단일 기기 접속
+    //  로그인 = users/{uid}.activeSession 을 내 세션으로 가져오기. 다른 기기가 접속 중이면 먼저 넘겨 달라고 요청하고
+    //  (그 기기는 현재 상태를 저장한 뒤 넘긴다) 응답이 없으면 5초 뒤 강제로 가져온다.
+    //  보안 규칙: 저장(save 등)은 saveSession 이 activeSession 과 같을 때만 허용 → 밀려난 기기의 늦은 저장은 거부된다
+    function activeSidKey(uid) {
+      return `mujakjeong_active_sid_v1_${uid}`;
+    }
+    async function claimSession(uid, d) {
+      const ref = doc(db, "users", uid);
+      try { localStorage.setItem(activeSidKey(uid), SESSION_ID); } catch (e) {}
+      if (d.activeSession === SESSION_ID) return d; // 같은 탭 새로고침
+      if (d.activeSession) {
+        setAuthStatus("다른 기기의 접속을 종료하고 진행 상황을 넘겨받는 중… (최대 5초)");
+        await updateDoc(ref, { sessionRequest: SESSION_ID, sessionRequestAt: Date.now() });
+        const handed = await new Promise((resolve) => {
+          let done = false;
+          let unsub = null;
+          const finish = (v) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            if (unsub) unsub();
+            resolve(v);
+          };
+          const timer = setTimeout(() => finish(false), SESSION_HANDOFF_WAIT_MS);
+          unsub = onSnapshot(ref, (s) => {
+            if (s.exists() && s.data().activeSession === SESSION_ID) finish(true);
+          }, () => finish(false));
+        });
+        if (!handed) await updateDoc(ref, { activeSession: SESSION_ID, sessionRequest: SESSION_ID, sessionRequestAt: Date.now() });
+      } else {
+        await updateDoc(ref, { activeSession: SESSION_ID, sessionRequest: SESSION_ID, sessionRequestAt: Date.now() });
+      }
+      const fresh = await getDoc(ref);
+      return fresh.exists() ? fresh.data() : null;
+    }
+
+    async function handOffSession(newSid) {
+      if (sessionHandoffBusy || accountKicked || !accountProfile) return;
+      sessionHandoffBusy = true;
+      const uid = accountProfile.uid;
+      writeJournal();
+      await saveCommanderRecord(null, true, true);
+      try { await updateDoc(doc(db, "users", uid), { activeSession: newSid }); } catch (e) {}
+      handleSessionKicked();
+    }
+
+    function handleSessionKicked() {
+      if (accountKicked) return;
+      const uid = accountProfile ? accountProfile.uid : null;
+      accountKicked = true;
+      accountReloading = true;
+      if (journalTimer) clearTimeout(journalTimer);
+      journalTimer = null;
+      stopAccountWatchers();
+      netLeaveRoom();
+      accountProfile = null;
+      // 같은 브라우저의 다른 탭이 가져간 경우에는 로그인 정보(공유됨)를 지우지 않는다
+      let sameBrowser = false;
+      try { sameBrowser = !!uid && localStorage.getItem(activeSidKey(uid)) !== SESSION_ID; } catch (e) {}
+      if (!sameBrowser && auth) signOut(auth).catch(() => {});
+      const el = document.createElement("div");
+      el.className = "fixed inset-0 z-[80] bg-slate-950/95 flex items-center justify-center p-4";
+      el.innerHTML = `
+        <div class="sc-panel max-w-sm w-full rounded-2xl p-6 text-center border border-rose-500/50">
+          <div class="text-4xl mb-3">🔒</div>
+          <h3 class="font-sc text-lg font-bold text-rose-300 mb-2">다른 기기에서 접속했습니다</h3>
+          <p class="text-sm text-slate-300 leading-relaxed mb-5">같은 계정으로 ${sameBrowser ? "다른 탭" : "다른 기기"}에서 로그인하여 이곳의 접속을 종료했습니다.<br>진행 상황은 저장된 뒤 넘어갔습니다.</p>
+          <button type="button" onclick="location.reload()" class="sc-btn sc-btn-emerald w-full py-2.5 rounded-xl font-bold text-white">${sameBrowser ? "이 탭에서 다시 접속" : "로그인 화면으로"}</button>
+        </div>`;
+      document.body.appendChild(el);
     }
 
     async function enterAccount(user) {
@@ -2921,13 +3133,31 @@
         setAuthStatus("계정 데이터가 없습니다(관리자가 삭제했을 수 있습니다). 새로 가입해 주세요.", "err");
         return false;
       }
-      const d = snap.data();
+      let d = snap.data();
+      try {
+        d = await claimSession(user.uid, d);
+      } catch (e) {
+        setAuthStatus("접속 세션을 확보하지 못했습니다. 네트워크를 확인하세요.", "err");
+        return false;
+      }
+      if (!d) {
+        setAuthStatus("계정 데이터가 없습니다(관리자가 삭제했을 수 있습니다). 새로 가입해 주세요.", "err");
+        return false;
+      }
       accountProfile = { uid: user.uid, loginId: d.loginId || "", nickname: d.nickname || "Commander" };
       accountAdminRev = d.adminRev || 0;
       activeCommanderNickname = accountProfile.nickname;
       state.sca.nickname = accountProfile.nickname;
-      if (d.save && typeof d.save === "object") {
-        applyLoadedPayload(d.save, accountProfile.nickname);
+      refreshIdToken();
+      // 이 기기의 저널이 서버 저장보다 새로우면(저장 전 강제 종료·통신 차단) 저널을 쓰고 즉시 서버에 올린다
+      const cloudSave = d.save && typeof d.save === "object" ? d.save : null;
+      const journal = readJournal(user.uid, accountAdminRev);
+      const useJournal = !!journal && (journal.savedAt || 0) > ((cloudSave && cloudSave.savedAt) || 0);
+      if (useJournal) {
+        applyLoadedPayload(journal, accountProfile.nickname);
+        await saveCommanderRecord(null, true, true);
+      } else if (cloudSave) {
+        applyLoadedPayload(cloudSave, accountProfile.nickname);
       } else {
         lastAutoSaveMark = Math.floor((state.sca.playTimeSec || 0) / 300);
         await saveCommanderRecord(null, true, true);
@@ -3061,7 +3291,9 @@
       if (!accountProfile) return;
       if (!confirm("로그아웃할까요? 현재 진행 정보를 저장한 뒤 로그인 화면으로 돌아갑니다.")) return;
       netLeaveRoom();
+      writeJournal();
       await saveCommanderRecord(null, true, true);
+      try { await updateDoc(doc(db, "users", accountProfile.uid), { activeSession: "" }); } catch (e) {}
       accountReloading = true;
       stopAccountWatchers();
       try { await signOut(auth); } catch (e) {}
@@ -3341,6 +3573,7 @@
       const nick = await validateAndRegisterNicknameForSession();
       if (!nick) return;
       netLeaveRoom();
+      saveOnRoomChange();
       refreshRoomUI(true);
       closeLobbyModal();
       showToast(`${nick} 사령관님, 솔로 플레이를 시작합니다! (5분마다 자동 저장)`, "success");
@@ -4224,6 +4457,7 @@
       if (state.gold < cfg.enhanceCost) return false;
 
       state.gold -= cfg.enhanceCost;
+      markJournalDirty();
       const successRate = getFinalEnhanceChance(unit.tier);
       if (successRate > 0 && Math.random() * 100 < successRate) {
         unit.tier++;
@@ -6240,7 +6474,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.4";
+    const BUILD_ID = "2026-12-03.5";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
@@ -6273,7 +6507,15 @@
       }
     }
     document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        // 앱 전환·화면 끄기 = 강제 종료 직전일 수 있다 → 즉시 저장
+        if (accountProfile && !accountReloading) {
+          writeJournal();
+          if (Date.now() - lastCloudSaveAt > 2000) saveCommanderRecord(null, true, true);
+        }
+      }
       if (document.visibilityState === "visible") {
+        refreshIdToken();
         requestScreenWakeLock();
         backgroundTick();
         if (!net.client && !net.connecting) netEnsureConnected();
@@ -6284,6 +6526,7 @@
 
     // 세로 화면은 하단 패널을 서랍으로 접은 채 시작한다(맵을 최대한 넓게)
     if (isPortrait) setConsoleCollapsed(true);
+    setInterval(refreshIdToken, 10 * 60 * 1000);
     startNetTicker();
     initAccountSystem().finally(() => {
       netEnsureConnected();
