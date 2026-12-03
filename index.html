@@ -560,6 +560,7 @@
           <button onclick="enhanceSelectedUnits()" class="sc-btn sc-btn-gold px-3 py-1.5 rounded-lg font-bold text-white text-xs">
             ⚡ 선택 유닛 강화 (E)
           </button>
+          <span id="sel-enh-rate" class="hidden text-[11px] font-sc font-bold text-amber-300 whitespace-nowrap"></span>
           <button id="btn-sell-selected" onclick="sellSelectedUnits()" class="hidden sc-btn sc-btn-crimson px-3 py-1.5 rounded-lg font-bold text-white text-xs whitespace-nowrap" title="선택한 유닛 중 판매 가능한 단계만 판매 → 숙련도 경험치">선택 유닛 판매</button>
         </div>
 
@@ -2118,11 +2119,55 @@
       return Math.max(0, Math.min(100, Number(raw.toFixed(2))));
     }
 
-    function getExactEnhanceChance(tier) {
-      if (tier >= MAX_UNIT_TIER) return 0;
-      const base = BASE_ENHANCE_RATES[tier] ?? 0;
-      const raw = base + getEnhanceBonusPct();
-      return Math.min(100, Number(raw.toFixed(2)));
+    // ── 지시서 08 §1 판정 함수: 게임 결과 판정은 전부 이 둘을 거친다(연출용 난수는 제외) ──
+    // 난수 = crypto.getRandomValues 32비트 → [0,1). 미지원 환경만 Math.random. 연속 결과 보정 없음.
+    const RNG_U32 = new Uint32Array(1);
+    const RNG_HAS_CRYPTO = typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function";
+    function rand01() {
+      if (RNG_HAS_CRYPTO) {
+        crypto.getRandomValues(RNG_U32);
+        return RNG_U32[0] / 4294967296;
+      }
+      return Math.random();
+    }
+    // pct = 퍼센트(0~100). 비교는 항상 rand < prob → 100%는 항상 성공, 0% 이하는 절대 성공 안 함
+    function rollPct(pct) {
+      if (!(pct > 0)) return false;
+      if (pct >= 100) return true;
+      return rand01() * 100 < pct;
+    }
+    // rows = [[결과, 가중치], ...]. 가중치 합 기준으로 1개를 고른다(가중치 0 이하는 절대 안 뽑힘)
+    function rollWeighted(rows) {
+      let total = 0;
+      for (const r of rows) if (r[1] > 0) total += r[1];
+      let x = rand01() * total;
+      let last = null;
+      for (const r of rows) {
+        if (!(r[1] > 0)) continue;
+        last = r[0];
+        if (x < r[1]) return r[0];
+        x -= r[1];
+      }
+      return last;
+    }
+    function randIndex(n) {
+      return Math.floor(rand01() * n);
+    }
+    // 강화 판정 1회 = 표시값과 같은 반올림 확률로 rollPct. 세션 기록(저장 안 함)
+    const enhanceSessionLog = {};
+    function rollEnhance(tier, record = true) {
+      const p = getFinalEnhanceChance(tier);
+      const ok = rollPct(p);
+      if (record) {
+        const L = enhanceSessionLog[tier] || (enhanceSessionLog[tier] = { n: 0, ok: 0, sumP: 0 });
+        L.n++;
+        if (ok) L.ok++;
+        L.sumP += p;
+      }
+      return { ok, p };
+    }
+    function fmtEnhanceRate(p) {
+      return `${p}%`;
     }
 
     function getCritChance() {
@@ -2422,7 +2467,7 @@
         const q = DAILY_QUESTS.find((x) => x.id === id);
         if (!q || d.claimed[id] || !dailyQuestDone(q, d)) return;
         d.claimed[id] = true;
-        const t = DAILY_BUFF_TYPES[Math.floor(Math.random() * DAILY_BUFF_TYPES.length)];
+        const t = rollWeighted(DAILY_BUFF_TYPES.map((x) => [x, 1]));
         state.sca.buffs[t] = (state.sca.buffs[t] || 0) + DAILY_BUFF_SEC;
         title = `일일 퀘스트 「${q.label}」 보상`;
         items = [{ type: DAILY_BUFF_REWARD_TYPE[t], amount: DAILY_BUFF_SEC / 60 }];
@@ -2507,13 +2552,8 @@
       markJournalDirty();
       syncInventoryUI();
     }
-    function rollUnitBox(box, rng = Math.random) {
-      let r = rng() * 100;
-      for (const [tier, pct] of box.table) {
-        r -= pct;
-        if (r < 0) return tier;
-      }
-      return box.table[box.table.length - 1][0];
+    function rollUnitBox(box) {
+      return rollWeighted(box.table);
     }
     let lastInvDotOn = null;
     // 레드닷 = 개봉할 상자가 남아 있음(창을 열어도 유지) 또는 아직 확인 안 한 새 아이템(창을 열면 꺼짐) — 07-A5
@@ -2674,18 +2714,12 @@
       const sum = HUNT_DROP_TABLE[k].reduce((a, r) => a + r[1], 0);
       if (Math.abs(sum - 100) > 1e-9) console.error(`[드랍표] ${k}단계 합계 ${sum} ≠ 100`);
     }
-    function rollHuntDropBox(stage, rng = Math.random) {
-      const rows = HUNT_DROP_TABLE[stage] || HUNT_DROP_TABLE[1];
-      let r = rng() * 100;
-      for (const [id, pct] of rows) {
-        r -= pct;
-        if (r < 0) return id;
-      }
-      return rows[rows.length - 1][0];
+    function rollHuntDropBox(stage) {
+      return rollWeighted(HUNT_DROP_TABLE[stage] || HUNT_DROP_TABLE[1]);
     }
     // 순수 단계 함수(게임·모의 공용): h = { acc, recent }, now = 게임 시각(초). 이번에 뽑힌 상자 id 배열을 돌려준다
     // chance 를 주면(관리자 테스트 버프) 유닛 수 비례 대신 그 확률로 추첨. 간격·상한·피해 조건은 그대로
-    function huntDropStep(h, dt, hunters, now, stage, rng = Math.random, chance = null) {
+    function huntDropStep(h, dt, hunters, now, stage, chance = null) {
       const out = [];
       h.acc += dt;
       while (h.acc >= HUNT_DROP_INTERVAL_SEC) {
@@ -2694,9 +2728,9 @@
         h.recent = h.recent.filter((x) => t - x < HUNT_DROP_WINDOW_SEC);
         if (h.recent.length >= HUNT_DROP_CAP) continue;
         const p = chance != null ? chance : HUNT_DROP_BASE_CHANCE * Math.min(hunters, HUNT_DROP_FULL_UNITS) / HUNT_DROP_FULL_UNITS;
-        if (rng() < p) {
+        if (rollPct(p * 100)) {
           h.recent.push(t);
-          out.push(rollHuntDropBox(stage, rng));
+          out.push(rollHuntDropBox(stage));
         }
       }
       return out;
@@ -2704,7 +2738,7 @@
     function tickHuntDrop(dt, hunters, huntDPS, dummy) {
       if (state.personalBoss || !dummy || dummy.isDan || hunters <= 0 || !(huntDPS > dummy.defenseDPS)) return;
       if (!state.sca.huntDrop) state.sca.huntDrop = { acc: 0, recent: [] };
-      const got = huntDropStep(state.sca.huntDrop, dt, hunters, state.sca.playTimeSec, dummy.stage, Math.random, dropBoostActive() ? DROP_BOOST_CHANCE : null);
+      const got = huntDropStep(state.sca.huntDrop, dt, hunters, state.sca.playTimeSec, dummy.stage, dropBoostActive() ? DROP_BOOST_CHANCE : null);
       for (const id of got) {
         addInventoryItem(id, 1);
         showToast(`${INVENTORY_ITEMS[id].label} 획득`, "success");
@@ -2712,7 +2746,79 @@
       }
     }
     // 콘솔 전용 모의(화면 노출 없음): ganghwaSim.boxes() · ganghwaSim.huntDrop10min() · ganghwaSim.dummyTable(12)
+    function ciCheck(n, ok, p) {
+      const q = p / 100;
+      const half = 1.96 * Math.sqrt(Math.max(q * (1 - q), 0) / n) * 100;
+      const got = (ok / n) * 100;
+      return { got: +got.toFixed(3), lo: +(p - half).toFixed(3), hi: +(p + half).toFixed(3), inCI: got >= p - half - 1e-9 && got <= p + half + 1e-9 };
+    }
     window.ganghwaSim = {
+      // 지시서 08 §3: 실제 강화 판정 경로(rollEnhance) n회. 골드·유닛 변화 없음, 세션 기록에도 안 남김
+      enhance(tier, n = 1000000) {
+        const p = getFinalEnhanceChance(tier);
+        let ok = 0;
+        for (let i = 0; i < n; i++) if (rollEnhance(tier, false).ok) ok++;
+        // 4기 동시 강화 전부 성공 비율 vs p⁴
+        const g = Math.floor(n / 4);
+        let all4 = 0;
+        for (let i = 0; i < g; i++) {
+          if (rollEnhance(tier, false).ok && rollEnhance(tier, false).ok && rollEnhance(tier, false).ok && rollEnhance(tier, false).ok) all4++;
+        }
+        const got = (ok / n) * 100, got4 = (all4 / g) * 100, exp4 = Math.pow(p / 100, 4) * 100;
+        return {
+          tier, n, applied: p, got: +got.toFixed(3), diff: +(got - p).toFixed(3), pass: Math.abs(got - p) <= 0.15,
+          all4: { groups: g, got: +got4.toFixed(3), expect: +exp4.toFixed(3), diff: +(got4 - exp4).toFixed(3), pass: Math.abs(got4 - exp4) <= 0.15 }
+        };
+      },
+      // 이번 세션 실제 강화 기록(저장 안 함): 단계별 시도·성공·실제 비율·평균 적용 확률·95% 구간 안 여부
+      enhanceLog() {
+        return Object.keys(enhanceSessionLog).map(Number).sort((a, b) => a - b).map((t) => {
+          const L = enhanceSessionLog[t];
+          const avgP = L.sumP / L.n;
+          const c = ciCheck(L.n, L.ok, avgP);
+          return { tier: t, tries: L.n, ok: L.ok, gotPct: c.got, avgAppliedPct: +avgP.toFixed(3), ci95: `${c.lo}~${c.hi}`, inCI: c.inCI };
+        });
+      },
+      // §3 그 밖의 판정 각 n회 1줄씩
+      others(n = 1000000) {
+        const lines = [];
+        // 치명타: 현재 계정 확률(0이면 25% 대입)
+        const cp = getCritChance() || 25;
+        let c = 0;
+        for (let i = 0; i < n; i++) if (rollPct(cp)) c++;
+        lines.push({ roll: `치명타 ${cp}%`, n, maxDiffPct: +Math.abs((c / n) * 100 - cp).toFixed(3) });
+        // 상자 12종(종류별 n회 중 최대 차이)
+        let boxMax = 0;
+        for (const b of UNIT_BOXES) {
+          const cnt = {};
+          for (let i = 0; i < n; i++) { const t = rollUnitBox(b); cnt[t] = (cnt[t] || 0) + 1; }
+          for (const [t, pct] of b.table) boxMax = Math.max(boxMax, Math.abs(((cnt[t] || 0) / n) * 100 - pct));
+        }
+        lines.push({ roll: `유닛 상자 ${UNIT_BOXES.length}종(각 ${n})`, n, maxDiffPct: +boxMax.toFixed(3) });
+        // 사냥 드랍: 추첨 확률(40기 = 기본 확률) + 12단계 상자표
+        const dp = HUNT_DROP_BASE_CHANCE * 100;
+        let d = 0;
+        for (let i = 0; i < n; i++) if (rollPct(dp)) d++;
+        lines.push({ roll: `사냥 드랍 추첨 ${dp}%`, n, maxDiffPct: +Math.abs((d / n) * 100 - dp).toFixed(3) });
+        let dropMax = 0;
+        for (const st of Object.keys(HUNT_DROP_TABLE)) {
+          const cnt = {};
+          for (let i = 0; i < n; i++) { const id = rollHuntDropBox(Number(st)); cnt[id] = (cnt[id] || 0) + 1; }
+          for (const [id, pct] of HUNT_DROP_TABLE[st]) dropMax = Math.max(dropMax, Math.abs(((cnt[id] || 0) / n) * 100 - pct));
+        }
+        lines.push({ roll: `사냥 드랍 상자표 ${Object.keys(HUNT_DROP_TABLE).length}단계(각 ${n})`, n, maxDiffPct: +dropMax.toFixed(3) });
+        // 룰렛 12칸
+        const rw = ROULETTE_CELLS.map((cc) => ROULETTE_DURATION_WEIGHT[cc.min] / 3);
+        const rTot = rw.reduce((a, b) => a + b, 0);
+        const rc = new Array(ROULETTE_CELLS.length).fill(0);
+        for (let i = 0; i < n; i++) rc[pickRouletteCellIndex()]++;
+        lines.push({ roll: `룰렛 ${ROULETTE_CELLS.length}칸`, n, maxDiffPct: +Math.max(...rc.map((k, i) => Math.abs((k / n) * 100 - (rw[i] / rTot) * 100))).toFixed(3) });
+        // 야바위 4보상 균등
+        const sc = {};
+        for (let i = 0; i < n; i++) { const v = rollShellReward(); sc[v] = (sc[v] || 0) + 1; }
+        lines.push({ roll: `야바위 ${SHELL_REWARD_PCTS.length}보상`, n, maxDiffPct: +Math.max(...SHELL_REWARD_PCTS.map((v) => Math.abs(((sc[v] || 0) / n) * 100 - 100 / SHELL_REWARD_PCTS.length))).toFixed(3) });
+        return lines;
+      },
       // 관리자 드랍 테스트 버프 남은 시간(초). 서버 시각 미확인이면 null
       dropBoost() {
         const now = serverNowMs();
@@ -5335,13 +5441,7 @@
     let rouletteSpinning = false;
 
     function pickRouletteCellIndex() {
-      const total = ROULETTE_CELLS.reduce((acc, c) => acc + ROULETTE_DURATION_WEIGHT[c.min] / 3, 0);
-      let r = Math.random() * total;
-      for (let i = 0; i < ROULETTE_CELLS.length; i++) {
-        r -= ROULETTE_DURATION_WEIGHT[ROULETTE_CELLS[i].min] / 3;
-        if (r <= 0) return i;
-      }
-      return 0;
+      return rollWeighted(ROULETTE_CELLS.map((c, i) => [i, ROULETTE_DURATION_WEIGHT[c.min] / 3]));
     }
 
     function renderRouletteWheel(highlight) {
@@ -5523,16 +5623,24 @@
       setTimeout(step, 150);
     }
 
+    // 고른 컵의 보상 = 4개 보상 중 균등 1개(지시서 08 §1)
+    function rollShellReward() {
+      return rollWeighted(SHELL_REWARD_PCTS.map((p) => [p, 1]));
+    }
+
     window.pickShellCup = function (cup) {
       if (!shellRound || shellRound.phase !== "pick" || !state.sca.shellReady || state.sca.level >= MAX_LEVEL) return;
       shellRound.phase = "done";
       // 선택 시점에 4개 컵에 보상을 무작위 1개씩 배정
-      const pcts = SHELL_REWARD_PCTS.slice();
-      for (let i = pcts.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [pcts[i], pcts[j]] = [pcts[j], pcts[i]];
+      const pct = rollShellReward();
+      const rest = SHELL_REWARD_PCTS.slice();
+      rest.splice(rest.indexOf(pct), 1);
+      for (let i = rest.length - 1; i > 0; i--) {
+        const j = randIndex(i + 1);
+        [rest[i], rest[j]] = [rest[j], rest[i]];
       }
-      const pct = pcts[cup];
+      const pcts = [];
+      for (let i = 0, k = 0; i < SHELL_REWARD_PCTS.length; i++) pcts.push(i === cup ? pct : rest[k++]);
       // 보상량 = 현재 레벨 필요 경험치 × 비율, addExp 1회(남는 양은 다음 레벨로 이월, 버프 미적용)
       const amount = Math.round(getExpNeeded(state.sca.level) * pct / 100);
       state.sca.shellReady = false;
@@ -6078,8 +6186,9 @@
 
       state.gold -= cfg.enhanceCost;
       markJournalDirty();
-      const successRate = getFinalEnhanceChance(unit.tier);
-      if (successRate > 0 && Math.random() * 100 < successRate) {
+      const roll = rollEnhance(unit.tier);
+      const successRate = roll.p;
+      if (roll.ok) {
         unit.tier++;
         if (!unit.inZone) spawnEnhanceFx(unit.x, unit.y, unit.tier, true);
         invalidateDPSCache();
@@ -6102,6 +6211,16 @@
       }
     }
 
+    // 일괄 강화 결과 꼬리표 「(n강 p%)」 — 시도한 유닛 중 가장 많은 단계(동수면 높은 단계)
+    function bulkRateTag(tierCounts) {
+      let best = 0, bestN = 0;
+      for (const [t, n] of Object.entries(tierCounts)) {
+        const ti = Number(t);
+        if (n > bestN || (n === bestN && ti > best)) { best = ti; bestN = n; }
+      }
+      return best ? ` (${best}강 ${fmtEnhanceRate(getFinalEnhanceChance(best))})` : "";
+    }
+
     window.enhanceSelectedUnits = function () {
       const selected = state.units.filter((u) => u.selected && !u.inZone && u.tier < MAX_UNIT_TIER);
       if (selected.length === 0) {
@@ -6109,13 +6228,15 @@
         return;
       }
       let ok = 0, fail = 0;
+      const tc = {};
       for (const u of selected) {
         const cfg = UNITS_DB[u.tier - 1];
         if (state.gold < cfg.enhanceCost) break;
+        tc[u.tier] = (tc[u.tier] || 0) + 1;
         if (attemptEnhanceUnit(u, true)) ok++;
         else fail++;
       }
-      showToast(`강화 결과: 성공 ${ok}기 / 실패(파괴) ${fail}기`, ok > 0 ? "success" : "warn");
+      showToast(`강화 결과: 성공 ${ok} / 실패 ${fail}${bulkRateTag(tc)}`, ok > 0 ? "success" : "warn");
       updateHUD();
     };
 
@@ -6126,13 +6247,15 @@
         return;
       }
       let ok = 0, fail = 0;
+      const tc = {};
       for (const u of baseUnits) {
         const cfg = UNITS_DB[u.tier - 1];
         if (state.gold < cfg.enhanceCost) break;
+        tc[u.tier] = (tc[u.tier] || 0) + 1;
         if (attemptEnhanceUnit(u, true)) ok++;
         else fail++;
       }
-      showToast(`본진 일괄 강화: 성공 ${ok}기 / 파괴 ${fail}기`, "info");
+      showToast(`본진 일괄 강화: 성공 ${ok} / 실패 ${fail}${bulkRateTag(tc)}`, "info");
       updateHUD();
     };
 
@@ -6351,6 +6474,16 @@
           `<span class="text-amber-300 ml-1">공격력 ${formatNum(effAtk)}</span> ` +
           `<span class="text-cyan-300 ml-1">공속 ${effAspd.toFixed(2)}/s</span> ` +
           `<span class="text-rose-300 ml-1">DPS ${formatNum(unitDPS)}</span>`;
+      }
+      // 강화 버튼 옆 최종 확률(지시서 08 §2): 단계 1종 = 「성공 n%」, 여러 단계 = 「n%~m%」
+      const rateEl = document.getElementById("sel-enh-rate");
+      if (rateEl) {
+        const ps = spectatingMemberKey ? [] : selected.filter((u) => !u.inZone && u.tier < MAX_UNIT_TIER).map((u) => getFinalEnhanceChance(u.tier));
+        toggleHidden(rateEl, ps.length === 0);
+        if (ps.length) {
+          const lo = Math.min(...ps), hi = Math.max(...ps);
+          setText(rateEl, lo === hi ? `성공 ${fmtEnhanceRate(lo)}` : `${fmtEnhanceRate(lo)}~${fmtEnhanceRate(hi)}`);
+        }
       }
       // 선택 유닛 중 판매 가능(MASTERY_MIN_SELL_TIER강 이상, 존 제외)이 있으면 판매 버튼(사용자 2026-12-03)
       const sellBtn = document.getElementById("btn-sell-selected");
@@ -8301,7 +8434,7 @@
       const atkMult = getAtkMult();
       const aspdMult = getAspdMult();
       const goldMult = getGoldMult();
-      const critChance = getCritChance() / 100;
+      const critPct = getCritChance();
       const critMult = getCritMult();
       const bossDmgMult = getBossDmgMult();
       const currentHuntDPS = getTotalDPS();
@@ -8341,7 +8474,7 @@
             u.attackCd = 1.0;
             u.recoil = 1.0;
 
-            const isCrit = Math.random() < critChance;
+            const isCrit = rollPct(critPct);
             const rawDmg = cfg.atk * atkMult * (isCrit ? critMult : 1);
 
             if (state.personalBoss) {
@@ -8853,8 +8986,8 @@
         let html = "";
         for (let t = 1; t <= maxAutoTier; t++) {
           html += `
-            <button type="button" data-auto-tier="${t}" onpointerdown="handleAutoTierPointerDown(event, ${t})" class="py-1 px-1 rounded text-[11px] font-sc font-bold border transition">
-              ${t}강
+            <button type="button" data-auto-tier="${t}" onpointerdown="handleAutoTierPointerDown(event, ${t})" class="py-1 px-0.5 rounded text-[11px] font-sc font-bold border transition leading-tight">
+              ${t}강<span class="block text-[9px] font-normal opacity-80 whitespace-nowrap" data-rate></span>
             </button>
           `;
         }
@@ -8864,7 +8997,8 @@
       for (const btn of grid.children) {
         const t = Number(btn.dataset.autoTier);
         const isOn = !!state.autoEnhanceTiers[t];
-        setClass(btn, `py-1 px-1 rounded text-[11px] font-sc font-bold border transition ${isOn ? "bg-emerald-600/90 border-emerald-300 text-white" : "bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500"}`);
+        setText(btn.lastElementChild, fmtEnhanceRate(getFinalEnhanceChance(t)));
+        setClass(btn, `py-1 px-0.5 rounded text-[11px] font-sc font-bold border transition leading-tight ${isOn ? "bg-emerald-600/90 border-emerald-300 text-white" : "bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500"}`);
       }
 
       const count = Object.values(state.autoEnhanceTiers).filter(Boolean).length;
@@ -8941,8 +9075,15 @@
       resizeCanvas();
     }
 
+    let lastEnhanceBonusShown = null;
     function updateHUD() {
       checkAchievements();
+      const enhBonus = getEnhanceBonusPct();
+      if (enhBonus !== lastEnhanceBonusShown) {
+        lastEnhanceBonusShown = enhBonus;
+        updateSelectionUI();
+        if (activeModalType === "codex" && !document.getElementById("game-modal").classList.contains("hidden")) renderModalBody("codex");
+      }
       const displayNick = activeCommanderNickname || state.sca.nickname || "미등록 사령관";
       setText(document.getElementById("hud-nickname"), displayNick);
 
@@ -9237,7 +9378,7 @@
         setHtmlIfChanged(contentEl, `
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-96 overflow-y-auto">
             ${UNITS_DB.map((u) => {
-              const exactRate = getExactEnhanceChance(u.tier);
+              const finalRate = getFinalEnhanceChance(u.tier);
               return `
                 <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-xs flex items-center justify-between">
                   <div>
@@ -9245,7 +9386,7 @@
                     <div class="text-[11px] text-slate-400">공격력 ${formatNum(u.atk)} · 공속 ${u.aspd}/s · DPS ${formatNum(u.baseDPS)}${u.directBuyCost ? ` · 구매 ${formatNum(u.directBuyCost)}G` : ""}</div>
                   </div>
                   <div class="text-right">
-                    <div class="text-[11px] text-amber-300 font-sc">강화 ${u.tier < MAX_UNIT_TIER ? `${exactRate}%` : "MAX"}</div>
+                    <div class="text-[11px] text-amber-300 font-sc">강화 ${u.tier < MAX_UNIT_TIER ? fmtEnhanceRate(finalRate) : "MAX"}</div>
                     <div class="text-[10px] text-slate-400">강화비 ${formatNum(u.enhanceCost)}G</div>
                   </div>
                 </div>
@@ -9347,7 +9488,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.18";
+    const BUILD_ID = "2026-12-03.19";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
