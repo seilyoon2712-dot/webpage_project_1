@@ -600,7 +600,7 @@
           <div id="autobuy-hint">자동 구매 <b class="text-slate-200">OFF</b>: 버튼 클릭 시 즉시 구매 | <b class="text-emerald-300">ON</b>: 버튼 클릭 시 활성화되어 0.5초마다 자동 구매 (재클릭 시 해제, 다른 버튼 클릭 시 전환)</div>
           <div class="flex items-center gap-3">
             <span id="base-unit-count" class="text-cyan-300 font-semibold">본진: 0기 | 전체: 0기</span>
-            <span id="hud-max-tier" class="font-sc font-bold text-amber-300">최고: 1강 SCV</span>
+            <span id="hud-max-tier" class="font-sc font-bold text-amber-300"></span>
           </div>
         </div>
       </div>
@@ -846,23 +846,24 @@
       76: -130, 77: -135, 78: -140, 79: -145, 80: -150
     };
 
+    // 유닛 이름표(기획 지시서 03 · 우주 SF). 이름을 쓰는 곳은 전부 UNITS_DB[].name → 이 표 1개에서 읽는다
     const UNIT_NAMES_80 = [
-      "SCV 공병", "해병 돌격병", "화염방사병", "의무관", "군수 보병",
-      "유령 요원", "벌처 기동병", "골리앗 조종사", "사이언스 베슬 요원", "레이스 파일럿",
-      "발키리 포수", "다크 템플러", "하이 템플러", "질럿 전사", "드라군 조종사",
-      "아콘 수호자", "리버 포병", "아비터 지휘관", "시즈 탱크 조종사", "코세어 조종사",
-      "스카웃 조종사", "캐리어 집정관", "저글링 변이체", "울트라리스크 전사", "뮤탈리스크 군주",
-      "히드라리스크 사수", "러커 잠복병", "가디언 포식자", "디바우러 군체", "퀸 여왕",
-      "배틀크루저 함장", "아크 템플러", "에어본 타이탄", "프로토스 집행관", "네라짐 심판관",
-      "퓨리파이어 선구자", "탈다림 승천자", "골든 아마다 지휘관", "아이기스 발키리", "크로노스 워커",
-      "세라프 수호자", "오메가 드레드노트", "태양신 집정관", "공허의 사도", "심연의 군주",
-      "별빛 심판자", "영원의 수호자", "초월체 화신", "젤나가 사도", "최종 젤나가 지배자",
-      "성운 파수꾼", "은하 방패병", "초신성 포격수", "차원의 추적자", "시공의 수호자",
-      "광휘의 집행관", "항성 파괴자", "공허의 제왕", "기원의 설계자", "불멸의 성좌",
-      "태초의 창조자", "무한의 중재자", "절대 영도자", "천공의 주권자", "심연의 파멸자",
-      "성역의 수호신", "월식의 집정자", "운명의 직조자", "초월의 인도자", "진리의 수호자",
-      "창세의 화신", "아스트랄 군주", "종말의 심판자", "영겁의 파수꾼", "코스믹 리바이어던",
-      "오르페우스 현자", "에테르 지배자", "알파 오메가", "신성 젤나가 왕", "궁극의 초월자"
+      "견습 신병", "경보병", "순찰 보병", "전기창 보병", "플라스마 창병",
+      "돌격 창기병", "레일 사수", "정찰 저격병", "장거리 저격수", "방벽 보병",
+      "역장 방패병", "중방벽 수비병", "볼트건 사수", "연발 볼트병", "강습 볼트병",
+      "수류탄병", "파쇄탄 투척병", "폭파 공병", "근접 강습병", "광검 돌격병",
+      "강습 분대장", "동력 갑주병", "중갑 강습병", "강화 외골격병", "사이오닉 견습생",
+      "사이오닉 요원", "사이오닉 전투원", "화염 투사병", "열선 방사병", "플라스마 소각병",
+      "냉각탄 사수", "극저온 포격병", "절대영도 사수", "전격 교란병", "아크 방전병",
+      "뇌격 지휘관", "정찰 로봇", "경계 로봇", "전투 로봇", "경보행 포대",
+      "중보행 포대", "강습 보행 포대", "드론 조종사", "편대 드론 지휘관", "군집 드론 통제관",
+      "중장 강습 기갑", "미사일 기갑", "요새 기갑", "이온 폭풍체", "플라스마 와류체",
+      "운석 거석체", "소행성 거석체", "액체 금속체", "나노 유체 군집", "광자 코어체",
+      "항성 코어체", "암흑물질 망령", "공허 그림자체", "쌍광검 결투가", "위상 결투가",
+      "고대 수호 기계", "강습 포격정", "6족 공성 기계", "태양열 비익체", "빙결 행성 거인",
+      "전격 고리 기사", "시간 왜곡술사", "결정체 기사", "외계 비룡 유체", "고대 궤도 거포",
+      "성광 대검사", "혜성 질주자", "특이점 술사", "강철 천익체", "태양 플레어체",
+      "성좌 사도", "차원 절단자", "행성 생태 수호자", "오로라 성룡", "우주 기원 군주"
     ];
 
     const ASPD_PATTERN = [1.45, 1.65, 1.35, 1.55, 1.75, 1.9, 1.5, 1.4, 2.0, 1.85];
@@ -1735,7 +1736,7 @@
       { id: 6, stageLabel: "7단계", name: "성운의 수호기", accent: "#38bdf8", defenseDPS: getReferenceDPSAtTier(54) * 0.85, goldPerDmg: 260.0 },
       { id: 7, stageLabel: "8단계", name: "차원의 감시자", accent: "#f472b6", defenseDPS: getReferenceDPSAtTier(62) * 0.85, goldPerDmg: 1180.0 },
       { id: 8, stageLabel: "9단계", name: "공허의 군단장", accent: "#a855f7", defenseDPS: getReferenceDPSAtTier(70) * 0.85, goldPerDmg: 5400.0 },
-      { id: 9, stageLabel: "10단계", name: "궁극의 젤나가 거상", accent: "#fb7185", defenseDPS: getReferenceDPSAtTier(77) * 0.85, goldPerDmg: 24500.0 },
+      { id: 9, stageLabel: "10단계", name: "궁극의 고대 거상", accent: "#fb7185", defenseDPS: getReferenceDPSAtTier(77) * 0.85, goldPerDmg: 24500.0 },
       // 단수 허수아비: 골드 대신 단수 경험치를 준다. 일반 허수아비 순환에서는 빠지고 전용 버튼으로 오간다
       { id: 10, stageLabel: "단수", name: "단수 허수아비", accent: "#f97316", defenseDPS: getReferenceDPSAtTier(20) * 0.85, goldPerDmg: 0, isDan: true }
     ];
@@ -1868,8 +1869,8 @@
     const ZONE_BOSS_TITLES = [
       "협동 철갑 거신", "연쇄 뇌전 드레이크", "심연 골렘", "성채 방어 코어", "균열의 수호자",
       "성단 집행 타이탄", "마력 폭풍 오벨리스크", "차원 붕괴자", "황금 성좌 군단장", "심연의 여왕",
-      "성운 요새 코어", "은하 초월체", "초신성 레비아탄", "차원의 수호룡", "시공의 대현자",
-      "광휘의 성좌신", "항성 용광로 거신", "공허의 대군주", "기원의 수호 거상", "최종 젤나가 신격"
+      "성운 요새 코어", "은하 집단의식체", "초신성 레비아탄", "차원의 수호룡", "시공의 대현자",
+      "광휘의 성좌신", "항성 용광로 거신", "공허의 대군주", "기원의 수호 거상", "최종 기원 신격"
     ];
     const ZONE_BOSSES = Array.from({ length: ZONE_MAX_LEVEL }, (_, i) => {
       const level = i + 1;
@@ -2981,7 +2982,11 @@
         maxTier: clampInt(d.maxTier, 1, MAX_UNIT_TIER),
         dps: clampNum(d.dps, 0, 1e30),
         activeDummyIdx: clampInt(d.activeDummyIdx, 0, DUMMIES.length - 1),
-        dummyLabel: String(d.dummyLabel || "").slice(0, 40),
+        // 표시 이름은 받은 글자가 아니라 내 이름표(DUMMIES)에서 만든다(구판 상대가 옛 이름을 보내도 새 이름으로)
+        dummyLabel: (() => {
+          const dd = DUMMIES[clampInt(d.activeDummyIdx, 0, DUMMIES.length - 1)];
+          return dd ? `${dd.stageLabel} · ${dd.name}` : String(d.dummyLabel || "").slice(0, 40);
+        })(),
         boss,
         zone: sanitizeZoneSnapshot(d.zone),
         watching: typeof d.watching === "string" ? d.watching : null,
@@ -5343,7 +5348,7 @@
     function checkBankruptcySafetyNet() {
       if (state.units.length === 0 && state.gold < 100) {
         spawnUnit(1);
-        showToast("🛡️ 파산 방지 안전장치: 무료 1강 SCV 1기가 지원되었습니다!", "info");
+        showToast(`🛡️ 파산 방지 안전장치: 무료 1강 ${UNITS_DB[0].name} 1기가 지원되었습니다!`, "info");
       }
     }
 
@@ -6402,9 +6407,9 @@
             const bucket = getModelBucket(tier);
             g.fillStyle = bucketBg[bucket % 2];
             g.fillRect(x + 1, y + 1, cell - 2, cell - 2);
-            const rr = cell * 0.26;
+            const rr = cell * 0.24;
             const cx = x + cell / 2;
-            const cy = y + cell * 0.47;
+            const cy = y + cell * 0.42;
             g.fillStyle = "rgba(0,0,0,0.45)";
             g.beginPath();
             g.ellipse(cx, cy + rr * 0.72, rr * 0.78, rr * 0.34, 0, 0, Math.PI * 2);
@@ -6416,7 +6421,18 @@
             g.font = `bold ${Math.max(9, cell * 0.13).toFixed(0)}px Rajdhani, sans-serif`;
             g.textAlign = "center";
             g.fillStyle = getColorByTier(tier);
-            g.fillText(`${tier}강`, cx, y + cell - 4);
+            g.fillText(`${tier}강`, cx, y + cell * 0.8);
+            // 이름은 이름표(UNITS_DB)에서. 칸 폭에 맞춰 글자 크기를 줄인다
+            const nm = UNITS_DB[tier - 1].name;
+            let fs = Math.max(8, cell * 0.11);
+            g.font = `600 ${fs.toFixed(1)}px 'Noto Sans KR', sans-serif`;
+            const mw = g.measureText(nm).width;
+            if (mw > cell - 6) {
+              fs = Math.max(6, (fs * (cell - 6)) / mw);
+              g.font = `600 ${fs.toFixed(1)}px 'Noto Sans KR', sans-serif`;
+            }
+            g.fillStyle = "#cbd5e1";
+            g.fillText(nm, cx, y + cell - 4);
             g.fillStyle = "#64748b";
             g.textAlign = "left";
             g.font = `bold ${Math.max(8, cell * 0.1).toFixed(0)}px Rajdhani, sans-serif`;
@@ -8495,7 +8511,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.8";
+    const BUILD_ID = "2026-12-03.9";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
