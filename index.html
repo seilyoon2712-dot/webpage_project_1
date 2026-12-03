@@ -733,6 +733,18 @@
     </div>
   </div>
 
+  <!-- 선택 유닛 판매 확인(판매 대상에 61강 이상 포함 시, 사용자 결정 2026-12-03) -->
+  <div id="sell-confirm-modal" class="hidden fixed inset-0 z-[56] bg-slate-950/85 flex items-center justify-center p-4">
+    <div class="sc-panel rounded-2xl w-full max-w-xs p-5 border-amber-400/70 shadow-2xl space-y-3">
+      <h2 class="font-sc font-bold text-base text-amber-300 text-center">선택 유닛 판매</h2>
+      <div id="sell-confirm-body" class="text-xs text-slate-200 space-y-1.5"></div>
+      <div class="flex gap-2">
+        <button type="button" onclick="closeSellConfirm()" class="flex-1 sc-btn py-2 rounded-xl text-sm font-bold bg-slate-700 border border-slate-500 text-slate-100">취소</button>
+        <button type="button" onclick="confirmSellSelected()" class="flex-1 sc-btn sc-btn-gold py-2 rounded-xl text-sm font-bold text-white">판매</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== ② LOBBY / MULTIPLAYER MODAL ==================== -->
   <div id="lobby-modal" class="hidden fixed inset-0 z-50 bg-slate-950/95 flex items-center justify-center p-4">
     <div class="sc-panel rounded-2xl w-full max-w-xl p-5 sm:p-6 border-cyan-400/50 shadow-2xl">
@@ -6341,9 +6353,45 @@
       }
     }
 
+    // 판매 대상에 이 강 이상이 1기라도 있으면 확인 팝업(60강 이하만이면 바로 판매)
+    const SELL_CONFIRM_MIN_TIER = 61;
+    let pendingSellIds = null;
+    function pickSellableSelected() {
+      return state.units.filter((u) => u.selected && u.tier >= MASTERY_MIN_SELL_TIER && !u.inZone);
+    }
     window.sellSelectedUnits = function () {
       if (spectatingMemberKey) return;
-      const pick = state.units.filter((u) => u.selected && u.tier >= MASTERY_MIN_SELL_TIER && !u.inZone);
+      const pick = pickSellableSelected();
+      if (!pick.length) return;
+      const top = pick.reduce((m, u) => Math.max(m, u.tier), 0);
+      if (top >= SELL_CONFIRM_MIN_TIER) {
+        pendingSellIds = new Set(pick.map((u) => u.id));
+        const hunters = pick.filter((u) => u.inHunt).length;
+        const rawExp = pick.reduce((a, u) => a + UNITS_DB[u.tier - 1].masteryExp, 0);
+        const exp = state.sca.masteryLevel >= MASTERY_MAX ? 0 : rawExp * (isBuffActive("mastery") ? BUFF_MULT : 1);
+        const row = (k, v) => `<div class="flex justify-between gap-3"><span class="text-slate-400">${k}</span><b>${v}</b></div>`;
+        document.getElementById("sell-confirm-body").innerHTML =
+          row("판매 기수", `${pick.length.toLocaleString()}기`) +
+          row("최고 강", `<span class="text-rose-300">${top}강 ${UNITS_DB[top - 1].name}</span>`) +
+          row("그중 사냥터 유닛", `${hunters.toLocaleString()}기`) +
+          row("얻을 숙련도 경험치", `<span class="text-violet-300">+${formatNum(exp)}</span>`);
+        document.getElementById("sell-confirm-modal").classList.remove("hidden");
+        return;
+      }
+      doSellSelected(pick);
+    };
+    window.closeSellConfirm = function () {
+      pendingSellIds = null;
+      document.getElementById("sell-confirm-modal").classList.add("hidden");
+    };
+    window.confirmSellSelected = function () {
+      const ids = pendingSellIds;
+      window.closeSellConfirm();
+      if (!ids || spectatingMemberKey) return;
+      // 팝업을 띄운 사이 자동 판매·강화로 바뀐 유닛은 빼고, 그때 고른 유닛 중 아직 팔 수 있는 것만
+      doSellSelected(state.units.filter((u) => ids.has(u.id) && u.tier >= MASTERY_MIN_SELL_TIER && !u.inZone));
+    };
+    function doSellSelected(pick) {
       if (!pick.length) return;
       const top = pick.reduce((m, u) => Math.max(m, u.tier), 0);
       const r = sellUnitsInternal(pick);
@@ -6351,7 +6399,7 @@
       scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
       showToast(`선택 유닛 ${r.count}기 판매(최고 ${top}강) → 숙련도 경험치 +${formatNum(r.exp)}`, "success");
       updateHUD();
-    };
+    }
 
     // =========================================================================
     // 9-0. 파티 보스 존 — 내 존 유닛 1기 이동(기획 지시서 01 §5). 저장하지 않음, 존 재입장·유닛 교체 시 슬롯으로
@@ -9263,7 +9311,9 @@
         e.preventDefault();
         window.manualSaveSCA();
       } else if (e.key === "Escape") {
-        if (!document.getElementById("reward-modal").classList.contains("hidden")) {
+        if (!document.getElementById("sell-confirm-modal").classList.contains("hidden")) {
+          window.closeSellConfirm();
+        } else if (!document.getElementById("reward-modal").classList.contains("hidden")) {
           window.closeRewardPopup();
         } else if (isLobbyOpen()) {
           if (state.roomCode) window.returnToGameFromLobby();
@@ -9289,7 +9339,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.16";
+    const BUILD_ID = "2026-12-03.17";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
