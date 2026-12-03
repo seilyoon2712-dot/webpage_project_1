@@ -564,7 +564,6 @@
         </div>
 
         <!-- Toast Notifications Container -->
-        <div id="toast-container" class="absolute top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none w-[92%] max-w-md h-0"></div>
       </div>
     </div>
   </main>
@@ -5694,7 +5693,16 @@
       return isPortrait ? "bold 20px Rajdhani, 'Noto Sans KR', sans-serif" : "bold 13px Rajdhani, 'Noto Sans KR', sans-serif";
     }
 
+    // 토스트 출발점 = 게임 영역 상단 + 80px(이전 위치와 같음). 세로는 body(프레임) 기준 좌표
+    function positionToastContainer() {
+      const tc = document.getElementById("toast-container");
+      if (!tc || !stageContainer) return;
+      const sr = stageContainer.getBoundingClientRect();
+      const base = isPortrait ? document.body.getBoundingClientRect().top : 0;
+      tc.style.top = `${Math.round(sr.top - base + 80)}px`;
+    }
     function resizeCanvas() {
+      positionToastContainer();
       const containerRect = stageContainer ? stageContainer.getBoundingClientRect() : canvas.parentElement.getBoundingClientRect();
       const availW = Math.max(90, containerRect.width);
       const availH = Math.max(90, containerRect.height);
@@ -9339,7 +9347,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.17";
+    const BUILD_ID = "2026-12-03.18";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
@@ -9404,5 +9412,8 @@
     if (new URLSearchParams(location.search).get("gallery") === "1") startModelGallery();
     requestAnimationFrame(gameLoop);
   </script>
+  <!-- 토스트 = 모든 팝업보다 위층(z-[100]). body 직속 fixed — 세로는 body(9:16 프레임, transform)가 기준이라 프레임 밖으로 나가지 않는다.
+       pointer-events: none 이라 아래 팝업 버튼 클릭을 막지 않는다 -->
+  <div id="toast-container" class="fixed left-1/2 -translate-x-1/2 z-[100] pointer-events-none w-[92%] max-w-md h-0" style="top:5rem"></div>
 </body>
 </html>
