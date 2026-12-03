@@ -222,6 +222,8 @@
             <span id="hud-level" class="text-amber-300 font-semibold">Lv.1</span>
             <span>•</span>
             <span id="hud-dan" class="text-orange-300 font-semibold">0단</span>
+            <span>•</span>
+            <span id="hud-mastery" class="text-violet-300 font-semibold">숙련 Lv.1</span>
             <span id="hud-stat-pts-badge" class="hidden px-1.5 py-0.2 bg-amber-500/20 border border-amber-400/50 text-amber-300 rounded text-[10px] font-bold animate-pulse">+0 SP</span>
           </div>
         </div>
@@ -242,6 +244,13 @@
         <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
           <div id="hud-dan-bar" class="h-full bg-gradient-to-r from-orange-500 to-amber-300" style="width: 0%"></div>
         </div>
+        <div class="flex justify-between text-[10px] text-slate-400 mt-1 mb-0.5">
+          <span>숙련도</span>
+          <span id="hud-mastery-text">0%</span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+          <div id="hud-mastery-bar" class="h-full bg-gradient-to-r from-violet-500 to-fuchsia-300" style="width: 0%"></div>
+        </div>
       </div>
     </div>
 
@@ -254,10 +263,6 @@
         <span class="text-cyan-400 font-bold">CR</span>
         <span id="hud-credits" class="font-sc font-bold text-cyan-300">0</span>
       </div>
-      <div class="flex items-center gap-1.5 bg-slate-900/90 border border-purple-500/40 px-2.5 py-1 rounded-lg" title="유닛 판매권">
-        <span class="text-purple-400 font-bold">판매권</span>
-        <span id="hud-tickets" class="font-sc font-bold text-purple-300">3</span>
-      </div>
       <div class="flex items-center gap-1.5 bg-slate-900/90 border border-rose-500/40 px-2.5 py-1 rounded-lg" title="현재 총 DPS">
         <span class="text-rose-400 font-bold">DPS</span>
         <span id="hud-dps" class="font-sc font-bold text-rose-300">0</span>
@@ -266,6 +271,7 @@
         <span class="text-emerald-400 font-bold">사냥터</span>
         <span id="hud-hunt-count" class="font-sc font-bold text-emerald-300">0 / 20</span>
       </div>
+      <div id="hud-buffs" class="hidden flex items-center gap-1"></div>
     </div>
 
     <div class="flex items-center gap-1.5">
@@ -283,8 +289,9 @@
         허수아비 변경: 1단계 [초급 허수아비]
       </button>
       <button onclick="toggleDanDummy()" id="btn-dan-dummy" class="sc-btn px-2 py-1 rounded-lg text-xs font-bold text-white bg-slate-800 border border-orange-500/60 text-orange-200 hover:bg-slate-700" title="단수 허수아비 (골드 대신 단수 경험치)">🥋 단수 허수아비</button>
-      <button onclick="openModal('stats')" class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-xs font-bold text-white" title="스탯 분배 (단축키 O)">스탯(O)</button>
-      <button onclick="openModal('sell')" class="sc-btn sc-btn-cyan px-2 py-1 rounded-lg text-xs font-bold text-white" title="유닛 판매 및 크레딧 상점 (단축키 L)">판매(L)</button>
+      <button onclick="openRoulette()" id="btn-roulette" class="sc-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 border border-amber-500/40 text-amber-200 hover:bg-slate-700" title="20분마다 1회 버프 룰렛">🎰 20:00</button>
+      <button onclick="openModal('stats')" class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-xs font-bold text-white" title="스탯 분배 — 플레이어·단수·숙련도 (단축키 O)">스탯(O)<span id="hud-any-points" class="hidden ml-1 px-1 rounded bg-white text-amber-700 text-[10px]">!</span></button>
+      <button onclick="openModal('sell')" class="sc-btn sc-btn-cyan px-2 py-1 rounded-lg text-xs font-bold text-white" title="유닛 판매 · 숙련도 (단축키 L)">판매(L)</button>
       <button onclick="openModal('buffs')" class="sc-btn px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-semibold hover:bg-slate-700" title="버프 현황 (단축키 P)">버프(P)</button>
       <button onclick="openModal('codex')" class="sc-btn px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-semibold hover:bg-slate-700" title="80종 유닛 도감 및 가이드 (단축키 B)">도감(B)</button>
       <button onclick="manualSaveSCA()" class="sc-btn sc-btn-emerald px-2 py-1 rounded-lg text-xs font-bold text-white" title="데이터 수동 저장 (단축키 F9)">저장(F9)</button>
@@ -314,6 +321,19 @@
             </button>
           </div>
           <div id="party-members-list" class="space-y-1.5"></div>
+          <button type="button" id="btn-zone-view" onclick="toggleZoneView()" class="mt-2 w-full px-2 py-1 rounded border border-purple-400/60 bg-purple-950/70 hover:bg-purple-900 text-purple-200 text-[11px] font-bold transition">🛡️ 파티 보스 존 보기</button>
+        </div>
+
+        <!-- Party Boss Zone control panel -->
+        <div id="zone-panel" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-10 w-[94%] max-w-xl sc-panel rounded-xl p-2.5 text-xs border-purple-400/60">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div id="zone-panel-info" class="text-slate-200"></div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="zone-send-btn" onclick="sendUnitToZone()" class="sc-btn sc-btn-emerald px-2.5 py-1 rounded-lg text-xs font-bold text-white">내 최고 유닛 보내기</button>
+              <button type="button" id="zone-recall-btn" onclick="recallZoneUnit()" class="sc-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 border border-slate-600 text-slate-200">돌아오기</button>
+              <button type="button" onclick="toggleZoneView(false)" class="sc-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/25 border border-amber-400/60 text-amber-200">내 전장으로</button>
+            </div>
+          </div>
         </div>
 
         <!-- Active Boss Banner -->
@@ -322,7 +342,7 @@
             <span id="boss-banner-name" class="font-sc font-bold text-rose-400 truncate">개인 보스 1단계</span>
             <div class="flex items-center gap-2 shrink-0">
               <span id="boss-banner-timer" class="font-sc font-bold text-amber-300">30.0s</span>
-              <button type="button" onclick="cancelActiveBoss()" class="sc-btn sc-btn-crimson px-2 py-0.5 rounded text-[10px] font-bold text-white">
+              <button type="button" id="boss-banner-cancel" onclick="cancelActiveBoss()" class="sc-btn sc-btn-crimson px-2 py-0.5 rounded text-[10px] font-bold text-white">
                 소환 취소
               </button>
             </div>
@@ -365,8 +385,11 @@
         <button onclick="switchConsoleTab('auto')" id="tab-auto" class="px-3 py-1 rounded-t-lg text-xs font-semibold text-slate-400 hover:text-cyan-200">
           ⚙️ 단계별 자동강화 (<span id="auto-on-count" class="text-emerald-400">0</span>)
         </button>
+        <button onclick="switchConsoleTab('sell')" id="tab-sell" class="px-3 py-1 rounded-t-lg text-xs font-semibold text-slate-400 hover:text-violet-300">
+          💰 단계별 자동판매 (<span id="auto-sell-on-count" class="text-violet-300">0</span>)
+        </button>
         <button onclick="switchConsoleTab('boss')" id="tab-boss" class="px-3 py-1 rounded-t-lg text-xs font-semibold text-slate-400 hover:text-rose-300">
-          👹 보스 소환 (개인/파티)
+          👹 개인 보스 · 파티 보스 존
         </button>
       </div>
       <div class="flex items-center gap-3">
@@ -427,19 +450,36 @@
         <div id="auto-enhance-grid" class="grid grid-cols-7 sm:grid-cols-10 md:grid-cols-14 lg:grid-cols-17 gap-1"></div>
       </div>
 
+      <!-- TAB 2-B: TIER-BY-TIER AUTO SELL (MASTERY) -->
+      <div id="panel-sell" class="hidden flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-violet-300">단계별 자동 판매 (본진 유닛 · 21강 이상 → 숙련도 경험치)</span>
+            <button onclick="setAllAutoSell(false)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-semibold">모두 OFF</button>
+          </div>
+          <span class="text-[11px] text-slate-400">자동 판매로 지정한 단계는 자동 강화하지 않습니다 · 사냥터·파티 보스 존 유닛은 팔지 않습니다</span>
+        </div>
+        <div id="auto-sell-grid" class="grid grid-cols-7 sm:grid-cols-10 md:grid-cols-15 lg:grid-cols-20 gap-1"></div>
+      </div>
+
       <!-- TAB 3: BOSS SUMMON -->
       <div id="panel-boss" class="hidden grid-cols-1 md:grid-cols-2 gap-3 text-xs">
         <div class="bg-slate-900/80 border border-rose-500/40 rounded-xl p-2.5">
           <div class="flex items-center justify-between mb-2">
-            <span class="font-bold text-rose-400">⚔️ 개인 보스 (1~30단계 · 6단계 클리어 시 6보런 5만 CR 공유!)</span>
+            <span class="font-bold text-rose-400">⚔️ 개인 보스 (1~30단계 · 제한 30초)</span>
           </div>
           <div id="personal-boss-grid" class="grid grid-cols-5 sm:grid-cols-6 gap-1.5 max-h-32 overflow-y-auto pr-0.5"></div>
         </div>
         <div class="bg-slate-900/80 border border-purple-500/40 rounded-xl p-2.5">
           <div class="flex items-center justify-between mb-2">
-            <span class="font-bold text-purple-300">🛡️ 파티 보스 (1~30단계 · 방 인원 실시간 체력 공유)</span>
+            <span class="font-bold text-purple-300">🛡️ 파티 보스 존 (방 공유 · 1인 1기 · 최대 4인 · 타이머 없음)</span>
           </div>
-          <div id="party-boss-grid" class="grid grid-cols-5 sm:grid-cols-6 gap-1.5 max-h-32 overflow-y-auto pr-0.5"></div>
+          <div id="zone-summary" class="text-[11px] text-slate-300 space-y-1"></div>
+          <div class="flex gap-1.5 mt-2">
+            <button type="button" onclick="toggleZoneView(true)" class="sc-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-purple-700 border border-purple-300 text-white">존 보기</button>
+            <button type="button" onclick="sendUnitToZone()" class="sc-btn sc-btn-emerald px-2.5 py-1 rounded-lg text-xs font-bold text-white">최고 유닛 보내기</button>
+            <button type="button" onclick="recallZoneUnit()" class="sc-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 border border-slate-600 text-slate-200">돌아오기</button>
+          </div>
         </div>
       </div>
     </div>
@@ -488,7 +528,7 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
         <div class="bg-slate-900/80 border border-cyan-500/30 rounded-xl p-3">
           <div class="text-xs font-bold text-cyan-300 mb-2">🏠 새 방 호스팅 (최대 4인)</div>
-          <p class="text-[11px] text-slate-400 mb-2.5">2~4인 플레이 시 인원당 +15% 파티 버프 및 6보런 크레딧 공유!</p>
+          <p class="text-[11px] text-slate-400 mb-2.5">2~4인 플레이 시 인원당 +15% 파티 버프 · 파티 보스 존 협동!</p>
           <button onclick="createMultiplayerRoom()" class="w-full sc-btn sc-btn-cyan py-2 rounded-lg text-xs font-bold text-white">
             방 만들기 (호스트)
           </button>
@@ -514,6 +554,20 @@
           <div class="text-center py-3">방 목록을 불러오는 중...</div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== ROULETTE MODAL ==================== -->
+  <div id="roulette-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-3">
+    <div class="sc-panel rounded-2xl w-full max-w-sm p-4 border-amber-400/60 flex flex-col items-center gap-3">
+      <div class="flex w-full items-center justify-between">
+        <h2 class="font-sc font-bold text-base text-amber-300">🎰 버프 룰렛 (20분마다 1회)</h2>
+        <button type="button" onclick="closeRoulette()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white font-bold transition">✕</button>
+      </div>
+      <div id="roulette-wheel" class="relative" style="width:300px;height:300px"></div>
+      <div id="roulette-result" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
+      <button type="button" id="roulette-spin-btn" onclick="spinRoulette()" class="sc-btn sc-btn-gold w-full py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50">룰렛 돌리기</button>
+      <div class="text-[10px] text-slate-400 text-center">1분 80% · 2분 12% · 3분 5% · 5분 3% · 같은 버프는 시간이 더해집니다</div>
     </div>
   </div>
 
@@ -586,44 +640,81 @@
 
     const ASPD_PATTERN = [1.45, 1.65, 1.35, 1.55, 1.75, 1.9, 1.5, 1.4, 2.0, 1.85];
 
-    const STAT_CAPS = {
-      gold: 100,
-      bossDmg: 100,
-      critDmg: 100,
-      enhance05: 20,
-      enhance025: 50,
-      enhance01: 200,
-      enhance005: 1000,
-      aspd4: 25,
-      aspd2: 25,
-      aspd1: 25,
-      crit15: 20,
-      crit05: 20,
-      crit02: 25,
-      crit01: 50
-    };
+    // =========================================================================
+    // 스탯 정의 — 플레이어 레벨 · 단수 · 숙련도 세 갈래. 같은 선(line)의 다음 뎁스는 앞 뎁스를 만렙해야 열린다
+    //  per: 포인트당 효과 · unit: 표시 단위 · cap: 최대 포인트 · req: 선행 스탯 키
+    // =========================================================================
+    const PLAYER_STAT_DEFS = [
+      { key: "gold", line: "골드 획득량", per: 12, unit: "%", cap: 100 },
+      { key: "bossDmg", line: "보스 피해량", per: 15, unit: "%", cap: 100 },
+      { key: "critDmg", line: "치명타 피해", per: 8, unit: "%", cap: 100 },
+      { key: "enhance05", line: "강화 확률", per: 0.5, unit: "%p", cap: 20 },
+      { key: "enhance025", line: "강화 확률", per: 0.25, unit: "%p", cap: 50, req: "enhance05" },
+      { key: "enhance01", line: "강화 확률", per: 0.1, unit: "%p", cap: 200, req: "enhance025" },
+      { key: "enhance005", line: "강화 확률", per: 0.05, unit: "%p", cap: 1000, req: "enhance01" },
+      { key: "aspd4", line: "공격속도", per: 4, unit: "%", cap: 25 },
+      { key: "aspd2", line: "공격속도", per: 2, unit: "%", cap: 25, req: "aspd4" },
+      { key: "aspd1", line: "공격속도", per: 1, unit: "%", cap: 25, req: "aspd2" },
+      { key: "crit15", line: "치명타 확률", per: 1.5, unit: "%p", cap: 20 },
+      { key: "crit05", line: "치명타 확률", per: 0.5, unit: "%p", cap: 20, req: "crit15" },
+      { key: "crit02", line: "치명타 확률", per: 0.2, unit: "%p", cap: 25, req: "crit05" },
+      { key: "crit01", line: "치명타 확률", per: 0.1, unit: "%p", cap: 50, req: "crit02" }
+    ];
+    const STAT_CAPS = Object.fromEntries(PLAYER_STAT_DEFS.map((d) => [d.key, d.cap]));
+
+    // 단수 스탯 — 단 1 상승마다 1포인트. 유닛 추가 데미지 0.01%(최대 20만 포인트 = +2,000%) + 골드·강화 확률 각 3뎁스
+    const DAN_STAT_DEFS = [
+      { key: "atk1", line: "유닛 추가 데미지", per: 0.01, unit: "%", cap: 200000 },
+      { key: "gold1", line: "골드 획득량", per: 2, unit: "%", cap: 50 },
+      { key: "gold2", line: "골드 획득량", per: 1, unit: "%", cap: 100, req: "gold1" },
+      { key: "gold3", line: "골드 획득량", per: 0.5, unit: "%", cap: 400, req: "gold2" },
+      { key: "enh1", line: "강화 확률", per: 0.5, unit: "%p", cap: 40 },
+      { key: "enh2", line: "강화 확률", per: 0.25, unit: "%p", cap: 80, req: "enh1" },
+      { key: "enh3", line: "강화 확률", per: 0.1, unit: "%p", cap: 300, req: "enh2" }
+    ];
+
+    // 숙련도 스탯 — 숙련도 레벨 1 상승마다 2포인트. 플레이어 스탯과 같은 계열(골드·보스·치명·강화·공속·치명확률)
+    const MASTERY_STAT_DEFS = [
+      { key: "gold", line: "골드 획득량", per: 5, unit: "%", cap: 40 },
+      { key: "bossDmg", line: "보스 피해량", per: 10, unit: "%", cap: 40 },
+      { key: "critDmg", line: "치명타 피해", per: 5, unit: "%", cap: 40 },
+      { key: "enh1", line: "강화 확률", per: 1, unit: "%p", cap: 20 },
+      { key: "enh2", line: "강화 확률", per: 0.5, unit: "%p", cap: 40, req: "enh1" },
+      { key: "enh3", line: "강화 확률", per: 0.2, unit: "%p", cap: 200, req: "enh2" },
+      { key: "aspd1", line: "공격속도", per: 2, unit: "%", cap: 25 },
+      { key: "aspd2", line: "공격속도", per: 1, unit: "%", cap: 50, req: "aspd1" },
+      { key: "crit1", line: "치명타 확률", per: 1, unit: "%p", cap: 10 },
+      { key: "crit2", line: "치명타 확률", per: 0.5, unit: "%p", cap: 20, req: "crit1" }
+    ];
+    const CRIT_CHANCE_CAP = 70;
 
     // =========================================================================
-    // 유닛 구매 가격 — "강화로 만드는 것이 항상 구매보다 싸다"를 보장하는 곡선
+    // 유닛 구매 가격 — 강화가 구매보다 항상 싸도록, 그러나 고단계도 실제로 살 수 있는 곡선
     //  · 1강 100G · 4강 2,000G 고정
-    //  · 나머지 단계 t: 아래 모든 구매 단계 b에 대해 "b를 그 가격에 사서 t까지 강화하는 통계 기대비용"을 구하고
-    //    그중 가장 비싼 경로 × BUY_PRICE_MARGIN 으로 정한다 → 어느 단계에서 사서 강화하든 바로 사는 것보다 1.8배 이상 싸다
-    //    (같은 구매 배율끼리 비교하면 항상 성립. 예: 26→28강은 강화 경로 13.3배 × 1.8 = 약 24배)
+    //  · 나머지 단계 t: 아래 모든 구매 단계 b에 대해 "b를 그 가격에 사서 t까지 강화하는 통계 기대비용" 중
+    //    가장 비싼 경로 × 1.5 → 어느 단계에서 사서 강화하든 바로 사는 것보다 1.5배 이상 싸다
+    //    (7강 x128 할증 구매 → 20강 강화도 20강 x1 구매보다 싸다)
     //    기대비용 C(k+1) = (C(k) + 강화비(k)) / 성공률(k)  — 실패하면 유닛이 파괴되므로 1/성공률 마리를 태운다
-    //  · 성공률은 스탯 없는 기본 확률. 기본 확률이 0% 이하라 스탯 없이는 강화가 불가능한 46강 이상만
-    //    강화 스탯을 모두 찍었을 때의 확률로 계산한다(그 구간은 만렙 스탯이어야만 강화할 수 있으므로)
+    //  · 성공률: 20강까지는 스탯 없는 기본 확률 그대로.
+    //    21강부터는 "그 구간에 도달한 플레이어가 스탯(레벨·단수·숙련도)으로 받쳐 주는 실효 확률"을 기준으로 잡는다
+    //    → 21강 35%에서 30강 50%까지 올라가고 이후 50%를 유지(허수아비 수익 곡선이 이 기준으로 맞물린다)
     // =========================================================================
-    const BUY_PRICE_MARGIN = 1.8;
+    const BUY_PRICE_MARGIN = 1.5;
     const BUY_PRICE_FIXED = { 1: 100, 4: 2000 };
-    const MAX_ENHANCE_STAT_BONUS = STAT_CAPS.enhance05 * 0.5 + STAT_CAPS.enhance025 * 0.25 + STAT_CAPS.enhance01 * 0.1 + STAT_CAPS.enhance005 * 0.05;
 
     function getEnhanceCostForTier(tier) {
       return Math.max(80, Math.round(90 * Math.pow(1.36, tier - 1)));
     }
 
+    function getPricingRateFloor(tier) {
+      if (tier <= 20) return 0;
+      if (tier >= 30) return 50;
+      return 35 + (15 * (tier - 21)) / 9;
+    }
+
     function getPricingEnhanceRate(tier) {
       const b = BASE_ENHANCE_RATES[tier] ?? 0;
-      const pct = b > 0 ? b : Math.min(100, b + MAX_ENHANCE_STAT_BONUS);
+      const pct = Math.min(100, Math.max(b, getPricingRateFloor(tier)));
       return pct > 0 ? pct / 100 : 0;
     }
 
@@ -688,6 +779,11 @@
       return arr[(tier - 1) % arr.length];
     }
 
+    // 숙련도: 21강 이상 유닛을 팔면 숙련도 경험치. 21강 1기 = 10, 단계당 ×1.6
+    const MASTERY_MIN_SELL_TIER = 21;
+    const MASTERY_EXP_BASE = 10;
+    const MASTERY_EXP_TIER_GROWTH = 1.6;
+
     const UNITS_DB = Array.from({ length: MAX_UNIT_TIER }, (_, idx) => {
       const tier = idx + 1;
       const group = getGroupByTier(tier);
@@ -696,7 +792,7 @@
       const baseDPS = atk * aspd;
       const enhanceCost = getEnhanceCostForTier(tier);
       const directBuyCost = BUY_BASE_PRICES[tier] || null;
-      const sellExp = tier >= 15 ? Math.round(250 * Math.pow(1.45, tier - 15)) : 0;
+      const masteryExp = tier >= MASTERY_MIN_SELL_TIER ? Math.round(MASTERY_EXP_BASE * Math.pow(MASTERY_EXP_TIER_GROWTH, tier - MASTERY_MIN_SELL_TIER)) : 0;
       const radius = Math.min(22, 10 + group * 2 + (tier % 3) * 0.5);
 
       return {
@@ -709,7 +805,7 @@
         baseDPS,
         enhanceCost,
         directBuyCost,
-        sellExp,
+        masteryExp,
         radius
       };
     });
@@ -719,6 +815,16 @@
       const clampedTier = Math.max(1, Math.min(MAX_UNIT_TIER, Math.round(tier)));
       const u = UNITS_DB[clampedTier - 1];
       return u ? u.baseDPS : 0;
+    }
+
+    // 소수 단계(예: 33.4강)의 기준 DPS — 두 단계 사이를 기하 보간
+    function getReferenceDPSAtTierF(tierF) {
+      const lo = Math.max(1, Math.min(MAX_UNIT_TIER, Math.floor(tierF)));
+      const hi = Math.min(MAX_UNIT_TIER, lo + 1);
+      const f = Math.max(0, Math.min(1, tierF - lo));
+      const a = getReferenceDPSAtTier(lo);
+      const b = getReferenceDPSAtTier(hi);
+      return a * Math.pow(b / a, f);
     }
 
     const DUMMIES = [
@@ -737,13 +843,24 @@
     ];
     const DAN_DUMMY_IDX = DUMMIES.findIndex((d) => d.isDan);
 
+    // 기준 수익: 해당 단계 유닛 20기(스탯 없음)가 가장 벌이가 좋은 일반 허수아비를 칠 때의 초당 골드
+    function getReferenceIncomeAtTier(tierF) {
+      const army = getReferenceDPSAtTierF(tierF) * 20;
+      let best = 0;
+      for (const d of DUMMIES) {
+        if (d.isDan) continue;
+        const v = Math.max(0, army - d.defenseDPS) * d.goldPerDmg;
+        if (v > best) best = v;
+      }
+      return best;
+    }
+
     // =========================================================================
     // 단수 시스템 — 레벨과 별개. 0단에서 시작, 최대 10억 단
     // 0→1단 = 30강 유닛 20기(스탯·파티 버프 없음)로 단수 허수아비를 약 6시간 때리는 양
     // =========================================================================
     const DAN_MAX = 1000000000;
     const DAN_EXP_PER_DMG = 1e-6;
-    const DAN_ATK_PCT_PER_POINT = 1;
     const DAN_BASE_NEED = (() => {
       const army = getReferenceDPSAtTier(30) * 20;
       const excess = Math.max(1, army - DUMMIES[DAN_DUMMY_IDX].defenseDPS);
@@ -753,6 +870,18 @@
     // d단 → d+1단 필요 단수 경험치. (d+1)^2 로 늘어난다
     function getDanExpNeeded(dan) {
       return Math.round(DAN_BASE_NEED * Math.pow(Math.max(0, dan) + 1, 2));
+    }
+
+    // =========================================================================
+    // 숙련도 시스템 — 유닛 판매로만 오른다. Lv.1에서 시작, 최대 Lv.1,000,000
+    // Lv.1 → 2 = 21강 50기 판매량. 레벨당 필요 경험치 복리 ×1.2
+    // =========================================================================
+    const MASTERY_MAX = 1000000;
+    const MASTERY_POINTS_PER_LEVEL = 2;
+    const MASTERY_BASE_NEED = 50 * MASTERY_EXP_BASE;
+    function getMasteryExpNeeded(level) {
+      const v = MASTERY_BASE_NEED * Math.pow(1.2, Math.max(1, level) - 1);
+      return Number.isFinite(v) ? Math.round(v) : Number.MAX_VALUE;
     }
 
     const MILESTONE_CREDITS = {
@@ -771,66 +900,106 @@
 
     const PERSONAL_BOSS_TITLES = [
       "강철 감시병", "화염 파수꾼", "고위 암살자", "공성 집행관", "심연의 마도사",
-      "6보런 크레딧 군주", "태양 기사단장", "폭풍의 집정관", "그림자 대공", "성좌의 수호자",
+      "황혼의 군주", "태양 기사단장", "폭풍의 집정관", "그림자 대공", "성좌의 수호자",
       "성운의 파멸자", "은하의 포식자", "초신성 지휘관", "차원의 집행자", "시공의 군주",
       "광휘의 심판관", "항성 파괴자", "공허의 사령관", "기원의 수호신", "불멸의 황제",
       "태초의 집정관", "무한의 파수꾼", "절대 영도자", "천공의 군왕", "심연의 지배자",
       "성역의 대천사", "월식의 마왕", "운명의 집행자", "초월의 신관", "궁극의 초월자"
     ];
 
-    const PARTY_BOSS_TITLES = [
-      "협동 철갑 거신", "연쇄 뇌전 드레이크", "파티 심연 골렘", "성채 방어 코어", "균열의 수호자",
-      "성단 집행 타이탄", "마력 폭풍 오벨리스크", "차원 붕괴자", "황금 성좌 군단장", "심연의 여왕",
-      "성운 요새 코어", "은하 초월체", "초신성 레비아탄", "차원의 수호룡", "시공의 대현자",
-      "광휘의 성좌신", "항성 용광로 거신", "공허의 대군주", "기원의 수호 거상", "불멸의 신격",
-      "태초의 창조신", "무한의 파멸신", "절대 심판자", "천공의 대황제", "심연의 절대자",
-      "성역의 수호신왕", "월식의 대주교", "운명의 지배자", "초월의 대군주", "최종 젤나가 신격"
-    ];
-
     const BOSS_EXP_BASE_PERSONAL = 25;
-    const BOSS_EXP_BASE_PARTY = 45;
     const BOSS_EXP_STAGE_GROWTH = 1.2;
+    const BOSS_GOLD_INCOME_SEC = 5;
 
-    function buildRebalancedBossList(isParty) {
+    function getPersonalBossTargetTier(stage) {
+      return stage <= 10 ? Math.min(MAX_UNIT_TIER, 6 + stage * 4) : Math.min(MAX_UNIT_TIER, 46 + (stage - 10) * 1.65);
+    }
+
+    function getPersonalBossExp(stageF) {
+      return BOSS_EXP_BASE_PERSONAL * Math.pow(BOSS_EXP_STAGE_GROWTH, stageF - 1);
+    }
+
+    function buildPersonalBossList() {
       return Array.from({ length: 30 }, (_, i) => {
         const stage = i + 1;
-        const targetTier = stage <= 10
-          ? Math.min(MAX_UNIT_TIER, 6 + stage * 4)
-          : Math.min(MAX_UNIT_TIER, 46 + (stage - 10) * 1.65);
-        const baseReqDPS = Math.round(getReferenceDPSAtTier(targetTier) * (isParty ? 1.35 : 0.95));
-        const minRequiredDPS = isParty ? Math.round(baseReqDPS * 1.5) : baseReqDPS;
-        const fightWindowSec = isParty ? 60 : 30;
-        const baseHp = Math.max(1000, Math.round(minRequiredDPS * fightWindowSec * (isParty ? 1.8 : 1.0)));
-        const hp = isParty ? baseHp * 3 : baseHp;
-
+        const targetTier = getPersonalBossTargetTier(stage);
+        const minRequiredDPS = Math.round(getReferenceDPSAtTier(targetTier) * 0.95);
+        const fightWindowSec = 30;
+        const hp = Math.max(1000, Math.round(minRequiredDPS * fightWindowSec));
         const highStageFactor = stage > 10 ? Math.pow((stage - 11) / 19, 1.35) : 0;
         const creditChancePct = stage > 10 ? 0.01 + (1.0 - 0.01) * highStageFactor : 0;
-        const ticketChancePct = stage > 10 ? 0.02 + (3.0 - 0.02) * highStageFactor : 0;
-
-        const rewardGold = Math.round(
-          (isParty ? 420 : 180) * Math.pow(1.42, stage - 1) * (isParty ? 1.65 : 1.0)
-        );
-
+        // 골드 보상: 권장 단계 유닛 20기가 허수아비를 5초 친 수익(소환 연타로 사냥보다 과하게 벌지 않도록)
+        const rewardGold = Math.max(100, Math.round(getReferenceIncomeAtTier(targetTier) * BOSS_GOLD_INCOME_SEC));
         // 개인 1단계 = Lv.1 필요 경험치의 1%. 단계가 오를 때마다 약 20%씩(×1.2) 늘어나는 곡선
-        const rewardExp = Math.round((isParty ? BOSS_EXP_BASE_PARTY : BOSS_EXP_BASE_PERSONAL) * Math.pow(BOSS_EXP_STAGE_GROWTH, stage - 1));
-
+        const rewardExp = Math.round(getPersonalBossExp(stage));
         return {
           stage,
-          name: `${isParty ? "파티" : "개인"} 보스 ${stage}단계 · ${isParty ? PARTY_BOSS_TITLES[i] : PERSONAL_BOSS_TITLES[i]}`,
+          name: `개인 보스 ${stage}단계 · ${PERSONAL_BOSS_TITLES[i]}`,
           hp,
           fightWindowSec,
           minRequiredDPS,
-          isSixBossRun: !isParty && stage === 6,
           rewardGold,
           creditChancePct,
-          ticketChancePct,
           rewardExp
         };
       });
     }
 
-    const PERSONAL_BOSSES = buildRebalancedBossList(false);
-    const PARTY_BOSSES = buildRebalancedBossList(true);
+    const PERSONAL_BOSSES = buildPersonalBossList();
+
+    // =========================================================================
+    // 파티 보스 존 — 방마다 1개. 방을 만들면 Lv.1이 생성되고 처치할 때마다 다음 레벨(최대 Lv.20, 이후 Lv.20 반복)
+    //  · 플레이어마다 유닛 1기만 입장. 최대 4인 대미지 합산 · 체력은 방 전체 공유 · 타이머 없음
+    //  · Lv.1 = 31강 1기(스탯 없음)가 혼자 약 30분 · Lv.20 = 스탯을 키운 76강 1기가 혼자 약 6시간
+    //  · 최소 요구 DPS(방어력)보다 약한 유닛은 피해를 주지 못한다
+    // =========================================================================
+    const ZONE_MAX_LEVEL = 20;
+    const ZONE_GROWN_STAT_MULT = 50;
+    const ZONE_BOSS_TITLES = [
+      "협동 철갑 거신", "연쇄 뇌전 드레이크", "심연 골렘", "성채 방어 코어", "균열의 수호자",
+      "성단 집행 타이탄", "마력 폭풍 오벨리스크", "차원 붕괴자", "황금 성좌 군단장", "심연의 여왕",
+      "성운 요새 코어", "은하 초월체", "초신성 레비아탄", "차원의 수호룡", "시공의 대현자",
+      "광휘의 성좌신", "항성 용광로 거신", "공허의 대군주", "기원의 수호 거상", "최종 젤나가 신격"
+    ];
+    const ZONE_BOSSES = Array.from({ length: ZONE_MAX_LEVEL }, (_, i) => {
+      const level = i + 1;
+      const f = i / (ZONE_MAX_LEVEL - 1);
+      const tierF = 31 + 45 * f;
+      const refDps = getReferenceDPSAtTierF(tierF) * Math.pow(ZONE_GROWN_STAT_MULT, f);
+      const defenseDPS = refDps * 0.6;
+      const windowSec = 1800 * Math.pow(12, f);
+      const hp = (refDps - defenseDPS) * windowSec;
+      const bossStageF = tierF <= 46 ? (tierF - 6) / 4 : 10 + (tierF - 46) / 1.65;
+      const danArmy = Math.max(0, getReferenceDPSAtTierF(tierF) * 20 - DUMMIES[DAN_DUMMY_IDX].defenseDPS);
+      return {
+        level,
+        tierF,
+        name: `파티 보스 Lv.${level} · ${ZONE_BOSS_TITLES[i]}`,
+        hp,
+        defenseDPS,
+        windowSec,
+        rewardGold: Math.round(getReferenceIncomeAtTier(tierF) * windowSec * 0.1),
+        rewardExp: Math.round(1.5 * (windowSec / 30) * getPersonalBossExp(bossStageF)),
+        rewardDanExp: Math.round(0.3 * danArmy * windowSec * DAN_EXP_PER_DMG)
+      };
+    });
+    function getZoneBoss(kills) {
+      return ZONE_BOSSES[Math.min(ZONE_MAX_LEVEL, Math.max(0, kills) + 1) - 1];
+    }
+
+    // =========================================================================
+    // 버프 룰렛 — 플레이 20분마다 1회. 12칸(겉모습 동일) · 3종 버프 × 4가지 시간
+    //  시간별 확률: 1분 80% · 2분 12% · 3분 5% · 5분 3% (버프 종류는 각 1/3)
+    // =========================================================================
+    const ROULETTE_INTERVAL_SEC = 1200;
+    const BUFF_MULT = 3;
+    const BUFF_META = {
+      gold: { label: "골드 획득 3배", short: "골드×3", color: "#fbbf24" },
+      dan: { label: "단수 경험치 3배", short: "단수×3", color: "#fb923c" },
+      mastery: { label: "숙련도 경험치 3배", short: "숙련×3", color: "#a78bfa" }
+    };
+    const ROULETTE_DURATION_WEIGHT = { 1: 80, 2: 12, 3: 5, 5: 3 };
+    const ROULETTE_CELLS = [1, 2, 3, 5].flatMap((min) => ["gold", "dan", "mastery"].map((type) => ({ type, min })));
 
     // =========================================================================
     // 2. GAME STATE & STAT / DPS / EXP HELPERS
@@ -848,16 +1017,15 @@
       autoBuyEnabled: false,
       autoBuyTier: null,
       autoEnhanceTiers: {},
+      autoSellTiers: {},
       activeTab: "buy",
       consoleCollapsed: false,
       activeDummyIdx: 0,
       personalBoss: null,
-      partyBoss: null,
       roomId: null,
       roomCode: null,
       partyCount: 1,
       partyMembers: [],
-      lastSixBossEventId: null,
       milestonesClaimed: {},
       isDragging: false,
       dragStart: { x: 0, y: 0 },
@@ -865,39 +1033,33 @@
       lastClickedUnitId: null,
       lastClickTime: 0,
       mobileMoveMode: false,
+      // 파티 보스 존(방 단위). kills = 이 방에서 지금까지 처치한 수 → 현재 레벨 = min(20, kills+1)
+      zone: { kills: 0, dmg: 0, unitId: null, viewing: false, rewardedKills: -1 },
       sca: {
         nickname: "Commander",
         level: 1,
         exp: 0,
         statPoints: 0,
         credits: 0,
-        tickets: 3,
         playTimeSec: 0,
         danLevel: 0,
         danExp: 0,
         danPoints: 0,
-        danStats: { atk1: 0 },
-        stats: {
-          gold: 0,
-          bossDmg: 0,
-          critDmg: 0,
-          enhance05: 0,
-          enhance025: 0,
-          enhance01: 0,
-          enhance005: 0,
-          aspd4: 0,
-          aspd2: 0,
-          aspd1: 0,
-          crit15: 0,
-          crit05: 0,
-          crit02: 0,
-          crit01: 0
-        }
+        danStatVer: 2,
+        danStats: {},
+        masteryLevel: 1,
+        masteryExp: 0,
+        masteryPoints: 0,
+        masteryStats: {},
+        buffs: { gold: 0, dan: 0, mastery: 0 },
+        rouletteCharge: 0,
+        rouletteReady: false,
+        stats: Object.fromEntries(PLAYER_STAT_DEFS.map((d) => [d.key, 0]))
       }
     };
 
     function formatNum(n) {
-      if (!Number.isFinite(n)) return "0";
+      if (!Number.isFinite(n)) return n > 0 ? "∞" : "0";
       const abs = Math.abs(n);
       if (abs >= 1e15) {
         const units = ["Q", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "Ud", "Dd", "Td"];
@@ -912,12 +1074,53 @@
       return Math.floor(n).toLocaleString();
     }
 
+    function formatDuration(sec) {
+      const s = Math.max(0, Math.ceil(sec));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      if (h > 0) return `${h}시간 ${m}분`;
+      return `${m}:${String(r).padStart(2, "0")}`;
+    }
+
+    // ---- 스탯 풀(플레이어 · 단수 · 숙련도) 공통 처리 ----
+    const STAT_POOLS = {
+      player: { title: "플레이어 레벨", defs: PLAYER_STAT_DEFS, statsKey: "stats", pointsKey: "statPoints", unitLabel: "SP" },
+      dan: { title: "단수", defs: DAN_STAT_DEFS, statsKey: "danStats", pointsKey: "danPoints", unitLabel: "단수 포인트" },
+      mastery: { title: "숙련도", defs: MASTERY_STAT_DEFS, statsKey: "masteryStats", pointsKey: "masteryPoints", unitLabel: "숙련 포인트" }
+    };
+
+    function poolStat(poolKey, key) {
+      const pool = STAT_POOLS[poolKey];
+      const bag = state.sca[pool.statsKey] || {};
+      return Math.max(0, Math.floor(Number(bag[key]) || 0));
+    }
+
+    // 선(line) 합계: 같은 line 이름을 가진 정의들의 효과 합
+    function poolLineTotal(poolKey, line) {
+      let sum = 0;
+      for (const d of STAT_POOLS[poolKey].defs) {
+        if (d.line === line) sum += poolStat(poolKey, d.key) * d.per;
+      }
+      return sum;
+    }
+
+    function getStatGate(poolKey, def) {
+      if (!def.req) return { unlocked: true, reason: "" };
+      const reqDef = STAT_POOLS[poolKey].defs.find((d) => d.key === def.req);
+      const cur = poolStat(poolKey, def.req);
+      if (reqDef && cur < reqDef.cap) {
+        return { unlocked: false, reason: `${reqDef.line} +${reqDef.per}${reqDef.unit} 만렙 필요 (${cur.toLocaleString()}/${reqDef.cap.toLocaleString()})` };
+      }
+      return { unlocked: true, reason: "" };
+    }
+
     function getPartyBuffMult() {
       return 1 + Math.max(0, (state.partyCount || 1) - 1) * 0.15;
     }
 
     function getDanAtkBonusPct() {
-      return ((state.sca.danStats && state.sca.danStats.atk1) || 0) * DAN_ATK_PCT_PER_POINT;
+      return poolLineTotal("dan", "유닛 추가 데미지");
     }
 
     function getAtkMult() {
@@ -925,25 +1128,26 @@
     }
 
     function getAspdBonusPct() {
-      const s = state.sca.stats;
-      return (s.aspd4 || 0) * 4 + (s.aspd2 || 0) * 2 + (s.aspd1 || 0) * 1;
+      return poolLineTotal("player", "공격속도") + poolLineTotal("mastery", "공격속도");
     }
 
     function getAspdMult() {
       return 1 + getAspdBonusPct() / 100;
     }
 
-    function getGoldMult() {
-      return (1 + (state.sca.stats.gold || 0) * 0.12) * getPartyBuffMult();
+    function isBuffActive(type) {
+      return ((state.sca.buffs && state.sca.buffs[type]) || 0) > 0;
+    }
+
+    // 골드 배율 = 플레이어 골드 스탯 × (1 + 단수·숙련도 골드%) × 파티 × 룰렛 버프
+    function getGoldMult(withBuff = true) {
+      const player = 1 + poolLineTotal("player", "골드 획득량") / 100;
+      const extra = 1 + (poolLineTotal("dan", "골드 획득량") + poolLineTotal("mastery", "골드 획득량")) / 100;
+      return player * extra * getPartyBuffMult() * (withBuff && isBuffActive("gold") ? BUFF_MULT : 1);
     }
 
     function getEnhanceBonusPct() {
-      const s = state.sca.stats;
-      const total =
-        (s.enhance05 || 0) * 0.5 +
-        (s.enhance025 || 0) * 0.25 +
-        (s.enhance01 || 0) * 0.1 +
-        (s.enhance005 || 0) * 0.05;
+      const total = poolLineTotal("player", "강화 확률") + poolLineTotal("dan", "강화 확률") + poolLineTotal("mastery", "강화 확률");
       return Number(total.toFixed(2));
     }
 
@@ -961,26 +1165,25 @@
       return Math.min(100, Number(raw.toFixed(2)));
     }
 
-    function getStatCritChance() {
-      const s = state.sca.stats;
-      const rawCrit =
-        (s.crit15 || 0) * 1.5 +
-        (s.crit05 || 0) * 0.5 +
-        (s.crit02 || 0) * 0.2 +
-        (s.crit01 || 0) * 0.1;
-      return Math.min(50, Number(rawCrit.toFixed(2)));
-    }
-
     function getCritChance() {
-      return getStatCritChance();
+      const raw = poolLineTotal("player", "치명타 확률") + poolLineTotal("mastery", "치명타 확률");
+      return Math.min(CRIT_CHANCE_CAP, Number(raw.toFixed(2)));
     }
 
     function getCritMult() {
-      return 1.8 + (state.sca.stats.critDmg || 0) * 0.08;
+      return 1.8 + (poolLineTotal("player", "치명타 피해") + poolLineTotal("mastery", "치명타 피해")) / 100;
     }
 
     function getBossDmgMult() {
-      return 1 + (state.sca.stats.bossDmg || 0) * 0.15;
+      return 1 + (poolLineTotal("player", "보스 피해량") + poolLineTotal("mastery", "보스 피해량")) / 100;
+    }
+
+    // 유닛 1기의 평균 DPS(공격력·공속·치명 반영, 보스 피해 제외)
+    function getUnitEffectiveDPS(tier) {
+      const cfg = UNITS_DB[tier - 1];
+      if (!cfg) return 0;
+      const critChance = getCritChance() / 100;
+      return cfg.atk * getAtkMult() * cfg.aspd * getAspdMult() * (1 + critChance * (getCritMult() - 1));
     }
 
     function getTotalDPS() {
@@ -997,7 +1200,7 @@
       let sum = 0;
       for (let i = 0; i < state.units.length; i++) {
         const u = state.units[i];
-        if (!u.inHunt) continue;
+        if (!u.inHunt || u.inZone) continue;
         const cfg = UNITS_DB[u.tier - 1];
         if (cfg) {
           sum += cfg.atk * atkMult * (cfg.aspd * aspdMult) * avgCritFactor;
@@ -1054,10 +1257,11 @@
       if (gained > 0) {
         const maxNote = state.sca.level >= MAX_LEVEL ? " · 만렙 달성!" : "";
         showToast(`🎊 레벨 업! Lv.${state.sca.level} 달성 (+${gained * 2} 스탯 포인트 획득)${maxNote}`, "celebrate");
+        onStatPointsChanged();
       }
     }
 
-    function addDanExp(amount) {
+    function addDanExp(amount, noBuff = false) {
       if (!(amount > 0)) return;
       const sca = state.sca;
       if (sca.danLevel >= DAN_MAX) {
@@ -1065,7 +1269,7 @@
         sca.danExp = 0;
         return;
       }
-      sca.danExp += amount;
+      sca.danExp += amount * (!noBuff && isBuffActive("dan") ? BUFF_MULT : 1);
       let gained = 0;
       while (sca.danLevel < DAN_MAX && sca.danExp >= getDanExpNeeded(sca.danLevel)) {
         sca.danExp -= getDanExpNeeded(sca.danLevel);
@@ -1077,10 +1281,37 @@
       if (gained > 0) {
         showToast(`🥋 단수 상승! ${sca.danLevel.toLocaleString()}단 달성 (+${gained} 단수 포인트)`, "celebrate");
         saveCommanderRecord(activeCommanderNickname || sca.nickname, true);
+        onStatPointsChanged();
       }
     }
 
-    // 불러온 기록 정규화: 신규 필드 기본값, 숫자 검사, 만렙·최대 단수 상한
+    function addMasteryExp(amount) {
+      if (!(amount > 0)) return 0;
+      const sca = state.sca;
+      if (sca.masteryLevel >= MASTERY_MAX) {
+        sca.masteryLevel = MASTERY_MAX;
+        sca.masteryExp = 0;
+        return 0;
+      }
+      const gainedExp = amount * (isBuffActive("mastery") ? BUFF_MULT : 1);
+      sca.masteryExp += gainedExp;
+      let gained = 0;
+      while (sca.masteryLevel < MASTERY_MAX && sca.masteryExp >= getMasteryExpNeeded(sca.masteryLevel)) {
+        sca.masteryExp -= getMasteryExpNeeded(sca.masteryLevel);
+        sca.masteryLevel++;
+        sca.masteryPoints += MASTERY_POINTS_PER_LEVEL;
+        gained++;
+      }
+      if (sca.masteryLevel >= MASTERY_MAX) sca.masteryExp = 0;
+      if (gained > 0) {
+        showToast(`🛠️ 숙련도 레벨 업! Lv.${sca.masteryLevel.toLocaleString()} (+${gained * MASTERY_POINTS_PER_LEVEL} 숙련 포인트)`, "celebrate");
+        scheduleBackgroundSave(activeCommanderNickname || sca.nickname);
+        onStatPointsChanged();
+      }
+      return gainedExp;
+    }
+
+    // 불러온 기록 정규화: 신규 필드 기본값, 숫자 검사, 상한 · 구 단수 스탯(1%/포인트) 포인트 환급
     function normalizeProgressFields() {
       const sca = state.sca;
       const num = (v, d = 0) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : d);
@@ -1090,7 +1321,25 @@
       sca.danLevel = Math.min(DAN_MAX, Math.floor(num(sca.danLevel)));
       sca.danExp = sca.danLevel >= DAN_MAX ? 0 : num(sca.danExp);
       sca.danPoints = Math.floor(num(sca.danPoints));
-      sca.danStats = { atk1: Math.floor(num(sca.danStats && sca.danStats.atk1)) };
+      const oldDan = sca.danStats && typeof sca.danStats === "object" ? sca.danStats : {};
+      if (sca.danStatVer !== 2) {
+        // 종전 단수 스탯은 유닛 추가 데미지 1%/포인트 — 0.01%로 바뀌었으므로 투자분을 포인트로 돌려준다
+        sca.danPoints += Math.floor(num(oldDan.atk1));
+        sca.danStats = {};
+        sca.danStatVer = 2;
+      }
+      const clean = (defs, bag) => Object.fromEntries(defs.map((d) => [d.key, Math.min(d.cap, Math.floor(num(bag && bag[d.key])))]));
+      sca.stats = clean(PLAYER_STAT_DEFS, sca.stats);
+      sca.danStats = clean(DAN_STAT_DEFS, sca.danStats);
+      sca.masteryLevel = Math.min(MASTERY_MAX, Math.max(1, Math.floor(num(sca.masteryLevel, 1))));
+      sca.masteryExp = sca.masteryLevel >= MASTERY_MAX ? 0 : num(sca.masteryExp);
+      sca.masteryPoints = Math.floor(num(sca.masteryPoints));
+      sca.masteryStats = clean(MASTERY_STAT_DEFS, sca.masteryStats);
+      const b = sca.buffs && typeof sca.buffs === "object" ? sca.buffs : {};
+      sca.buffs = { gold: num(b.gold), dan: num(b.dan), mastery: num(b.mastery) };
+      sca.rouletteCharge = Math.min(ROULETTE_INTERVAL_SEC, num(sca.rouletteCharge));
+      sca.rouletteReady = !!sca.rouletteReady;
+      delete sca.tickets;
     }
 
     // =========================================================================
@@ -1136,7 +1385,7 @@
     // 4-B. 기기 간 멀티플레이 네트워크 (공개 MQTT 브로커 · WSS)
     //   - 서버 없이 정적 호스팅(GitHub Pages)에서 다른 PC끼리 매칭
     //   - 로비: 방 요약을 보유(retained) 메시지로 게시
-    //   - 방: 1초 하트비트 · 이벤트(보스/6보런) · 관전 대상 유닛 위치 0.1초 스트림
+    //   - 방: 1초 하트비트(파티 보스 존 대미지 포함) · 입퇴장 이벤트 · 관전 대상 유닛 위치 0.1초 스트림
     //   - 공격·대미지·골드 연출은 동기화하지 않고 관전자 로컬에서 독립 시행
     // -------------------------------------------------------------------------
     const NET_NS = "mujakjeong-ganghwa/v1";
@@ -1174,13 +1423,12 @@
       lastPos: 0,
       lastFull: 0,
       lastLobbyPub: 0,
-      lastDmgFlush: 0,
       lastUiRefresh: 0,
-      pendingBossDmg: 0,
+      lastRecv: 0,
+      reconnectDelay: 0,
       watcherSig: "",
       lastPosSent: new Map(),
       seenEvents: new Set(),
-      finishedBossIds: new Set(),
       partyHtml: ""
     };
 
@@ -1241,6 +1489,7 @@
         this.packetId = 1;
         this.connected = false;
         this.lastSend = 0;
+        this.lastRecv = 0;
         this.onmessage = null;
         this.onclose = null;
       }
@@ -1348,6 +1597,7 @@
       }
 
       handlePacket(type, flags, body, finish) {
+        this.lastRecv = Date.now();
         if (type === 2) {
           if (body[1] === 0) {
             this.connected = true;
@@ -1483,13 +1733,15 @@
       net.mode = mode;
       net.brokerName = name;
       net.lobbyRooms = {};
+      net.lastRecv = Date.now();
+      if (mode === "mqtt") net.reconnectDelay = 0;
       client.onmessage = netHandleMessage;
       client.onclose = () => {
         if (net.client !== client) return;
         net.client = null;
         net.mode = "offline";
         updateNetBadge();
-        setTimeout(() => { netEnsureConnected(); }, 1500);
+        scheduleReconnect();
       };
       client.subscribe(`${NET_NS}/lobby/+`);
       if (state.roomCode) {
@@ -1497,6 +1749,37 @@
         netSendHeartbeat();
       }
       updateNetBadge();
+    }
+
+    // 연결이 끊기면(절전 복귀·네트워크 순단) 방을 유지한 채 온라인 서버에 다시 붙는다.
+    // 방에 있는 동안에는 "같은 브라우저 탭" 대체 모드로 떨어지지 않는다(떨어지면 다른 PC와 끊겨 방에서 나간 것처럼 된다)
+    function scheduleReconnect() {
+      if (net.reconnectTimer) return;
+      const delay = Math.min(15000, Math.max(1500, net.reconnectDelay || 1500));
+      net.reconnectDelay = Math.min(15000, delay * 2);
+      net.reconnectTimer = setTimeout(() => {
+        net.reconnectTimer = null;
+        netEnsureConnected();
+      }, delay);
+    }
+
+    // 소켓이 닫혔다는 신호 없이 죽은 경우(절전 복귀 직후 흔함) 수신이 끊긴 것으로 판단해 다시 연결
+    function netCheckLiveness(now) {
+      const c = net.client;
+      if (!c || net.mode !== "mqtt") return;
+      const last = Math.max(c.lastRecv || 0, net.lastRecv || 0);
+      const limit = state.roomCode ? 6000 : 45000;
+      if (now - last > limit) {
+        net.client = null;
+        net.mode = "offline";
+        try {
+          c.onclose = null;
+          c.close();
+        } catch (e) {}
+        updateNetBadge();
+        net.reconnectDelay = 0;
+        scheduleReconnect();
+      }
     }
 
     function netEnsureConnected() {
@@ -1507,6 +1790,9 @@
         const res = await netTryMqtt();
         if (res) {
           netAttach(res.client, "mqtt", res.name);
+          if (state.roomCode) showToast("🌐 매칭 서버에 다시 연결되어 방 접속을 이어갑니다.", "success");
+        } else if (state.roomCode) {
+          scheduleReconnect();
         } else if (typeof BroadcastChannel !== "undefined") {
           netAttach(createLocalBus(), "local", "같은 브라우저 탭");
         }
@@ -1525,7 +1811,7 @@
       net.lastUpgradeTry = Date.now();
       try {
         const res = await netTryMqtt();
-        if (res && net.mode === "local" && !state.roomCode) {
+        if (res && net.mode === "local") {
           netAttach(res.client, "mqtt", res.name);
           showToast("🌐 온라인 매칭 서버에 연결되었습니다.", "success");
         } else if (res) {
@@ -1597,17 +1883,8 @@
           maxHp: state.personalBoss.maxHp,
           timer: Math.max(0, state.personalBoss.timer || 0)
         };
-      } else if (state.partyBoss && state.partyBoss.active) {
-        bossSnapshot = {
-          type: "party",
-          id: state.partyBoss.id,
-          name: state.partyBoss.name,
-          stage: state.partyBoss.stage,
-          hp: Math.max(0, Math.round(state.partyBoss.hp)),
-          maxHp: state.partyBoss.maxHp,
-          timer: Math.max(0, state.partyBoss.timer || 0)
-        };
       }
+      const zu = getZoneUnit();
       return {
         memberKey: getLocalMemberKey(),
         nickname: nick,
@@ -1617,6 +1894,7 @@
         activeDummyIdx: state.activeDummyIdx,
         dummyLabel: `${activeDummy.stageLabel} · ${activeDummy.name}`,
         boss: bossSnapshot,
+        zone: { k: state.zone.kills, d: state.zone.dmg, s: getZoneTotalDmg(), t: zu ? zu.tier : 0, p: zu ? Math.round(getZoneUnitDPS(zu)) : 0 },
         joinedAt: net.joinedAt,
         lastSeen: nowMs
       };
@@ -1638,19 +1916,28 @@
     }
 
     function sanitizeBossSnapshot(b) {
-      if (!b || typeof b !== "object") return null;
-      const isParty = b.type === "party";
+      if (!b || typeof b !== "object" || b.type !== "personal") return null;
       const stage = clampInt(b.stage, 1, 30);
-      const cfg = (isParty ? PARTY_BOSSES : PERSONAL_BOSSES)[stage - 1];
+      const cfg = PERSONAL_BOSSES[stage - 1];
       const maxHp = cfg ? cfg.hp : Math.max(1, Number(b.maxHp) || 1);
       return {
-        type: isParty ? "party" : "personal",
-        id: String(b.id || "").slice(0, 48),
+        type: "personal",
         name: cfg ? cfg.name : String(b.name || "보스").slice(0, 60),
         stage,
         hp: clampNum(b.hp, 0, maxHp),
         maxHp,
         timer: clampNum(b.timer, 0, 60)
+      };
+    }
+
+    function sanitizeZoneSnapshot(z) {
+      if (!z || typeof z !== "object") return { k: 0, d: 0, s: 0, t: 0, p: 0 };
+      return {
+        k: clampInt(z.k, 0, 1e9),
+        d: clampNum(z.d, 0, 1e300),
+        s: clampNum(z.s, 0, 1e300),
+        t: clampInt(z.t, 0, MAX_UNIT_TIER),
+        p: clampNum(z.p, 0, 1e300)
       };
     }
 
@@ -1669,26 +1956,8 @@
       ];
     }
 
-    function adoptPartyBoss(b) {
-      if (!b || !b.id || b.hp <= 0 || b.timer <= 0) return false;
-      if (net.finishedBossIds.has(b.id)) return false;
-      if (state.personalBoss || (state.partyBoss && state.partyBoss.active)) return false;
-      const cfg = PARTY_BOSSES[b.stage - 1];
-      state.partyBoss = {
-        id: b.id,
-        stage: b.stage,
-        name: b.name,
-        hp: b.hp,
-        maxHp: b.maxHp,
-        timer: b.timer,
-        minRequiredDPS: cfg ? cfg.minRequiredDPS : 0,
-        active: true
-      };
-      updateHUD();
-      return true;
-    }
-
     function netHandleMessage(topic, payload, retained) {
+      net.lastRecv = Date.now();
       if (!topic.startsWith(NET_NS + "/")) return;
       const parts = topic.slice(NET_NS.length + 1).split("/");
       let data = null;
@@ -1761,15 +2030,13 @@
         activeDummyIdx: clampInt(d.activeDummyIdx, 0, DUMMIES.length - 1),
         dummyLabel: String(d.dummyLabel || "").slice(0, 40),
         boss,
+        zone: sanitizeZoneSnapshot(d.zone),
         watching: typeof d.watching === "string" ? d.watching : null,
         joinedAt: Number(d.joinedAt) || now,
         lastSeen: now
       };
       if (net.members[mk].watching === getLocalMemberKey()) net.watchers[mk] = now;
       else delete net.watchers[mk];
-      if (boss && boss.type === "party" && adoptPartyBoss(boss)) {
-        showToast(`🛡️ 파티 보스 [${boss.name}] 전투에 합류했습니다!`, "warn");
-      }
       if (isNew) {
         showToast(`🤝 [${nickname}] 사령관이 방에 접속해 있습니다.`, "info");
         refreshRoomUI(true);
@@ -1874,29 +2141,6 @@
         if (spectatingMemberKey === from) spectatingMemberKey = null;
         showToast(`👋 [${who}] 사령관이 방을 나갔습니다.`, "info");
         refreshRoomUI(true);
-      } else if (d.type === "boss_start") {
-        const b = sanitizeBossSnapshot({ ...(d.boss || {}), type: "party", timer: 60 });
-        if (b && b.id && adoptPartyBoss({ ...b, hp: b.maxHp })) {
-          showToast(`🛡️ [${who}] 사령관이 ${b.name} 소환! (제한시간 60초)`, "warn");
-        }
-      } else if (d.type === "boss_dmg") {
-        const dmg = Number(d.dmg);
-        if (state.partyBoss && state.partyBoss.active && state.partyBoss.id === d.bossId && Number.isFinite(dmg) && dmg > 0) {
-          state.partyBoss.hp -= dmg;
-          if (state.partyBoss.hp <= 0) handleBossDefeated(state.partyBoss, true);
-        }
-      } else if (d.type === "boss_cancel") {
-        const bid = String(d.bossId || "");
-        if (bid) net.finishedBossIds.add(bid);
-        if (state.partyBoss && state.partyBoss.id === bid) {
-          state.partyBoss = null;
-          showToast(`🚫 [${who}] 사령관이 파티 보스 소환을 취소했습니다.`, "info");
-          updateHUD();
-        }
-      } else if (d.type === "six") {
-        state.sca.credits += 50000;
-        saveCommanderRecord(activeCommanderNickname || state.sca.nickname, true);
-        showToast(`🎉 [6보런 공유!] [${who}] 사령관이 개인 보스 6단계를 처치해 +50,000 CR 지급!`, "celebrate");
       }
     }
 
@@ -1956,15 +2200,6 @@
       }
     }
 
-    function netFlushBossDmg(bossIdOverride) {
-      const bossId = bossIdOverride || (state.partyBoss && state.partyBoss.id);
-      net.lastDmgFlush = Date.now();
-      if (bossId && net.pendingBossDmg > 0 && state.roomCode) {
-        netEvent("boss_dmg", { bossId, dmg: Math.round(net.pendingBossDmg) });
-      }
-      net.pendingBossDmg = 0;
-    }
-
     function publishLobbySummary() {
       if (!state.roomCode) return;
       const list = getAliveMembers();
@@ -1988,7 +2223,7 @@
       remoteSims.clear();
       net.lastPosSent.clear();
       net.watcherSig = "";
-      net.pendingBossDmg = 0;
+      resetZoneForRoom();
       net.joinedAt = Date.now();
       net.joinCheckAt = isCreator ? 0 : Date.now() + 2500;
       net.client.subscribe(roomFilter(code));
@@ -2003,7 +2238,6 @@
       if (!code) return;
       const now = Date.now();
       const othersAlive = Object.values(net.members).filter((m) => now - m.lastSeen <= MEMBER_TIMEOUT_MS).length;
-      netFlushBossDmg();
       netEvent("leave");
       if (othersAlive === 0) netPub(`${NET_NS}/lobby/${code}`, null, true);
       if (net.client) {
@@ -2017,6 +2251,7 @@
       remoteSims.clear();
       net.lastPosSent.clear();
       net.joinCheckAt = 0;
+      resetZoneForRoom();
       refreshRoomUI(true);
     }
 
@@ -2117,6 +2352,8 @@
     function netTick() {
       const now = Date.now();
       if (net.client && net.client.maybePing) net.client.maybePing(now);
+      netCheckLiveness(now);
+      if (!net.client && !net.connecting && !net.reconnectTimer && (state.roomCode || net.mode === "offline")) scheduleReconnect();
       if (net.mode === "local" && !state.roomCode && !net.connecting && !net.upgrading && now - net.lastUpgradeTry > 30000) {
         netTryUpgrade();
       }
@@ -2165,7 +2402,7 @@
       }
       net.watcherSig = watcherSig;
 
-      if (net.pendingBossDmg > 0 && now - net.lastDmgFlush >= 250) netFlushBossDmg();
+      zoneSyncFromMembers();
       if (now - net.lastLobbyPub >= LOBBY_SUMMARY_MS && isRoomHost()) publishLobbySummary();
       if (changed || now - net.lastUiRefresh >= 1000) refreshRoomUI(changed);
     }
@@ -2174,10 +2411,16 @@
       try {
         const src = "setInterval(function(){postMessage(0);}," + POS_SYNC_MS + ");";
         const worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
-        worker.onmessage = netTick;
+        worker.onmessage = () => {
+          netTick();
+          backgroundTick();
+        };
         return;
       } catch (e) {}
-      setInterval(netTick, POS_SYNC_MS);
+      setInterval(() => {
+        netTick();
+        backgroundTick();
+      }, POS_SYNC_MS);
     }
 
     window.addEventListener("pagehide", () => {
@@ -2259,6 +2502,7 @@
         autoBuyEnabled: state.autoBuyEnabled,
         autoBuyTier: state.autoBuyTier,
         autoEnhanceTiers: { ...state.autoEnhanceTiers },
+        autoSellTiers: { ...state.autoSellTiers },
         milestonesClaimed: state.milestonesClaimed,
         units: state.units.map((u) => ({
           id: u.id,
@@ -2274,7 +2518,9 @@
           ...state.sca,
           nickname: nick,
           stats: { ...state.sca.stats },
-          danStats: { ...state.sca.danStats }
+          danStats: { ...state.sca.danStats },
+          masteryStats: { ...state.sca.masteryStats },
+          buffs: { ...state.sca.buffs }
         },
         savedAt: Date.now()
       };
@@ -2290,10 +2536,19 @@
           ...((payload.sca && payload.sca.stats) || {})
         },
         danStats: {
-          ...state.sca.danStats,
           ...((payload.sca && payload.sca.danStats) || {})
+        },
+        masteryStats: {
+          ...((payload.sca && payload.sca.masteryStats) || {})
         }
       };
+      if (!payload.sca || payload.sca.danStatVer !== 2) state.sca.danStatVer = payload.sca && payload.sca.danStatVer;
+      // 신규 필드가 없는 구 기록: 다른 사령관 값이 섞이지 않도록 기본값으로
+      const ps = payload.sca || {};
+      if (!("masteryLevel" in ps)) Object.assign(state.sca, { masteryLevel: 1, masteryExp: 0, masteryPoints: 0, masteryStats: {} });
+      if (!("buffs" in ps)) state.sca.buffs = { gold: 0, dan: 0, mastery: 0 };
+      if (!("rouletteCharge" in ps)) Object.assign(state.sca, { rouletteCharge: 0, rouletteReady: false });
+      if (!("danLevel" in ps)) Object.assign(state.sca, { danLevel: 0, danExp: 0, danPoints: 0, danStats: {} });
       normalizeProgressFields();
       invalidateDPSCache();
       if (typeof payload.gold === "number") {
@@ -2307,6 +2562,10 @@
       if (payload.autoEnhanceTiers && typeof payload.autoEnhanceTiers === "object") {
         state.autoEnhanceTiers = { ...payload.autoEnhanceTiers };
       }
+      state.autoSellTiers = payload.autoSellTiers && typeof payload.autoSellTiers === "object" ? { ...payload.autoSellTiers } : {};
+      // 파티 보스 존에 보냈던 유닛은 불러올 때 본진으로(존은 방이 열려 있을 때만 존재)
+      state.zone.unitId = null;
+      rouletteAutoOpenPending = !!state.sca.rouletteReady;
       if (typeof payload.autoBuyEnabled === "boolean") {
         state.autoBuyEnabled = payload.autoBuyEnabled;
         state.autoBuyTier = payload.autoBuyEnabled ? (payload.autoBuyTier ?? null) : null;
@@ -2684,6 +2943,387 @@
     };
 
     // =========================================================================
+    // 4-C. 파티 보스 존 (방 공유 · 플레이어당 유닛 1기)
+    //  - 각자 자기 유닛의 대미지를 로컬로 쌓고 1초 하트비트로 {처치 수 k, 내 대미지 d, 내가 본 합계 s}를 보낸다
+    //  - 합계 = max(내 대미지 + 같은 k 동료들의 d 합, 동료가 본 합계 s) → 보스 체력에서 뺀다
+    //  - 합계가 체력 이상이면 처치: 이번 레벨에 피해를 준 사람만 보상, k+1. 동료가 더 큰 k를 보내면 따라간다
+    // =========================================================================
+    function getZoneUnit() {
+      if (state.zone.unitId == null) return null;
+      const u = state.units.find((x) => x.id === state.zone.unitId);
+      if (!u || !u.inZone) {
+        state.zone.unitId = null;
+        return null;
+      }
+      return u;
+    }
+
+    function getZoneUnitDPS(u) {
+      if (!u) return 0;
+      const boss = getZoneBoss(state.zone.kills);
+      return Math.max(0, getUnitEffectiveDPS(u.tier) * getBossDmgMult() - boss.defenseDPS);
+    }
+
+    function getZoneTotalDmg() {
+      let sum = state.zone.dmg;
+      let seenMax = 0;
+      if (state.roomCode) {
+        const now = Date.now();
+        for (const m of Object.values(net.members)) {
+          if (now - m.lastSeen > MEMBER_TIMEOUT_MS || !m.zone || m.zone.k !== state.zone.kills) continue;
+          sum += m.zone.d;
+          if (m.zone.s > seenMax) seenMax = m.zone.s;
+        }
+      }
+      return Math.max(sum, seenMax);
+    }
+
+    function recallZoneUnitToBase(silent) {
+      const u = state.zone.unitId != null ? state.units.find((x) => x.id === state.zone.unitId) : null;
+      state.zone.unitId = null;
+      if (!u) return;
+      u.inZone = false;
+      u.inHunt = false;
+      const pos = getBaseFormationCoords(Math.floor(Math.random() * 40));
+      u.x = pos.x;
+      u.y = pos.y;
+      u.tx = pos.x;
+      u.ty = pos.y;
+      invalidateDPSCache();
+      if (!silent) showToast(`↩️ ${u.tier}강 [${UNITS_DB[u.tier - 1].name}]이(가) 파티 보스 존에서 본진으로 돌아왔습니다.`, "info");
+    }
+
+    // 방에 새로 들어가거나 나갈 때: 존 상태 초기화(방을 만들면 Lv.1부터), 보낸 유닛은 본진으로
+    function resetZoneForRoom() {
+      recallZoneUnitToBase(true);
+      state.zone.kills = 0;
+      state.zone.dmg = 0;
+      state.zone.rewardedKills = -1;
+      if (!state.roomCode) state.zone.viewing = false;
+    }
+
+    function grantZoneReward(boss) {
+      const gold = boss.rewardGold * getGoldBuffFactor();
+      state.gold += gold;
+      addExp(boss.rewardExp);
+      addDanExp(boss.rewardDanExp);
+      scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
+      return gold;
+    }
+
+    function onZoneKilled(k, silent) {
+      const boss = getZoneBoss(k);
+      const contributed = state.zone.dmg > 0 && state.zone.rewardedKills < k;
+      state.zone.kills = k + 1;
+      state.zone.dmg = 0;
+      if (contributed) {
+        state.zone.rewardedKills = k;
+        const gold = grantZoneReward(boss);
+        showToast(`🏆 ${boss.name} 처치! (+${formatNum(gold)} G · +${boss.rewardExp.toLocaleString()} EXP · 단수 경험치 +${formatNum(boss.rewardDanExp * (isBuffActive("dan") ? BUFF_MULT : 1))})`, "celebrate");
+      } else if (!silent) {
+        showToast(`🛡️ 파티원이 ${boss.name}을(를) 처치했습니다. 다음: Lv.${getZoneBoss(state.zone.kills).level}`, "info");
+      }
+      netSendHeartbeat();
+    }
+
+    function checkZoneKill() {
+      if (!state.roomCode) return;
+      const boss = getZoneBoss(state.zone.kills);
+      if (getZoneTotalDmg() >= boss.hp) onZoneKilled(state.zone.kills, false);
+    }
+
+    function zoneStep(dt) {
+      if (!state.roomCode) return;
+      const zu = getZoneUnit();
+      if (zu) state.zone.dmg += getZoneUnitDPS(zu) * dt;
+      checkZoneKill();
+    }
+
+    // 동료가 나보다 앞선 처치 수를 보내면 따라간다(그 사이 내가 피해를 준 레벨이 있으면 그 보상은 받는다)
+    function zoneSyncFromMembers() {
+      if (!state.roomCode) return;
+      const now = Date.now();
+      let maxK = state.zone.kills;
+      for (const m of Object.values(net.members)) {
+        if (now - m.lastSeen <= MEMBER_TIMEOUT_MS && m.zone && m.zone.k > maxK) maxK = m.zone.k;
+      }
+      let guard = 0;
+      const justJoined = Date.now() - net.joinedAt < 5000;
+      while (state.zone.kills < maxK && guard++ < 1000) onZoneKilled(state.zone.kills, justJoined || state.zone.kills < maxK - 1);
+    }
+
+    window.sendUnitToZone = function () {
+      if (!state.roomCode) {
+        showToast("파티 보스 존은 멀티플레이 방에 참가해야 이용할 수 있습니다.", "warn");
+        return;
+      }
+      if (getZoneUnit()) {
+        showToast("이미 유닛 1기가 파티 보스 존에 있습니다. (플레이어당 1기)", "warn");
+        return;
+      }
+      const pool = state.units.filter((u) => !u.inZone);
+      const selected = pool.filter((u) => u.selected);
+      const pickFrom = selected.length ? selected : pool;
+      if (!pickFrom.length) {
+        showToast("보낼 유닛이 없습니다.", "warn");
+        return;
+      }
+      const u = pickFrom.reduce((a, b) => (b.tier > a.tier ? b : a));
+      u.inZone = true;
+      u.inHunt = false;
+      u.selected = false;
+      state.zone.unitId = u.id;
+      invalidateDPSCache();
+      updateSelectionUI();
+      const dps = getZoneUnitDPS(u);
+      if (dps > 0) {
+        showToast(`🛡️ ${u.tier}강 [${UNITS_DB[u.tier - 1].name}] 파티 보스 존 입장! (보스 대상 DPS ${formatNum(dps)})`, "success");
+      } else {
+        showToast(`⚠️ ${u.tier}강은 최소 요구 DPS(${formatNum(getZoneBoss(state.zone.kills).defenseDPS)})에 못 미쳐 피해를 주지 못합니다.`, "warn");
+      }
+      netSendHeartbeat();
+      updateHUD();
+    };
+
+    window.recallZoneUnit = function () {
+      if (!getZoneUnit()) {
+        showToast("파티 보스 존에 보낸 유닛이 없습니다.", "info");
+        return;
+      }
+      recallZoneUnitToBase(false);
+      netSendHeartbeat();
+      updateHUD();
+    };
+
+    window.toggleZoneView = function (force) {
+      const next = typeof force === "boolean" ? force : !state.zone.viewing;
+      if (next && !state.roomCode) {
+        showToast("파티 보스 존은 멀티플레이 방에 참가해야 이용할 수 있습니다.", "warn");
+        return;
+      }
+      state.zone.viewing = next;
+      if (next) {
+        spectatingMemberKey = null;
+        state.units.forEach((u) => { u.selected = false; });
+        updateSelectionUI();
+      }
+      netSendHeartbeat();
+      refreshRoomUI(true);
+      updateHUD();
+    };
+
+    // =========================================================================
+    // 4-D. 숙련도 · 유닛 판매(21강 이상) · 단계별 자동 판매
+    // =========================================================================
+    function sellUnitsInternal(units) {
+      let exp = 0;
+      let count = 0;
+      const ids = new Set();
+      for (const u of units) {
+        if (!u || u.inZone || u.tier < MASTERY_MIN_SELL_TIER) continue;
+        ids.add(u.id);
+        exp += UNITS_DB[u.tier - 1].masteryExp;
+        count++;
+      }
+      if (!count) return { count: 0, exp: 0 };
+      state.units = state.units.filter((u) => !ids.has(u.id));
+      invalidateDPSCache();
+      const gained = addMasteryExp(exp);
+      checkBankruptcySafetyNet();
+      updateSelectionUI();
+      return { count, exp: gained };
+    }
+
+    window.sellUnitsOfTier = function (tier, mode) {
+      const list = state.units.filter((u) => u.tier === tier && !u.inZone && !u.inHunt);
+      const hunters = state.units.filter((u) => u.tier === tier && !u.inZone && u.inHunt);
+      const pick = mode === "all" ? list : list.slice(0, 1);
+      if (!pick.length) {
+        showToast(hunters.length ? "사냥터 유닛은 본진으로 불러온 뒤 판매할 수 있습니다." : "판매할 유닛이 없습니다.", "warn");
+        return;
+      }
+      const r = sellUnitsInternal(pick);
+      scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
+      showToast(`💰 ${tier}강 ${r.count}기 판매 → 숙련도 경험치 +${formatNum(r.exp)}`, "success");
+      updateHUD();
+      renderModalBody("sell");
+    };
+
+    function runAutoSellTick() {
+      const tiers = state.autoSellTiers;
+      if (!tiers) return;
+      const pick = [];
+      for (const u of state.units) {
+        if (pick.length >= 60) break;
+        if (tiers[u.tier] && !u.inHunt && !u.inZone && u.tier >= MASTERY_MIN_SELL_TIER) pick.push(u);
+      }
+      if (pick.length) sellUnitsInternal(pick);
+    }
+
+    window.toggleAutoSellTier = function (tier) {
+      state.autoSellTiers[tier] = !state.autoSellTiers[tier];
+      buildAutoSellGrid();
+    };
+
+    window.handleAutoSellPointerDown = function (e, tier) {
+      if (e && typeof e.button === "number" && e.button !== 0) return;
+      if (e) e.stopPropagation();
+      window.toggleAutoSellTier(tier);
+    };
+
+    window.setAllAutoSell = function (flag) {
+      for (let t = MASTERY_MIN_SELL_TIER; t <= MAX_UNIT_TIER; t++) state.autoSellTiers[t] = flag;
+      buildAutoSellGrid();
+    };
+
+    function buildAutoSellGrid() {
+      const grid = document.getElementById("auto-sell-grid");
+      if (!grid) return;
+      const total = MAX_UNIT_TIER - MASTERY_MIN_SELL_TIER + 1;
+      if (grid.children.length !== total) {
+        let html = "";
+        for (let t = MASTERY_MIN_SELL_TIER; t <= MAX_UNIT_TIER; t++) {
+          html += `<button type="button" data-sell-tier="${t}" onpointerdown="handleAutoSellPointerDown(event, ${t})" class="py-1 px-1 rounded text-[11px] font-sc font-bold border transition">${t}강</button>`;
+        }
+        grid.innerHTML = html;
+      }
+      for (const btn of grid.children) {
+        const t = Number(btn.dataset.sellTier);
+        const isOn = !!state.autoSellTiers[t];
+        setClass(btn, `py-1 px-1 rounded text-[11px] font-sc font-bold border transition ${isOn ? "bg-violet-600/90 border-violet-300 text-white" : "bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500"}`);
+      }
+      setText(document.getElementById("auto-sell-on-count"), Object.values(state.autoSellTiers).filter(Boolean).length);
+    }
+
+    // =========================================================================
+    // 4-E. 버프 · 룰렛
+    // =========================================================================
+    function tickBuffsAndRoulette(dt) {
+      const b = state.sca.buffs;
+      for (const k of Object.keys(BUFF_META)) {
+        if (b[k] > 0) b[k] = Math.max(0, b[k] - dt);
+      }
+      if (!state.sca.rouletteReady) {
+        state.sca.rouletteCharge += dt;
+        if (state.sca.rouletteCharge >= ROULETTE_INTERVAL_SEC) {
+          state.sca.rouletteCharge = ROULETTE_INTERVAL_SEC;
+          state.sca.rouletteReady = true;
+          rouletteAutoOpenPending = true;
+        }
+      }
+    }
+
+    let rouletteAutoOpenPending = false;
+    let rouletteSpinning = false;
+
+    function pickRouletteCellIndex() {
+      const total = ROULETTE_CELLS.reduce((acc, c) => acc + ROULETTE_DURATION_WEIGHT[c.min] / 3, 0);
+      let r = Math.random() * total;
+      for (let i = 0; i < ROULETTE_CELLS.length; i++) {
+        r -= ROULETTE_DURATION_WEIGHT[ROULETTE_CELLS[i].min] / 3;
+        if (r <= 0) return i;
+      }
+      return 0;
+    }
+
+    function renderRouletteWheel(highlight) {
+      const wrap = document.getElementById("roulette-wheel");
+      if (!wrap) return;
+      if (!wrap.children.length) {
+        const R = 120;
+        wrap.innerHTML = ROULETTE_CELLS.map((c, i) => {
+          const a = (i / ROULETTE_CELLS.length) * Math.PI * 2 - Math.PI / 2;
+          const x = 150 + Math.cos(a) * R - 34;
+          const y = 150 + Math.sin(a) * R - 24;
+          const meta = BUFF_META[c.type];
+          return `<div data-cell="${i}" class="absolute w-[68px] h-[48px] rounded-lg border-2 border-slate-600 bg-slate-900 flex flex-col items-center justify-center text-[10px] font-bold leading-tight" style="left:${x}px;top:${y}px"><span style="color:${meta.color}">${meta.short}</span><span class="text-white">${c.min}분</span></div>`;
+        }).join("") + `<div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center"><div class="text-2xl">🎰</div><div class="text-[11px] text-slate-300 font-bold">버프 룰렛</div></div>`;
+      }
+      for (const el of wrap.querySelectorAll("[data-cell]")) {
+        const on = Number(el.dataset.cell) === highlight;
+        setClass(el, `absolute w-[68px] h-[48px] rounded-lg border-2 flex flex-col items-center justify-center text-[10px] font-bold leading-tight transition-colors ${on ? "border-amber-300 bg-amber-500/40 shadow-lg shadow-amber-400/40" : "border-slate-600 bg-slate-900"}`);
+      }
+    }
+
+    window.openRoulette = function () {
+      const modal = document.getElementById("roulette-modal");
+      if (!modal) return;
+      rouletteAutoOpenPending = false;
+      modal.classList.remove("hidden");
+      renderRouletteWheel(-1);
+      syncRouletteUI();
+    };
+
+    window.closeRoulette = function () {
+      if (rouletteSpinning) return;
+      document.getElementById("roulette-modal")?.classList.add("hidden");
+    };
+
+    window.spinRoulette = function () {
+      if (rouletteSpinning) return;
+      if (!state.sca.rouletteReady) {
+        showToast(`룰렛은 ${formatDuration(ROULETTE_INTERVAL_SEC - state.sca.rouletteCharge)} 뒤에 돌릴 수 있습니다.`, "info");
+        return;
+      }
+      rouletteSpinning = true;
+      state.sca.rouletteReady = false;
+      state.sca.rouletteCharge = 0;
+      const target = pickRouletteCellIndex();
+      const n = ROULETTE_CELLS.length;
+      const steps = n * 3 + target;
+      let i = 0;
+      const resultEl = document.getElementById("roulette-result");
+      if (resultEl) resultEl.textContent = "돌아가는 중...";
+      syncRouletteUI();
+      const tick = () => {
+        renderRouletteWheel(i % n);
+        if (i >= steps) {
+          const cell = ROULETTE_CELLS[target];
+          state.sca.buffs[cell.type] = (state.sca.buffs[cell.type] || 0) + cell.min * 60;
+          rouletteSpinning = false;
+          const meta = BUFF_META[cell.type];
+          if (resultEl) resultEl.textContent = `🎉 ${meta.label} ${cell.min}분 획득! (남은 시간 ${formatDuration(state.sca.buffs[cell.type])})`;
+          showToast(`🎰 룰렛 결과: ${meta.label} ${cell.min}분!`, "celebrate");
+          invalidateDPSCache();
+          scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
+          syncRouletteUI();
+          updateHUD();
+          return;
+        }
+        i++;
+        const remain = steps - i;
+        setTimeout(tick, remain > 12 ? 45 : 45 + (12 - remain) * 28);
+      };
+      tick();
+    };
+
+    function syncRouletteUI() {
+      const ready = state.sca.rouletteReady;
+      const btn = document.getElementById("btn-roulette");
+      if (btn) {
+        setText(btn, ready ? "🎰 룰렛 READY" : `🎰 ${formatDuration(ROULETTE_INTERVAL_SEC - state.sca.rouletteCharge)}`);
+        setClass(btn, `sc-btn px-2 py-1 rounded-lg text-xs font-bold ${ready ? "bg-amber-500 text-slate-950 animate-pulse" : "bg-slate-800 border border-amber-500/40 text-amber-200 hover:bg-slate-700"}`);
+      }
+      const spin = document.getElementById("roulette-spin-btn");
+      if (spin) {
+        spin.disabled = !ready || rouletteSpinning;
+        setText(spin, rouletteSpinning ? "돌아가는 중..." : ready ? "룰렛 돌리기" : `다음 룰렛까지 ${formatDuration(ROULETTE_INTERVAL_SEC - state.sca.rouletteCharge)}`);
+      }
+      const chips = document.getElementById("hud-buffs");
+      if (chips) {
+        const html = Object.keys(BUFF_META)
+          .filter((k) => state.sca.buffs[k] > 0)
+          .map((k) => `<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold" style="color:${BUFF_META[k].color};border-color:${BUFF_META[k].color}66">${BUFF_META[k].short} ${formatDuration(state.sca.buffs[k])}</span>`)
+          .join("");
+        setHtmlIfChanged(chips, html);
+        toggleHidden(chips, !html);
+      }
+      if (rouletteAutoOpenPending && !rouletteSpinning && !isLobbyOpen() && document.getElementById("game-modal")?.classList.contains("hidden")) {
+        window.openRoulette();
+      }
+    }
+
+    // =========================================================================
     // 5. AUTO-ENHANCE TOGGLE HELPER
     // =========================================================================
     window.toggleAutoEnhanceTier = function (tier) {
@@ -3033,12 +3673,6 @@
       }
     }
 
-    setInterval(() => {
-      if (state.autoBuyEnabled && state.autoBuyTier !== null) {
-        window.buyTierUnits(state.autoBuyTier, true);
-      }
-    }, 500);
-
     function checkBankruptcySafetyNet() {
       if (state.units.length === 0 && state.gold < 100) {
         spawnUnit(1);
@@ -3075,7 +3709,7 @@
     }
 
     window.enhanceSelectedUnits = function () {
-      const selected = state.units.filter((u) => u.selected && u.tier < MAX_UNIT_TIER);
+      const selected = state.units.filter((u) => u.selected && !u.inZone && u.tier < MAX_UNIT_TIER);
       if (selected.length === 0) {
         showToast("강화할 유닛을 먼저 선택하세요.", "warn");
         return;
@@ -3092,7 +3726,7 @@
     };
 
     window.enhanceAllBaseUnitsOnce = function () {
-      const baseUnits = state.units.filter((u) => !u.inHunt && u.tier < MAX_UNIT_TIER);
+      const baseUnits = state.units.filter((u) => !u.inHunt && !u.inZone && u.tier < MAX_UNIT_TIER);
       if (baseUnits.length === 0) {
         showToast("본진에 강화 가능한 유닛이 없습니다.", "warn");
         return;
@@ -3108,29 +3742,31 @@
       updateHUD();
     };
 
-    setInterval(() => {
+    // 단계별 자동 강화(0.35초마다, 본진 유닛 대상). 자동 판매로 지정한 단계는 강화하지 않는다
+    function runAutoEnhanceTick() {
       let changed = false;
       let enhancedCount = 0;
       for (let i = state.units.length - 1; i >= 0 && enhancedCount < 45; i--) {
         const u = state.units[i];
-        if (!u.inHunt && u.tier < MAX_UNIT_TIER && state.autoEnhanceTiers[u.tier]) {
-          const cfg = UNITS_DB[u.tier - 1];
-          if (state.gold >= cfg.enhanceCost) {
-            attemptEnhanceUnit(u, true);
-            enhancedCount++;
-            changed = true;
-          }
+        if (!u || u.inHunt || u.inZone || u.tier >= MAX_UNIT_TIER) continue;
+        if (!state.autoEnhanceTiers[u.tier] || state.autoSellTiers[u.tier]) continue;
+        const cfg = UNITS_DB[u.tier - 1];
+        if (state.gold >= cfg.enhanceCost) {
+          attemptEnhanceUnit(u, true);
+          enhancedCount++;
+          changed = true;
         }
       }
-      if (changed) updateHUD();
-    }, 350);
+      if (changed) invalidateDPSCache();
+    }
 
     // =========================================================================
     // 8. RTS MOVEMENT & 20-UNIT HUNTING GROUND CAP
     // =========================================================================
     function issueMoveCommand(unitsToMove, destX, destY) {
       const goingToHunt = destX >= dividerX;
-      let currentHuntCount = state.units.filter((u) => u.inHunt || u.tx >= dividerX).length;
+      unitsToMove = unitsToMove.filter((u) => !u.inZone);
+      let currentHuntCount = state.units.filter((u) => !u.inZone && (u.inHunt || u.tx >= dividerX)).length;
       let blockedCount = 0;
 
       unitsToMove.forEach((u, idx) => {
@@ -3167,10 +3803,10 @@
 
     window.autoDeployTop20 = function () {
       const targetDp = getActiveDummyPosition();
-      const isCurrentlyHunting = (u) => u.inHunt || u.tx >= dividerX;
+      const isCurrentlyHunting = (u) => !u.inZone && (u.inHunt || u.tx >= dividerX);
 
       const currentHunters = state.units.filter(isCurrentlyHunting);
-      const rankedCandidates = [...state.units].sort((a, b) => b.tier - a.tier);
+      const rankedCandidates = state.units.filter((u) => !u.inZone).sort((a, b) => b.tier - a.tier);
       const desiredTop20 = rankedCandidates.slice(0, 20);
       const desiredIds = new Set(desiredTop20.map((u) => u.id));
 
@@ -3186,7 +3822,7 @@
       let baseSlot = 0;
       for (let i = 0; i < state.units.length; i++) {
         const u = state.units[i];
-        if (!finalHunterIdSet.has(u.id)) {
+        if (!finalHunterIdSet.has(u.id) && !u.inZone) {
           const pos = getBaseFormationCoords(baseSlot++);
           u.tx = pos.x;
           u.ty = pos.y;
@@ -3207,7 +3843,7 @@
     };
 
     window.recallAllToBase = function () {
-      state.units.forEach((u, i) => {
+      state.units.filter((u) => !u.inZone).forEach((u, i) => {
         const pos = getBaseFormationCoords(i);
         u.tx = pos.x;
         u.ty = pos.y;
@@ -3308,7 +3944,7 @@
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
     canvas.addEventListener("mousedown", (e) => {
-      if (spectatingMemberKey) return; // 관전 화면에서는 내 유닛 선택·이동 입력 차단
+      if (spectatingMemberKey || state.zone.viewing) return; // 관전·존 화면에서는 내 유닛 선택·이동 입력 차단
       const pt = getCanvasCoords(e.clientX, e.clientY);
       if (e.button === 2) {
         const selected = state.units.filter((u) => u.selected);
@@ -3337,7 +3973,7 @@
 
       if (dist < 6) {
         const dp = getActiveDummyPosition();
-        if (!state.personalBoss && !(state.partyBoss && state.partyBoss.active)) {
+        if (!state.personalBoss) {
           if (Math.hypot(dp.x - pt.x, dp.y - pt.y) <= 38) {
             window.cycleActiveDummy();
             return;
@@ -3347,6 +3983,7 @@
         let clickedUnit = null;
         for (let i = state.units.length - 1; i >= 0; i--) {
           const u = state.units[i];
+          if (u.inZone) continue;
           const r = UNITS_DB[u.tier - 1].radius + 6;
           if (Math.hypot(u.x - pt.x, u.y - pt.y) <= r) {
             clickedUnit = u;
@@ -3358,7 +3995,7 @@
         if (clickedUnit) {
           if (state.lastClickedUnitId === clickedUnit.id && now - state.lastClickTime < 350) {
             const targetTier = clickedUnit.tier;
-            state.units.forEach((u) => { u.selected = u.tier === targetTier; });
+            state.units.forEach((u) => { u.selected = !u.inZone && u.tier === targetTier; });
           } else {
             if (!e.shiftKey) state.units.forEach((u) => { u.selected = false; });
             clickedUnit.selected = true;
@@ -3374,7 +4011,7 @@
         const minY = Math.min(state.dragStart.y, pt.y);
         const maxY = Math.max(state.dragStart.y, pt.y);
         state.units.forEach((u) => {
-          const inside = u.x >= minX && u.x <= maxX && u.y >= minY && u.y <= maxY;
+          const inside = !u.inZone && u.x >= minX && u.x <= maxX && u.y >= minY && u.y <= maxY;
           u.selected = e.shiftKey ? (u.selected || inside) : inside;
         });
       }
@@ -3382,7 +4019,7 @@
     });
 
     canvas.addEventListener("touchstart", (e) => {
-      if (spectatingMemberKey) return;
+      if (spectatingMemberKey || state.zone.viewing) return;
       if (e.touches.length === 0) return;
       const t = e.touches[0];
       const pt = getCanvasCoords(t.clientX, t.clientY);
@@ -3411,6 +4048,7 @@
         let clicked = null;
         for (let i = state.units.length - 1; i >= 0; i--) {
           const u = state.units[i];
+          if (u.inZone) continue;
           if (Math.hypot(u.x - pt.x, u.y - pt.y) <= UNITS_DB[u.tier - 1].radius + 10) {
             clicked = u;
             break;
@@ -3429,7 +4067,7 @@
         const minY = Math.min(state.dragStart.y, pt.y);
         const maxY = Math.max(state.dragStart.y, pt.y);
         state.units.forEach((u) => {
-          u.selected = u.x >= minX && u.x <= maxX && u.y >= minY && u.y <= maxY;
+          u.selected = !u.inZone && u.x >= minX && u.x <= maxX && u.y >= minY && u.y <= maxY;
         });
       }
       updateSelectionUI();
@@ -3441,23 +4079,15 @@
     function buildBossButtons() {
       const pGrid = document.getElementById("personal-boss-grid");
       pGrid.innerHTML = PERSONAL_BOSSES.map((b) => `
-        <button onclick="summonPersonalBoss(${b.stage})" class="sc-btn ${b.isSixBossRun ? "sc-btn-gold" : "sc-btn-crimson"} py-1.5 px-1 rounded-lg text-center flex flex-col items-center" title="${b.name} (제한 30s · 권장 DPS ${formatNum(b.minRequiredDPS)} · 보상 ${formatNum(b.rewardGold)}G)">
+        <button onclick="summonPersonalBoss(${b.stage})" class="sc-btn sc-btn-crimson py-1.5 px-1 rounded-lg text-center flex flex-col items-center" title="${b.name} (제한 30s · 권장 DPS ${formatNum(b.minRequiredDPS)} · 보상 ${formatNum(b.rewardGold)}G · ${b.rewardExp.toLocaleString()} EXP)">
           <span class="font-sc font-bold text-white">${b.stage}단계</span>
           <span class="text-[9px] text-amber-200">${formatNum(b.hp)} HP</span>
-        </button>
-      `).join("");
-
-      const partyGrid = document.getElementById("party-boss-grid");
-      partyGrid.innerHTML = PARTY_BOSSES.map((b) => `
-        <button onclick="summonPartyBoss(${b.stage})" class="sc-btn sc-btn-cyan py-1.5 px-1 rounded-lg text-center flex flex-col items-center" title="${b.name} (제한 60s · 권장 DPS ${formatNum(b.minRequiredDPS)} · 보상 ${formatNum(b.rewardGold)}G)">
-          <span class="font-sc font-bold text-white">파티 ${b.stage}</span>
-          <span class="text-[9px] text-cyan-200">${formatNum(b.hp)} HP</span>
         </button>
       `).join("");
     }
 
     window.summonPersonalBoss = function (stage) {
-      if (state.personalBoss || (state.partyBoss && state.partyBoss.active)) {
+      if (state.personalBoss) {
         showToast("이미 전투 중인 보스가 있습니다!", "warn");
         return;
       }
@@ -3468,115 +4098,34 @@
       updateHUD();
     };
 
-    window.summonPartyBoss = async function (stage) {
-      if (state.personalBoss || (state.partyBoss && state.partyBoss.active)) {
-        showToast("이미 전투 중인 보스가 있습니다!", "warn");
-        return;
-      }
-      const cfg = PARTY_BOSSES[stage - 1];
-      if (!cfg) return;
-
-      const bossObj = {
-        id: `pboss_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
-        stage: cfg.stage,
-        name: cfg.name,
-        hp: cfg.hp,
-        maxHp: cfg.hp,
-        timer: 60.0,
-        minRequiredDPS: cfg.minRequiredDPS,
-        active: true,
-        summonedBy: state.sca.nickname
-      };
-
-      state.partyBoss = bossObj;
-      net.pendingBossDmg = 0;
-      netEvent("boss_start", { boss: { id: bossObj.id, stage: bossObj.stage } });
-      showToast(`🛡️ ${cfg.name} 소환! (제한시간 60초 · 권장 DPS ${formatNum(cfg.minRequiredDPS)})`, "warn");
-      updateHUD();
-    };
-
-    window.cancelActiveBoss = async function () {
+    window.cancelActiveBoss = function () {
       if (state.personalBoss) {
         const canceledName = state.personalBoss.name;
         state.personalBoss = null;
         showToast(`🚫 ${canceledName} 소환을 취소하고 허수아비로 복귀했습니다.`, "info");
         updateHUD();
-        return;
-      }
-      if (state.partyBoss && state.partyBoss.active) {
-        const canceledName = state.partyBoss.name;
-        const canceledId = state.partyBoss.id;
-        state.partyBoss = null;
-        net.pendingBossDmg = 0;
-        if (canceledId) {
-          net.finishedBossIds.add(canceledId);
-          netEvent("boss_cancel", { bossId: canceledId });
-        }
-        showToast(`🚫 ${canceledName} 소환을 취소하고 허수아비로 복귀했습니다.`, "info");
-        updateHUD();
       }
     };
 
-    function rollHighStageBossDrops(cfg) {
-      let gainedCredits = 0;
-      let gainedTickets = 0;
-      if (cfg.stage > 10) {
-        if (cfg.creditChancePct > 0 && Math.random() * 100 < cfg.creditChancePct) {
-          gainedCredits = 1;
-        }
-        if (cfg.ticketChancePct > 0 && Math.random() * 100 < cfg.ticketChancePct) {
-          gainedTickets = 1;
-        }
-      }
-      return { gainedCredits, gainedTickets };
+    function getGoldBuffFactor() {
+      return isBuffActive("gold") ? BUFF_MULT : 1;
     }
 
-    async function handleBossDefeated(boss, isParty) {
-      if (isParty) {
-        const cfg = PARTY_BOSSES[boss.stage - 1] || PARTY_BOSSES[0];
-        if (boss.id) {
-          net.finishedBossIds.add(boss.id);
-          netFlushBossDmg(boss.id);
-        }
-        state.partyBoss = null;
-        const drops = rollHighStageBossDrops(cfg);
-        state.gold += cfg.rewardGold;
-        state.sca.credits += drops.gainedCredits;
-        state.sca.tickets += drops.gainedTickets;
-        addExp(cfg.rewardExp);
-        saveCommanderRecord(activeCommanderNickname || state.sca.nickname, true);
-
-        const dropMsg = [
-          `${formatNum(cfg.rewardGold)} G`,
-          `+${cfg.rewardExp} EXP`,
-          drops.gainedCredits > 0 ? `+${drops.gainedCredits} CR` : null,
-          drops.gainedTickets > 0 ? `판매권 +${drops.gainedTickets}` : null
-        ].filter(Boolean).join(", ");
-        showToast(`🏆 ${cfg.name} 처치! (${dropMsg})`, "celebrate");
-      } else {
-        const cfg = PERSONAL_BOSSES[boss.stage - 1] || boss;
-        state.personalBoss = null;
-        const drops = rollHighStageBossDrops(cfg);
-        state.gold += cfg.rewardGold;
-        state.sca.credits += drops.gainedCredits;
-        state.sca.tickets += drops.gainedTickets;
-        addExp(cfg.rewardExp);
-        saveCommanderRecord(activeCommanderNickname || state.sca.nickname, true);
-
-        if (boss.isSixBossRun) {
-          state.sca.credits += 50000;
-          showToast(`🎉 [6보런 성공!] 개인 보스 6단계 클리어! +50,000 CR, +${formatNum(cfg.rewardGold)} G 획득!`, "celebrate");
-          netEvent("six");
-        } else {
-          const dropMsg = [
-            `${formatNum(cfg.rewardGold)} G`,
-            `+${cfg.rewardExp} EXP`,
-            drops.gainedCredits > 0 ? `+${drops.gainedCredits} CR` : null,
-            drops.gainedTickets > 0 ? `판매권 +${drops.gainedTickets}` : null
-          ].filter(Boolean).join(", ");
-          showToast(`⚔️ ${cfg.name} 처치! (${dropMsg})`, "success");
-        }
-      }
+    function handleBossDefeated(boss) {
+      const cfg = PERSONAL_BOSSES[boss.stage - 1] || boss;
+      state.personalBoss = null;
+      const gainedCredits = cfg.creditChancePct > 0 && Math.random() * 100 < cfg.creditChancePct ? 1 : 0;
+      const gold = cfg.rewardGold * getGoldBuffFactor();
+      state.gold += gold;
+      state.sca.credits += gainedCredits;
+      addExp(cfg.rewardExp);
+      scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
+      const dropMsg = [
+        `${formatNum(gold)} G`,
+        `+${cfg.rewardExp.toLocaleString()} EXP`,
+        gainedCredits > 0 ? `+${gainedCredits} CR` : null
+      ].filter(Boolean).join(", ");
+      showToast(`⚔️ ${cfg.name} 처치! (${dropMsg})`, "success");
       updateHUD();
     }
 
@@ -3827,7 +4376,7 @@
     // FX 소유자: "self"(내 유닛) 또는 관전 대상 memberKey. 렌더 시 현재 보는 화면의 소유자 FX만 그린다
     let fxOwner = "self";
     function currentViewOwner() {
-      return spectatingMemberKey || "self";
+      return state.zone.viewing ? "zone" : spectatingMemberKey || "self";
     }
 
     function clearStageFx() {
@@ -4044,20 +4593,16 @@
       syncSpectatedUnitsAndCombat(watched, dt, timeSec, hitX, hitY);
     }
 
-    // 프레임 상한: 창에 포커스가 있으면 60fps, 다른 앱을 쓰는 중이면 30fps.
-    // 120Hz 화면에서 rAF가 120번 돌며 GPU·메인 스레드를 다른 앱과 다투지 않게 한다
     const FPS_FOCUSED = 60;
     const FPS_BACKGROUND = 30;
-    function gameLoop(now) {
-      const targetFps = document.hasFocus() ? FPS_FOCUSED : FPS_BACKGROUND;
-      if (now - lastFrameTime < 1000 / targetFps - 2) {
-        requestAnimationFrame(gameLoop);
-        return;
-      }
-      const dt = Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
-      lastFrameTime = now;
-      const timeSec = now / 1000;
+    let lastSimWall = Date.now();
+    const autoAcc = { buy: 0, enhance: 0, sell: 0 };
 
+    // -------------------------------------------------------------------------
+    // 게임 로직 1스텝(화면과 분리). 화면이 보이면 rAF가, 탭이 가려지거나 다른 앱이 덮으면 워커 타이머가 돌린다
+    //  fx=false 면 연출 없이 판정만 한다
+    // -------------------------------------------------------------------------
+    function simulate(dt, fx) {
       state.sca.playTimeSec += dt;
 
       const currentFiveMinMark = Math.floor(state.sca.playTimeSec / 300);
@@ -4065,10 +4610,27 @@
         lastAutoSaveMark = currentFiveMinMark;
         const targetNick = activeCommanderNickname || state.sca.nickname;
         saveCommanderRecord(targetNick, true).then((ok) => {
-          if (ok) {
-            showToast(`⏱️ 인게임 5분 경과! [${targetNick}] 데이터가 자동 저장되었습니다.`, "info");
-          }
+          if (ok && fx) showToast(`⏱️ 인게임 5분 경과! [${targetNick}] 데이터가 자동 저장되었습니다.`, "info");
         });
+      }
+
+      tickBuffsAndRoulette(dt);
+      zoneStep(dt);
+
+      autoAcc.buy += dt;
+      if (autoAcc.buy >= 0.5) {
+        autoAcc.buy = 0;
+        if (state.autoBuyEnabled && state.autoBuyTier !== null) window.buyTierUnits(state.autoBuyTier, true);
+      }
+      autoAcc.sell += dt;
+      if (autoAcc.sell >= 0.35) {
+        autoAcc.sell = 0;
+        runAutoSellTick();
+      }
+      autoAcc.enhance += dt;
+      if (autoAcc.enhance >= 0.35) {
+        autoAcc.enhance = 0;
+        runAutoEnhanceTick();
       }
 
       if (state.personalBoss) {
@@ -4076,20 +4638,6 @@
         if (state.personalBoss.timer <= 0) {
           showToast(`⏰ ${state.personalBoss.name} 제한시간(30초) 초과! 허수아비로 돌아갑니다.`, "error");
           state.personalBoss = null;
-        }
-      }
-
-      if (state.partyBoss && state.partyBoss.active) {
-        if (typeof state.partyBoss.timer !== "number") {
-          state.partyBoss.timer = 60.0;
-        }
-        state.partyBoss.timer -= dt;
-        if (state.partyBoss.timer <= 0) {
-          const expiredName = state.partyBoss.name;
-          if (state.partyBoss.id) net.finishedBossIds.add(state.partyBoss.id);
-          state.partyBoss = null;
-          net.pendingBossDmg = 0;
-          showToast(`⏰ ${expiredName} 제한시간(60초) 초과! 허수아비로 돌아갑니다.`, "error");
         }
       }
 
@@ -4103,21 +4651,14 @@
       const currentHuntDPS = getTotalDPS();
       let activeHunterCount = 0;
       for (let i = 0; i < state.units.length; i++) {
-        if (state.units[i].inHunt) activeHunterCount++;
+        if (state.units[i].inHunt && !state.units[i].inZone) activeHunterCount++;
       }
       const safeHunterDivisor = Math.max(1, activeHunterCount);
 
-      // 화면 전환(내 본진 ↔ 관전) 시 이전 화면의 FX·드래그 흔적 제거
-      const viewKey = spectatingMemberKey || null;
-      if (viewKey !== lastViewKey) {
-        lastViewKey = viewKey;
-        clearStageFx();
-        state.isDragging = false;
-      }
-
-      // 내 전투 판정은 관전 중에도 계속 진행하되, 시각 FX만 억제
-      ownFxSuppressed = !!viewKey;
+      // 관전·존 화면을 보는 중이거나 백그라운드면 내 전투 FX는 만들지 않는다(판정은 그대로)
+      ownFxSuppressed = !fx || !!(spectatingMemberKey || state.zone.viewing);
       for (const u of state.units) {
+        if (u.inZone) continue;
         const dx = u.tx - u.x;
         const dy = u.ty - u.y;
         const dist = Math.hypot(dx, dy);
@@ -4144,7 +4685,7 @@
             u.recoil = 1.0;
 
             const isCrit = Math.random() < critChance;
-            let rawDmg = cfg.atk * atkMult * (isCrit ? critMult : 1);
+            const rawDmg = cfg.atk * atkMult * (isCrit ? critMult : 1);
 
             if (state.personalBoss) {
               const bx = dividerX + (cw - dividerX) * 0.5;
@@ -4157,21 +4698,7 @@
                 addFloatingText(bx + (Math.random() - 0.5) * 30, by - 20, `-${formatNum(dmg)}`, isCrit ? "#fde047" : "#fb7185");
               }
               if (state.personalBoss.hp <= 0) {
-                handleBossDefeated(state.personalBoss, false);
-              }
-            } else if (state.partyBoss && state.partyBoss.active) {
-              const bx = dividerX + (cw - dividerX) * 0.5;
-              const by = ch * 0.5;
-              const dmg = rawDmg * bossDmgMult;
-              state.partyBoss.hp -= dmg;
-              if (state.roomCode) net.pendingBossDmg += dmg;
-              u.facing = bx >= u.x ? 1 : -1;
-              spawnAttackFX(u, bx, by, cfg, isCrit, false);
-              if (Math.random() < 0.25) {
-                addFloatingText(bx + (Math.random() - 0.5) * 30, by - 20, `-${formatNum(dmg)}`, "#c084fc");
-              }
-              if (state.partyBoss.hp <= 0) {
-                handleBossDefeated(state.partyBoss, true);
+                handleBossDefeated(state.personalBoss);
               }
             } else {
               const targetDp = activeDummyPos;
@@ -4193,7 +4720,7 @@
                   const earnedDan = excessPerHit * DAN_EXP_PER_DMG;
                   addDanExp(earnedDan);
                   if (Math.random() < 0.22) {
-                    addFloatingText(targetDp.x + (Math.random() - 0.5) * 24, targetDp.y - 28, `+${formatNum(earnedDan)} 단수EXP`, "#fb923c");
+                    addFloatingText(targetDp.x + (Math.random() - 0.5) * 24, targetDp.y - 28, `+${formatNum(earnedDan * (isBuffActive("dan") ? BUFF_MULT : 1))} 단수EXP`, "#fb923c");
                   }
                 } else {
                   const earnedGold = excessPerHit * d.goldPerDmg * goldMult;
@@ -4208,7 +4735,207 @@
         }
       }
       ownFxSuppressed = false;
+    }
 
+    // 사냥 수익의 초당 기대값(오프라인 정산용): 골드/초, 단수 경험치/초(버프 제외)
+    function getExpectedHuntRates() {
+      const d = DUMMIES[state.activeDummyIdx] || DUMMIES[0];
+      const excess = Math.max(0, getTotalDPS() - d.defenseDPS);
+      if (d.isDan) return { gold: 0, dan: excess * DAN_EXP_PER_DMG };
+      return { gold: excess * d.goldPerDmg * getGoldMult(false), dan: 0 };
+    }
+
+    // 절전·탭 정지처럼 로직이 몇 초 이상 멈췄다 돌아오면 그 시간만큼의 수익을 한 번에 정산(최대 12시간)
+    // 자동 강화·자동 구매·자동 판매는 정산하지 않는다(돈을 쓰는 행동은 사람이 보는 동안만)
+    const OFFLINE_CAP_SEC = 12 * 3600;
+    function applyOfflineProgress(gapSec) {
+      const gap = Math.min(OFFLINE_CAP_SEC, gapSec);
+      const buffSec = (type) => Math.min(gap, (state.sca.buffs && state.sca.buffs[type]) || 0);
+      const goldBuff = buffSec("gold");
+      const danBuff = buffSec("dan");
+      let farmSec = gap;
+      let bossNote = "";
+      if (state.personalBoss) {
+        const bossDps = getTotalDPS() * getBossDmgMult();
+        const ttk = bossDps > 0 ? state.personalBoss.hp / bossDps : Infinity;
+        if (ttk <= state.personalBoss.timer) {
+          farmSec -= ttk;
+          handleBossDefeated(state.personalBoss);
+        } else {
+          farmSec -= Math.min(gap, state.personalBoss.timer);
+          bossNote = " · 개인 보스는 제한시간 초과";
+          state.personalBoss = null;
+        }
+      }
+      farmSec = Math.max(0, farmSec);
+      const rates = getExpectedHuntRates();
+      const gold = rates.gold * (farmSec + Math.min(farmSec, goldBuff) * (BUFF_MULT - 1));
+      const danRaw = rates.dan * (farmSec + Math.min(farmSec, danBuff) * (BUFF_MULT - 1));
+      state.gold += gold;
+      if (danRaw > 0) addDanExp(danRaw, true);
+      const zu = getZoneUnit();
+      if (zu && state.roomCode) state.zone.dmg += getZoneUnitDPS(zu) * gap;
+      state.sca.playTimeSec += gap;
+      tickBuffsAndRoulette(gap);
+      if (state.roomCode) checkZoneKill();
+      updateHUD();
+      if (gap >= 30) {
+        const parts = [gold > 0 ? `+${formatNum(gold)} G` : null, danRaw > 0 ? "단수 경험치 정산" : null].filter(Boolean).join(" · ");
+        showToast(`💤 멈춰 있던 ${formatDuration(gap)} 동안의 진행을 반영했습니다${parts ? ` (${parts})` : ""}${bossNote}`, "info");
+      }
+    }
+
+    // 워커 타이머(0.1초)가 부른다. rAF가 0.25초 넘게 안 돌면(탭 숨김·창 가림·절전 복귀) 여기서 로직을 진행
+    function backgroundTick() {
+      const nowWall = Date.now();
+      const gapMs = nowWall - lastSimWall;
+      if (gapMs < 250) return;
+      lastSimWall = nowWall;
+      lastFrameTime = performance.now();
+      let gap = gapMs / 1000;
+      if (gap > 5) {
+        applyOfflineProgress(gap);
+        return;
+      }
+      while (gap > 1e-4) {
+        const step = Math.min(0.05, gap);
+        simulate(step, false);
+        gap -= step;
+      }
+      hudSyncAccum += gapMs / 1000;
+      if (hudSyncAccum >= 1) {
+        hudSyncAccum = 0;
+        updateHUD();
+      }
+    }
+
+    // 프레임 상한: 창에 포커스가 있으면 60fps, 다른 앱을 쓰는 중이면 30fps.
+    // 120Hz 화면에서 rAF가 120번 돌며 GPU·메인 스레드를 다른 앱과 다투지 않게 한다
+    function gameLoop(now) {
+      // 화면이 멈췄다 돌아온 직후(절전 복귀·창 가림 해제) 첫 프레임: 밀린 시간을 먼저 정산한다
+      if (Date.now() - lastSimWall > 250) backgroundTick();
+      const targetFps = document.hasFocus() ? FPS_FOCUSED : FPS_BACKGROUND;
+      if (now - lastFrameTime < 1000 / targetFps - 2) {
+        requestAnimationFrame(gameLoop);
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
+      lastFrameTime = now;
+      lastSimWall = Date.now();
+      const timeSec = now / 1000;
+
+      // 화면 전환(내 본진 ↔ 관전 ↔ 파티 보스 존) 시 이전 화면의 FX·드래그 흔적 제거
+      const viewKey = state.zone.viewing ? "zone" : spectatingMemberKey || null;
+      if (viewKey !== lastViewKey) {
+        lastViewKey = viewKey;
+        clearStageFx();
+        state.isDragging = false;
+      }
+
+      simulate(dt, true);
+      renderFrame(dt, timeSec);
+
+      hudSyncAccum += dt;
+      if (hudSyncAccum >= 0.25) {
+        hudSyncAccum = 0;
+        updateHUD();
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    function drawBossOrb(bx, by, timeSec, fill, stroke, hex, label) {
+      const pulseR = 42 + Math.sin(timeSec * 5) * 4;
+      ctx.fillStyle = fill.replace("1)", "0.25)");
+      ctx.beginPath();
+      ctx.arc(bx, by, pulseR + 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      if (hex) {
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2 + timeSec * 0.9;
+          const px = Math.cos(a) * pulseR;
+          const py = Math.sin(a) * pulseR;
+          if (k === 0) ctx.moveTo(bx + px, by + py);
+          else ctx.lineTo(bx + px, by + py);
+        }
+        ctx.closePath();
+      } else {
+        ctx.arc(bx, by, pulseR, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
+      ctx.textAlign = "center";
+      fillTextUpright(label, bx, by, 0, 4);
+    }
+
+    // 파티 보스 존 화면: 왼쪽 슬롯 4칸(방 인원별 유닛 1기) · 오른쪽 보스. 공격 연출은 각자 로컬
+    const zoneSims = new Map();
+    function drawZoneScene(dt, timeSec) {
+      const boss = getZoneBoss(state.zone.kills);
+      const bx = cw * 0.72;
+      const by = ch * 0.5;
+      ctx.font = zoneLabelFont();
+      ctx.textAlign = "left";
+      ctx.fillStyle = "rgba(192, 132, 252, 0.9)";
+      fillTextScreen(`🛡️ 파티 보스 존 · ${boss.name} · 최소 요구 DPS ${formatNum(boss.defenseDPS)}`, ...zoneLabelPos("spectate"));
+
+      drawBossOrb(bx, by, timeSec, "rgba(88, 28, 135, 1)", "#c084fc", boss.level > 10, `Lv.${boss.level}`);
+
+      const members = state.roomCode ? getAliveMembers() : [];
+      const myKey = getLocalMemberKey();
+      const seen = new Set();
+      members.slice(0, 4).forEach((m, i) => {
+        const isMe = m.memberKey === myKey;
+        const tier = isMe ? (getZoneUnit() ? getZoneUnit().tier : 0) : (m.zone ? m.zone.t : 0);
+        const sx = cw * 0.3;
+        const sy = ch * (0.2 + i * 0.2);
+        ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = isMe ? "#67e8f9" : "#e2e8f0";
+        fillTextUpright(`${m.nickname}${isMe ? " (나)" : ""}`, sx, sy, 0, -30);
+        if (!tier) {
+          ctx.fillStyle = "rgba(148, 163, 184, 0.7)";
+          fillTextUpright("대기 중 (유닛 없음)", sx, sy, 0, 4);
+          return;
+        }
+        const key = `${m.memberKey}`;
+        seen.add(key);
+        let sim = zoneSims.get(key);
+        if (!sim || sim.tier !== tier) {
+          sim = { tier, x: sx, y: sy, tx: sx, ty: sy, facing: 1, recoil: 0, walkPhase: Math.random() * 6, cd: Math.random() };
+          zoneSims.set(key, sim);
+        }
+        sim.x = sx;
+        sim.y = sy;
+        const cfg = UNITS_DB[tier - 1];
+        const dps = isMe ? getZoneUnitDPS(getZoneUnit()) : (m.zone ? m.zone.p : 0);
+        if (sim.recoil > 0) sim.recoil = Math.max(0, sim.recoil - dt * 6);
+        sim.walkPhase += dt * 3.5;
+        sim.cd -= dt * Math.max(0.55, cfg.aspd * 0.9);
+        if (sim.cd <= 0) {
+          sim.cd = 1;
+          sim.recoil = 1;
+          const prev = fxOwner;
+          fxOwner = "zone";
+          spawnAttackFX(sim, bx, by, cfg, false, dps <= 0);
+          if (Math.random() < 0.4) addFloatingText(bx + (Math.random() - 0.5) * 40, by - 30, dps > 0 ? `-${formatNum(dps / Math.max(0.55, cfg.aspd * 0.9))}` : "방어됨 (0)", dps > 0 ? cfg.color : "#94a3b8");
+          fxOwner = prev;
+        }
+        drawUnitSprite(ctx, { ...sim, selected: false }, cfg, timeSec);
+        ctx.font = "bold 11px Rajdhani, 'Noto Sans KR', sans-serif";
+        ctx.fillStyle = dps > 0 ? "#fbbf24" : "#f87171";
+        fillTextUpright(`${tier}강 · ${dps > 0 ? `DPS ${formatNum(dps)}` : "요구 DPS 미달"}`, sx, sy, 0, 34);
+      });
+      for (const k of [...zoneSims.keys()]) if (!seen.has(k)) zoneSims.delete(k);
+    }
+
+    function renderFrame(dt, timeSec) {
       applyWorldTransform();
       ctx.clearRect(0, 0, cw, ch);
 
@@ -4218,8 +4945,10 @@
       ctx.drawImage(stageBgCanvas, 0, 0);
       ctx.restore();
 
-      const watched = getWatchedMemberData();
-      if (watched) {
+      const watched = state.zone.viewing ? null : getWatchedMemberData();
+      if (state.zone.viewing) {
+        drawZoneScene(dt, timeSec);
+      } else if (watched) {
         drawSpectatedScene(ctx, watched, timeSec, dt);
       } else {
         ctx.font = zoneLabelFont();
@@ -4229,46 +4958,16 @@
         ctx.fillStyle = "rgba(52, 211, 153, 0.65)";
         fillTextScreen("⚔️ 사냥터 (HUNTING GROUND · 최대 20기)", ...zoneLabelPos("hunt"));
 
-        if (state.personalBoss || (state.partyBoss && state.partyBoss.active)) {
+        if (state.personalBoss) {
           const bx = dividerX + (cw - dividerX) * 0.5;
           const by = ch * 0.5;
-          const isParty = !state.personalBoss;
-          const bossStage = isParty ? (state.partyBoss.stage || 1) : (state.personalBoss.stage || 1);
-          const pulseR = 42 + Math.sin(timeSec * 5) * 4;
-
-          ctx.fillStyle = isParty ? "rgba(168, 85, 247, 0.25)" : "rgba(239, 68, 68, 0.25)";
-          ctx.beginPath();
-          ctx.arc(bx, by, pulseR + 14, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = isParty ? "#581c87" : "#7f1d1d";
-          ctx.strokeStyle = isParty ? "#c084fc" : "#f87171";
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          if (bossStage > 10) {
-            for (let k = 0; k < 6; k++) {
-              const a = (k / 6) * Math.PI * 2 + timeSec * 0.9;
-              const px = Math.cos(a) * pulseR;
-              const py = Math.sin(a) * pulseR;
-              if (k === 0) ctx.moveTo(bx + px, by + py);
-              else ctx.lineTo(bx + px, by + py);
-            }
-            ctx.closePath();
-          } else {
-            ctx.arc(bx, by, pulseR, 0, Math.PI * 2);
-          }
-          ctx.fill();
-          ctx.stroke();
-
-          ctx.fillStyle = "#ffffff";
-          ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
-          ctx.textAlign = "center";
-          fillTextUpright(isParty ? state.partyBoss.name : state.personalBoss.name, bx, by, 0, 4);
+          drawBossOrb(bx, by, timeSec, "rgba(127, 29, 29, 1)", "#f87171", (state.personalBoss.stage || 1) > 10, state.personalBoss.name);
         } else {
-          drawDummySprite(ctx, activeDummyPos, timeSec);
+          drawDummySprite(ctx, getActiveDummyPosition(), timeSec);
         }
 
         for (const u of state.units) {
+          if (u.inZone) continue;
           drawUnitSprite(ctx, u, UNITS_DB[u.tier - 1], timeSec);
         }
       }
@@ -4356,14 +5055,6 @@
         ctx.fillRect(x, y, w, h);
         ctx.strokeRect(x, y, w, h);
       }
-
-      hudSyncAccum += dt;
-      if (hudSyncAccum >= 0.25) {
-        hudSyncAccum = 0;
-        updateHUD();
-      }
-
-      requestAnimationFrame(gameLoop);
     }
 
     // =========================================================================
@@ -4505,7 +5196,7 @@
 
     window.switchConsoleTab = function (tab) {
       state.activeTab = tab;
-      ["buy", "auto", "boss"].forEach((name) => {
+      ["buy", "auto", "sell", "boss"].forEach((name) => {
         const panel = document.getElementById(`panel-${name}`);
         const btn = document.getElementById(`tab-${name}`);
         if (name === tab) {
@@ -4542,6 +5233,7 @@
       const spBadge = document.getElementById("hud-stat-pts-badge");
       toggleHidden(spBadge, !(state.sca.statPoints > 0));
       if (state.sca.statPoints > 0) setText(spBadge, `+${state.sca.statPoints} SP`);
+      toggleHidden(document.getElementById("hud-any-points"), !(state.sca.statPoints > 0 || state.sca.danPoints > 0 || state.sca.masteryPoints > 0));
 
       setText(document.getElementById("hud-level"), state.sca.level >= MAX_LEVEL ? `Lv.${MAX_LEVEL} (MAX)` : `Lv.${state.sca.level}`);
       const expPct = state.sca.level >= MAX_LEVEL ? 100 : Math.min(100, (state.sca.exp / getExpNeeded(state.sca.level)) * 100);
@@ -4552,82 +5244,186 @@
       setText(document.getElementById("hud-dan"), `${danLv.toLocaleString()}단${state.sca.danPoints > 0 ? ` (+${state.sca.danPoints.toLocaleString()})` : ""}`);
       setText(document.getElementById("hud-dan-text"), danLv >= DAN_MAX ? "MAX" : `${danPct.toFixed(2)}%`);
       setWidth(document.getElementById("hud-dan-bar"), `${danPct.toFixed(2)}%`);
+      const mLv = state.sca.masteryLevel || 1;
+      const mPct = mLv >= MASTERY_MAX ? 100 : Math.min(100, ((state.sca.masteryExp || 0) / getMasteryExpNeeded(mLv)) * 100);
+      setText(document.getElementById("hud-mastery"), `숙련 Lv.${mLv.toLocaleString()}${state.sca.masteryPoints > 0 ? ` (+${state.sca.masteryPoints.toLocaleString()})` : ""}`);
+      setText(document.getElementById("hud-mastery-text"), mLv >= MASTERY_MAX ? "MAX" : `${mPct.toFixed(1)}%`);
+      setWidth(document.getElementById("hud-mastery-bar"), `${mPct.toFixed(1)}%`);
 
       setText(document.getElementById("hud-gold"), formatNum(state.gold));
       setText(document.getElementById("hud-credits"), state.sca.credits.toLocaleString());
-      setText(document.getElementById("hud-tickets"), state.sca.tickets);
       setText(document.getElementById("hud-dps"), formatNum(getTotalDPS()));
 
-      const huntCount = state.units.filter((u) => u.inHunt).length;
-      const baseCount = state.units.length - huntCount;
+      const huntCount = state.units.filter((u) => u.inHunt && !u.inZone).length;
+      const zoneCount = state.units.filter((u) => u.inZone).length;
+      const baseCount = state.units.length - huntCount - zoneCount;
       setText(document.getElementById("hud-hunt-count"), `${huntCount} / 20`);
-      setText(document.getElementById("base-unit-count"), `본진: ${baseCount}기 | 전체: ${state.units.length}기`);
+      setText(document.getElementById("base-unit-count"), `본진: ${baseCount}기 | 전체: ${state.units.length}기${zoneCount ? ` | 존: ${zoneCount}기` : ""}`);
 
       const maxT = getMaxUnitTier();
       setText(document.getElementById("hud-max-tier"), `최고: ${maxT}강 ${UNITS_DB[maxT - 1].name}`);
 
-      const bossBanner = document.getElementById("boss-banner");
-      const activeBoss = state.personalBoss || (state.partyBoss && state.partyBoss.active ? state.partyBoss : null);
-
-      // 관전 중에는 내 전장 오버레이(선택 유닛 정보·내 보스 배너)를 숨긴다
       const selectionBox = document.getElementById("selection-info");
-      if (spectatingMemberKey) {
+      const otherView = !!(spectatingMemberKey || state.zone.viewing);
+      if (otherView) {
         toggleHidden(selectionBox, true);
       } else if (selectionBox && selectionBox.classList.contains("hidden") && state.units.some((u) => u.selected)) {
         updateSelectionUI();
       }
 
-      if (activeBoss && !spectatingMemberKey) {
+      // 상단 배너: 존 화면이면 파티 보스 체력, 아니면 내 개인 보스
+      const bossBanner = document.getElementById("boss-banner");
+      const zoneBoss = getZoneBoss(state.zone.kills);
+      if (state.zone.viewing && state.roomCode) {
+        const dealt = Math.min(zoneBoss.hp, getZoneTotalDmg());
         toggleHidden(bossBanner, false);
-        setText(document.getElementById("boss-banner-name"), activeBoss.name);
-        const remainSec = typeof activeBoss.timer === "number" ? Math.max(0, activeBoss.timer).toFixed(1) : "60.0";
-        setText(document.getElementById("boss-banner-timer"), `${remainSec}s`);
-        const hpPct = Math.max(0, Math.min(100, (activeBoss.hp / activeBoss.maxHp) * 100));
+        setText(document.getElementById("boss-banner-name"), zoneBoss.name);
+        setText(document.getElementById("boss-banner-timer"), "타이머 없음");
+        toggleHidden(document.getElementById("boss-banner-cancel"), true);
+        setWidth(document.getElementById("boss-banner-hpbar"), `${(((zoneBoss.hp - dealt) / zoneBoss.hp) * 100).toFixed(2)}%`);
+        setText(document.getElementById("boss-banner-hptext"), `${formatNum(zoneBoss.hp - dealt)} / ${formatNum(zoneBoss.hp)}`);
+      } else if (state.personalBoss && !spectatingMemberKey) {
+        const b = state.personalBoss;
+        toggleHidden(bossBanner, false);
+        toggleHidden(document.getElementById("boss-banner-cancel"), false);
+        setText(document.getElementById("boss-banner-name"), b.name);
+        setText(document.getElementById("boss-banner-timer"), `${Math.max(0, b.timer).toFixed(1)}s`);
+        const hpPct = Math.max(0, Math.min(100, (b.hp / b.maxHp) * 100));
         setWidth(document.getElementById("boss-banner-hpbar"), `${hpPct}%`);
-        setText(document.getElementById("boss-banner-hptext"), `${formatNum(Math.max(0, activeBoss.hp))} / ${formatNum(activeBoss.maxHp)}`);
+        setText(document.getElementById("boss-banner-hptext"), `${formatNum(Math.max(0, b.hp))} / ${formatNum(b.maxHp)}`);
       } else {
         toggleHidden(bossBanner, true);
       }
 
-      if (state.activeTab === "buy" && !state.consoleCollapsed) {
-        renderTierBuyGrid();
-      }
-      if (state.activeTab === "auto" && !state.consoleCollapsed) {
-        buildAutoEnhanceGrid();
-      }
+      updateZoneUI(zoneBoss);
+      syncRouletteUI();
+
+      if (state.activeTab === "buy" && !state.consoleCollapsed) renderTierBuyGrid();
+      if (state.activeTab === "auto" && !state.consoleCollapsed) buildAutoEnhanceGrid();
+      if (state.activeTab === "sell" && !state.consoleCollapsed) buildAutoSellGrid();
       refreshOpenModalIfNeeded();
     }
 
+    function updateZoneUI(zoneBoss) {
+      const zu = getZoneUnit();
+      const myDps = zu ? getZoneUnitDPS(zu) : 0;
+      const inRoom = !!state.roomCode;
+      const dealt = inRoom ? Math.min(zoneBoss.hp, getZoneTotalDmg()) : 0;
+      const hpPct = ((zoneBoss.hp - dealt) / zoneBoss.hp) * 100;
+      const members = inRoom ? getAliveMembers() : [];
+      let partyDps = myDps;
+      for (const m of members) if (m.memberKey !== getLocalMemberKey() && m.zone && m.zone.k === state.zone.kills) partyDps += m.zone.p || 0;
+      const eta = partyDps > 0 ? formatDuration((zoneBoss.hp - dealt) / partyDps) : "—";
+      const myLine = zu ? `내 유닛 ${zu.tier}강 · ${myDps > 0 ? `DPS ${formatNum(myDps)}` : "<span class=\"text-rose-300\">요구 DPS 미달</span>"}` : "내 유닛: 대기 중";
+
+      const panel = document.getElementById("zone-panel");
+      toggleHidden(panel, !(state.zone.viewing && inRoom));
+      if (state.zone.viewing && inRoom) {
+        setHtmlIfChanged(document.getElementById("zone-panel-info"), `<b class="text-purple-200">Lv.${zoneBoss.level}</b> · 남은 체력 ${hpPct.toFixed(1)}% · 예상 ${eta}<br>${myLine} · 보상 ${formatNum(zoneBoss.rewardGold * getGoldBuffFactor())} G / ${zoneBoss.rewardExp.toLocaleString()} EXP / 단수 ${formatNum(zoneBoss.rewardDanExp)}`);
+        toggleHidden(document.getElementById("zone-send-btn"), !!zu);
+        toggleHidden(document.getElementById("zone-recall-btn"), !zu);
+      }
+      const zbtn = document.getElementById("btn-zone-view");
+      if (zbtn) setText(zbtn, state.zone.viewing ? "⬅️ 내 전장 화면으로" : `🛡️ 파티 보스 존 Lv.${zoneBoss.level} (${hpPct.toFixed(0)}%)`);
+
+      const summary = document.getElementById("zone-summary");
+      if (summary) {
+        const html = inRoom
+          ? `<div>현재 <b class="text-purple-200">${zoneBoss.name}</b> · 남은 체력 ${hpPct.toFixed(1)}% (${formatNum(zoneBoss.hp - dealt)} / ${formatNum(zoneBoss.hp)})</div>
+             <div>최소 요구 DPS(보스 피해 기준) <b class="text-rose-300">${formatNum(zoneBoss.defenseDPS)}</b> · 파티 DPS ${formatNum(partyDps)} · 예상 ${eta}</div>
+             <div>${myLine} · 처치 보상(피해를 준 사람 각자): ${formatNum(zoneBoss.rewardGold)} G · ${zoneBoss.rewardExp.toLocaleString()} EXP · 단수 경험치 ${formatNum(zoneBoss.rewardDanExp)}</div>`
+          : `<div class="text-amber-300">멀티플레이 방에 참가하면 방마다 파티 보스 존이 열립니다(방 생성 시 Lv.1부터, 최대 Lv.20).</div>
+             <div>Lv.1 기준: 31강 1기가 혼자 약 30분 · Lv.20 기준: 스탯을 키운 76강 1기가 혼자 약 6시간</div>`;
+        setHtmlIfChanged(summary, html);
+      }
+    }
+
     // =========================================================================
-    // 14. MODALS (STATS, SELL/CREDITS, BUFFS, 80-TIER CODEX)
+    // 14. MODALS (STATS, SELL, BUFFS, 80-TIER CODEX)
     // =========================================================================
     window.closeModal = function () {
       document.getElementById("game-modal").classList.add("hidden");
+      activeModalType = null;
+      syncRouletteUI();
     };
 
-    function isStatUnlockedAndMaxed(key) {
-      const s = state.sca.stats || {};
-      const chains = {
-        enhance025: { reqKey: "enhance05", label: "강화 확률 +0.5% 만렙" },
-        enhance01: { reqKey: "enhance025", label: "강화 확률 +0.25% 만렙" },
-        enhance005: { reqKey: "enhance01", label: "강화 확률 +0.1% 만렙" },
-        aspd2: { reqKey: "aspd4", label: "공격속도 +4% 만렙" },
-        aspd1: { reqKey: "aspd2", label: "공격속도 +2% 만렙" },
-        crit05: { reqKey: "crit15", label: "치명타 확률 +1.5% 만렙" },
-        crit02: { reqKey: "crit05", label: "치명타 확률 +0.5% 만렙" },
-        crit01: { reqKey: "crit02", label: "치명타 확률 +0.2% 만렙" }
-      };
-      const link = chains[key];
-      if (!link) return { unlocked: true, lockedReason: "" };
-      const reqCap = STAT_CAPS[link.reqKey] || 0;
-      const reqCur = s[link.reqKey] || 0;
-      if (reqCur < reqCap) {
-        return { unlocked: false, lockedReason: `${link.label} (${reqCur}/${reqCap})` };
+    let activeModalType = null;
+    let activeStatTab = "player";
+
+    window.setStatTab = function (tab) {
+      if (!STAT_POOLS[tab]) return;
+      activeStatTab = tab;
+      renderModalBody("stats");
+    };
+
+    function statPoolHeader(poolKey) {
+      const sca = state.sca;
+      if (poolKey === "player") {
+        return { lv: sca.level >= MAX_LEVEL ? `Lv.${MAX_LEVEL} (MAX)` : `Lv.${sca.level.toLocaleString()}`, exp: sca.level >= MAX_LEVEL ? "MAX" : `${formatNum(sca.exp)} / ${formatNum(getExpNeeded(sca.level))}`, note: `레벨당 2포인트 · 만렙 ${MAX_LEVEL.toLocaleString()} · 보스·파티 보스 존 처치로 경험치 획득` };
       }
-      return { unlocked: true, lockedReason: "" };
+      if (poolKey === "dan") {
+        return { lv: `${(sca.danLevel || 0).toLocaleString()}단`, exp: sca.danLevel >= DAN_MAX ? "MAX" : `${formatNum(sca.danExp || 0)} / ${formatNum(getDanExpNeeded(sca.danLevel || 0))}`, note: "단 1 상승마다 1포인트 · 최대 10억 단 · 단수 허수아비·파티 보스 존에서 경험치 획득" };
+      }
+      return { lv: `Lv.${(sca.masteryLevel || 1).toLocaleString()}`, exp: sca.masteryLevel >= MASTERY_MAX ? "MAX" : `${formatNum(sca.masteryExp || 0)} / ${formatNum(getMasteryExpNeeded(sca.masteryLevel || 1))}`, note: `레벨당 ${MASTERY_POINTS_PER_LEVEL}포인트 · 최대 Lv.${MASTERY_MAX.toLocaleString()} · 21강 이상 유닛 판매로 경험치 획득(필요치 레벨당 ×1.2)` };
     }
 
-    let activeModalType = null;
+    function renderStatsBody(contentEl) {
+      const poolKey = activeStatTab;
+      const pool = STAT_POOLS[poolKey];
+      const pts = Math.floor(state.sca[pool.pointsKey] || 0);
+      const head = statPoolHeader(poolKey);
+      const tabBtn = (k) => {
+        const p = STAT_POOLS[k];
+        const n = Math.floor(state.sca[p.pointsKey] || 0);
+        const on = k === poolKey;
+        return `<button type="button" onclick="setStatTab('${k}')" class="flex-1 px-2 py-1.5 rounded-lg text-xs font-bold border transition ${on ? "bg-cyan-600 border-cyan-300 text-white" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-500"}">${p.title}${n > 0 ? ` <span class="text-amber-300">+${n.toLocaleString()}</span>` : ""}</button>`;
+      };
+      const onDan = !!(DUMMIES[state.activeDummyIdx] && DUMMIES[state.activeDummyIdx].isDan);
+      const rows = pool.defs.map((d) => {
+        const cur = poolStat(poolKey, d.key);
+        const gate = getStatGate(poolKey, d);
+        const can = pts > 0 && cur < d.cap && gate.unlocked;
+        const maxed = cur >= d.cap;
+        const depth = (() => {
+          let n = 1;
+          let r = d.req;
+          while (r) {
+            n++;
+            const prev = pool.defs.find((x) => x.key === r);
+            r = prev && prev.req;
+          }
+          return n;
+        })();
+        const total = cur * d.per;
+        const btn = (n, label) => `<button type="button" onclick="investPoolStat('${poolKey}','${d.key}',${n})" ${can ? "" : "disabled"} class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">${label}</button>`;
+        return `
+          <div class="flex items-center justify-between gap-2 bg-slate-900/90 border ${maxed ? "border-emerald-500/50" : gate.unlocked ? "border-slate-700/80" : "border-slate-800 opacity-70"} rounded-xl px-3 py-2">
+            <div class="min-w-0">
+              <div class="font-bold text-xs text-slate-100">${d.line} <span class="text-[10px] text-slate-400">${depth}뎁스</span> (+${d.per}${d.unit}/포인트)</div>
+              <div class="text-[11px] ${gate.unlocked ? "text-cyan-300" : "text-amber-300"}">${cur.toLocaleString()} / ${d.cap.toLocaleString()} · 현재 +${Number(total.toFixed(2)).toLocaleString()}${d.unit}${maxed ? " · MAX" : ""}${gate.unlocked ? "" : ` · 잠금: ${gate.reason}`}</div>
+            </div>
+            <div class="flex gap-1 shrink-0">${btn(1, "+1")}${btn(10, "+10")}${btn(-1, "MAX")}</div>
+          </div>`;
+      }).join("");
+      const danExtra = poolKey === "dan"
+        ? `<button type="button" onclick="toggleDanDummy()" class="sc-btn px-2.5 py-1 rounded-lg text-xs font-bold text-white ${onDan ? "bg-orange-600 border border-orange-300" : "bg-slate-800 border border-orange-500/60"}">${onDan ? "단수 수련 중 (해제)" : "단수 허수아비로 이동"}</button>`
+        : poolKey === "mastery"
+          ? `<button type="button" onclick="openModal('sell')" class="sc-btn sc-btn-cyan px-2.5 py-1 rounded-lg text-xs font-bold text-white">유닛 판매 열기</button>`
+          : "";
+      setHtmlIfChanged(contentEl, `
+        <div class="flex gap-1.5">${tabBtn("player")}${tabBtn("dan")}${tabBtn("mastery")}</div>
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-cyan-500/30 rounded-xl px-3 py-2">
+          <div>
+            <div class="font-bold text-sm text-cyan-200">${pool.title} ${head.lv} · 보유 ${pool.unitLabel} <span class="text-amber-300">${pts.toLocaleString()}</span></div>
+            <div class="text-[11px] text-slate-400">경험치 <span id="modal-pool-exp" class="text-slate-200 font-bold"></span> · ${head.note}</div>
+          </div>
+          ${danExtra}
+        </div>
+        <div class="text-[11px] text-slate-400">같은 능력치는 1뎁스를 최대치까지 찍어야 다음 뎁스가 열립니다.</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${rows}</div>
+      `);
+      setText(document.getElementById("modal-pool-exp"), head.exp);
+    }
 
     function renderModalBody(type) {
       const titleEl = document.getElementById("modal-title");
@@ -4635,130 +5431,60 @@
       if (!titleEl || !contentEl) return;
 
       if (type === "stats") {
-        setText(titleEl, `📊 스탯 분배 (보유 포인트: ${state.sca.statPoints} SP)`);
-        const statRows = [
-          { key: "gold", label: "골드 획득량 (+12%/Lv)" },
-          { key: "bossDmg", label: "보스 피해량 (+15%/Lv)" },
-          { key: "critDmg", label: "치명타 피해 (+8%/Lv)" },
-          { key: "enhance05", label: "강화 확률 (+0.5%/Lv)" },
-          { key: "enhance025", label: "강화 확률 (+0.25%/Lv)" },
-          { key: "enhance01", label: "강화 확률 (+0.1%/Lv)" },
-          { key: "enhance005", label: "강화 확률 (+0.05%/Lv)" },
-          { key: "aspd4", label: "공격속도 (+4%/Lv)" },
-          { key: "aspd2", label: "공격속도 (+2%/Lv)" },
-          { key: "aspd1", label: "공격속도 (+1%/Lv)" },
-          { key: "crit15", label: "치명타 확률 (+1.5%/Lv)" },
-          { key: "crit05", label: "치명타 확률 (+0.5%/Lv)" },
-          { key: "crit02", label: "치명타 확률 (+0.2%/Lv)" },
-          { key: "crit01", label: "치명타 확률 (+0.1%/Lv)" }
-        ];
-        const danLv = state.sca.danLevel || 0;
-        const danNeed = getDanExpNeeded(danLv);
-        const danPts = state.sca.danPoints || 0;
-        const danAtk = (state.sca.danStats && state.sca.danStats.atk1) || 0;
-        const onDan = !!(DUMMIES[state.activeDummyIdx] && DUMMIES[state.activeDummyIdx].isDan);
-        setHtmlIfChanged(contentEl, `
-          <div class="bg-orange-950/40 border border-orange-500/50 rounded-xl p-3 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="font-bold text-sm text-orange-200">🥋 단수 ${danLv.toLocaleString()}단 <span class="text-[11px] text-slate-400 font-normal">(최대 10억 단 · 레벨과 별개)</span></div>
-              <button type="button" onclick="toggleDanDummy()" class="sc-btn px-2.5 py-1 rounded-lg text-xs font-bold text-white ${onDan ? "bg-orange-600 border border-orange-300" : "bg-slate-800 border border-orange-500/60"}">${onDan ? "단수 수련 중 (해제)" : "단수 허수아비로 이동"}</button>
-            </div>
-            <div class="text-[11px] text-slate-300">단수 경험치 <span id="modal-dan-exp" class="text-orange-200 font-bold"></span> · 단수 허수아비를 때리면 쌓입니다(골드 없음).</div>
-            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2">
-              <div>
-                <div class="font-bold text-xs text-slate-100">유닛 추가 데미지 (+${DAN_ATK_PCT_PER_POINT}%/포인트)</div>
-                <div class="text-[11px] text-orange-300">현재 +${danAtk.toLocaleString()}% · 보유 단수 포인트 ${danPts.toLocaleString()}</div>
-              </div>
-              <div class="flex gap-1">
-                <button type="button" onclick="investDanStat(1)" ${danPts > 0 ? "" : "disabled"} class="sc-btn sc-btn-gold px-2.5 py-1 rounded-lg text-xs font-bold text-white disabled:opacity-40">+1</button>
-                <button type="button" onclick="investDanStat(10)" ${danPts > 0 ? "" : "disabled"} class="sc-btn sc-btn-gold px-2.5 py-1 rounded-lg text-xs font-bold text-white disabled:opacity-40">+10</button>
-                <button type="button" onclick="investDanStat(-1)" ${danPts > 0 ? "" : "disabled"} class="sc-btn sc-btn-gold px-2.5 py-1 rounded-lg text-xs font-bold text-white disabled:opacity-40">전부</button>
-              </div>
-            </div>
-          </div>
-          <div class="text-[11px] text-slate-400"><span id="modal-level-exp"></span> · 레벨당 스탯 2포인트 · 만렙 ${MAX_LEVEL}</div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            ${statRows.map((row) => {
-              const cur = state.sca.stats[row.key] || 0;
-              const cap = STAT_CAPS[row.key] || 100;
-              const gate = isStatUnlockedAndMaxed(row.key);
-              const canInvest = state.sca.statPoints > 0 && cur < cap && gate.unlocked;
-              return `
-                <div class="flex items-center justify-between bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2">
-                  <div>
-                    <div class="font-bold text-xs text-slate-100">${row.label}</div>
-                    <div class="text-[11px] ${gate.unlocked ? "text-cyan-300" : "text-amber-300"}">
-                      Lv.${cur} / ${cap}${gate.unlocked ? "" : ` · 잠금(${gate.lockedReason})`}
-                    </div>
-                  </div>
-                  <button type="button" onclick="investStat('${row.key}')" ${canInvest ? "" : "disabled"} class="sc-btn sc-btn-gold px-2.5 py-1 rounded-lg text-xs font-bold text-white disabled:opacity-40">
-                    +1 투자
-                  </button>
-                </div>
-              `;
-            }).join("")}
-          </div>
-        `);
-        setText(document.getElementById("modal-dan-exp"), danLv >= DAN_MAX ? "MAX" : `${formatNum(state.sca.danExp || 0)} / ${formatNum(danNeed)}`);
-        setText(document.getElementById("modal-level-exp"), state.sca.level >= MAX_LEVEL ? `레벨 ${MAX_LEVEL} (MAX)` : `레벨 ${state.sca.level} · 경험치 ${formatNum(state.sca.exp)} / ${formatNum(getExpNeeded(state.sca.level))}`);
+        setText(titleEl, "📊 스탯 분배 (플레이어 레벨 · 단수 · 숙련도)");
+        renderStatsBody(contentEl);
       } else if (type === "sell") {
-        setText(titleEl, `🎟️ 유닛 판매 및 판매권 상점 (보유 판매권: ${state.sca.tickets}장 · ${state.sca.credits.toLocaleString()} CR)`);
-        const sellable = state.units.filter((u) => u.tier >= 15);
+        setText(titleEl, `💰 유닛 판매 · 숙련도 Lv.${(state.sca.masteryLevel || 1).toLocaleString()}`);
+        const groups = {};
+        for (const u of state.units) {
+          if (u.tier < MASTERY_MIN_SELL_TIER || u.inZone) continue;
+          const g = groups[u.tier] || (groups[u.tier] = { base: 0, hunt: 0 });
+          if (u.inHunt) g.hunt++;
+          else g.base++;
+        }
+        const tiers = Object.keys(groups).map(Number).sort((a, b) => b - a);
         setHtmlIfChanged(contentEl, `
-          <div class="flex items-center justify-between bg-slate-900/90 border border-cyan-500/30 rounded-xl p-3">
-            <div class="text-xs text-slate-300">15강 이상 유닛 판매 시 경험치(EXP)를 획득합니다.</div>
-            <button type="button" onclick="buySellTicket()" class="sc-btn sc-btn-cyan px-3 py-1.5 rounded-lg text-xs font-bold text-white">
-              판매권 구매 (400 CR)
-            </button>
+          <div class="bg-slate-900/90 border border-violet-500/40 rounded-xl p-3 text-xs text-slate-300 space-y-1">
+            <div><b class="text-violet-200">21강 이상</b> 유닛을 팔면 <b class="text-violet-200">숙련도 경험치</b>를 얻습니다(21강 1기 = ${UNITS_DB[MASTERY_MIN_SELL_TIER - 1].masteryExp}, 단계당 ×${MASTERY_EXP_TIER_GROWTH}). 판매권은 필요 없습니다.</div>
+            <div>숙련도 경험치 <span id="modal-mastery-exp" class="font-bold text-violet-200"></span> · 레벨당 ${MASTERY_POINTS_PER_LEVEL} 숙련 포인트 → 스탯(O) 창 「숙련도」 탭에서 분배 · 단계별 자동 판매는 하단 「💰 단계별 자동판매」 탭</div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto">
-            ${sellable.length === 0
-              ? `<div class="col-span-full text-center py-6 text-slate-400 text-xs">판매 가능한 15강 이상 유닛이 없습니다.</div>`
-              : sellable.map((u) => {
-                  const cfg = UNITS_DB[u.tier - 1];
+            ${tiers.length === 0
+              ? `<div class="col-span-full text-center py-6 text-slate-400 text-xs">판매 가능한 21강 이상 유닛이 없습니다.</div>`
+              : tiers.map((t) => {
+                  const cfg = UNITS_DB[t - 1];
+                  const g = groups[t];
                   return `
-                    <div class="flex items-center justify-between bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-xs">
-                      <div>
-                        <span class="font-bold text-amber-300">${u.tier}강 ${cfg.name}</span>
-                        <span class="text-emerald-300 ml-2">+${formatNum(cfg.sellExp)} EXP</span>
+                    <div class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-xs">
+                      <div class="min-w-0">
+                        <div class="font-bold text-amber-300 truncate">${t}강 ${cfg.name}</div>
+                        <div class="text-[11px] text-slate-400">본진 ${g.base}기${g.hunt ? ` · 사냥터 ${g.hunt}기(판매 불가)` : ""} · 1기 +${formatNum(cfg.masteryExp)}</div>
                       </div>
-                      <button type="button" onclick="sellUnitById(${u.id})" class="sc-btn sc-btn-crimson px-2.5 py-1 rounded-lg text-xs font-bold text-white">
-                        판매
-                      </button>
-                    </div>
-                  `;
+                      <div class="flex gap-1 shrink-0">
+                        <button type="button" onclick="sellUnitsOfTier(${t}, 'one')" ${g.base ? "" : "disabled"} class="sc-btn sc-btn-crimson px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">1기</button>
+                        <button type="button" onclick="sellUnitsOfTier(${t}, 'all')" ${g.base ? "" : "disabled"} class="sc-btn sc-btn-crimson px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">본진 전부</button>
+                      </div>
+                    </div>`;
                 }).join("")}
           </div>
         `);
+        const ml = state.sca.masteryLevel || 1;
+        setText(document.getElementById("modal-mastery-exp"), ml >= MASTERY_MAX ? "MAX" : `${formatNum(state.sca.masteryExp || 0)} / ${formatNum(getMasteryExpNeeded(ml))}`);
       } else if (type === "buffs") {
         setText(titleEl, "✨ 현재 적용 중인 버프 및 능력치 요약");
+        const buffLine = Object.keys(BUFF_META).map((k) => `${BUFF_META[k].label}: ${state.sca.buffs[k] > 0 ? formatDuration(state.sca.buffs[k]) : "없음"}`).join(" · ");
+        const card = (label, value, cls) => `<div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3"><div class="text-slate-400">${label}</div><div class="font-sc font-bold text-base ${cls}">${value}</div></div>`;
         setHtmlIfChanged(contentEl, `
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-            <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3">
-              <div class="text-slate-400">파티 보너스</div>
-              <div class="font-sc font-bold text-base text-emerald-300">+${((getPartyBuffMult() - 1) * 100).toFixed(0)}%</div>
-            </div>
-            <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3">
-              <div class="text-slate-400">골드 획득 배율</div>
-              <div class="font-sc font-bold text-base text-amber-300">${getGoldMult().toFixed(2)}x</div>
-            </div>
-            <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3">
-              <div class="text-slate-400">공격속도 보너스</div>
-              <div class="font-sc font-bold text-base text-cyan-300">+${getAspdBonusPct().toFixed(1)}%</div>
-            </div>
-            <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3">
-              <div class="text-slate-400">강화 확률 보너스</div>
-              <div class="font-sc font-bold text-base text-purple-300">+${getEnhanceBonusPct().toFixed(2)}%</div>
-            </div>
-            <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3">
-              <div class="text-slate-400">치명타 확률 (스탯 상한 50%)</div>
-              <div class="font-sc font-bold text-base text-rose-300">${getCritChance().toFixed(1)}%</div>
-            </div>
-            <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3">
-              <div class="text-slate-400">치명타 피해 / 보스 피해</div>
-              <div class="font-sc font-bold text-base text-amber-200">${(getCritMult() * 100).toFixed(0)}% / ${(getBossDmgMult() * 100).toFixed(0)}%</div>
-            </div>
+            ${card("파티 보너스", `+${((getPartyBuffMult() - 1) * 100).toFixed(0)}%`, "text-emerald-300")}
+            ${card("골드 획득 배율", `${getGoldMult().toFixed(2)}x`, "text-amber-300")}
+            ${card("유닛 추가 데미지(단수)", `+${getDanAtkBonusPct().toFixed(2)}%`, "text-orange-300")}
+            ${card("공격속도 보너스", `+${getAspdBonusPct().toFixed(1)}%`, "text-cyan-300")}
+            ${card("강화 확률 보너스", `+${getEnhanceBonusPct().toFixed(2)}%p`, "text-purple-300")}
+            ${card(`치명타 확률 (상한 ${CRIT_CHANCE_CAP}%)`, `${getCritChance().toFixed(1)}%`, "text-rose-300")}
+            ${card("치명타 피해 / 보스 피해", `${(getCritMult() * 100).toFixed(0)}% / ${(getBossDmgMult() * 100).toFixed(0)}%`, "text-amber-200")}
           </div>
+          <div class="text-[11px] text-slate-300 bg-slate-900/80 border border-amber-500/30 rounded-xl px-3 py-2">🎰 룰렛 버프 — ${buffLine}</div>
         `);
       } else {
         setText(titleEl, "📘 80종 유닛 도감 및 허수아비 정보");
@@ -4770,7 +5496,7 @@
                 <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-xs flex items-center justify-between">
                   <div>
                     <div class="font-bold" style="color:${u.color}">${u.tier}강 · ${u.name}</div>
-                    <div class="text-[11px] text-slate-400">공격력 ${formatNum(u.atk)} · 공속 ${u.aspd}/s · DPS ${formatNum(u.baseDPS)}</div>
+                    <div class="text-[11px] text-slate-400">공격력 ${formatNum(u.atk)} · 공속 ${u.aspd}/s · DPS ${formatNum(u.baseDPS)}${u.directBuyCost ? ` · 구매 ${formatNum(u.directBuyCost)}G` : ""}</div>
                   </div>
                   <div class="text-right">
                     <div class="text-[11px] text-amber-300 font-sc">강화 ${u.tier < MAX_UNIT_TIER ? `${exactRate}%` : "MAX"}</div>
@@ -4793,86 +5519,43 @@
     function refreshOpenModalIfNeeded() {
       const modal = document.getElementById("game-modal");
       if (!modal || modal.classList.contains("hidden") || !activeModalType) return;
-      if (activeModalType === "buffs") {
-        renderModalBody(activeModalType);
-      } else if (activeModalType === "stats") {
-        renderModalBody(activeModalType);
-      }
+      if (activeModalType !== "codex") renderModalBody(activeModalType);
     }
 
-    window.investStat = function (key) {
-      if (state.sca.statPoints <= 0) {
-        showToast("사용 가능한 스탯 포인트가 없습니다.", "warn");
-        return;
-      }
-      const maxLv = STAT_CAPS[key] || 100;
-      const curLv = state.sca.stats[key] || 0;
-      const status = isStatUnlockedAndMaxed(key);
-      if (!status.unlocked) {
-        showToast(`선행 스탯을 먼저 만렙 달성하세요 (${status.lockedReason}).`, "warn");
-        return;
-      }
-      if (curLv >= maxLv) {
-        showToast("이미 최대 레벨(MAX)에 도달한 스탯입니다.", "info");
-        return;
-      }
-
-      state.sca.statPoints--;
-      state.sca.stats[key] = curLv + 1;
-      saveCommanderRecord(activeCommanderNickname || state.sca.nickname, true);
-      updateHUD();
-    };
-
-    window.investDanStat = function (count) {
-      const pts = state.sca.danPoints || 0;
-      if (pts <= 0) {
-        showToast("사용 가능한 단수 포인트가 없습니다.", "warn");
-        return;
-      }
-      const n = count === -1 ? pts : Math.min(pts, Math.max(1, Math.floor(count)));
-      state.sca.danPoints = pts - n;
-      state.sca.danStats = { ...(state.sca.danStats || {}), atk1: ((state.sca.danStats && state.sca.danStats.atk1) || 0) + n };
+    // 포인트가 바뀌면(레벨업·투자) 열린 스탯 창을 즉시 다시 그린다
+    function onStatPointsChanged() {
       invalidateDPSCache();
-      saveCommanderRecord(activeCommanderNickname || state.sca.nickname, true);
-      showToast(`🥋 유닛 추가 데미지 +${n.toLocaleString()}% 투자 (합계 +${getDanAtkBonusPct().toLocaleString()}%)`, "success");
-      updateHUD();
-    };
+      if (activeModalType === "stats" && !document.getElementById("game-modal").classList.contains("hidden")) renderModalBody("stats");
+    }
 
-    window.buySellTicket = function () {
-      if (state.sca.credits < 400) {
-        showToast("크레딧이 부족합니다 (400 CR 필요).", "warn");
+    // 스탯 투자: count = 1, 10, -1(가능한 만큼 MAX)
+    window.investPoolStat = function (poolKey, key, count) {
+      const pool = STAT_POOLS[poolKey];
+      const def = pool && pool.defs.find((d) => d.key === key);
+      if (!def) return;
+      const pts = Math.floor(state.sca[pool.pointsKey] || 0);
+      if (pts <= 0) {
+        showToast(`사용 가능한 ${pool.unitLabel}가 없습니다.`, "warn");
         return;
       }
-      state.sca.credits -= 400;
-      state.sca.tickets++;
-      saveCommanderRecord(activeCommanderNickname || state.sca.nickname, true);
-      updateHUD();
-      window.openModal("sell");
-      showToast("🎟️ 유닛 판매권 1장을 구매했습니다.", "success");
-    };
-
-    window.sellUnitById = function (uid) {
-      const idx = state.units.findIndex((u) => u.id === uid);
-      if (idx === -1) return;
-      const u = state.units[idx];
-      const cfg = UNITS_DB[u.tier - 1];
-      const isFree = u.tier === 24;
-
-      if (!isFree) {
-        if (state.sca.tickets <= 0) {
-          showToast("유닛 판매권이 부족합니다!", "warn");
-          return;
-        }
-        state.sca.tickets--;
+      const gate = getStatGate(poolKey, def);
+      if (!gate.unlocked) {
+        showToast(`선행 스탯을 먼저 최대치로 올리세요 (${gate.reason}).`, "warn");
+        return;
       }
-
-      state.units.splice(idx, 1);
-      addExp(cfg.sellExp);
-      checkBankruptcySafetyNet();
-      saveCommanderRecord(activeCommanderNickname || state.sca.nickname, true);
+      const cur = poolStat(poolKey, key);
+      const room = def.cap - cur;
+      if (room <= 0) {
+        showToast("이미 최대치(MAX)에 도달한 스탯입니다.", "info");
+        return;
+      }
+      const n = Math.min(room, pts, count === -1 ? Infinity : Math.max(1, Math.floor(count)));
+      state.sca[pool.pointsKey] = pts - n;
+      state.sca[pool.statsKey] = { ...(state.sca[pool.statsKey] || {}), [key]: cur + n };
+      onStatPointsChanged();
+      scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
       updateHUD();
-      window.openModal("sell");
-      showToast(`✨ ${u.tier}강 [${cfg.name}] 판매 완료! (+${formatNum(cfg.sellExp)} EXP)`, "success");
+      renderModalBody("stats");
     };
 
     // =========================================================================
@@ -4892,22 +5575,27 @@
       } else if (e.key === "Escape") {
         if (isLobbyOpen()) {
           if (state.roomCode) window.returnToGameFromLobby();
+        } else if (!document.getElementById("roulette-modal").classList.contains("hidden")) {
+          window.closeRoulette();
         } else {
           window.closeModal();
         }
+      } else if (k === "r") {
+        window.openRoulette();
       }
     });
 
     buildMultiplierButtons();
     renderTierBuyGrid();
     buildAutoEnhanceGrid();
+    buildAutoSellGrid();
     buildBossButtons();
     syncDummyButtons();
     spawnUnit(1);
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-02.7";
+    const BUILD_ID = "2026-12-03.1";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `· 빌드 ${BUILD_ID}`;
@@ -4924,6 +5612,30 @@
         })
         .catch(() => {});
     })();
+
+    // 백그라운드 유지: 탭 동결 방지(Web Lock 보유 탭은 브라우저가 얼리지 않는다) · 화면이 보이는 동안 절전 진입 방지
+    if (navigator.locks && navigator.locks.request) {
+      navigator.locks.request("mujakjeong_keepalive", () => new Promise(() => {})).catch(() => {});
+    }
+    let screenWakeLock = null;
+    async function requestScreenWakeLock() {
+      try {
+        if (!("wakeLock" in navigator) || document.visibilityState !== "visible" || screenWakeLock) return;
+        screenWakeLock = await navigator.wakeLock.request("screen");
+        screenWakeLock.addEventListener("release", () => { screenWakeLock = null; });
+      } catch (e) {
+        screenWakeLock = null;
+      }
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        requestScreenWakeLock();
+        backgroundTick();
+        if (!net.client && !net.connecting) netEnsureConnected();
+      }
+    });
+    window.addEventListener("pointerdown", requestScreenWakeLock, { once: true });
+    requestScreenWakeLock();
 
     startNetTicker();
     initFirebase().finally(() => {
