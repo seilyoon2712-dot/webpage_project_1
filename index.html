@@ -2437,26 +2437,94 @@
       const DAY = 86400000;
       return DAY - ((ms + KST_OFFSET_MS) % DAY);
     }
+    // 지시서 15-C: 시각 확보 2단 — ① Firestore serverTimestamp ② 같은 사이트 HEAD 응답의 Date 헤더(호스팅 서버 시각)
+    //  둘 다 실패하면 30초 뒤 재시도, 실패할 때마다 간격 2배(최대 5분), 성공할 때까지 계속
+    const SERVER_CLOCK_RETRY_MS = 30 * 1000;
+    const SERVER_CLOCK_RETRY_MAX_MS = 5 * 60 * 1000;
+    let serverClockRetryMs = SERVER_CLOCK_RETRY_MS;
+    let serverClockRetryTimer = null;
+    let serverClockSource = "";
+    async function clockFromFirestore() {
+      const ref = doc(db, "users", accountProfile.uid);
+      const t0 = performance.now();
+      await updateDoc(ref, { saveSession: SESSION_ID, serverClock: serverTimestamp() });
+      const t1 = performance.now();
+      const snap = await getDoc(ref);
+      const ts = snap.exists() ? snap.data().serverClock : null;
+      if (!ts || typeof ts.toMillis !== "function") throw new Error("serverClock 필드 없음");
+      return { ms: ts.toMillis(), perf: (t0 + t1) / 2 };
+    }
+    async function clockFromHttpDate() {
+      const t0 = performance.now();
+      const res = await fetch(location.href.split("#")[0], { method: "HEAD", cache: "no-store" });
+      const t1 = performance.now();
+      const h = res.headers.get("date");
+      const ms = h ? Date.parse(h) : NaN;
+      if (!Number.isFinite(ms)) throw new Error("Date 헤더 없음");
+      return { ms: ms + 500, perf: (t0 + t1) / 2 }; // Date는 초 단위로 잘리므로 평균 오차 0.5초 보정
+    }
     async function syncServerClock() {
-      if (!accountProfile || !db || serverClockBusy || accountReloading || accountKicked) return false;
+      if (!accountProfile || serverClockBusy || accountReloading || accountKicked) return false;
       serverClockBusy = true;
       try {
-        const ref = doc(db, "users", accountProfile.uid);
-        const t0 = performance.now();
-        await updateDoc(ref, { saveSession: SESSION_ID, serverClock: serverTimestamp() });
-        const t1 = performance.now();
-        const snap = await getDoc(ref);
-        const ts = snap.exists() ? snap.data().serverClock : null;
-        if (!ts || typeof ts.toMillis !== "function") return false;
-        serverClock = { ms: ts.toMillis(), perf: (t0 + t1) / 2 };
+        let got = null;
+        if (db) {
+          try {
+            got = await clockFromFirestore();
+            serverClockSource = "firestore";
+          } catch (e) {
+            console.warn("[서버 시각] Firestore 실패:", e && (e.code || e.message || e));
+          }
+        }
+        if (!got) {
+          try {
+            got = await clockFromHttpDate();
+            serverClockSource = "http-date";
+          } catch (e) {
+            console.warn("[서버 시각] HEAD Date 실패:", e && (e.message || e));
+          }
+        }
+        if (!got) {
+          scheduleServerClockRetry();
+          return false;
+        }
+        const first = !serverClock;
+        serverClock = got;
+        serverClockRetryMs = SERVER_CLOCK_RETRY_MS;
+        if (serverClockRetryTimer) { clearTimeout(serverClockRetryTimer); serverClockRetryTimer = null; }
         ensureDailyDay();
+        if (first) mergeDailyUnsynced();
         syncDailyUI();
         return true;
-      } catch (e) {
-        return false;
       } finally {
         serverClockBusy = false;
       }
+    }
+    function scheduleServerClockRetry() {
+      if (serverClockRetryTimer || serverClock) return;
+      const wait = serverClockRetryMs;
+      serverClockRetryMs = Math.min(SERVER_CLOCK_RETRY_MAX_MS, serverClockRetryMs * 2);
+      serverClockRetryTimer = setTimeout(() => {
+        serverClockRetryTimer = null;
+        syncServerClock();
+      }, wait);
+    }
+    // 시각 확보 전에 쌓인 진행(이번 접속분). 시각을 받는 순간 날짜가 바뀌어 초기화돼도 오늘 진행으로 옮긴다
+    const dailyUnsynced = { playSec: 0, roulette: 0, shell: 0 };
+    function mergeDailyUnsynced() {
+      const d = state.sca.daily;
+      if (!d) return;
+      for (const k of Object.keys(dailyUnsynced)) {
+        if (d.day && d._fresh) d[k] = (d[k] || 0) + dailyUnsynced[k];
+        dailyUnsynced[k] = 0;
+      }
+      delete d._fresh;
+      markJournalDirty();
+    }
+    function addDailyProgress(key, amount) {
+      if (!state.sca.daily) state.sca.daily = blankDaily("");
+      state.sca.daily[key] = (state.sca.daily[key] || 0) + amount;
+      if (!serverClock) dailyUnsynced[key] += amount;
     }
     function blankDaily(day) {
       return { day, playSec: 0, roulette: 0, shell: 0, claimed: { login: false, roulette: false, shell: false, all: false } };
@@ -2470,6 +2538,7 @@
       if (d.day === "") d.day = key; // 새 계정·첫 동기화: 진행분 유지
       else if (d.day !== key) {
         state.sca.daily = blankDaily(key);
+        state.sca.daily._fresh = true; // 시각 확보 직후 초기화면 확보 전 진행분을 옮겨 담는다(mergeDailyUnsynced)
         markJournalDirty();
         syncDailyUI();
       }
@@ -2487,8 +2556,7 @@
     }
     function countDailyAction(key) {
       ensureDailyDay();
-      if (!state.sca.daily) state.sca.daily = blankDaily("");
-      state.sca.daily[key] = (state.sca.daily[key] || 0) + 1;
+      addDailyProgress(key, 1);
       syncDailyUI();
     }
     let lastDailyDotOn = null;
@@ -2508,10 +2576,10 @@
       const now = serverNowMs();
       const synced = now != null;
       const left = synced ? msToNextKstDay(now) : 0;
-      const resetText = synced ? `초기화까지 ${Math.floor(left / 3600000)}시간 ${Math.floor((left % 3600000) / 60000)}분` : "서버 시각 확인 중…";
+      const resetText = synced ? `초기화까지 ${Math.floor(left / 3600000)}시간 ${Math.floor((left % 3600000) / 60000)}분` : "시간 확인 중";
       const btn = (id, ok, claimed) => claimed
         ? `<span class="text-[11px] font-bold text-emerald-300 whitespace-nowrap">받기 완료</span>`
-        : `<button type="button" onclick="claimDailyQuest('${id}')" ${ok && synced ? "" : "disabled"} class="sc-btn ${ok && synced ? "sc-btn-emerald text-white" : "bg-slate-800 text-slate-500"} px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">받기</button>`;
+        : `<button type="button" onclick="claimDailyQuest('${id}')" ${ok && synced ? "" : "disabled"} class="sc-btn ${ok && synced ? "sc-btn-emerald text-white" : "bg-slate-800 text-slate-500"} px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">${ok && !synced ? "시간 확인 중" : "받기"}</button>`;
       const rows = DAILY_QUESTS.map((q) => {
         const v = q.cur(d);
         const ok = v >= q.max;
@@ -8772,12 +8840,11 @@
       if (!accountProfile) return; // 로그인 전에는 게임 시간이 흐르지 않는다
       state.sca.playTimeSec += dt;
       // 일일 퀘스트 접속 시간: 로그인한 채 게임 시간이 흐른 만큼(백그라운드 워커 포함, 오프라인 정산은 simulate를 거치지 않아 제외)
+      // 지시서 15-C: 시각 확보 여부와 무관하게 쌓는다(시각은 날짜 경계와 받기에만 쓴다)
       ensureDailyDay();
-      if (state.sca.daily) {
-        const before = state.sca.daily.playSec;
-        state.sca.daily.playSec += dt;
-        if (before < DAILY_PLAY_SEC && state.sca.daily.playSec >= DAILY_PLAY_SEC) syncDailyUI();
-      }
+      const beforePlay = state.sca.daily ? state.sca.daily.playSec : 0;
+      addDailyProgress("playSec", dt);
+      if (beforePlay < DAILY_PLAY_SEC && state.sca.daily.playSec >= DAILY_PLAY_SEC) syncDailyUI();
 
       const currentFiveMinMark = Math.floor(state.sca.playTimeSec / 300);
       if (currentFiveMinMark > lastAutoSaveMark && (activeCommanderNickname || state.sca.nickname)) {
@@ -9891,7 +9958,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-03.25";
+    const BUILD_ID = "2026-12-04.26";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
