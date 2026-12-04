@@ -2058,7 +2058,7 @@
     const BOX_LUCKY_PCT = 2;             // B4 행운 개봉: 나온 유닛 +3강
     const BOX_LUCKY_STEP = 3;
     const GREAT_SUCCESS_BASE_P2_31_39 = 1; // B5 31~39강 기본 +2 확률(스탯 아님)
-    const GOLDEN_BOSS_PCT = 5;           // B6 황금 보스: 경험치 ×5 + 현재 허수아비 상자 1개
+    const GOLDEN_BOSS_PCT = 5;           // B6 대박 드롭: 개인 보스 처치 시 5% — 경험치 ×5 + 현재 허수아비 상자 1개(연출로만 표시, 보스 외형·이름은 그대로)
     const GOLDEN_BOSS_EXP_MULT = 5;
     const SUPPLY_INTERVAL_SEC = 2700;    // B3 보급 투하 45분
     const SUPPLY_MAX_TIER = 40;
@@ -2301,11 +2301,12 @@
       return FIXED_ENHANCE_RATES[tier] != null ? `고정 ${fmtEnhanceRate(p)}` : fmtEnhanceRate(p);
     }
     // 지시서 15-B: 대성공 확률(강화 전 강 기준). p2 + p3 ≤ 100
+    let simLuckOff = false; // 봇 전용(17-D 정석 측정): 행운 요소 B5를 끈다
     function getGreatSuccessPcts(preTier) {
       const m = (k) => poolStat("mastery", k) * (MASTERY_STAT_DEFS.find((d) => d.key === k) || { per: 0 }).per;
       let p2 = 0, p3 = 0;
       if (preTier >= 1 && preTier <= 30) { p2 = GREAT_SUCCESS_BASE_P2 + m("gs2a"); p3 = m("gs3a"); }
-      else if (preTier >= 31 && preTier <= 40) p2 = (preTier <= 39 ? GREAT_SUCCESS_BASE_P2_31_39 : 0) + m("gs2b"); // 17-B5
+      else if (preTier >= 31 && preTier <= 40) p2 = (preTier <= 39 && !simLuckOff ? GREAT_SUCCESS_BASE_P2_31_39 : 0) + m("gs2b"); // 17-B5
       else if (preTier >= 41 && preTier <= 50) p2 = m("gs2c");
       else if (preTier >= 51 && preTier <= 57) p2 = m("gs2d"); // 지시서 16 §1-2: 58·59강(고정)은 대성공 없음
       p3 = Math.max(0, Math.min(100, Number(p3.toFixed(3))));
@@ -3153,6 +3154,11 @@
         const M_ORDER = ["gs2a", "enh1", "enh2", "enh3", "gold"]; // 지시서 15-D: 숙련도는 gs2a → 강화 확률 줄
         const hd = { acc: 0, recent: [] }; // 15-A 사냥 상자 드랍(실제 huntDropStep)
         let tDrop = 0, boxes = 0, boxUnits = 0, great2 = 0, great3 = 0;
+        // 17-D opts.luck: 이벤트(룰렛·야바위·보급 투하) 준비 즉시 사용 + 행운 요소 B1~B6. 끄면(기본) 15-D 정석 그대로
+        const LUCK = !!opts.luck;
+        const ev = { r: 0, s: 0, p: 0 };
+        const pend = []; // 대박 드롭 · 보급 지원 · 상한 초과로 받은 상자(다음 드랍 처리에서 개봉)
+        const L = { roulette: 0, jackpot: 0, shell: 0, goldCup: 0, supply: 0, supplyKinds: { supply: 0, support: 0, elite: 0, jackpot: 0 }, tickets: 0, luckyBox: 0, goldenBoss: 0, great31to39: 0 };
         const huntCap = () => HUNT_CAP_BASE + Object.keys(sim.achievements).length;
         const checkAch = () => {
           for (const a of ACHIEVEMENTS) {
@@ -3181,6 +3187,7 @@
           }
           state.sca = sim;
           state.partyCount = 1;
+          simLuckOff = !LUCK;
           checkAch();
           while (t < maxSec) {
             const A = army();
@@ -3197,7 +3204,7 @@
               const v = Math.max(0, dps - d.defenseDPS) * d.goldPerDmg;
               if (v > income) { income = v; dummy = d; }
             }
-            income *= getGoldMult(false);
+            income *= getGoldMult(LUCK); // 행운 모드는 골드 버프(룰렛·이용권) 반영
             const bossArmy = dps * getBossDmgMult();
             let pick = null;
             for (const b of PERSONAL_BOSSES) {
@@ -3208,7 +3215,12 @@
               bestBoss = Math.max(bestBoss, pick.b.stage);
               gold += income * (1 - bossShare) * dt;
               bossExpAcc += (bossShare * dt) / (pick.ttk + PERSONAL_BOSS_COOLDOWN_SEC);
-              while (bossExpAcc >= 1) { bossExpAcc -= 1; kills++; sim.exp += pick.b.rewardExp * (opts.expMult || 1); }
+              while (bossExpAcc >= 1) {
+                bossExpAcc -= 1; kills++;
+                const golden = LUCK && rollPct(GOLDEN_BOSS_PCT); // B6
+                if (golden) { L.goldenBoss++; pend.push(rollHuntDropBox(dummy ? dummy.stage : 1)); }
+                sim.exp += pick.b.rewardExp * (opts.expMult || 1) * (golden ? GOLDEN_BOSS_EXP_MULT : 1);
+              }
             } else {
               gold += income * dt;
             }
@@ -3232,6 +3244,7 @@
                 if (rollEnhance(k, false).ok) {
                   const k2 = k + rollGreatSuccess(k, false); // 15-B 대성공(실제 판정 함수)
                   if (k2 === k + 2) great2++; else if (k2 === k + 3) great3++;
+                  if (k2 > k + 1 && k >= 31 && k <= 39) L.great31to39++;
                   base[k2]++; cnt[k2]++; touched[k2]++;
                   if (k2 > maxEnh) maxEnh = k2;
                 }
@@ -3288,17 +3301,18 @@
               const dropDt = pick ? dt * (1 - bossShare) : dt;
               tDrop += dropDt;
               let exp = 0;
-              if (dummy && A.n > 0) {
-                for (const ids of huntDropStep(hd, dropDt, A.n, tDrop, dummy.stage)) {
-                  for (const id of ids) {
-                    boxes++;
-                    const tier = rollUnitBox(UNIT_BOX_BY_ID[id]);
-                    if (full && tier >= MASTERY_MIN_SELL_TIER && tier <= minT - 4) { sold++; exp += UNITS_DB[tier - 1].masteryExp; continue; }
-                    if (cnt.reduce((a, b) => a + b, 0) >= MAX_TOTAL_UNITS) continue;
-                    cnt[tier]++; boxUnits++;
-                  }
-                }
+              const dropIds = [];
+              if (dummy && A.n > 0) for (const ids of huntDropStep(hd, dropDt, A.n, tDrop, dummy.stage)) dropIds.push(...ids);
+              if (pend.length) { dropIds.push(...pend); pend.length = 0; }
+              for (const id of dropIds) {
+                boxes++;
+                let tier = rollUnitBox(UNIT_BOX_BY_ID[id]);
+                if (LUCK && rollPct(BOX_LUCKY_PCT)) { tier = Math.min(MAX_UNIT_TIER, tier + BOX_LUCKY_STEP); L.luckyBox++; } // B4
+                if (full && tier >= MASTERY_MIN_SELL_TIER && tier <= minT - 4) { sold++; exp += UNITS_DB[tier - 1].masteryExp; continue; }
+                if (cnt.reduce((a, b) => a + b, 0) >= MAX_TOTAL_UNITS) continue;
+                cnt[tier]++; boxUnits++;
               }
+              if (LUCK && isBuffActive("mastery")) exp *= BUFF_MULT;
               if (exp > 0) {
                 soldExp += exp;
                 sim.masteryExp += exp;
@@ -3307,10 +3321,50 @@
               }
             }
             if (cnt[1] <= 0 && cnt.every((c) => c <= 0)) cnt[1] = 1; // 파산 방지(실제 게임과 같이 1강 1기)
+            // 17-D 이벤트: 준비되면 즉시 사용, 이용권은 받자마자 사용(실제 판정 함수 그대로)
+            if (LUCK) {
+              for (const k of Object.keys(BUFF_META)) if (sim.buffs[k] > 0) sim.buffs[k] = Math.max(0, sim.buffs[k] - dt);
+              const stageNow = dummy ? dummy.stage : 1;
+              ev.r += dt;
+              if (ev.r >= ROULETTE_INTERVAL_SEC) {
+                ev.r = 0; L.roulette++;
+                const c = ROULETTE_CELLS[pickRouletteCellIndex()];
+                if (c.type === "jackpot") { L.jackpot++; for (const k of ["gold", "mastery", "dan"]) sim.buffs[k] += ROULETTE_JACKPOT_MIN * 60; }
+                else sim.buffs[c.type] += c.min * 60;
+              }
+              if (sim.level < MAX_LEVEL) {
+                ev.s += dt;
+                if (ev.s >= SHELL_INTERVAL_SEC) {
+                  ev.s = 0; L.shell++;
+                  const pct = rollShellReward();
+                  if (pct === SHELL_GOLD_REWARD) L.goldCup++;
+                  sim.exp += Math.round(getExpNeeded(sim.level) * pct / 100);
+                }
+              }
+              ev.p += dt;
+              if (ev.p >= SUPPLY_INTERVAL_SEC) {
+                ev.p = 0; L.supply++;
+                const kind = rollSupply();
+                L.supplyKinds[kind]++;
+                let baseT = minT;
+                if (!full) { baseT = 1; for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { baseT = k; break; } }
+                const pl = supplyPlan(kind, baseT);
+                if (!pl) {
+                  if (rollWeighted([["box", 50], ["ticket", 50]]) === "box") pend.push(rollHuntDropBox(stageNow), rollHuntDropBox(stageNow));
+                  else { L.tickets++; sim.buffs[TICKET_TYPES[randIndex(TICKET_TYPES.length)].type] += 5 * 60; }
+                } else {
+                  for (let i = 0; i < pl.n; i++) {
+                    if (cnt.reduce((a, b) => a + b, 0) < MAX_TOTAL_UNITS) { cnt[pl.tier]++; if (pl.tier > maxEnh) maxEnh = pl.tier; }
+                    else pend.push(rollHuntDropBox(stageNow));
+                  }
+                }
+              }
+            }
             checkAch();
             t += dt;
           }
         } finally {
+          simLuckOff = false;
           state.sca = saved.sca;
           state.partyCount = saved.party;
           if (opts.r39 != null) {
@@ -3344,7 +3398,7 @@
             avg40to45Min: a40 != null ? +a40.toFixed(1) : `미도달(${(t / 3600).toFixed(1)}시간 동안 ${Object.keys(reach).length}강까지)`,
             pass3: a30 != null && (a40 == null ? true : a40 >= 3 * a30),
             at40: reach[40] ? { level: reach[40].level, mastery: reach[40].mastery, bonusPct: reach[40].bonus, greatPct: reach[40].gs.p2 } : null,
-            r39: opts.r39 ?? ENH_R39,
+            r39: opts.r39 ?? ENH_R39, luck: LUCK ? L : "끔",
             boxes, boxUnits, great2, great3, masteryStats: { ...sim.masteryStats },
             sold, soldExp: Math.round(soldExp), bossKills: kills, bestBoss, simHours: +(t / 3600).toFixed(2), endGold: formatNum(gold), totalTries: formatNum(allTries), units: cnt.reduce((x, y) => x + y, 0), dist: Object.fromEntries(cnt.map((c, k) => [k, c]).filter(([, c]) => c > 0))
           }
@@ -3375,7 +3429,7 @@
         out.push(row("B5 31~39강 기본 대성공(+2, 35강·무스탯)", (c / n) * 100, GREAT_SUCCESS_BASE_P2_31_39));
         c = 0;
         for (let i = 0; i < n; i++) if (rollPct(GOLDEN_BOSS_PCT)) c++;
-        out.push(row("B6 황금 보스", (c / n) * 100, GOLDEN_BOSS_PCT));
+        out.push(row("B6 대박 드롭", (c / n) * 100, GOLDEN_BOSS_PCT));
         return out;
       },
       // 지시서 08 §3: 실제 강화 판정 경로(rollEnhance) n회. 골드·유닛 변화 없음, 세션 기록에도 안 남김
@@ -7774,13 +7828,9 @@
       }
       const cfg = PERSONAL_BOSSES[stage - 1];
       if (!cfg) return;
-      const golden = rollPct(GOLDEN_BOSS_PCT); // B6 황금 보스(체력·방어 같음)
-      state.personalBoss = { ...cfg, maxHp: cfg.hp, timer: 30.0, golden };
+      state.personalBoss = { ...cfg, maxHp: cfg.hp, timer: 30.0 };
       reformHunters();
-      if (golden) {
-        luckyFlash();
-        showToast(`황금 보스 출현! ${cfg.name} — 처치하면 경험치 ×${GOLDEN_BOSS_EXP_MULT} + 상자`, "celebrate");
-      } else showToast(`👹 ${cfg.name} 소환! (제한시간 30초 · ${personalBossInfoLine(cfg)})`, "warn");
+      showToast(`👹 ${cfg.name} 소환! (제한시간 30초 · ${personalBossInfoLine(cfg)})`, "warn");
       updateHUD();
     };
 
@@ -7799,7 +7849,7 @@
 
     function handleBossDefeated(boss) {
       const cfg = PERSONAL_BOSSES[boss.stage - 1] || boss;
-      const golden = !!boss.golden;
+      const golden = rollPct(GOLDEN_BOSS_PCT); // B6 대박 드롭(처치 시 판정)
       endPersonalBoss();
       const exp = cfg.rewardExp * (golden ? GOLDEN_BOSS_EXP_MULT : 1);
       addExp(exp);
@@ -7808,7 +7858,7 @@
         const boxId = rollHuntDropBox(currentDummyStage());
         addInventoryItem(boxId, 1);
         luckyFlash();
-        showRewardPopup("황금 보스 처치!", [{ type: "exp", amount: exp }, { type: boxId, amount: 1 }]);
+        showRewardPopup("대박 드롭!", [{ type: "exp", amount: exp }, { type: boxId, amount: 1 }]);
       }
       scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
       if (!golden) showToast(`⚔️ ${cfg.name} 처치! (+${cfg.rewardExp.toLocaleString()} EXP)`, "success");
@@ -9752,8 +9802,7 @@
 
         if (state.personalBoss) {
           const bp = getPersonalBossPos();
-          const gb = !!state.personalBoss.golden;
-          drawBossOrb(bp.x, bp.y, timeSec, gb ? "rgba(161, 98, 7, 1)" : "rgba(127, 29, 29, 1)", gb ? "#fde047" : "#f87171", getPersonalBossOldStage(state.personalBoss.stage || 1) > 10, gb ? `황금 ${state.personalBoss.name}` : state.personalBoss.name, getPersonalBossRadius(state.personalBoss.stage));
+          drawBossOrb(bp.x, bp.y, timeSec, "rgba(127, 29, 29, 1)", "#f87171", getPersonalBossOldStage(state.personalBoss.stage || 1) > 10, state.personalBoss.name, getPersonalBossRadius(state.personalBoss.stage));
         } else {
           drawDummySprite(ctx, getActiveDummyPosition(), timeSec);
         }
@@ -10134,8 +10183,7 @@
         const b = state.personalBoss;
         toggleHidden(bossBanner, false);
         toggleHidden(document.getElementById("boss-banner-cancel"), false);
-        setText(document.getElementById("boss-banner-name"), b.golden ? `황금 · ${b.name}` : b.name);
-        { const nm = document.getElementById("boss-banner-name"); if (nm) { nm.classList.toggle("text-yellow-300", !!b.golden); nm.classList.toggle("text-rose-400", !b.golden); } }
+        setText(document.getElementById("boss-banner-name"), b.name);
         const bInfo = document.getElementById("boss-banner-info");
         toggleHidden(bInfo, false);
         setText(bInfo, personalBossInfoLine(b));
@@ -10517,7 +10565,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-04.32";
+    const BUILD_ID = "2026-12-04.33";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
