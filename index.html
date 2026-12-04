@@ -3071,8 +3071,9 @@
       //  신규 계정을 화면 없이 돌린다. 결과 판정 난수는 rollEnhance(=rollPct) 그대로. 실행 중에만 state.sca를 모의 계정으로 바꿔 끼우고 끝나면 원복
       //  정책: 사냥 = 상위 유닛으로 상한까지 · 수익 최대 허수아비 / 강화 = 본진 유닛 중 높은 강부터(목표 = 사냥 최저 강 +1),
       //  골드가 모자라면 그 틱은 멈춰 모은다 / 구매 = 강화할 본진 유닛이 없을 때 1강(구매가 ÷ 기대 강화비 비교) /
-      //  판매 = 15강↑ · 사냥 최저 강 −4 이하 본진 유닛 중 그 틱에 강화하지 못한 것 / 보스 = 30초 안 처치 가능한 최고 단계에 시간 1/3
-      //  스탯 = 플레이어·숙련도 포인트를 강화 확률 줄부터, 남으면 골드 / 업적 = 실제 목록(개인 보스는 그 단계 이상 처치 가능 시점에 달성 처리)
+      //  상자 = 실제 huntDropStep·rollUnitBox(보스 시간 제외) / 판매 = 상자 유닛 중 15강↑ · 사냥 최저 강 −4 이하만(나머지는 생산) /
+      //  강화 성공 뒤 대성공 = 실제 rollGreatSuccess / 보스 = 30초 안 처치 가능한 최고 단계에 시간 1/3
+      //  스탯 = 플레이어 포인트는 강화 확률 줄부터, 숙련도는 gs2a → 강화 확률 줄, 남으면 골드 / 업적 = 실제 목록(개인 보스는 그 단계 이상 처치 가능 시점에 달성 처리)
       progress(opts = {}) {
         const dt = opts.dt || 1;
         const maxSec = (opts.maxHours || 120) * 3600;
@@ -3102,7 +3103,9 @@
           }
         };
         const P_ORDER = ["enhance05", "enhance025", "enhance01", "enhance005", "gold"];
-        const M_ORDER = ["enh1", "enh2", "enh3", "gold"];
+        const M_ORDER = ["gs2a", "enh1", "enh2", "enh3", "gold"]; // 지시서 15-D: 숙련도는 gs2a → 강화 확률 줄
+        const hd = { acc: 0, recent: [] }; // 15-A 사냥 상자 드랍(실제 huntDropStep)
+        let tDrop = 0, boxes = 0, boxUnits = 0, great2 = 0, great3 = 0;
         const huntCap = () => HUNT_CAP_BASE + Object.keys(sim.achievements).length;
         const checkAch = () => {
           for (const a of ACHIEVEMENTS) {
@@ -3130,13 +3133,17 @@
             const A = army();
             const full = A.n >= A.cap;
             const minT = full ? A.low : 0; // 상한을 못 채웠으면 아직 최저 강 기준 없음
-            if (full) for (let k = 1; k <= minT; k++) if (reach[k] == null) reach[k] = { sec: t, level: sim.level, mastery: sim.masteryLevel, bonus: getEnhanceBonusPct(), cap: A.cap };
+            if (full) for (let k = 1; k <= minT; k++) if (reach[k] == null) reach[k] = { sec: t, level: sim.level, mastery: sim.masteryLevel, bonus: getEnhanceBonusPct(), cap: A.cap, gs: getGreatSuccessPcts(k) };
             if (full && minT >= stopTier) break;
             // 사냥 DPS · 허수아비 · 보스
             let dps = 0;
             for (let k = 1; k <= MAX_UNIT_TIER; k++) if (A.h[k]) dps += A.h[k] * getUnitEffectiveDPS(k);
-            let income = 0;
-            for (const d of DUMMIES) if (!d.isDan) income = Math.max(income, Math.max(0, dps - d.defenseDPS) * d.goldPerDmg);
+            let income = 0, dummy = null;
+            for (const d of DUMMIES) {
+              if (d.isDan) continue;
+              const v = Math.max(0, dps - d.defenseDPS) * d.goldPerDmg;
+              if (v > income) { income = v; dummy = d; }
+            }
             income *= getGoldMult(false);
             const bossArmy = dps * getBossDmgMult();
             let pick = null;
@@ -3170,8 +3177,10 @@
                 allTries++;
                 base[k]--; cnt[k]--;
                 if (rollEnhance(k, false).ok) {
-                  base[k + 1]++; cnt[k + 1]++; touched[k + 1]++;
-                  if (k + 1 > maxEnh) maxEnh = k + 1;
+                  const k2 = k + rollGreatSuccess(k, false); // 15-B 대성공(실제 판정 함수)
+                  if (k2 === k + 2) great2++; else if (k2 === k + 3) great3++;
+                  base[k2]++; cnt[k2]++; touched[k2]++;
+                  if (k2 > maxEnh) maxEnh = k2;
                 }
               }
             }
@@ -3220,12 +3229,22 @@
               const unit = n === room && gold >= room * pBulk ? pBulk : BUY_BASE_PRICES[1];
               if (n > 0) { gold -= n * unit; cnt[1] += n; }
             }
-            // 판매: 15강↑ · (최저 강 − 4) 이하 본진 유닛 중 이번 틱에 강화하지 못한 것
-            if (full) {
+            // 15-A 상자 드랍(보스 시간 제외 · 허수아비 처치 가능할 때) → 즉시 개봉
+            //  판매(기획 결정 라): 상자 유닛 중 15강↑ · 사냥 최저 강 −4 이하만 판다. 나머지 상자 유닛은 생산에 쓴다
+            {
+              const dropDt = pick ? dt * (1 - bossShare) : dt;
+              tDrop += dropDt;
               let exp = 0;
-              for (let k = MASTERY_MIN_SELL_TIER; k <= minT - 4; k++) {
-                const idle = Math.max(0, base[k] - touched[k]);
-                if (idle > 0) { cnt[k] -= idle; sold += idle; exp += idle * UNITS_DB[k - 1].masteryExp; }
+              if (dummy && A.n > 0) {
+                for (const ids of huntDropStep(hd, dropDt, A.n, tDrop, dummy.stage)) {
+                  for (const id of ids) {
+                    boxes++;
+                    const tier = rollUnitBox(UNIT_BOX_BY_ID[id]);
+                    if (full && tier >= MASTERY_MIN_SELL_TIER && tier <= minT - 4) { sold++; exp += UNITS_DB[tier - 1].masteryExp; continue; }
+                    if (cnt.reduce((a, b) => a + b, 0) >= MAX_TOTAL_UNITS) continue;
+                    cnt[tier]++; boxUnits++;
+                  }
+                }
               }
               if (exp > 0) {
                 soldExp += exp;
@@ -3248,7 +3267,7 @@
           const r = reach[k];
           if (!r) break;
           const prev = reach[k - 1];
-          rows.push({ tier: k, hours: +(r.sec / 3600).toFixed(2), stepMin: prev ? +((r.sec - prev.sec) / 60).toFixed(1) : null, level: r.level, mastery: r.mastery, bonusPct: r.bonus, cap: r.cap });
+          rows.push({ tier: k, hours: +(r.sec / 3600).toFixed(2), stepMin: prev ? +((r.sec - prev.sec) / 60).toFixed(1) : null, level: r.level, mastery: r.mastery, bonusPct: r.bonus, cap: r.cap, greatPct: r.gs.p2, great3Pct: r.gs.p3 });
         }
         const avg = (a, b) => {
           const xs = rows.filter((r) => r.tier > a && r.tier <= b).map((r) => r.stepMin);
@@ -3268,6 +3287,7 @@
             avg40to45Min: a40 != null ? +a40.toFixed(1) : `미도달(${(t / 3600).toFixed(1)}시간 동안 ${Object.keys(reach).length}강까지)`,
             pass3: a30 != null && (a40 == null ? true : a40 >= 3 * a30),
             at40: reach[40] ? { level: reach[40].level, mastery: reach[40].mastery, bonusPct: reach[40].bonus } : null,
+            boxes, boxUnits, great2, great3, masteryStats: { ...sim.masteryStats },
             sold, soldExp: Math.round(soldExp), bossKills: kills, bestBoss, simHours: +(t / 3600).toFixed(2), endGold: formatNum(gold), totalTries: formatNum(allTries), units: cnt.reduce((x, y) => x + y, 0), dist: Object.fromEntries(cnt.map((c, k) => [k, c]).filter(([, c]) => c > 0))
           }
         };
@@ -10146,7 +10166,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-04.28";
+    const BUILD_ID = "2026-12-04.29";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
