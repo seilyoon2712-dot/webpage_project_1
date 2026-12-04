@@ -3764,7 +3764,9 @@
         acc: Math.min(HUNT_DROP_INTERVAL_SEC, num(hd.acc)),
         // 15-A: [시각, 상자 수] 쌍. 종전 기록(시각 숫자)은 상자 1개로 옮긴다
         recent: (Array.isArray(hd.recent) ? hd.recent : [])
-          .map((x) => (Array.isArray(x) ? [Number(x[0]), Math.max(1, Math.floor(Number(x[1]) || 1))] : [Number(x), 1]))
+          .map((x) => (Array.isArray(x) ? [Number(x[0]), Math.max(1, Math.floor(Number(x[1]) || 1))]
+            : x && typeof x === "object" ? [Number(x.t), Math.max(1, Math.floor(Number(x.n) || 1))]
+            : [Number(x), 1]))
           .filter((x) => Number.isFinite(x[0]))
           .slice(-HUNT_DROP_MAX_DRAWS)
       };
@@ -5042,7 +5044,12 @@
           stats: { ...state.sca.stats },
           danStats: { ...state.sca.danStats },
           masteryStats: { ...state.sca.masteryStats },
-          buffs: { ...state.sca.buffs }
+          buffs: { ...state.sca.buffs },
+          // Firestore는 배열 안의 배열을 받지 않는다 → [시각, 상자 수] 쌍을 {t, n} 객체로 저장(불러올 때 둘 다 읽는다)
+          huntDrop: {
+            acc: (state.sca.huntDrop && state.sca.huntDrop.acc) || 0,
+            recent: ((state.sca.huntDrop && state.sca.huntDrop.recent) || []).map((x) => (Array.isArray(x) ? { t: x[0], n: x[1] } : x))
+          }
         },
         savedAt: Date.now()
       };
@@ -5233,6 +5240,26 @@
     }
 
     // 클라우드 저장. silent 저장은 최소 1분 간격으로 묶는다(무료 쓰기 한도 보호). force = 우편·쿠폰·수동 저장처럼 즉시
+    // Firestore가 거부하는 값(배열 안 배열 · undefined · 함수)을 찾아 경로를 돌려준다. 없으면 null
+    function findFirestoreUnsafe(v, path = "", inArray = false) {
+      if (v === undefined) return path || "(root)";
+      if (typeof v === "function") return path;
+      if (Array.isArray(v)) {
+        if (inArray) return path;
+        for (let i = 0; i < v.length; i++) {
+          const p = findFirestoreUnsafe(v[i], `${path}[${i}]`, true);
+          if (p) return p;
+        }
+        return null;
+      }
+      if (v && typeof v === "object") {
+        for (const k of Object.keys(v)) {
+          const p = findFirestoreUnsafe(v[k], path ? `${path}.${k}` : k, false);
+          if (p) return p;
+        }
+      }
+      return null;
+    }
     async function saveCommanderRecord(nick, silent = false, force = false) {
       if (!accountProfile || !db) {
         if (!silent) showToast("로그인 후 저장할 수 있습니다.", "warn");
@@ -5247,13 +5274,17 @@
       const uid = accountProfile.uid;
       lastCloudSaveAt = Date.now();
       try {
-        await updateDoc(doc(db, "users", uid), buildCloudSaveFields());
+        const fields = buildCloudSaveFields();
+        const badPath = findFirestoreUnsafe(fields);
+        if (badPath) throw Object.assign(new Error(`Firestore 비허용 값: ${badPath}`), { code: "invalid-argument" });
+        await updateDoc(doc(db, "users", uid), fields);
         if (!silent) {
           showToast(`💾 [${name}] 계정 서버에 저장되었습니다.`, "success");
           setNicknameStatus(`마지막 저장 ${new Date().toLocaleTimeString()}`, "ok");
         }
         return true;
       } catch (e) {
+        console.error("[저장] 서버 저장 실패", e && e.code, e && e.message);
         if (e && e.code === "permission-denied") {
           // 다른 기기가 접속을 가져갔거나(세션 불일치), 관리자가 먼저 계정을 고쳤다(adminRev 불일치)
           let kicked = false;
@@ -11003,7 +11034,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-04.37";
+    const BUILD_ID = "2026-12-04.38";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
