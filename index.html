@@ -865,13 +865,13 @@
         <div id="roulette-wheel" class="relative" style="width:300px;height:300px"></div>
         <div id="roulette-result" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
         <button type="button" id="roulette-spin-btn" onclick="spinRoulette()" class="sc-btn sc-btn-gold w-full py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50">룰렛 돌리기</button>
-        <div id="roulette-odds" class="text-[10px] text-slate-400 text-center">20분마다 1회 · 1분 77.6% · 2분 11.64% · 3분 4.85% · 5분 2.91% · <b class="text-yellow-300">잭팟 3%</b>(골드·판매·단수 ×3 동시 10분) · 같은 버프는 시간이 더해집니다</div>
+        <div id="roulette-odds" class="text-[10px] text-slate-400 text-center">20분마다 1회 · 1분 77.6% · 2분 11.64% · 3분 4.85% · 5분 2.91% · <b class="text-yellow-300">잭팟 3%</b>(골드·판매·단수 ×3 동시 30분) · 같은 버프는 시간이 더해집니다</div>
       </div>
       <div data-event-pane="supply" class="hidden w-full flex-col items-center gap-3">
         <div id="supply-stage" class="flex gap-3 justify-center w-full"></div>
         <div id="supply-status" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
         <div id="supply-result" class="hidden w-full rounded-xl border border-amber-400/60 bg-amber-500/10 py-2 px-3 text-center text-sm font-bold text-slate-100"></div>
-        <div id="supply-odds" class="text-[10px] text-slate-400 text-center">45분마다 1회 · 캡슐 3개 중 1개 · 보급 60%(기준 강 −2 유닛 3기) · 지원 25%(현재 허수아비 상자 2개 또는 버프 이용권 5분 1장) · 정예 12%(기준 강 +1 유닛 1기) · <b class="text-yellow-300">잭팟 3%</b>(기준 강 +2 유닛 2기) · 기준 강 = 사냥 군단 최저 강, 유닛은 최대 40강 · 유닛이 가득 차면 같은 수의 상자</div>
+        <div id="supply-odds" class="text-[11px] text-slate-400 text-center">캡슐 하나를 고르면 유닛 · 상자 · 이용권 중 하나를 받습니다 · 45분마다 1회</div>
       </div>
       <div data-event-pane="shell" class="hidden w-full flex-col items-center gap-3">
         <div id="shell-stage" class="relative" style="width:300px;height:130px"></div>
@@ -2050,18 +2050,20 @@
     const SHELL_INTERVAL_SEC = 1800;
     const SHELL_REWARD_PCTS = [0, 5, 20, 50];
     // 지시서 17-B 행운 요소(기존 규칙의 드문 대박 칸). 판정은 전부 rollPct·rollWeighted
-    const ROULETTE_JACKPOT_PCT = 3;      // B1 잭팟 칸: 골드·판매·단수 ×3 동시 10분
-    const ROULETTE_JACKPOT_MIN = 10;
+    const ROULETTE_JACKPOT_PCT = 3;      // B1 잭팟 칸: 골드·판매·단수 ×3 동시 30분(18-B)
+    const ROULETTE_JACKPOT_MIN = 30;
     const SHELL_GOLD_PCT = 4;            // B2 황금 컵: 현재 레벨 필요 경험치 200%
     const SHELL_GOLD_REWARD = 200;
     const SHELL_REWARD_ROWS = [[0, 24], [5, 24], [20, 24], [50, 24], [SHELL_GOLD_REWARD, SHELL_GOLD_PCT]];
     const BOX_LUCKY_PCT = 2;             // B4 행운 개봉: 나온 유닛 +3강
     const BOX_LUCKY_STEP = 3;
     const GREAT_SUCCESS_BASE_P2_31_39 = 1; // B5 31~39강 기본 +2 확률(스탯 아님)
+    const GOLDEN_BOSS_BOXES = 3;         // 18-B: 대박 드롭 상자 1 → 3개
     const GOLDEN_BOSS_PCT = 5;           // B6 대박 드롭: 개인 보스 처치 시 5% — 경험치 ×5 + 현재 허수아비 상자 1개(연출로만 표시, 보스 외형·이름은 그대로)
     const GOLDEN_BOSS_EXP_MULT = 5;
     const SUPPLY_INTERVAL_SEC = 2700;    // B3 보급 투하 45분
     const SUPPLY_MAX_TIER = 40;
+    const SUPPLY_ELITE_N = 3;            // 18-B: 정예 1 → 3기
     const SUPPLY_ROWS = [["supply", 60], ["support", 25], ["elite", 12], ["jackpot", 3]];
     const BUFF_MULT = 3;
     const BUFF_META = {
@@ -2459,8 +2461,7 @@
       const got = state.sca.achievements || {};
       const cap = getHuntCap();
       const groups = ["개인 보스", "플레이어 레벨", "숙련도", "최초 강화"];
-      el.__lastHtml = null; // 직접 쓰는 화면 — 캐시 무효화
-      el.innerHTML = `
+      setHtmlIfChanged(el, `
         <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-3 text-xs text-slate-300 mb-2 flex items-center justify-between gap-2">
           <span>업적 1개 달성마다 <b class="text-amber-200">사냥터 배치 +1</b> (자동 달성)</span>
           <b class="font-sc text-emerald-300 text-sm whitespace-nowrap">사냥터 ${cap} / ${HUNT_CAP_BASE + ACHIEVEMENTS.length}</b>
@@ -2477,7 +2478,7 @@
                 </div>`;
               }).join("")}
             </div>`).join("")}
-        </div>`;
+        </div>`);
     }
 
     // =========================================================================
@@ -2734,18 +2735,18 @@
     ];
     const TICKET_MINUTES = [1, 5, 10];
     const UNIT_BOXES = [
-      { id: "box_wood", name: "나무", color: "#a16207", table: [[1, 23.3], [2, 18.65], [3, 14.92], [4, 11.94], [5, 9.55], [6, 7.64], [7, 6.11], [8, 4.89], [9, 1.75], [10, 0.74], [11, 0.31], [12, 0.2]] },
-      { id: "box_iron", name: "철", color: "#94a3b8", table: [[7, 24.55], [8, 19.64], [9, 15.71], [10, 12.57], [11, 10.05], [12, 8.04], [13, 6.44], [14, 1.76], [15, 0.74], [16, 0.5]] },
-      { id: "box_copper", name: "구리", color: "#ea580c", table: [[12, 25.82], [13, 20.67], [14, 16.53], [15, 13.23], [16, 10.58], [17, 8.46], [18, 2.66], [19, 1.12], [20, 0.47], [21, 0.46]] },
-      { id: "box_silver", name: "은", color: "#e2e8f0", table: [[18, 25.37], [19, 20.3], [20, 16.24], [21, 12.99], [22, 10.39], [23, 8.31], [24, 4.21], [25, 1.77], [26, 0.42]] },
-      { id: "box_mithril", name: "미스릴", color: "#5eead4", table: [[23, 27.33], [24, 21.87], [25, 17.5], [26, 14], [27, 11.2], [28, 4.84], [29, 2.03], [30, 0.85], [31, 0.38]] },
-      { id: "box_gold", name: "금", color: "#facc15", table: [[29, 26.83], [30, 21.47], [31, 17.17], [32, 13.74], [33, 10.99], [34, 6.66], [35, 2.8], [36, 0.34]] },
-      { id: "box_platinum", name: "백금", color: "#c7d2fe", table: [[34, 29.97], [35, 23.98], [36, 19.19], [37, 15.35], [38, 7.02], [39, 2.95], [40, 1.24], [41, 0.3]] },
-      { id: "box_ruby", name: "루비", color: "#e11d48", table: [[40, 35.57], [41, 28.46], [42, 22.77], [43, 7.75], [44, 3.25], [45, 1.37], [46, 0.57], [47, 0.26]] },
-      { id: "box_sapphire", name: "사파이어", color: "#3b82f6", table: [[45, 34.88], [46, 27.9], [47, 22.32], [48, 9.2], [49, 3.86], [50, 1.62], [51, 0.22]] },
-      { id: "box_emerald", name: "에메랄드", color: "#10b981", table: [[51, 46.33], [52, 37.07], [53, 9.83], [54, 4.13], [55, 1.73], [56, 0.73], [57, 0.18]] },
-      { id: "box_topaz", name: "토파즈", color: "#f59e0b", table: [[56, 45.38], [57, 36.31], [58, 10.87], [59, 4.57], [60, 1.92], [61, 0.81], [62, 0.14]] },
-      { id: "box_diamond", name: "다이아몬드", color: "#67e8f9", table: [[62, 80], [63, 12], [64, 5], [65, 2], [66, 0.9], [67, 0.1]] }
+      { id: "box_wood", name: "나무", color: "#a16207", table: [[1, 22.73], [2, 18.19], [3, 14.55], [4, 11.64], [5, 9.31], [6, 7.45], [7, 5.96], [8, 4.77], [9, 3.15], [10, 1.33], [11, 0.56], [12, 0.36]] },
+      { id: "box_iron", name: "철", color: "#94a3b8", table: [[7, 23.95], [8, 19.15], [9, 15.32], [10, 12.26], [11, 9.8], [12, 7.84], [13, 6.28], [14, 3.17], [15, 1.33], [16, 0.9]] },
+      { id: "box_copper", name: "구리", color: "#ea580c", table: [[12, 24.78], [13, 19.85], [14, 15.88], [15, 12.71], [16, 10.16], [17, 8.13], [18, 4.79], [19, 2.02], [20, 0.85], [21, 0.83]] },
+      { id: "box_silver", name: "은", color: "#e2e8f0", table: [[18, 23.97], [19, 19.19], [20, 15.35], [21, 12.28], [22, 9.82], [23, 7.86], [24, 7.58], [25, 3.19], [26, 0.76]] },
+      { id: "box_mithril", name: "미스릴", color: "#5eead4", table: [[23, 25.41], [24, 20.33], [25, 16.27], [26, 13.01], [27, 10.41], [28, 8.71], [29, 3.65], [30, 1.53], [31, 0.68]] },
+      { id: "box_gold", name: "금", color: "#facc15", table: [[29, 25.09], [30, 20.07], [31, 16.05], [32, 12.84], [33, 10.27], [34, 10.03], [35, 5.04], [36, 0.61]] },
+      { id: "box_platinum", name: "백금", color: "#c7d2fe", table: [[34, 26.86], [35, 21.48], [36, 17.19], [37, 13.75], [38, 12.64], [39, 5.31], [40, 2.23], [41, 0.54]] },
+      { id: "box_ruby", name: "루비", color: "#e11d48", table: [[40, 31.23], [41, 25], [42, 20], [43, 13.95], [44, 5.85], [45, 2.47], [46, 1.03], [47, 0.47]] },
+      { id: "box_sapphire", name: "사파이어", color: "#3b82f6", table: [[45, 29.99], [46, 23.99], [47, 19.19], [48, 16.56], [49, 6.95], [50, 2.92], [51, 0.4]] },
+      { id: "box_emerald", name: "에메랄드", color: "#10b981", table: [[51, 38.97], [52, 31.17], [53, 17.69], [54, 7.43], [55, 3.11], [56, 1.31], [57, 0.32]] },
+      { id: "box_topaz", name: "토파즈", color: "#f59e0b", table: [[56, 37.23], [57, 29.8], [58, 19.57], [59, 8.23], [60, 3.46], [61, 1.46], [62, 0.25]] },
+      { id: "box_diamond", name: "다이아몬드", color: "#67e8f9", table: [[62, 64], [63, 21.6], [64, 9], [65, 3.6], [66, 1.62], [67, 0.18]] }
     ];
     const UNIT_BOX_BY_ID = Object.fromEntries(UNIT_BOXES.map((b) => [b.id, b]));
     for (const b of UNIT_BOXES) {
@@ -3051,18 +3052,19 @@
       return now != null && now < dropBoostUntil;
     }
     // 허수아비 단계별 상자 드랍표(%) — 상수 그대로. 1·2·12단계 = 사용자값, 3~11단계 = 기획 보간
+    // 지시서 18-A2: 주력 상자보다 최대 5단계 위 상자를 1 · 0.35 · 0.12 · 0.04% 추가(주력 상자에서 뺌). 12단계는 그대로
     const HUNT_DROP_TABLE = {
-      1: [["box_wood", 95], ["box_iron", 5]],
-      2: [["box_wood", 35], ["box_iron", 62], ["box_copper", 3]],
-      3: [["box_iron", 40], ["box_copper", 55], ["box_silver", 5]],
-      4: [["box_copper", 45], ["box_silver", 50], ["box_mithril", 5]],
-      5: [["box_silver", 45], ["box_mithril", 50], ["box_gold", 5]],
-      6: [["box_mithril", 45], ["box_gold", 50], ["box_platinum", 5]],
-      7: [["box_gold", 45], ["box_platinum", 50], ["box_ruby", 5]],
-      8: [["box_platinum", 45], ["box_ruby", 50], ["box_sapphire", 5]],
-      9: [["box_ruby", 55], ["box_sapphire", 38], ["box_emerald", 7]],
-      10: [["box_ruby", 52], ["box_sapphire", 33], ["box_emerald", 15]],
-      11: [["box_ruby", 50], ["box_sapphire", 31], ["box_emerald", 16], ["box_topaz", 3]],
+      1: [["box_wood", 93.49], ["box_iron", 5], ["box_copper", 1], ["box_silver", 0.35], ["box_mithril", 0.12], ["box_gold", 0.04]],
+      2: [["box_wood", 35], ["box_iron", 60.49], ["box_copper", 3], ["box_silver", 1], ["box_mithril", 0.35], ["box_gold", 0.12], ["box_platinum", 0.04]],
+      3: [["box_iron", 40], ["box_copper", 53.49], ["box_silver", 5], ["box_mithril", 1], ["box_gold", 0.35], ["box_platinum", 0.12], ["box_ruby", 0.04]],
+      4: [["box_copper", 45], ["box_silver", 48.49], ["box_mithril", 5], ["box_gold", 1], ["box_platinum", 0.35], ["box_ruby", 0.12], ["box_sapphire", 0.04]],
+      5: [["box_silver", 45], ["box_mithril", 48.49], ["box_gold", 5], ["box_platinum", 1], ["box_ruby", 0.35], ["box_sapphire", 0.12], ["box_emerald", 0.04]],
+      6: [["box_mithril", 45], ["box_gold", 48.49], ["box_platinum", 5], ["box_ruby", 1], ["box_sapphire", 0.35], ["box_emerald", 0.12], ["box_topaz", 0.04]],
+      7: [["box_gold", 45], ["box_platinum", 48.49], ["box_ruby", 5], ["box_sapphire", 1], ["box_emerald", 0.35], ["box_topaz", 0.12], ["box_diamond", 0.04]],
+      8: [["box_platinum", 45], ["box_ruby", 48.53], ["box_sapphire", 5], ["box_emerald", 1], ["box_topaz", 0.35], ["box_diamond", 0.12]],
+      9: [["box_ruby", 53.65], ["box_sapphire", 38], ["box_emerald", 7], ["box_topaz", 1], ["box_diamond", 0.35]],
+      10: [["box_ruby", 50.65], ["box_sapphire", 33], ["box_emerald", 15], ["box_topaz", 1], ["box_diamond", 0.35]],
+      11: [["box_ruby", 49], ["box_sapphire", 31], ["box_emerald", 16], ["box_topaz", 3], ["box_diamond", 1]],
       12: [["box_ruby", 48], ["box_sapphire", 29], ["box_emerald", 17], ["box_topaz", 4], ["box_diamond", 2]]
     };
     for (const k of Object.keys(HUNT_DROP_TABLE)) {
@@ -3075,6 +3077,13 @@
     // 순수 단계 함수(게임·모의 공용): h = { acc, recent: [[게임 시각, 상자 수], …] }, now = 게임 시각(초).
     //  이번에 뽑힌 드랍 배열(드랍 1회 = 상자 id 배열)을 돌려준다
     // chance 를 주면(관리자 테스트 버프) 유닛 수 비례 대신 그 확률로 추첨. 간격·상한·피해 조건은 그대로
+    // 1회 상자 수(사용자 피드백 12-04): per 2 단계는 「무조건 2개」 대신 1개 50% · 2개 50%로 굴린다.
+    //  평균 개수가 2 → 1.5로 줄어드는 만큼 추첨 확률을 per ÷ 평균(= 4/3)배로 올려 10분 기대 상자 수는 그대로
+    const HUNT_DROP_COUNT_ROWS = { 2: [[1, 50], [2, 50]] };
+    function huntDropCountMean(per) {
+      const rows = HUNT_DROP_COUNT_ROWS[per];
+      return rows ? rows.reduce((a, [n, w]) => a + n * w, 0) / rows.reduce((a, [, w]) => a + w, 0) : per;
+    }
     function huntDropStep(h, dt, hunters, now, stage, chance = null) {
       const out = [];
       const cfg = HUNT_DROP_STAGE[stage] || HUNT_DROP_STAGE[1];
@@ -3086,9 +3095,11 @@
         if (h.recent.length >= HUNT_DROP_MAX_DRAWS) continue;
         const boxes = h.recent.reduce((a, x) => a + x[1], 0);
         if (boxes >= cfg.cap) continue;
-        const p = chance != null ? chance : (cfg.p / 100) * Math.min(hunters, HUNT_DROP_FULL_UNITS) / HUNT_DROP_FULL_UNITS;
+        const pScale = cfg.per / huntDropCountMean(cfg.per);
+        const p = chance != null ? chance : Math.min(1, (cfg.p / 100) * pScale * Math.min(hunters, HUNT_DROP_FULL_UNITS) / HUNT_DROP_FULL_UNITS);
         if (rollPct(p * 100)) {
-          const n = Math.min(cfg.per, cfg.cap - boxes);
+          const rolled = HUNT_DROP_COUNT_ROWS[cfg.per] ? rollWeighted(HUNT_DROP_COUNT_ROWS[cfg.per]) : cfg.per;
+          const n = Math.min(rolled, cfg.cap - boxes);
           h.recent.push([t, n]);
           const ids = [];
           for (let i = 0; i < n; i++) ids.push(rollHuntDropBox(stage)); // 종류는 상자마다 따로 굴림
@@ -3198,6 +3209,7 @@
             // 사냥 DPS · 허수아비 · 보스
             let dps = 0;
             for (let k = 1; k <= MAX_UNIT_TIER; k++) if (A.h[k]) dps += A.h[k] * getUnitEffectiveDPS(k);
+            if (opts.commander !== false && dps > 0) dps *= 1 + COMMANDER_DPS_PCT / 100; // 18-C 지휘관(수익·방어·보스 판정 합산, 드랍 유닛 수 제외)
             let income = 0, dummy = null;
             for (const d of DUMMIES) {
               if (d.isDan) continue;
@@ -3218,7 +3230,7 @@
               while (bossExpAcc >= 1) {
                 bossExpAcc -= 1; kills++;
                 const golden = LUCK && rollPct(GOLDEN_BOSS_PCT); // B6
-                if (golden) { L.goldenBoss++; pend.push(rollHuntDropBox(dummy ? dummy.stage : 1)); }
+                if (golden) { L.goldenBoss++; for (let b = 0; b < GOLDEN_BOSS_BOXES; b++) pend.push(rollHuntDropBox(dummy ? dummy.stage : 1)); }
                 sim.exp += pick.b.rewardExp * (opts.expMult || 1) * (golden ? GOLDEN_BOSS_EXP_MULT : 1);
               }
             } else {
@@ -3352,6 +3364,14 @@
                 if (!pl) {
                   if (rollWeighted([["box", 50], ["ticket", 50]]) === "box") pend.push(rollHuntDropBox(stageNow), rollHuntDropBox(stageNow));
                   else { L.tickets++; sim.buffs[TICKET_TYPES[randIndex(TICKET_TYPES.length)].type] += 5 * 60; }
+                } else if (pl.huntUp) {
+                  // 18-B 보급 잭팟: 사냥 중인 유닛 전원 +1강(40강 상한) — 높은 강부터 옮겨 두 번 오르지 않게
+                  for (let k = SUPPLY_MAX_TIER - 1; k >= 1; k--) {
+                    const n = A.h[k] || 0;
+                    if (!n) continue;
+                    cnt[k] -= n; cnt[k + 1] += n; L.huntUp = (L.huntUp || 0) + n;
+                    if (k + 1 > maxEnh) maxEnh = k + 1;
+                  }
                 } else {
                   for (let i = 0; i < pl.n; i++) {
                     if (cnt.reduce((a, b) => a + b, 0) < MAX_TOTAL_UNITS) { cnt[pl.tier]++; if (pl.tier > maxEnh) maxEnh = pl.tier; }
@@ -3723,6 +3743,7 @@
     // 3. TOAST NOTIFICATIONS
     // =========================================================================
     const TOAST_LIFE_MS = 2000;
+    const TOAST_JACKPOT_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2 L14.6 8.6 L21.6 9.2 L16.3 13.8 L17.9 20.8 L12 17.1 L6.1 20.8 L7.7 13.8 L2.4 9.2 L9.4 8.6 Z" fill="#fde047" stroke="#92400e" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
     function showToast(msg, type = "info") {
       const container = document.getElementById("toast-container");
       if (!container) return;
@@ -3731,11 +3752,20 @@
         success: "bg-emerald-950/95 border-emerald-400/70 text-emerald-200",
         warn: "bg-amber-950/95 border-amber-400/70 text-amber-200",
         error: "bg-rose-950/95 border-rose-400/70 text-rose-200",
-        celebrate: "bg-indigo-950/95 border-amber-300/80 text-amber-200"
+        celebrate: "bg-indigo-950/95 border-amber-300/80 text-amber-200",
+        // 대박(사용자 피드백 12-04): 팝업 대신 굵은 금색 테두리 + 아이콘으로 강조한 토스트
+        jackpot: "bg-amber-950/95 border-2 border-yellow-300 text-yellow-100 flex items-center gap-2"
       };
       const el = document.createElement("div");
       el.className = `toast-anim px-3.5 py-2 rounded-xl border text-xs font-bold shadow-xl ${colorMap[type] || colorMap.info}`;
-      el.textContent = msg;
+      if (type === "jackpot") {
+        const ic = document.createElement("span");
+        ic.className = "shrink-0";
+        ic.innerHTML = TOAST_JACKPOT_SVG;
+        const tx = document.createElement("span");
+        tx.textContent = msg;
+        el.append(ic, tx);
+      } else el.textContent = msg;
       container.appendChild(el);
       if (container.children.length > 4) {
         container.removeChild(container.firstChild);
@@ -4304,7 +4334,8 @@
         nickname: nick,
         level: state.sca.level,
         maxTier: getMaxUnitTier(),
-        dps: Math.round(getTotalDPS()),
+        dps: Math.round(getArmyDPS()),
+        cmd: getCommanderDPS() > 0 ? 1 : 0, // 18-C 지휘관 사냥 여부(관전 화면 표시용)
         activeDummyIdx: state.activeDummyIdx,
         dummyLabel: `${activeDummy.stageLabel} · ${activeDummy.name}`,
         boss: bossSnapshot,
@@ -4441,6 +4472,7 @@
         level: clampInt(d.level, 1, 9999),
         maxTier: clampInt(d.maxTier, 1, MAX_UNIT_TIER),
         dps: clampNum(d.dps, 0, 1e30),
+        cmd: d.cmd === 1 ? 1 : 0,
         activeDummyIdx: clampInt(d.activeDummyIdx, 0, DUMMIES.length - 1),
         // 표시 이름은 받은 글자가 아니라 내 이름표(DUMMIES)에서 만든다(구판 상대가 옛 이름을 보내도 새 이름으로)
         dummyLabel: (() => {
@@ -4761,7 +4793,8 @@
       }).join("");
       if (force || html !== net.partyHtml) {
         net.partyHtml = html;
-        document.getElementById("party-members-list").innerHTML = html;
+        const pl = document.getElementById("party-members-list");
+        if (pl) { if (force) pl.__lastHtml = null; setHtmlIfChanged(pl, html); }
       }
     }
 
@@ -5563,7 +5596,9 @@
       masteryExp: { label: "숙련도 경험치", icon: "🛠️", unit: "" },
       buffGold: { label: "골드 3배 버프", icon: "🟡", unit: "분" },
       buffDan: { label: "단수 경험치 3배 버프", icon: "🟠", unit: "분" },
-      buffMastery: { label: "숙련도 경험치 3배 버프", icon: "🟣", unit: "분" }
+      buffMastery: { label: "숙련도 경험치 3배 버프", icon: "🟣", unit: "분" },
+      // 표시 전용(우편·쿠폰으로 지급하지 않음): 보급 잭팟 — 사냥 유닛 n기 +1강
+      huntUp: { label: "사냥 유닛 +1강", icon: `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3 L20 12 H15 V21 H9 V12 H4 Z" fill="#fde047" stroke="#713f12" stroke-width="1.6" stroke-linejoin="round"/></svg>`, unit: "기", displayOnly: true }
     };
     // 인벤토리 아이템 21종도 우편·쿠폰으로 지급(기획 지시서 05) — 수량 단위 「개」, 인벤토리에 들어간다
     for (const id of Object.keys(INVENTORY_ITEMS)) {
@@ -5573,7 +5608,7 @@
     function normalizeRewardItems(items) {
       if (!Array.isArray(items)) return [];
       return items
-        .filter((it) => it && REWARD_ITEM_DEFS[it.type] && Number.isFinite(Number(it.amount)) && Number(it.amount) > 0)
+        .filter((it) => it && REWARD_ITEM_DEFS[it.type] && !REWARD_ITEM_DEFS[it.type].displayOnly && Number.isFinite(Number(it.amount)) && Number(it.amount) > 0)
         .map((it) => ({ type: it.type, amount: Math.min(1e300, Number(it.amount)) }));
     }
 
@@ -5853,7 +5888,7 @@
       const listEl = document.getElementById("lobby-room-list");
       if (!listEl) return;
       if (!net.client) {
-        listEl.innerHTML = `<div class="text-center py-2 text-slate-400">${net.connecting ? "매칭 서버에 연결하는 중..." : "매칭 서버 연결 대기 중..."}</div>`;
+        setHtmlIfChanged(listEl, `<div class="text-center py-2 text-slate-400">${net.connecting ? "매칭 서버에 연결하는 중..." : "매칭 서버 연결 대기 중..."}</div>`);
         return;
       }
       const now = Date.now();
@@ -5862,10 +5897,10 @@
         .sort((a, b) => a.code.localeCompare(b.code));
 
       if (rooms.length === 0) {
-        listEl.innerHTML = `<div class="text-center py-2 text-slate-400">현재 참여 가능한 방이 없습니다. 새 방을 만들어보세요!</div>`;
+        setHtmlIfChanged(listEl, `<div class="text-center py-2 text-slate-400">현재 참여 가능한 방이 없습니다. 새 방을 만들어보세요!</div>`);
         return;
       }
-      listEl.innerHTML = rooms.map((r) => {
+      setHtmlIfChanged(listEl, rooms.map((r) => {
         const isFull = r.count >= 4;
         const isMine = state.roomCode === r.code;
         const btn = isMine
@@ -5884,7 +5919,7 @@
             ${btn}
           </div>
         `;
-      }).join("");
+      }).join(""));
     };
 
     // =========================================================================
@@ -6197,7 +6232,7 @@
           const y = 150 + Math.sin(a) * R - 22;
           const jp = c.type === "jackpot";
           const meta = jp ? { short: "잭팟", color: "#fde047" } : BUFF_META[c.type];
-          return `<div data-cell="${i}" class="absolute w-[62px] h-[44px] rounded-lg border-2 border-slate-600 bg-slate-900 flex flex-col items-center justify-center text-[10px] font-bold leading-tight" style="left:${x}px;top:${y}px"><span style="color:${meta.color}">${meta.short}</span><span class="text-white">${jp ? "전부 10분" : `${c.min}분`}</span></div>`;
+          return `<div data-cell="${i}" class="absolute w-[62px] h-[44px] rounded-lg border-2 border-slate-600 bg-slate-900 flex flex-col items-center justify-center text-[10px] font-bold leading-tight" style="left:${x}px;top:${y}px"><span style="color:${meta.color}">${meta.short}</span><span class="text-white">${jp ? `전부 ${ROULETTE_JACKPOT_MIN}분` : `${c.min}분`}</span></div>`;
         }).join("") + `<div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center"><div class="text-2xl">🎰</div><div class="text-[11px] text-slate-300 font-bold">버프 룰렛</div></div>`;
       }
       for (const el of wrap.querySelectorAll("[data-cell]")) {
@@ -6296,7 +6331,13 @@
       const showSub = !anyReady && waits.length > 0;
       setText(sub, showSub ? formatDuration(Math.min(...waits)) : "");
       toggleHidden(sub, !showSub);
-      if (isEventModalOpen()) renderEventTabs();
+      if (isEventModalOpen()) {
+        renderEventTabs();
+        // 보급 투하 대기 시간도 매 갱신(열 때 값으로 멈추지 않게) — 결과 화면·선택 단계는 건드리지 않음
+        if (activeEventTab === "supply" && !supplyRound && !state.sca.supplyReady) {
+          setText(document.getElementById("supply-status"), `다음 보급까지 ${formatDuration(SUPPLY_INTERVAL_SEC - (state.sca.supplyCharge || 0))}`);
+        }
+      }
     }
     // 종전 진입점은 이벤트 팝업의 해당 탭으로
     window.openRoulette = () => window.openEventModal("roulette");
@@ -6325,7 +6366,7 @@
           rouletteSpinning = false;
           countDailyAction("roulette");
           if (cell.type === "jackpot") {
-            // B1 잭팟: 3종 동시 10분
+            // B1 잭팟: 3종 동시 ROULETTE_JACKPOT_MIN분
             for (const k of ["gold", "mastery", "dan"]) state.sca.buffs[k] = (state.sca.buffs[k] || 0) + ROULETTE_JACKPOT_MIN * 60;
             if (resultEl) resultEl.textContent = `잭팟! 골드 · 판매 · 단수 ×3 동시 ${ROULETTE_JACKPOT_MIN}분`;
             luckyFlash();
@@ -6426,15 +6467,16 @@
     function supplyPlan(kind, base) {
       const cl = (t) => Math.max(1, Math.min(SUPPLY_MAX_TIER, t));
       if (kind === "supply") return { tier: cl(base - 2), n: 3 };
-      if (kind === "elite") return { tier: cl(base + 1), n: 1 };
-      if (kind === "jackpot") return { tier: cl(base + 2), n: 2 };
+      if (kind === "elite") return { tier: cl(base + 1), n: SUPPLY_ELITE_N };
+      if (kind === "jackpot") return { huntUp: true }; // 18-B: 사냥 중인 강화 유닛 전원 +1강(각 40강 상한)
       return null;
     }
     function supplyDesc(kind, base) {
       const pl = supplyPlan(kind, base);
-      return pl ? `${pl.tier}강 ${pl.n}기` : "상자 2개 또는 이용권";
+      return !pl ? "상자 2개 또는 이용권" : pl.huntUp ? "사냥 유닛 전원 +1강" : `${pl.tier}강 ${pl.n}기`;
     }
     // 지급: 유닛 상한이면 같은 개수만큼 현재 허수아비 상자
+    let lastSupplyHuntUp = 0;
     function grantSupply(kind) {
       const base = supplyBaseTier();
       const pl = supplyPlan(kind, base);
@@ -6448,6 +6490,17 @@
         const t = TICKET_TYPES[randIndex(TICKET_TYPES.length)];
         addInventoryItem(`ticket_${t.type}_5`, 1);
         return `${t.label} 이용권 5분 1장`;
+      }
+      if (pl.huntUp) {
+        let up = 0;
+        for (const u of state.units) {
+          if (!u.inHunt || u.inZone || u.tier >= SUPPLY_MAX_TIER) continue;
+          u.tier += 1;
+          up++;
+        }
+        lastSupplyHuntUp = up;
+        invalidateDPSCache();
+        return up ? `사냥 유닛 ${up}기 +1강` : "사냥 유닛 없음(40강 상한)";
       }
       let units = 0, boxes = 0;
       for (let i = 0; i < pl.n; i++) {
@@ -6495,7 +6548,7 @@
       toggleHidden(res, false);
       if (kinds[i] === "jackpot") {
         luckyFlash();
-        showToast(`보급 투하 잭팟! ${got}`, "celebrate");
+        showRewardPopup("보급 잭팟!", [{ type: "huntUp", amount: Math.max(1, lastSupplyHuntUp) }]);
       } else showToast(`보급 투하: ${SUPPLY_LABEL[kinds[i]]} — ${got}`, "success");
       writeJournal();
       saveCommanderRecord(null, true, true);
@@ -6964,6 +7017,97 @@
     function getUnitsVisualRadius(list) {
       return list.reduce((m, u) => Math.max(m, UNITS_DB[u.tier - 1].radius), 17) * unitDrawScale();
     }
+    // =========================================================================
+    // 지시서 18-C 지휘관 — 플레이어 전용 유닛 1기(강화·판매·구매·상자 대상 아님, 사냥터 상한을 차지하지 않는다)
+    //  1초마다 1회, 피해 = 사냥 중인 강화 유닛 DPS 합 × 10%(치명 굴림 없음). 사냥 강화 DPS가 0이면 공격하지 않는다
+    //  대상: 허수아비 · 개인 보스(사용자 결정 12-04), 파티 존에는 들어가지 않는다
+    //  수익·방어 판정 = 강화 + 지휘관 합산 DPS(방어는 합에서 한 번만), 사냥 상자 드랍의 유닛 수에는 넣지 않는다. 저장 값 없음
+    // =========================================================================
+    const COMMANDER_DPS_PCT = 10;
+    const COMMANDER_ATK_SEC = 1;
+    const COMMANDER_RADIUS = 22; // 강화 유닛 보통 크기(약 17)의 1.3배
+    state.commander = { x: 0, y: 0, tx: 0, ty: 0, placed: false, cd: COMMANDER_ATK_SEC, recoil: 0, facing: 1, walkPhase: 0, inHunt: false, log: [] };
+    function getCommanderDPS() {
+      const h = getTotalDPS();
+      return h > 0 ? (h * COMMANDER_DPS_PCT) / 100 : 0;
+    }
+    function getArmyDPS() {
+      return getTotalDPS() + getCommanderDPS();
+    }
+    // 사냥 자리 = 사냥터 아래쪽 모서리(허수아비 뒤, 전선 대형 밖) · 대기 자리 = 본진 아래쪽 모서리(사냥터 경계 앞)
+    function commanderSpot(hunting) {
+      return hunting ? { x: dividerX + (cw - dividerX) * 0.88, y: ch - 58 } : { x: dividerX - 52, y: ch - 48 };
+    }
+    // 한 스텝: 이동 · 1초 공격(누적 시간만큼 빠짐없이). v = { huntDPS, armyDPS, dummyPos, bossDmgMult, goldMult }
+    function stepCommander(dt, v) {
+      const c = state.commander;
+      const H = v.huntDPS;
+      const spot = commanderSpot(H > 0);
+      if (!c.placed) { c.x = c.tx = spot.x; c.y = c.ty = spot.y; c.placed = true; }
+      c.tx = spot.x;
+      c.ty = spot.y;
+      const dx = c.tx - c.x, dy = c.ty - c.y, dist = Math.hypot(dx, dy);
+      if (dist > 2) {
+        const st = Math.min(dist, UNIT_MOVE_SPEED * dt);
+        c.x += (dx / dist) * st;
+        c.y += (dy / dist) * st;
+        c.walkPhase += dt * 11;
+        if (Math.abs(dx) > 0.5) c.facing = dx >= 0 ? 1 : -1;
+      }
+      if (c.recoil > 0) c.recoil = Math.max(0, c.recoil - dt * 5);
+      c.inHunt = c.x >= dividerX;
+      if (!c.inHunt || !(H > 0)) { c.cd = COMMANDER_ATK_SEC; return; }
+      c.cd -= dt;
+      let n = 0;
+      while (c.cd <= 0 && n < 30) {
+        c.cd += COMMANDER_ATK_SEC;
+        n++;
+        commanderHit(v);
+        if (!state.commander.inHunt) break;
+      }
+      if (c.cd <= 0) c.cd = COMMANDER_ATK_SEC;
+    }
+    function commanderHit(v) {
+      const c = state.commander;
+      const C = (v.huntDPS * COMMANDER_DPS_PCT) / 100; // 1초 1회 = 초당 피해와 같다
+      const army = v.huntDPS + C;
+      c.recoil = 1;
+      if (state.personalBoss) {
+        const b = state.personalBoss;
+        const bp = getPersonalBossPos();
+        const bossArmy = army * v.bossDmgMult;
+        const pass = bossArmy > 0 ? Math.max(0, 1 - b.defenseDPS / bossArmy) : 0;
+        const dmg = C * v.bossDmgMult * pass;
+        b.hp -= dmg;
+        c.facing = bp.x >= c.x ? 1 : -1;
+        spawnCommanderShot(c.x, c.y, bp.x, bp.y, pass <= 0);
+        pushCommanderLog(v.huntDPS, C, dmg, "boss");
+        if (pass > 0) addFloatingText(bp.x + (Math.random() - 0.5) * 30, bp.y - 34, `-${formatNum(dmg)}`, "#fde68a");
+        if (b.hp <= 0) handleBossDefeated(b);
+        return;
+      }
+      const dp = v.dummyPos;
+      const d = dp.dummy;
+      c.facing = dp.x >= c.x ? 1 : -1;
+      const excess = Math.max(0, army - d.defenseDPS);
+      spawnCommanderShot(c.x, c.y, dp.x, dp.y, excess <= 0);
+      pushCommanderLog(v.huntDPS, C, C, "dummy");
+      if (excess <= 0) return;
+      const share = (excess * C) / army; // 합산 초과 피해 중 지휘관 몫
+      if (d.isDan) {
+        addDanExp(share * DAN_EXP_PER_DMG);
+      } else {
+        const g = share * d.goldPerDmg * v.goldMult;
+        state.gold += g;
+        addFloatingText(dp.x + (Math.random() - 0.5) * 24, dp.y - 40, `+${formatNum(g)} G`, "#fde68a");
+      }
+    }
+    function pushCommanderLog(H, C, dmg, target) {
+      const L = state.commander.log;
+      L.push({ t: +state.sca.playTimeSec.toFixed(2), huntDPS: Math.round(H), dmg: Math.round(dmg), pct: H > 0 ? +((C / H) * 100).toFixed(3) : 0, target });
+      if (L.length > 30) L.shift();
+    }
+
     function reformHunters() {
       const hunters = state.units.filter((u) => !u.inZone && (u.inHunt || u.tx >= dividerX));
       if (!hunters.length) return;
@@ -7330,7 +7474,7 @@
       };
       subBtn("dummy-sub-normal", sub === "normal");
       subBtn("dummy-sub-dan", sub === "dan");
-      const dps = getTotalDPS();
+      const dps = getArmyDPS();
       if (sub === "dan") {
         const dan = DUMMIES[DAN_DUMMY_IDX];
         const ok = dps > dan.defenseDPS;
@@ -7794,7 +7938,7 @@
     }
     // 보스 피해 배율을 곱한 내 사냥 DPS 기준 격자 색: 권장 이상 초록 · 방어 이상 노랑 · 방어 미만 빨강
     function personalBossDpsGrade(cfg) {
-      const my = getTotalDPS() * getBossDmgMult();
+      const my = getArmyDPS() * getBossDmgMult();
       return my >= cfg.minRequiredDPS ? "ok" : my > cfg.defenseDPS ? "mid" : "low";
     }
     function personalBossInfoLine(cfg) {
@@ -7855,10 +7999,14 @@
       addExp(exp);
       checkAchievements(boss.stage);
       if (golden) {
-        const boxId = rollHuntDropBox(currentDummyStage());
-        addInventoryItem(boxId, 1);
+        const boxes = [];
+        for (let k = 0; k < GOLDEN_BOSS_BOXES; k++) {
+          const id = rollHuntDropBox(currentDummyStage());
+          addInventoryItem(id, 1);
+          boxes.push({ type: id, amount: 1 });
+        }
         luckyFlash();
-        showRewardPopup("대박 드롭!", [{ type: "exp", amount: exp }, { type: boxId, amount: 1 }]);
+        showToast(`대박 드롭! ${cfg.name} 처치 (+${exp.toLocaleString()} EXP · 상자 ${boxes.length}개: ${boxes.map((b) => UNIT_BOX_BY_ID[b.type].name).join(" · ")})`, "jackpot");
       }
       scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
       if (!golden) showToast(`⚔️ ${cfg.name} 처치! (+${cfg.rewardExp.toLocaleString()} EXP)`, "success");
@@ -7934,6 +8082,140 @@
 
       if (unitLabelQueue) unitLabelQueue.push({ x: u.x, y: u.y, r, tier, color: cfg.color });
       else drawUnitLabel(u.x, u.y, r, tier, cfg.color);
+    }
+
+    // 18-C 지휘관 외형: 1.3배 · 붉은 망토 + 금색 깃발 + 은빛 투구(강화 유닛과 다른 실루엣)
+    function drawCommanderSprite(ctx, c, time) {
+      const r = COMMANDER_RADIUS;
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      uprightRotate();
+      const s = unitDrawScale();
+      if (s !== 1) ctx.scale(s, s);
+      ctx.translate(-c.recoil * 5 * c.facing, Math.sin(c.walkPhase) * 1.4);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.78, r * 0.9, r * 0.36, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.55)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.72, r * 1.05, r * 0.42, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.scale(c.facing, 1);
+      const wave = Math.sin(time * 4) * 0.12;
+      // 깃대 · 깃발(등 뒤)
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.6, r * 0.55);
+      ctx.lineTo(-r * 0.6, -r * 1.75);
+      ctx.stroke();
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.6, -r * 1.72);
+      ctx.quadraticCurveTo(-r * 1.15, -r * (1.62 + wave), -r * 1.7, -r * (1.5 - wave));
+      ctx.lineTo(-r * 0.6, -r * 1.12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#7c2d12";
+      ctx.beginPath();
+      ctx.arc(-r * 1.0, -r * 1.48, r * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+      // 망토
+      ctx.fillStyle = "#b91c1c";
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.42, -r * 0.42);
+      ctx.quadraticCurveTo(-r * (0.95 + wave), r * 0.2, -r * 0.7, r * 0.78);
+      ctx.lineTo(r * 0.15, r * 0.66);
+      ctx.lineTo(r * 0.3, -r * 0.42);
+      ctx.closePath();
+      ctx.fill();
+      // 몸통 · 금 테두리
+      ctx.fillStyle = "#1e3a8a";
+      ctx.strokeStyle = "#fcd34d";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.42, -r * 0.45);
+      ctx.lineTo(r * 0.45, -r * 0.45);
+      ctx.lineTo(r * 0.36, r * 0.6);
+      ctx.lineTo(-r * 0.36, r * 0.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 투구 · 바이저
+      ctx.fillStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.78, r * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#22d3ee";
+      ctx.fillRect(r * 0.02, -r * 0.86, r * 0.34, r * 0.14);
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.12, -r * 1.12);
+      ctx.lineTo(0, -r * 1.42);
+      ctx.lineTo(r * 0.12, -r * 1.12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      // 이름표
+      ctx.font = `bold ${worldFontForScreenPx(11).toFixed(1)}px 'Noto Sans KR', sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fde68a";
+      fillTextUpright("지휘관", c.x, c.y, 0, -r * unitDrawScale() * 1.95);
+    }
+    // 고유 공격 FX: 금빛 별똥(0.28초 비행) → 십자 별 파열(0.22초). 흔들림 없음
+    function spawnCommanderShot(x1, y1, x2, y2, blocked) {
+      if (ownFxSuppressed && fxOwner === "self") return;
+      if (projectiles.length >= ATK_FX_MAX) projectiles.shift();
+      projectiles.push({ cmd: true, owner: fxOwner, x1, y1: y1 - 10, x2: x2 + (Math.random() - 0.5) * 12, y2: y2 + (Math.random() - 0.5) * 12, t: 0, end: 0.5, blocked });
+    }
+    function drawCommanderShot(g, f) {
+      const FLY = 0.28;
+      const S = unitDrawScale();
+      const col = f.blocked ? "148, 163, 184" : "253, 224, 71";
+      g.save();
+      g.globalCompositeOperation = "lighter";
+      g.lineCap = "round";
+      if (f.t < FLY) {
+        const p = f.t / FLY;
+        const e = p * p * (3 - 2 * p);
+        const hx = f.x1 + (f.x2 - f.x1) * e, hy = f.y1 + (f.y2 - f.y1) * e;
+        const tp = Math.max(0, e - 0.22);
+        const tx = f.x1 + (f.x2 - f.x1) * tp, ty = f.y1 + (f.y2 - f.y1) * tp;
+        g.strokeStyle = `rgba(${col}, 0.45)`;
+        g.lineWidth = 6 * S;
+        g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx, hy); g.stroke();
+        g.strokeStyle = `rgba(255, 255, 255, 0.85)`;
+        g.lineWidth = 2 * S;
+        g.beginPath(); g.moveTo((tx + hx) / 2, (ty + hy) / 2); g.lineTo(hx, hy); g.stroke();
+        drawStarPath(g, hx, hy, 8 * S, 3.2 * S, f.t * 9);
+        g.fillStyle = `rgba(${col}, 1)`;
+        g.fill();
+      } else {
+        const q = Math.min(1, (f.t - FLY) / (f.end - FLY));
+        const a = 1 - q;
+        g.strokeStyle = `rgba(${col}, ${a.toFixed(3)})`;
+        g.lineWidth = 3 * S * a + 0.5;
+        g.beginPath(); g.arc(f.x2, f.y2, (10 + 26 * q) * S, 0, Math.PI * 2); g.stroke();
+        const L = (14 + 22 * q) * S;
+        g.lineWidth = 2.4 * S * a + 0.4;
+        g.beginPath();
+        g.moveTo(f.x2 - L, f.y2); g.lineTo(f.x2 + L, f.y2);
+        g.moveTo(f.x2, f.y2 - L); g.lineTo(f.x2, f.y2 + L);
+        g.stroke();
+      }
+      g.restore();
+    }
+    function drawStarPath(g, x, y, R, r, rot) {
+      g.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const rr = k % 2 ? r : R;
+        const a = rot + (k * Math.PI) / 5 - Math.PI / 2;
+        if (k) g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+        else g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      }
+      g.closePath();
     }
 
     function drawDummySprite(ctx, dp, time) {
@@ -9161,6 +9443,7 @@
       };
     }
     function drawAttackFx(g, f) {
+      if (f.cmd) return drawCommanderShot(g, f);
       const spec = ATK_FX[f.b];
       const p = spec[0] > 0 ? axClamp(f.t / spec[0]) : 1;
       const q = (f.t - spec[0]) / spec[1];
@@ -9370,8 +9653,27 @@
 
       unitLabelQueue = [];
       syncSpectatedUnitsAndCombat(watched, dt, timeSec, hitX, hitY);
+      if (watched.cmd) {
+        const sp = commanderSpot(true);
+        const rc = spectCommanders.get(watched.memberKey) || { x: sp.x, y: sp.y, cd: 1, recoil: 0, facing: 1, walkPhase: 0 };
+        spectCommanders.set(watched.memberKey, rc);
+        rc.x = sp.x; rc.y = sp.y;
+        if (rc.recoil > 0) rc.recoil = Math.max(0, rc.recoil - dt * 5);
+        rc.cd -= dt;
+        if (rc.cd <= 0) {
+          rc.cd = COMMANDER_ATK_SEC;
+          rc.recoil = 1;
+          rc.facing = hitX >= rc.x ? 1 : -1;
+          const prev = fxOwner;
+          fxOwner = watched.memberKey;
+          spawnCommanderShot(rc.x, rc.y, hitX, hitY, false);
+          fxOwner = prev;
+        }
+        drawCommanderSprite(ctx, rc, timeSec);
+      }
       flushUnitLabels();
     }
+    const spectCommanders = new Map();
 
     const FPS_FOCUSED = 60;
     const FPS_BACKGROUND = 30;
@@ -9437,13 +9739,14 @@
       const critPct = getCritChance();
       const critMult = getCritMult();
       const bossDmgMult = getBossDmgMult();
-      const currentHuntDPS = getTotalDPS();
+      const currentHuntDPS = getTotalDPS(); // 강화 유닛 사냥 DPS
+      const armyDPS = currentHuntDPS + getCommanderDPS(); // 18-C 수익·방어 판정용 합산
       let activeHunterCount = 0;
       for (let i = 0; i < state.units.length; i++) {
         if (state.units[i].inHunt && !state.units[i].inZone) activeHunterCount++;
       }
       const safeHunterDivisor = Math.max(1, activeHunterCount);
-      tickHuntDrop(dt, activeHunterCount, currentHuntDPS, activeDummyPos.dummy);
+      tickHuntDrop(dt, activeHunterCount, armyDPS, activeDummyPos.dummy); // 유닛 수는 강화 유닛만(지휘관 제외)
 
       // 관전·존 화면을 보는 중이거나 백그라운드면 내 전투 FX는 만들지 않는다(판정은 그대로)
       ownFxSuppressed = !fx || !!(spectatingMemberKey || state.zone.viewing);
@@ -9481,7 +9784,7 @@
               const bx = getPersonalBossPos().x;
               const by = ch * 0.5;
               // 지시서 10 §3: 피해 1회 × max(0, 1 − 방어 ÷ (사냥 총 DPS × 보스 배율)) → 초당 실효 = 총 DPS − 방어
-              const bossArmy = currentHuntDPS * bossDmgMult;
+              const bossArmy = armyDPS * bossDmgMult;
               const pass = bossArmy > 0 ? Math.max(0, 1 - state.personalBoss.defenseDPS / bossArmy) : 0;
               const dmg = rawDmg * bossDmgMult * pass;
               const pbBlocked = pass <= 0;
@@ -9501,7 +9804,7 @@
               const d = targetDp.dummy;
               u.facing = targetDp.x >= u.x ? 1 : -1;
 
-              const excessDPS = Math.max(0, currentHuntDPS - d.defenseDPS);
+              const excessDPS = Math.max(0, armyDPS - d.defenseDPS);
               const blocked = excessDPS <= 0;
               spawnAttackFX(u, targetDp.x, targetDp.y, cfg, isCrit, blocked);
 
@@ -9511,7 +9814,7 @@
                 }
               } else {
                 const effAspd = Math.max(0.2, cfg.aspd * aspdMult);
-                const excessPerHit = (excessDPS / safeHunterDivisor) / effAspd;
+                const excessPerHit = ((excessDPS * (armyDPS > 0 ? currentHuntDPS / armyDPS : 1)) / safeHunterDivisor) / effAspd; // 지휘관 몫은 지휘관 공격에서
                 if (d.isDan) {
                   const earnedDan = excessPerHit * DAN_EXP_PER_DMG;
                   addDanExp(earnedDan);
@@ -9530,13 +9833,14 @@
           }
         }
       }
+      stepCommander(dt, { huntDPS: currentHuntDPS, armyDPS, dummyPos: activeDummyPos, bossDmgMult, goldMult });
       ownFxSuppressed = false;
     }
 
     // 사냥 수익의 초당 기대값(오프라인 정산용): 골드/초, 단수 경험치/초(버프 제외)
     function getExpectedHuntRates() {
       const d = DUMMIES[state.activeDummyIdx] || DUMMIES[0];
-      const excess = Math.max(0, getTotalDPS() - d.defenseDPS);
+      const excess = Math.max(0, getArmyDPS() - d.defenseDPS);
       if (d.isDan) return { gold: 0, dan: excess * DAN_EXP_PER_DMG };
       return { gold: excess * d.goldPerDmg * getGoldMult(false), dan: 0 };
     }
@@ -9552,7 +9856,7 @@
       let farmSec = gap;
       let bossNote = "";
       if (state.personalBoss) {
-        const bossDps = Math.max(0, getTotalDPS() * getBossDmgMult() - (state.personalBoss.defenseDPS || 0));
+        const bossDps = Math.max(0, getArmyDPS() * getBossDmgMult() - (state.personalBoss.defenseDPS || 0));
         const ttk = bossDps > 0 ? state.personalBoss.hp / bossDps : Infinity;
         if (ttk <= state.personalBoss.timer) {
           farmSec -= ttk;
@@ -9812,6 +10116,7 @@
           if (u.inZone) continue;
           drawUnitSprite(ctx, u, UNITS_DB[u.tier - 1], timeSec);
         }
+        if (state.commander.placed) drawCommanderSprite(ctx, state.commander, timeSec);
         flushUnitLabels();
         drawEnhanceFxWorld();
       }
@@ -9911,11 +10216,39 @@
     function toggleHidden(el, hide) {
       if (el && el.classList.contains("hidden") !== !!hide) el.classList.toggle("hidden", !!hide);
     }
+    // 주기 갱신 화면 규칙(사용자 이슈 12-04 재발): 버튼이 든 영역을 innerHTML로 통째 바꾸면 요소가 새로 생겨
+    //  마우스 하이라이트(hover)가 풀리고, 누르는 사이 교체되면 클릭이 사라진다 → 같은 모양이면 요소를 그대로 두고
+    //  바뀐 글자·속성만 고친다(patchDom). 주기적으로 다시 그리는 곳은 반드시 이 함수를 쓴다(innerHTML 직접 대입 금지)
     function setHtmlIfChanged(el, html) {
       if (el && el.__lastHtml !== html) {
         el.__lastHtml = html;
-        el.innerHTML = html;
+        patchDom(el, html);
       }
+    }
+    const patchTpl = document.createElement("template");
+    function patchDom(el, html) {
+      patchTpl.innerHTML = html;
+      patchChildren(el, patchTpl.content);
+      patchTpl.innerHTML = "";
+    }
+    function patchChildren(dst, src) {
+      const a = dst.childNodes;
+      const b = src.childNodes;
+      for (let i = 0; i < b.length; i++) {
+        const s = b[i];
+        const d = a[i];
+        if (!d) { dst.appendChild(s.cloneNode(true)); continue; }
+        if (d.nodeType !== s.nodeType || d.nodeName !== s.nodeName) { dst.replaceChild(s.cloneNode(true), d); continue; }
+        if (s.nodeType !== 1) {
+          if (d.nodeValue !== s.nodeValue) d.nodeValue = s.nodeValue;
+          continue;
+        }
+        for (const at of Array.from(d.attributes)) if (!s.hasAttribute(at.name)) d.removeAttribute(at.name);
+        for (const at of Array.from(s.attributes)) if (d.getAttribute(at.name) !== at.value) d.setAttribute(at.name, at.value);
+        if (d.tagName === "BUTTON" || d.tagName === "INPUT" || d.tagName === "SELECT") d.disabled = s.hasAttribute("disabled");
+        patchChildren(d, s);
+      }
+      while (a.length > b.length) dst.removeChild(dst.lastChild);
     }
     // =========================================================================
     function buildMultiplierButtons() {
@@ -10144,7 +10477,13 @@
 
       setText(document.getElementById("hud-gold"), formatNum(state.gold));
       setText(document.getElementById("hud-credits"), state.sca.credits.toLocaleString());
-      setText(document.getElementById("hud-dps"), formatNum(getTotalDPS()));
+      {
+        const hH = getTotalDPS(), hC = getCommanderDPS();
+        const hEl = document.getElementById("hud-dps");
+        setText(hEl, formatNum(hH + hC));
+        const tip = `현재 총 DPS — 강화 ${formatNum(hH)} · 지휘관 ${formatNum(hC)}`;
+        if (hEl && hEl.parentElement && hEl.parentElement.title !== tip) hEl.parentElement.title = tip;
+      }
 
       const huntCount = state.units.filter((u) => u.inHunt && !u.inZone).length;
       const zoneCount = state.units.filter((u) => u.inZone).length;
@@ -10344,7 +10683,7 @@
             row("단수", `${(sca.danLevel || 0).toLocaleString()}단`),
             row("숙련도", `Lv.${(sca.masteryLevel || 1).toLocaleString()}`),
             row("사냥터 배치 상한", `${getHuntCap()}기`, `업적 ${getAchievedCount()}개`),
-            row("총 DPS", formatNum(getTotalDPS()), "", "text-rose-300")
+            row("총 DPS", formatNum(getArmyDPS()), `강화 ${formatNum(getTotalDPS())} · 지휘관 ${formatNum(getCommanderDPS())}`, "text-rose-300")
           ].join(""))}
           ${sec("강화", "border-purple-500/40 text-purple-200", [
             row("강화 확률 보너스", `+${f2(getEnhanceBonusPct())}%p`, enhSrc, "text-purple-300"),
@@ -10565,7 +10904,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-04.33";
+    const BUILD_ID = "2026-12-04.34";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
