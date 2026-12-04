@@ -4336,6 +4336,8 @@
         maxTier: getMaxUnitTier(),
         dps: Math.round(getArmyDPS()),
         cmd: getCommanderDPS() > 0 ? 1 : 0, // 18-C 지휘관 사냥 여부(관전 화면 표시용)
+        dan: state.sca.danLevel || 0,
+        ml: state.sca.masteryLevel || 1,
         activeDummyIdx: state.activeDummyIdx,
         dummyLabel: `${activeDummy.stageLabel} · ${activeDummy.name}`,
         boss: bossSnapshot,
@@ -4473,6 +4475,8 @@
         maxTier: clampInt(d.maxTier, 1, MAX_UNIT_TIER),
         dps: clampNum(d.dps, 0, 1e30),
         cmd: d.cmd === 1 ? 1 : 0,
+        dan: clampInt(d.dan, 0, 1e6),
+        ml: clampInt(d.ml, 1, 1e6),
         activeDummyIdx: clampInt(d.activeDummyIdx, 0, DUMMIES.length - 1),
         // 표시 이름은 받은 글자가 아니라 내 이름표(DUMMIES)에서 만든다(구판 상대가 옛 이름을 보내도 새 이름으로)
         dummyLabel: (() => {
@@ -7026,7 +7030,23 @@
     const COMMANDER_DPS_PCT = 10;
     const COMMANDER_ATK_SEC = 1;
     const COMMANDER_RADIUS = 22; // 강화 유닛 보통 크기(약 17)의 1.3배
-    state.commander = { x: 0, y: 0, tx: 0, ty: 0, placed: false, cd: COMMANDER_ATK_SEC, recoil: 0, facing: 1, walkPhase: 0, inHunt: false, log: [] };
+    // selected = 선택 여부(강화 유닛과 같은 조작), manual = 플레이어가 직접 옮긴 자리(mx, my). 「사냥 배치」·「본진 복귀」가 자동 자리로 되돌린다
+    state.commander = { x: 0, y: 0, tx: 0, ty: 0, placed: false, cd: COMMANDER_ATK_SEC, recoil: 0, facing: 1, walkPhase: 0, inHunt: false, log: [], selected: false, manual: false, mx: 0, my: 0 };
+    function commanderHitTest(pt, pad = 6) {
+      const c = state.commander;
+      return c.placed && Math.hypot(c.x - pt.x, c.y - pt.y) <= COMMANDER_RADIUS * unitDrawScale() + pad;
+    }
+    // 이동 명령: 사냥터 상한과 무관. 경계선 바로 위는 피해서 세운다(유닛과 같은 규칙)
+    function moveCommanderTo(x, y) {
+      const c = state.commander;
+      let fx = Math.max(20, Math.min(cw - 20, x));
+      const fy = Math.max(62, Math.min(ch - 20, y));
+      if (fx >= dividerX && fx < dividerX + 16) fx = dividerX + 20;
+      if (fx < dividerX && fx > dividerX - 16) fx = dividerX - 20;
+      c.manual = true;
+      c.mx = fx;
+      c.my = fy;
+    }
     function getCommanderDPS() {
       const h = getTotalDPS();
       return h > 0 ? (h * COMMANDER_DPS_PCT) / 100 : 0;
@@ -7036,13 +7056,13 @@
     }
     // 사냥 자리 = 사냥터 아래쪽 모서리(허수아비 뒤, 전선 대형 밖) · 대기 자리 = 본진 아래쪽 모서리(사냥터 경계 앞)
     function commanderSpot(hunting) {
-      return hunting ? { x: dividerX + (cw - dividerX) * 0.88, y: ch - 58 } : { x: dividerX - 52, y: ch - 48 };
+      return hunting ? { x: dividerX + (cw - dividerX) * (isPortrait ? 0.72 : 0.88), y: ch - 96 } : { x: dividerX - 52, y: ch - 96 };
     }
     // 한 스텝: 이동 · 1초 공격(누적 시간만큼 빠짐없이). v = { huntDPS, armyDPS, dummyPos, bossDmgMult, goldMult }
     function stepCommander(dt, v) {
       const c = state.commander;
       const H = v.huntDPS;
-      const spot = commanderSpot(H > 0);
+      const spot = c.manual ? { x: c.mx, y: c.my } : commanderSpot(H > 0);
       if (!c.placed) { c.x = c.tx = spot.x; c.y = c.ty = spot.y; c.placed = true; }
       c.tx = spot.x;
       c.ty = spot.y;
@@ -7387,6 +7407,7 @@
     }
 
     window.autoDeployTop20 = function () {
+      state.commander.manual = false; // 지휘관도 사냥터 구석 자리로
       const targetDp = getHuntTarget();
       const isCurrentlyHunting = (u) => !u.inZone && (u.inHunt || u.tx >= dividerX);
 
@@ -7429,6 +7450,7 @@
     };
 
     window.recallAllToBase = function () {
+      state.commander.manual = false;
       state.units.filter((u) => !u.inZone).forEach((u, i) => {
         const pos = getBaseFormationCoords(i);
         u.tx = pos.x;
@@ -7708,6 +7730,7 @@
         if (selected.length > 0) {
           issueMoveCommand(selected, pt.x, pt.y);
         }
+        if (state.commander.selected) moveCommanderTo(pt.x, pt.y);
         return;
       }
       if (e.button === 0) {
@@ -7737,6 +7760,12 @@
           }
         }
 
+        if (commanderHitTest(pt)) {
+          if (!e.shiftKey) state.units.forEach((u) => { u.selected = false; });
+          state.commander.selected = e.shiftKey ? !state.commander.selected : true;
+          updateSelectionUI();
+          return;
+        }
         let clickedUnit = null;
         for (let i = state.units.length - 1; i >= 0; i--) {
           const u = state.units[i];
@@ -7754,13 +7783,14 @@
             const targetTier = clickedUnit.tier;
             state.units.forEach((u) => { u.selected = !u.inZone && u.tier === targetTier; });
           } else {
-            if (!e.shiftKey) state.units.forEach((u) => { u.selected = false; });
+            if (!e.shiftKey) { state.units.forEach((u) => { u.selected = false; }); state.commander.selected = false; }
             clickedUnit.selected = true;
           }
           state.lastClickedUnitId = clickedUnit.id;
           state.lastClickTime = now;
         } else if (!e.shiftKey) {
           state.units.forEach((u) => { u.selected = false; });
+          state.commander.selected = false;
         }
       } else {
         const minX = Math.min(state.dragStart.x, pt.x);
@@ -7771,6 +7801,7 @@
           const inside = !u.inZone && u.x >= minX && u.x <= maxX && u.y >= minY && u.y <= maxY;
           u.selected = e.shiftKey ? (u.selected || inside) : inside;
         });
+        { const c = state.commander; const inside = c.placed && c.x >= minX && c.x <= maxX && c.y >= minY && c.y <= maxY; c.selected = e.shiftKey ? (c.selected || inside) : inside; }
       }
       updateSelectionUI();
     });
@@ -7867,6 +7898,12 @@
       const pt = state.dragEnd;
       const dist = Math.hypot(pt.x - state.dragStart.x, pt.y - state.dragStart.y);
       if (dist < 10 / camera.zoom) {
+        if (commanderHitTest(pt, 16 / camera.zoom)) {
+          state.units.forEach((u) => { u.selected = false; });
+          state.commander.selected = true;
+          updateSelectionUI();
+          return;
+        }
         const clicked = findTouchedUnit(pt, 16);
         const now = performance.now();
         if (clicked) {
@@ -7876,6 +7913,7 @@
             state.units.forEach((u) => { u.selected = !u.inZone && u.tier === targetTier; });
           } else {
             state.units.forEach((u) => { u.selected = false; });
+            state.commander.selected = false;
             clicked.selected = true;
           }
           state.lastClickedUnitId = clicked.id;
@@ -7883,6 +7921,7 @@
         } else {
           const selected = state.units.filter((u) => u.selected);
           if (selected.length > 0) issueMoveCommand(selected, pt.x, pt.y);
+          if (state.commander.selected) moveCommanderTo(pt.x, pt.y);
         }
       } else {
         const minX = Math.min(state.dragStart.x, pt.x);
@@ -7892,6 +7931,7 @@
         state.units.forEach((u) => {
           u.selected = !u.inZone && u.x >= minX && u.x <= maxX && u.y >= minY && u.y <= maxY;
         });
+        { const c = state.commander; c.selected = c.placed && c.x >= minX && c.x <= maxX && c.y >= minY && c.y <= maxY; }
       }
       updateSelectionUI();
     });
@@ -8097,8 +8137,8 @@
       ctx.beginPath();
       ctx.ellipse(0, r * 0.78, r * 0.9, r * 0.36, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "rgba(253, 224, 71, 0.55)";
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = c.selected ? "#34d399" : "rgba(253, 224, 71, 0.55)";
+      ctx.lineWidth = c.selected ? 2.4 : 1.6;
       ctx.beginPath();
       ctx.ellipse(0, r * 0.72, r * 1.05, r * 0.42, 0, 0, Math.PI * 2);
       ctx.stroke();
@@ -8158,11 +8198,40 @@
       ctx.closePath();
       ctx.fill();
       ctx.restore();
-      // 이름표
-      ctx.font = `bold ${worldFontForScreenPx(11).toFixed(1)}px 'Noto Sans KR', sans-serif`;
+      // 이름표 + 그 위에 플레이어 레벨 · 단수 · 숙련도를 세로로(HUD 시그니처 색) — 위에서부터 레벨 / 단 / 숙련 레벨 / 지휘관
+      const fpx = worldFontForScreenPx(11);
+      const info = c.info || { level: state.sca.level || 1, dan: state.sca.danLevel || 0, ml: state.sca.masteryLevel || 1 };
+      const lines = [[`Lv. ${info.level}`, "#fcd34d"], [`${info.dan} 단`, "#fdba74"], [`Lv. ${info.ml}`, "#c4b5fd"], ["지휘관", "#fde68a"]];
+      const lh = fpx * 1.12;
+      let bottom = -r * unitDrawScale() * 1.95; // 「지휘관」 줄의 글자 기준선
+      // 화면 위쪽 끝에 붙어도 맨 윗줄이 잘리지 않게: 화면 위 = 세로 화면은 월드 +x, 가로는 월드 −y
+      {
+        const room = isPortrait ? cw - c.x : c.y;
+        const need = -bottom + lh * (lines.length - 1) + fpx * 1.1;
+        if (need > room) bottom += need - room;
+      }
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      uprightRotate();
       ctx.textAlign = "center";
-      ctx.fillStyle = "#fde68a";
-      fillTextUpright("지휘관", c.x, c.y, 0, -r * unitDrawScale() * 1.95);
+      ctx.font = `bold ${fpx.toFixed(1)}px Rajdhani, 'Noto Sans KR', sans-serif`;
+      const wmax = Math.max(...lines.map(([t]) => ctx.measureText(t).width));
+      let ox = 0;
+      {
+        const along = isPortrait ? c.y : c.x;
+        const lim = isPortrait ? ch : cw;
+        const half = wmax / 2 + fpx * 0.5;
+        ox = Math.max(half - along, Math.min(lim - half - along, 0));
+      }
+      const topY = bottom - lh * (lines.length - 1);
+      ctx.fillStyle = "rgba(2, 6, 23, 0.7)";
+      ctx.fillRect(ox - wmax / 2 - fpx * 0.35, topY - fpx * 0.95, wmax + fpx * 0.7, lh * (lines.length - 1) + fpx * 1.25);
+      lines.forEach(([t, col], i) => {
+        ctx.font = i === lines.length - 1 ? `bold ${fpx.toFixed(1)}px 'Noto Sans KR', sans-serif` : `bold ${(fpx * 0.95).toFixed(1)}px Rajdhani, 'Noto Sans KR', sans-serif`;
+        ctx.fillStyle = col;
+        ctx.fillText(t, ox, topY + lh * i);
+      });
+      ctx.restore();
     }
     // 고유 공격 FX: 금빛 별똥(0.28초 비행) → 십자 별 파열(0.22초). 흔들림 없음
     function spawnCommanderShot(x1, y1, x2, y2, blocked) {
@@ -9658,6 +9727,7 @@
         const rc = spectCommanders.get(watched.memberKey) || { x: sp.x, y: sp.y, cd: 1, recoil: 0, facing: 1, walkPhase: 0 };
         spectCommanders.set(watched.memberKey, rc);
         rc.x = sp.x; rc.y = sp.y;
+        rc.info = { level: watched.level || 1, dan: watched.dan || 0, ml: watched.ml || 1 };
         if (rc.recoil > 0) rc.recoil = Math.max(0, rc.recoil - dt * 5);
         rc.cd -= dt;
         if (rc.cd <= 0) {
@@ -10904,7 +10974,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-04.34";
+    const BUILD_ID = "2026-12-04.35";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
