@@ -914,16 +914,9 @@
     const BUY_MULTIPLIERS = [1, 2, 4, 8, 16, 32, 64, 128];
     const UNIT_MOVE_SPEED = 145;
 
+    // 지시서 16 §1: 1~45강 = 구간별 곡선(소수 첫째 자리 반올림), 46~80강 = 종전 값. R39 = 39강 확률(손잡이 1개)
+    const ENH_R39 = 30;
     const BASE_ENHANCE_RATES = {
-      1: 60, 2: 60, 3: 60, 4: 60, 5: 60,
-      6: 55, 7: 55, 8: 55, 9: 55, 10: 55,
-      11: 50, 12: 50, 13: 50, 14: 45, 15: 45,
-      16: 45, 17: 40, 18: 40, 19: 40, 20: 40,
-      21: 35, 22: 35, 23: 35, 24: 30, 25: 30,
-      26: 30, 27: 25, 28: 25, 29: 25, 30: 20,
-      31: 20, 32: 20, 33: 15, 34: 15, 35: 15,
-      36: 10, 37: 10, 38: 10, 39: 5, 40: 5,
-      41: 5, 42: 2, 43: 2, 44: 0.5, 45: 0.5,
       46: 0, 47: -3, 48: -8, 49: -15, 50: -20,
       51: -24, 52: -28, 53: -32, 54: -36, 55: -40,
       56: -44, 57: -48, 58: -52, 59: -56, 60: -60,
@@ -932,6 +925,19 @@
       71: -105, 72: -110, 73: -115, 74: -120, 75: -125,
       76: -130, 77: -135, 78: -140, 79: -145, 80: -150
     };
+    function enhanceCurveRate(t, r39) {
+      let v;
+      if (t <= 20) v = 60 - 18 * Math.pow((t - 1) / 19, 1.3);
+      else if (t <= 39) v = 41 - ((41 - r39) * (t - 21)) / 18;
+      else v = (r39 * (46 - t)) / 7;
+      return Math.round(v * 10) / 10;
+    }
+    function applyEnhanceCurve(r39) {
+      for (let t = 1; t <= 45; t++) BASE_ENHANCE_RATES[t] = enhanceCurveRate(t, r39);
+    }
+    applyEnhanceCurve(ENH_R39);
+    // 지시서 16 §1-2: 고정 확률 단계 — 모든 보너스 무시, 대성공 없음, 구매가 계산도 이 값(하한 미적용)
+    const FIXED_ENHANCE_RATES = { 58: 2, 59: 0.5 };
 
     // 유닛 이름표(기획 지시서 03 · 우주 SF). 이름을 쓰는 곳은 전부 UNITS_DB[].name → 이 표 1개에서 읽는다
     const UNIT_NAMES_80 = [
@@ -1005,7 +1011,7 @@
       { key: "gs3a", group: "대성공", line: "대성공 +3 확률 (1~30강)", per: 0.05, unit: "%", cap: 1000, req: "gs2a" },
       { key: "gs2b", group: "대성공", line: "대성공 +2 확률 (31~40강)", per: 0.03, unit: "%", cap: 1000 },
       { key: "gs2c", group: "대성공", line: "대성공 +2 확률 (41~50강)", per: 0.01, unit: "%", cap: 3000 },
-      { key: "gs2d", group: "대성공", line: "대성공 +2 확률 (51~58강)", per: 0.005, unit: "%", cap: 5000 }
+      { key: "gs2d", group: "대성공", line: "대성공 +2 확률 (51~57강)", per: 0.005, unit: "%", cap: 5000 }
     ];
     const GREAT_SUCCESS_BASE_P2 = 2; // 1~30강 +2 기본 확률(%)
     const CRIT_CHANCE_CAP = 80; // 지시서 10 §4: 70 → 80
@@ -1036,6 +1042,7 @@
     }
 
     function getPricingEnhanceRate(tier) {
+      if (FIXED_ENHANCE_RATES[tier] != null) return FIXED_ENHANCE_RATES[tier] / 100;
       const b = BASE_ENHANCE_RATES[tier] ?? 0;
       const pct = Math.min(100, Math.max(b, getPricingRateFloor(tier)));
       return pct > 0 ? pct / 100 : 0;
@@ -1047,7 +1054,8 @@
       return Math.ceil(v / mag) * mag;
     }
 
-    const BUY_BASE_PRICES = (() => {
+    // 봇이 R39를 바꿔 볼 때 같은 식으로 다시 계산할 수 있게 함수로 둔다(computeBuyPrices)
+    function computeBuyPrices() {
       const prices = {};
       for (const t of BUYABLE_TIERS) {
         if (BUY_PRICE_FIXED[t]) {
@@ -1067,7 +1075,8 @@
         prices[t] = roundPrice(worst * BUY_PRICE_MARGIN);
       }
       return prices;
-    })();
+    }
+    const BUY_BASE_PRICES = computeBuyPrices();
 
     // 구매 배율 할증: 배율 m으로 사면 1기당 가격 × (1 + 0.5 × log2 m)
     //  x1 ×1 · x2 ×1.5 · x4 ×2 · x8 ×2.5 · x16 ×3 · x32 ×3.5 · x64 ×4 · x128 ×4.5
@@ -2206,6 +2215,7 @@
 
     function getFinalEnhanceChance(tier) {
       if (tier >= MAX_UNIT_TIER) return 0;
+      if (FIXED_ENHANCE_RATES[tier] != null) return FIXED_ENHANCE_RATES[tier];
       const base = BASE_ENHANCE_RATES[tier] ?? 0;
       const raw = base + getEnhanceBonusPct();
       return Math.max(0, Math.min(100, Number(raw.toFixed(2))));
@@ -2261,6 +2271,11 @@
     function fmtEnhanceRate(p) {
       return `${p}%`;
     }
+    // 단계 확률 표시: 고정 단계는 「고정 n%」
+    function fmtTierRate(tier) {
+      const p = getFinalEnhanceChance(tier);
+      return FIXED_ENHANCE_RATES[tier] != null ? `고정 ${fmtEnhanceRate(p)}` : fmtEnhanceRate(p);
+    }
     // 지시서 15-B: 대성공 확률(강화 전 강 기준). p2 + p3 ≤ 100
     function getGreatSuccessPcts(preTier) {
       const m = (k) => poolStat("mastery", k) * (MASTERY_STAT_DEFS.find((d) => d.key === k) || { per: 0 }).per;
@@ -2268,7 +2283,7 @@
       if (preTier >= 1 && preTier <= 30) { p2 = GREAT_SUCCESS_BASE_P2 + m("gs2a"); p3 = m("gs3a"); }
       else if (preTier >= 31 && preTier <= 40) p2 = m("gs2b");
       else if (preTier >= 41 && preTier <= 50) p2 = m("gs2c");
-      else if (preTier >= 51 && preTier <= 58) p2 = m("gs2d");
+      else if (preTier >= 51 && preTier <= 57) p2 = m("gs2d"); // 지시서 16 §1-2: 58·59강(고정)은 대성공 없음
       p3 = Math.max(0, Math.min(100, Number(p3.toFixed(3))));
       p2 = Math.max(0, Math.min(100 - p3, Number(p2.toFixed(3))));
       return { p2, p3 };
@@ -3125,7 +3140,13 @@
           }
           return { h, low, n: cap - left, cap };
         };
+        // 지시서 16 §3: opts.r39 = 39강 확률을 바꿔 본다(확률표·구매가를 같은 식으로 다시 계산, 끝나면 원복)
+        const savedPrices = { ...BUY_BASE_PRICES };
         try {
+          if (opts.r39 != null) {
+            applyEnhanceCurve(opts.r39);
+            Object.assign(BUY_BASE_PRICES, computeBuyPrices());
+          }
           state.sca = sim;
           state.partyCount = 1;
           checkAch();
@@ -3260,6 +3281,10 @@
         } finally {
           state.sca = saved.sca;
           state.partyCount = saved.party;
+          if (opts.r39 != null) {
+            applyEnhanceCurve(ENH_R39);
+            Object.assign(BUY_BASE_PRICES, savedPrices);
+          }
           invalidateDPSCache();
         }
         const rows = [];
@@ -3286,7 +3311,8 @@
             avg30to39Min: a30 != null ? +a30.toFixed(1) : null,
             avg40to45Min: a40 != null ? +a40.toFixed(1) : `미도달(${(t / 3600).toFixed(1)}시간 동안 ${Object.keys(reach).length}강까지)`,
             pass3: a30 != null && (a40 == null ? true : a40 >= 3 * a30),
-            at40: reach[40] ? { level: reach[40].level, mastery: reach[40].mastery, bonusPct: reach[40].bonus } : null,
+            at40: reach[40] ? { level: reach[40].level, mastery: reach[40].mastery, bonusPct: reach[40].bonus, greatPct: reach[40].gs.p2 } : null,
+            r39: opts.r39 ?? ENH_R39,
             boxes, boxUnits, great2, great3, masteryStats: { ...sim.masteryStats },
             sold, soldExp: Math.round(soldExp), bossKills: kills, bestBoss, simHours: +(t / 3600).toFixed(2), endGold: formatNum(gold), totalTries: formatNum(allTries), units: cnt.reduce((x, y) => x + y, 0), dist: Object.fromEntries(cnt.map((c, k) => [k, c]).filter(([, c]) => c > 0))
           }
@@ -6819,7 +6845,7 @@
         const ti = Number(t);
         if (n > bestN || (n === bestN && ti > best)) { best = ti; bestN = n; }
       }
-      return best ? ` (${best}강 ${fmtEnhanceRate(getFinalEnhanceChance(best))})` : "";
+      return best ? ` (${best}강 ${fmtTierRate(best)})` : "";
     }
 
     window.enhanceSelectedUnits = function () {
@@ -7087,7 +7113,9 @@
           const minT = Math.min(...selected.filter((u) => !u.inZone && u.tier < MAX_UNIT_TIER).map((u) => u.tier));
           const gs = getGreatSuccessPcts(minT);
           const gsTxt = (gs.p2 > 0 ? ` · 대성공 ${fmtEnhanceRate(gs.p2)}` : "") + (gs.p3 > 0 ? ` · +3 ${fmtEnhanceRate(gs.p3)}` : "");
-          setText(rateEl, (lo === hi ? `성공 ${fmtEnhanceRate(lo)}` : `${fmtEnhanceRate(lo)}~${fmtEnhanceRate(hi)}`) + gsTxt);
+          const tiers = [...new Set(selected.filter((u) => !u.inZone && u.tier < MAX_UNIT_TIER).map((u) => u.tier))];
+          const one = tiers.length === 1 ? tiers[0] : 0;
+          setText(rateEl, (one ? `성공 ${fmtTierRate(one)}` : lo === hi ? `성공 ${fmtEnhanceRate(lo)}` : `${fmtEnhanceRate(lo)}~${fmtEnhanceRate(hi)}`) + gsTxt);
         }
       }
       // 선택 유닛 중 판매 가능(MASTERY_MIN_SELL_TIER강 이상, 존 제외)이 있으면 판매 버튼(사용자 2026-12-03)
@@ -9650,7 +9678,7 @@
       for (const btn of grid.children) {
         const t = Number(btn.dataset.autoTier);
         const isOn = !!state.autoEnhanceTiers[t];
-        setText(btn.lastElementChild, fmtEnhanceRate(getFinalEnhanceChance(t)));
+        setText(btn.lastElementChild, fmtTierRate(t));
         setClass(btn, `py-1 px-0.5 rounded text-[11px] font-sc font-bold border transition leading-tight ${isOn ? "bg-emerald-600/90 border-emerald-300 text-white" : "bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500"}`);
       }
 
@@ -10064,7 +10092,7 @@
                     <div class="text-[11px] text-slate-400">공격력 ${formatNum(u.atk)} · 공속 ${u.aspd}/s · DPS ${formatNum(u.baseDPS)}${u.directBuyCost ? ` · 구매 ${formatNum(u.directBuyCost)}G` : ""}</div>
                   </div>
                   <div class="text-right">
-                    <div class="text-[11px] text-amber-300 font-sc">강화 ${u.tier < MAX_UNIT_TIER ? fmtEnhanceRate(finalRate) : "MAX"}</div>
+                    <div class="text-[11px] text-amber-300 font-sc whitespace-nowrap">강화 ${u.tier < MAX_UNIT_TIER ? fmtTierRate(u.tier) : "MAX"}</div>
                     <div class="text-[10px] text-slate-400">강화비 ${formatNum(u.enhanceCost)}G</div>
                   </div>
                 </div>
@@ -10166,7 +10194,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-04.29";
+    const BUILD_ID = "2026-12-04.30";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
