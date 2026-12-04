@@ -2059,7 +2059,10 @@
     const BOX_LUCKY_STEP = 3;
     const GREAT_SUCCESS_BASE_P2_31_39 = 1; // B5 31~39강 기본 +2 확률(스탯 아님)
     const GOLDEN_BOSS_BOXES = 3;         // 18-B: 대박 드롭 상자 1 → 3개
-    const GOLDEN_BOSS_PCT = 5;           // B6 대박 드롭: 개인 보스 처치 시 5% — 경험치 ×5 + 현재 허수아비 상자 1개(연출로만 표시, 보스 외형·이름은 그대로)
+    const GOLDEN_BOSS_PCT = 3;           // B6 대박 드롭: 개인 보스 처치 시 3%(사용자 피드백 12-04: 5 → 3) — 경험치 ×5 + 상자(아래 표)
+    // 대박 드롭 상자(사용자 피드백 12-04, 밸런스): 현재 허수아비의 주력 상자(드랍표 최대 비중)보다 2단계 아래 55% · 1단계 아래 43% · 주력 상자 2%.
+    //  주력보다 위 상자는 나오지 않는다. 가장 낮은 상자 아래로는 내려가지 않고 합친다
+    const GOLDEN_BOSS_BOX_ROWS = [[-2, 55], [-1, 43], [0, 2]];
     const GOLDEN_BOSS_EXP_MULT = 5;
     const SUPPLY_INTERVAL_SEC = 2700;    // B3 보급 투하 45분
     const SUPPLY_MAX_TIER = 40;
@@ -3074,6 +3077,20 @@
     function rollHuntDropBox(stage) {
       return rollWeighted(HUNT_DROP_TABLE[stage] || HUNT_DROP_TABLE[1]);
     }
+    function goldenBossBoxTable(stage) {
+      const rows = HUNT_DROP_TABLE[stage] || HUNT_DROP_TABLE[1];
+      const main = rows.reduce((a, r) => (r[1] > a[1] ? r : a))[0];
+      const mi = UNIT_BOXES.findIndex((b) => b.id === main);
+      const out = new Map();
+      for (const [d, w] of GOLDEN_BOSS_BOX_ROWS) {
+        const id = UNIT_BOXES[Math.max(0, mi + d)].id;
+        out.set(id, (out.get(id) || 0) + w);
+      }
+      return [...out.entries()];
+    }
+    function rollGoldenBossBox(stage) {
+      return rollWeighted(goldenBossBoxTable(stage));
+    }
     // 순수 단계 함수(게임·모의 공용): h = { acc, recent: [[게임 시각, 상자 수], …] }, now = 게임 시각(초).
     //  이번에 뽑힌 드랍 배열(드랍 1회 = 상자 id 배열)을 돌려준다
     // chance 를 주면(관리자 테스트 버프) 유닛 수 비례 대신 그 확률로 추첨. 간격·상한·피해 조건은 그대로
@@ -3230,7 +3247,7 @@
               while (bossExpAcc >= 1) {
                 bossExpAcc -= 1; kills++;
                 const golden = LUCK && rollPct(GOLDEN_BOSS_PCT); // B6
-                if (golden) { L.goldenBoss++; for (let b = 0; b < GOLDEN_BOSS_BOXES; b++) pend.push(rollHuntDropBox(dummy ? dummy.stage : 1)); }
+                if (golden) { L.goldenBoss++; for (let b = 0; b < GOLDEN_BOSS_BOXES; b++) pend.push(rollGoldenBossBox(dummy ? dummy.stage : 1)); }
                 sim.exp += pick.b.rewardExp * (opts.expMult || 1) * (golden ? GOLDEN_BOSS_EXP_MULT : 1);
               }
             } else {
@@ -8041,7 +8058,7 @@
       if (golden) {
         const boxes = [];
         for (let k = 0; k < GOLDEN_BOSS_BOXES; k++) {
-          const id = rollHuntDropBox(currentDummyStage());
+          const id = rollGoldenBossBox(currentDummyStage());
           addInventoryItem(id, 1);
           boxes.push({ type: id, amount: 1 });
         }
@@ -10974,7 +10991,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-04.35";
+    const BUILD_ID = "2026-12-04.36";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
