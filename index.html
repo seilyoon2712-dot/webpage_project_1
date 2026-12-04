@@ -507,13 +507,12 @@
       <!-- 팝업 버튼: 아이콘 하나 -->
       <div id="hud-icons" class="flex items-center gap-1.5">
       <button id="btn-room-info" onclick="openLobbyModal()" class="icon-btn" title="멀티플레이어 방 / 로비" aria-label="멀티플레이어 방 / 로비">🌐<span class="icon-dot"></span><span id="hud-room-label" class="sr-only">솔로 모드</span></button>
-      <button onclick="openRoulette()" id="btn-roulette" class="icon-btn" title="20분마다 1회 버프 룰렛" aria-label="버프 룰렛">🎰<span id="btn-roulette-sub" class="icon-sub">20:00</span><span id="btn-roulette-dot" class="icon-reddot hidden"></span></button>
-      <button onclick="openShellGame()" id="btn-shell" class="icon-btn" title="야바위" aria-label="야바위"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M9 38 L14 9 Q23 4 32 9 L37 38 Z" fill="#b45309" stroke="#fde68a" stroke-width="2.6" stroke-linejoin="round"/><path d="M6 38 H40" stroke="#fde68a" stroke-width="3.2" stroke-linecap="round"/><path d="M16 17 Q23 14 30 17" stroke="#fcd34d" stroke-width="2" fill="none" opacity=".75"/><circle cx="42" cy="34" r="4.5" fill="#f8fafc" stroke="#0b1020" stroke-width="1.5"/></svg><span id="btn-shell-sub" class="icon-sub">30:00</span><span id="btn-shell-dot" class="icon-reddot hidden"></span></button>
+      <button onclick="openModal('buffs')" id="btn-status" class="icon-btn" title="종합 스테이터스 (단축키 P)" aria-label="종합 스테이터스"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="4" fill="#0f766e" stroke="#99f6e4" stroke-width="2.4"/><circle cx="17" cy="21" r="5" fill="#ccfbf1" stroke="#134e4a" stroke-width="1.6"/><path d="M9 34 Q9 27 17 27 Q25 27 25 34 Z" fill="#ccfbf1" stroke="#134e4a" stroke-width="1.6" stroke-linejoin="round"/><path d="M29 18 H38 M29 24 H38 M29 30 H35" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+      <button onclick="openEventModal()" id="btn-event" class="icon-btn" title="이벤트 (룰렛 · 야바위)" aria-label="이벤트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="7" y="20" width="34" height="22" rx="3" fill="#be123c" stroke="#fecdd3" stroke-width="2.4"/><rect x="4" y="13" width="40" height="9" rx="2.5" fill="#e11d48" stroke="#fecdd3" stroke-width="2.4"/><path d="M24 13 V42" stroke="#fde68a" stroke-width="4.5"/><path d="M24 13 Q15 3 11 9 Q9 14 24 13 Q39 14 37 9 Q33 3 24 13 Z" fill="#fcd34d" stroke="#92400e" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="btn-event-sub" class="icon-sub hidden"></span><span id="btn-event-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('ach')" id="btn-ach" class="icon-btn" title="업적 (달성마다 사냥터 배치 +1)" aria-label="업적"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M15 7 H33 V20 Q33 30 24 31 Q15 30 15 20 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 11 H8 Q8 21 16 22 M33 11 H40 Q40 21 32 22" fill="none" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round"/><path d="M24 31 V37 M16 41 H32 M18 37 H30 V41 H18 Z" stroke="#fde68a" stroke-width="2.4" fill="#b45309" stroke-linejoin="round"/><path d="M20 13 L22 18" stroke="#fff7d6" stroke-width="2" stroke-linecap="round" opacity=".8"/></svg><span id="btn-ach-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('daily')" id="btn-daily" class="icon-btn" title="일일 퀘스트 (매일 00:00 한국 시간 초기화)" aria-label="일일 퀘스트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="9" y="7" width="30" height="36" rx="4" fill="#0e7490" stroke="#a5f3fc" stroke-width="2.4"/><rect x="17" y="4" width="14" height="7" rx="2" fill="#155e75" stroke="#a5f3fc" stroke-width="2.2"/><path d="M14 19 L17 22 L22 16 M14 29 L17 32 L22 26" fill="none" stroke="#6ee7b7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 19 H34 M26 29 H34 M14 37 H34" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/></svg><span id="btn-daily-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('inv')" id="btn-inv" class="icon-btn" title="인벤토리" aria-label="인벤토리"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M17 12 Q17 5 24 5 Q31 5 31 12" fill="none" stroke="#fde68a" stroke-width="2.6" stroke-linecap="round"/><path d="M10 20 Q10 12 18 12 H30 Q38 12 38 20 V39 Q38 43 34 43 H14 Q10 43 10 39 Z" fill="#92400e" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M10 24 H38" stroke="#fcd34d" stroke-width="2.2"/><rect x="17" y="27" width="14" height="9" rx="2" fill="#b45309" stroke="#fde68a" stroke-width="2"/><path d="M24 27 V31" stroke="#fde68a" stroke-width="2.2" stroke-linecap="round"/></svg><span id="btn-inv-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('stats')" class="icon-btn" title="스탯 분배 — 플레이어·단수·숙련도 (단축키 O)" aria-label="스탯 분배">📊<span id="hud-any-points" class="hidden icon-badge">!</span></button>
-      <button onclick="openModal('buffs')" class="icon-btn" title="버프 현황 (단축키 P)" aria-label="버프 현황">✨</button>
       <button onclick="openModal('codex')" class="icon-btn" title="80종 유닛 도감 및 가이드 (단축키 B)" aria-label="유닛 도감">📖</button>
       <button onclick="openModal('mail')" class="icon-btn" title="우편함" aria-label="우편함">📮<span id="hud-mail-badge" class="hidden icon-badge">0</span></button>
       <button onclick="openModal('coupon')" class="icon-btn" title="쿠폰 입력" aria-label="쿠폰 입력">🎟️</button>
@@ -854,34 +853,29 @@
     </div>
   </div>
 
-  <!-- ==================== ROULETTE MODAL ==================== -->
-  <div id="roulette-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-3">
+  <!-- ==================== 이벤트 MODAL (17-C: 탭 = EVENT_TABS 배열) ==================== -->
+  <div id="event-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-3">
     <div class="sc-panel rounded-2xl w-full max-w-sm p-4 border-amber-400/60 flex flex-col items-center gap-3">
       <div class="flex w-full items-center justify-between">
-        <h2 class="font-sc font-bold text-base text-amber-300">🎰 버프 룰렛 (20분마다 1회)</h2>
-        <button type="button" onclick="closeRoulette()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white font-bold transition">✕</button>
+        <h2 id="event-title" class="font-sc font-bold text-base text-amber-300">이벤트</h2>
+        <button type="button" onclick="closeEventModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white font-bold transition" aria-label="닫기">✕</button>
       </div>
-      <div id="roulette-wheel" class="relative" style="width:300px;height:300px"></div>
-      <div id="roulette-result" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
-      <button type="button" id="roulette-spin-btn" onclick="spinRoulette()" class="sc-btn sc-btn-gold w-full py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50">룰렛 돌리기</button>
-      <div class="text-[10px] text-slate-400 text-center">1분 80% · 2분 12% · 3분 5% · 5분 3% · 같은 버프는 시간이 더해집니다</div>
-    </div>
-  </div>
-
-  <!-- ==================== 야바위 MODAL ==================== -->
-  <div id="shell-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-3">
-    <div class="sc-panel rounded-2xl w-full max-w-sm p-4 border-amber-400/60 flex flex-col items-center gap-3">
-      <div class="flex w-full items-center justify-between">
-        <h2 class="font-sc font-bold text-base text-amber-300">야바위 (30분마다 1회)</h2>
-        <button type="button" onclick="closeShellGame()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white font-bold transition" aria-label="닫기">✕</button>
+      <div id="event-tabs" class="flex gap-1.5 w-full"></div>
+      <div data-event-pane="roulette" class="hidden w-full flex-col items-center gap-3">
+        <div id="roulette-wheel" class="relative" style="width:300px;height:300px"></div>
+        <div id="roulette-result" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
+        <button type="button" id="roulette-spin-btn" onclick="spinRoulette()" class="sc-btn sc-btn-gold w-full py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50">룰렛 돌리기</button>
+        <div id="roulette-odds" class="text-[10px] text-slate-400 text-center">20분마다 1회 · 1분 80% · 2분 12% · 3분 5% · 5분 3% · 같은 버프는 시간이 더해집니다</div>
       </div>
-      <div id="shell-stage" class="relative" style="width:300px;height:130px"></div>
-      <div id="shell-status" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
-      <div id="shell-result" class="hidden w-full rounded-xl border border-amber-400/60 bg-amber-500/10 py-3 text-center">
-        <div id="shell-result-pct" class="text-3xl font-black text-amber-300"></div>
-        <div id="shell-result-exp" class="text-sm text-slate-200 font-bold mt-1"></div>
+      <div data-event-pane="shell" class="hidden w-full flex-col items-center gap-3">
+        <div id="shell-stage" class="relative" style="width:300px;height:130px"></div>
+        <div id="shell-status" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
+        <div id="shell-result" class="hidden w-full rounded-xl border border-amber-400/60 bg-amber-500/10 py-3 text-center">
+          <div id="shell-result-pct" class="text-3xl font-black text-amber-300"></div>
+          <div id="shell-result-exp" class="text-sm text-slate-200 font-bold mt-1"></div>
+        </div>
+        <div id="shell-odds" class="text-[10px] text-slate-400 text-center">30분마다 1회 · 컵 4개 중 1개 · 꽝 / +5% / +20% / +50% · 현재 레벨 필요 경험치 기준</div>
       </div>
-      <div class="text-[10px] text-slate-400 text-center">컵 4개 중 1개 · 꽝 / +5% / +20% / +50% · 현재 레벨 필요 경험치 기준</div>
     </div>
   </div>
 
@@ -914,8 +908,8 @@
     const BUY_MULTIPLIERS = [1, 2, 4, 8, 16, 32, 64, 128];
     const UNIT_MOVE_SPEED = 145;
 
-    // 지시서 16 §1: 1~45강 = 구간별 곡선(소수 첫째 자리 반올림), 46~80강 = 종전 값. R39 = 39강 확률(손잡이 1개)
-    const ENH_R39 = 30;
+    // 지시서 16 §1 · 17-A: 1~45강 = 구간별 곡선(소수 첫째 자리 반올림), 46~80강 = 종전 값. R39 = 39강 확률(손잡이 1개)
+    const ENH_R39 = 46; // 17-A 봇: 45 → 중앙 13.2h, 46 → 10.6h, 47.5 → 약 7.9h (정석 10시간 기준)
     const BASE_ENHANCE_RATES = {
       46: 0, 47: -3, 48: -8, 49: -15, 50: -20,
       51: -24, 52: -28, 53: -32, 54: -36, 55: -40,
@@ -925,11 +919,13 @@
       71: -105, 72: -110, 73: -115, 74: -120, 75: -125,
       76: -130, 77: -135, 78: -140, 79: -145, 80: -150
     };
+    // 지시서 17-A: R20 = R39 + 2. 1~20강 60 → R20 곡선 · 21~39강 (R20−1) → R39 직선 · 40~45강 R39 × ((46−강)/7)² 급한 꺾임
     function enhanceCurveRate(t, r39) {
+      const r20 = r39 + 2;
       let v;
-      if (t <= 20) v = 60 - 18 * Math.pow((t - 1) / 19, 1.3);
-      else if (t <= 39) v = 41 - ((41 - r39) * (t - 21)) / 18;
-      else v = (r39 * (46 - t)) / 7;
+      if (t <= 20) v = 60 - (60 - r20) * Math.pow((t - 1) / 19, 1.3);
+      else if (t <= 39) v = (r20 - 1) - ((r20 - 1 - r39) * (t - 21)) / 18;
+      else v = r39 * Math.pow((46 - t) / 7, 2);
       return Math.round(v * 10) / 10;
     }
     function applyEnhanceCurve(r39) {
@@ -2434,6 +2430,7 @@
       const got = state.sca.achievements || {};
       const cap = getHuntCap();
       const groups = ["개인 보스", "플레이어 레벨", "숙련도", "최초 강화"];
+      el.__lastHtml = null; // 직접 쓰는 화면 — 캐시 무효화
       el.innerHTML = `
         <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-3 text-xs text-slate-300 mb-2 flex items-center justify-between gap-2">
           <span>업적 1개 달성마다 <b class="text-amber-200">사냥터 배치 +1</b> (자동 달성)</span>
@@ -5576,6 +5573,7 @@
 
     function renderCouponBody(contentEl) {
       if (contentEl.querySelector("#coupon-code-input")) return;
+      contentEl.__lastHtml = null;
       contentEl.innerHTML = `
         <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-4 space-y-3">
           <div class="text-xs text-slate-300">쿠폰 번호를 입력하세요. 쿠폰은 계정당 1번만 사용할 수 있습니다.</div>
@@ -6079,18 +6077,91 @@
       }
     }
 
-    window.openRoulette = function () {
-      const modal = document.getElementById("roulette-modal");
+    // ── 17-C 이벤트 통합: 탭 정의는 이 배열 하나. 새 이벤트는 항목만 추가하면 버튼 레드닷·탭·열기 순서에 붙는다
+    //  ready = 지금 진행 가능 · avail = 이용 가능(만렙 야바위처럼 영구 불가면 false) · remain = 다음 준비까지 초 · busy = 연출 중(탭 전환·닫기 막음)
+    const EVENT_TABS = [
+      {
+        id: "roulette", label: "룰렛",
+        avail: () => true,
+        ready: () => !!state.sca.rouletteReady,
+        remain: () => ROULETTE_INTERVAL_SEC - state.sca.rouletteCharge,
+        busy: () => rouletteSpinning,
+        show: () => { renderRouletteWheel(-1); syncRouletteUI(); }
+      },
+      {
+        id: "shell", label: "야바위",
+        avail: () => state.sca.level < MAX_LEVEL,
+        ready: () => state.sca.level < MAX_LEVEL && !!state.sca.shellReady,
+        remain: () => SHELL_INTERVAL_SEC - state.sca.shellCharge,
+        busy: () => !!(shellRound && shellRound.phase === "shuffle"),
+        show: () => showShellPane()
+      }
+    ];
+    let activeEventTab = null;
+    function isEventModalOpen() {
+      const m = document.getElementById("event-modal");
+      return !!m && !m.classList.contains("hidden");
+    }
+    function eventBusy() {
+      return EVENT_TABS.some((t) => t.busy());
+    }
+    // 버튼을 누르면 진행 가능한 탭부터(여럿이면 왼쪽부터), 없으면 이용 가능한 첫 탭
+    window.openEventModal = function (tabId) {
+      const modal = document.getElementById("event-modal");
       if (!modal) return;
+      const pick = (tabId && EVENT_TABS.find((t) => t.id === tabId && t.avail()))
+        || EVENT_TABS.find((t) => t.ready())
+        || EVENT_TABS.find((t) => t.avail())
+        || EVENT_TABS[0];
       modal.classList.remove("hidden");
-      renderRouletteWheel(-1);
-      syncRouletteUI();
+      activeEventTab = null;
+      setEventTab(pick.id);
     };
-
-    window.closeRoulette = function () {
-      if (rouletteSpinning) return;
-      document.getElementById("roulette-modal")?.classList.add("hidden");
+    window.setEventTab = function (id) {
+      const tab = EVENT_TABS.find((t) => t.id === id);
+      if (!tab || !tab.avail()) return;
+      if (activeEventTab && activeEventTab !== id && eventBusy()) return;
+      activeEventTab = id;
+      document.querySelectorAll("#event-modal [data-event-pane]").forEach((el) => {
+        const on = el.dataset.eventPane === id;
+        el.classList.toggle("hidden", !on);
+        el.classList.toggle("flex", on);
+      });
+      renderEventTabs();
+      tab.show();
     };
+    window.closeEventModal = function () {
+      if (eventBusy()) return;
+      document.getElementById("event-modal")?.classList.add("hidden");
+      if (shellRound && shellRound.phase === "done") shellRound = null;
+      activeEventTab = null;
+    };
+    function renderEventTabs() {
+      const box = document.getElementById("event-tabs");
+      if (!box) return;
+      setHtmlIfChanged(box, EVENT_TABS.map((t) => {
+        const on = t.id === activeEventTab;
+        const av = t.avail(), rd = t.ready();
+        const mark = !av ? `<span class="text-[10px] text-slate-500">이용 불가</span>`
+          : rd ? `<span class="inline-block w-2 h-2 rounded-full bg-rose-500 align-middle"></span>`
+          : `<span class="text-[10px] font-normal opacity-80">${formatDuration(Math.max(0, t.remain()))}</span>`;
+        return `<button type="button" onclick="setEventTab('${t.id}')" ${av ? "" : "disabled"} class="flex-1 px-2 py-1.5 rounded-lg text-xs font-bold border transition flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50 ${on ? "bg-amber-600 border-amber-300 text-white" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-500"}">${t.label} ${mark}</button>`;
+      }).join(""));
+    }
+    // 이벤트 버튼: 하나라도 진행 가능하면 레드닷(팝업 강제 열기 없음). 전부 대기면 가장 빠른 남은 시간
+    function syncEventUI() {
+      const anyReady = EVENT_TABS.some((t) => t.ready());
+      toggleHidden(document.getElementById("btn-event-dot"), !anyReady);
+      const sub = document.getElementById("btn-event-sub");
+      const waits = EVENT_TABS.filter((t) => t.avail() && !t.ready()).map((t) => Math.max(0, t.remain()));
+      const showSub = !anyReady && waits.length > 0;
+      setText(sub, showSub ? formatDuration(Math.min(...waits)) : "");
+      toggleHidden(sub, !showSub);
+      if (isEventModalOpen()) renderEventTabs();
+    }
+    // 종전 진입점은 이벤트 팝업의 해당 탭으로
+    window.openRoulette = () => window.openEventModal("roulette");
+    window.closeRoulette = () => window.closeEventModal();
 
     window.spinRoulette = function () {
       if (rouletteSpinning) return;
@@ -6135,15 +6206,8 @@
       syncDailyUI();
       syncInventoryUI();
       const ready = state.sca.rouletteReady;
-      const btn = document.getElementById("btn-roulette");
-      if (btn) {
-        // 준비 완료 = 레드닷만(팝업 강제 열기 없음), 타이머 칸은 비운다
-        const sub = document.getElementById("btn-roulette-sub");
-        setText(sub, ready ? "" : formatDuration(ROULETTE_INTERVAL_SEC - state.sca.rouletteCharge));
-        toggleHidden(sub, ready);
-        toggleHidden(document.getElementById("btn-roulette-dot"), !ready);
-      }
       syncShellUI();
+      syncEventUI();
       const spin = document.getElementById("roulette-spin-btn");
       if (spin) {
         spin.disabled = !ready || rouletteSpinning;
@@ -6166,18 +6230,10 @@
     let shellRound = null; // { phase: "shuffle" | "pick" | "done", order: [슬롯별 컵 번호] }
 
     function syncShellUI() {
-      const btn = document.getElementById("btn-shell");
-      if (!btn) return;
       const maxed = state.sca.level >= MAX_LEVEL;
       const ready = !maxed && state.sca.shellReady;
-      btn.disabled = maxed;
-      btn.title = maxed ? "야바위 (만렙에서는 이용할 수 없음)" : "야바위";
-      const sub = document.getElementById("btn-shell-sub");
-      setText(sub, ready || maxed ? "" : formatDuration(SHELL_INTERVAL_SEC - state.sca.shellCharge));
-      toggleHidden(sub, ready || maxed);
-      toggleHidden(document.getElementById("btn-shell-dot"), !ready);
       const status = document.getElementById("shell-status");
-      if (status && !document.getElementById("shell-modal").classList.contains("hidden") && !shellRound) {
+      if (status && isEventModalOpen() && activeEventTab === "shell" && !shellRound) {
         setText(status, ready ? "" : `다음 야바위까지 ${formatDuration(SHELL_INTERVAL_SEC - state.sca.shellCharge)}`);
       }
     }
@@ -6194,9 +6250,9 @@
 
     window.openShellGame = function () {
       if (state.sca.level >= MAX_LEVEL) return;
-      const modal = document.getElementById("shell-modal");
-      if (!modal) return;
-      modal.classList.remove("hidden");
+      window.openEventModal("shell");
+    };
+    function showShellPane() {
       if (shellRound && shellRound.phase !== "done") return; // 진행 중인 판은 그대로
       shellRound = null;
       renderShellStage();
@@ -6205,11 +6261,7 @@
       else syncShellUI();
     };
 
-    window.closeShellGame = function () {
-      if (shellRound && shellRound.phase === "shuffle") return;
-      document.getElementById("shell-modal")?.classList.add("hidden");
-      if (shellRound && shellRound.phase === "done") shellRound = null;
-    };
+    window.closeShellGame = () => window.closeEventModal();
 
     // 섞는 연출 약 1.5초(보이는 것만 — 결과는 고르는 순간 정한다)
     function startShellShuffle() {
@@ -7115,15 +7167,26 @@
           const gsTxt = (gs.p2 > 0 ? ` · 대성공 ${fmtEnhanceRate(gs.p2)}` : "") + (gs.p3 > 0 ? ` · +3 ${fmtEnhanceRate(gs.p3)}` : "");
           const tiers = [...new Set(selected.filter((u) => !u.inZone && u.tier < MAX_UNIT_TIER).map((u) => u.tier))];
           const one = tiers.length === 1 ? tiers[0] : 0;
-          setText(rateEl, (one ? `성공 ${fmtTierRate(one)}` : lo === hi ? `성공 ${fmtEnhanceRate(lo)}` : `${fmtEnhanceRate(lo)}~${fmtEnhanceRate(hi)}`) + gsTxt);
+          // 사용자 12-04: 강화 비용(선택 유닛 1회씩 합계)을 같은 줄에 편입
+          const cost = selected.filter((u) => !u.inZone && u.tier < MAX_UNIT_TIER).reduce((a, u) => a + UNITS_DB[u.tier - 1].enhanceCost, 0);
+          const costTxt = ` · 비용 ${formatNum(cost)} G`;
+          setText(rateEl, (one ? `성공 ${fmtTierRate(one)}` : lo === hi ? `성공 ${fmtEnhanceRate(lo)}` : `${fmtEnhanceRate(lo)}~${fmtEnhanceRate(hi)}`) + gsTxt + costTxt);
+          rateEl.classList.toggle("text-rose-300", state.gold < cost);
+          rateEl.classList.toggle("text-amber-300", state.gold >= cost);
         }
       }
       // 선택 유닛 중 판매 가능(MASTERY_MIN_SELL_TIER강 이상, 존 제외)이 있으면 판매 버튼(사용자 2026-12-03)
       const sellBtn = document.getElementById("btn-sell-selected");
       if (sellBtn) {
-        const n = spectatingMemberKey ? 0 : selected.filter((u) => u.tier >= MASTERY_MIN_SELL_TIER && !u.inZone).length;
+        const sellable = spectatingMemberKey ? [] : selected.filter((u) => u.tier >= MASTERY_MIN_SELL_TIER && !u.inZone);
+        const n = sellable.length;
         toggleHidden(sellBtn, n === 0);
-        if (n) setHtmlIfChanged(sellBtn, `<span class="sel-long">선택 유닛 </span>판매 (${n}기)`);
+        if (n) {
+          // 사용자 12-04: 판매로 얻는 숙련도 경험치(버프 반영, 만렙이면 0)를 버튼 문구에 편입
+          const maxed = (state.sca.masteryLevel || 1) >= MASTERY_MAX;
+          const exp = maxed ? 0 : sellable.reduce((a, u) => a + UNITS_DB[u.tier - 1].masteryExp, 0) * (isBuffActive("mastery") ? BUFF_MULT : 1);
+          setHtmlIfChanged(sellBtn, `<span class="sel-long">선택 유닛 </span>판매 (${n}기 · 숙련 +${formatNum(exp)})`);
+        }
       }
     }
 
@@ -9993,10 +10056,68 @@
       setText(document.getElementById("modal-pool-exp"), head.exp);
     }
 
+    // 종합 스테이터스(사용자 12-04): 위 = 플레이어 종합 능력치(출처별 합), 아래 = 현재 적용 중인 버프·요약(분류별)
+    function renderStatusBody(contentEl) {
+      const sca = state.sca;
+      const f2 = (v) => Number(v.toFixed(2)).toLocaleString();
+      const row = (label, value, sub = "", cls = "text-slate-100") => `<div class="flex items-baseline justify-between gap-2 py-1 border-b border-slate-800/80 last:border-0"><span class="text-slate-400">${label}${sub ? ` <span class="text-[10px] text-slate-500">${sub}</span>` : ""}</span><span class="font-sc font-bold ${cls} text-right">${value}</span></div>`;
+      const sec = (title, color, body) => `<div class="bg-slate-900/90 border ${color} rounded-xl px-3 py-2"><div class="text-xs font-bold mb-1">${title}</div>${body}</div>`;
+      const src = (line) => ["player", "dan", "mastery"].map((k) => [STAT_POOLS[k].title, poolLineTotal(k, line)]).filter((x) => x[1] > 0).map((x) => `${x[0]} ${f2(x[1])}`).join(" · ");
+      const enhSrc = src("강화 확률");
+      const goldSrc = src("골드 획득량");
+      const gsRanges = [["1~30강", 1], ["31~40강", 31], ["41~50강", 41], ["51~57강", 51]].map(([label, t]) => {
+        const g = getGreatSuccessPcts(t);
+        return row(`대성공 ${label}`, `+2 ${f2(g.p2)}%${g.p3 > 0 ? ` · +3 ${f2(g.p3)}%` : ""}`, "", g.p2 > 0 || g.p3 > 0 ? "text-amber-300" : "text-slate-500");
+      }).join("");
+      const fixed = Object.keys(FIXED_ENHANCE_RATES).map((t) => `${t}강 ${FIXED_ENHANCE_RATES[t]}%`).join(" · ");
+      const buffRows = Object.keys(BUFF_META).map((k) => row(BUFF_META[k].label, sca.buffs[k] > 0 ? formatDuration(sca.buffs[k]) : "없음", "", sca.buffs[k] > 0 ? "" : "text-slate-500")).join("");
+      setHtmlIfChanged(contentEl, `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          ${sec("플레이어", "border-cyan-500/40 text-cyan-200", [
+            row("닉네임", escapeHtml(sca.nickname || activeCommanderNickname || "-")),
+            row("플레이어 레벨", `Lv.${(sca.level || 1).toLocaleString()}`),
+            row("단수", `${(sca.danLevel || 0).toLocaleString()}단`),
+            row("숙련도", `Lv.${(sca.masteryLevel || 1).toLocaleString()}`),
+            row("사냥터 배치 상한", `${getHuntCap()}기`, `업적 ${getAchievedCount()}개`),
+            row("총 DPS", formatNum(getTotalDPS()), "", "text-rose-300")
+          ].join(""))}
+          ${sec("강화", "border-purple-500/40 text-purple-200", [
+            row("강화 확률 보너스", `+${f2(getEnhanceBonusPct())}%p`, enhSrc, "text-purple-300"),
+            gsRanges,
+            row("고정 확률 단계", fixed, "보너스·대성공 없음", "text-slate-300")
+          ].join(""))}
+          ${sec("전투", "border-rose-500/40 text-rose-200", [
+            row("유닛 추가 데미지", `+${f2(getDanAtkBonusPct())}%`, "단수"),
+            row("공격속도 보너스", `+${f2(getAspdBonusPct())}%`, src("공격속도")),
+            row("치명타 확률", `${f2(getCritChance())}%`, `기본 ${CRIT_CHANCE_BASE}% · 상한 ${CRIT_CHANCE_CAP}%`),
+            row("치명타 피해", `${(getCritMult() * 100).toFixed(0)}%`),
+            row("보스 피해", `${(getBossDmgMult() * 100).toFixed(0)}%`)
+          ].join(""))}
+          ${sec("수익", "border-amber-500/40 text-amber-200", [
+            row("골드 획득 배율", `${getGoldMult().toFixed(2)}x`, goldSrc ? `${goldSrc} (%)` : "", "text-amber-300"),
+            row("골드 버프 제외 배율", `${getGoldMult(false).toFixed(2)}x`)
+          ].join(""))}
+        </div>
+        <div class="text-xs font-bold text-slate-300 mt-1">현재 적용 중인 버프</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          ${sec("버프 (룰렛 · 이용권 · 일일 퀘스트)", "border-amber-400/40 text-amber-200", buffRows)}
+          ${sec("파티", "border-emerald-500/40 text-emerald-200", row("파티 보너스", `+${((getPartyBuffMult() - 1) * 100).toFixed(0)}%`, `${state.partyCount || 1}명 · 공격력·골드`))}
+        </div>
+      `);
+    }
+    // 공용 팝업 본문은 setHtmlIfChanged 캐시(__lastHtml)를 쓴다. 업적·쿠폰처럼 innerHTML을 직접 쓰는 화면 뒤에
+    //  다른 팝업을 열면 캐시가 같다고 보고 갱신을 건너뛰어 앞 팝업 내용이 남았다(사용자 보고 12-04) → 종류가 바뀌면 캐시를 비운다
+    let lastModalBodyType = null;
     function renderModalBody(type) {
       const titleEl = document.getElementById("modal-title");
       const contentEl = document.getElementById("modal-content");
       if (!titleEl || !contentEl) return;
+      if (type !== lastModalBodyType) {
+        lastModalBodyType = type;
+        contentEl.__lastHtml = null;
+        contentEl.innerHTML = "";
+        contentEl.scrollTop = 0;
+      }
 
       if (type === "inv") {
         setText(titleEl, "인벤토리");
@@ -10064,21 +10185,8 @@
         const ml = state.sca.masteryLevel || 1;
         setText(document.getElementById("modal-mastery-exp"), ml >= MASTERY_MAX ? "MAX" : `${formatNum(state.sca.masteryExp || 0)} / ${formatNum(getMasteryExpNeeded(ml))}`);
       } else if (type === "buffs") {
-        setText(titleEl, "✨ 현재 적용 중인 버프 및 능력치 요약");
-        const buffLine = Object.keys(BUFF_META).map((k) => `${BUFF_META[k].label}: ${state.sca.buffs[k] > 0 ? formatDuration(state.sca.buffs[k]) : "없음"}`).join(" · ");
-        const card = (label, value, cls) => `<div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3"><div class="text-slate-400">${label}</div><div class="font-sc font-bold text-base ${cls}">${value}</div></div>`;
-        setHtmlIfChanged(contentEl, `
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-            ${card("파티 보너스", `+${((getPartyBuffMult() - 1) * 100).toFixed(0)}%`, "text-emerald-300")}
-            ${card("골드 획득 배율", `${getGoldMult().toFixed(2)}x`, "text-amber-300")}
-            ${card("유닛 추가 데미지(단수)", `+${getDanAtkBonusPct().toFixed(2)}%`, "text-orange-300")}
-            ${card("공격속도 보너스", `+${getAspdBonusPct().toFixed(1)}%`, "text-cyan-300")}
-            ${card("강화 확률 보너스", `+${getEnhanceBonusPct().toFixed(2)}%p`, "text-purple-300")}
-            ${card(`치명타 확률 (기본 ${CRIT_CHANCE_BASE}% · 상한 ${CRIT_CHANCE_CAP}%)`, `${getCritChance().toFixed(1)}%`, "text-rose-300")}
-            ${card("치명타 피해 / 보스 피해", `${(getCritMult() * 100).toFixed(0)}% / ${(getBossDmgMult() * 100).toFixed(0)}%`, "text-amber-200")}
-          </div>
-          <div class="text-[11px] text-slate-300 bg-slate-900/80 border border-amber-500/30 rounded-xl px-3 py-2">🎰 룰렛 버프 — ${buffLine}</div>
-        `);
+        setText(titleEl, "종합 스테이터스");
+        renderStatusBody(contentEl);
       } else {
         setText(titleEl, "📘 80종 유닛 도감 및 허수아비 정보");
         setHtmlIfChanged(contentEl, `
@@ -10172,10 +10280,8 @@
           window.closeRewardPopup();
         } else if (isLobbyOpen()) {
           if (state.roomCode) window.returnToGameFromLobby();
-        } else if (!document.getElementById("roulette-modal").classList.contains("hidden")) {
-          window.closeRoulette();
-        } else if (!document.getElementById("shell-modal").classList.contains("hidden")) {
-          window.closeShellGame();
+        } else if (isEventModalOpen()) {
+          window.closeEventModal();
         } else {
           window.closeModal();
         }
@@ -10194,7 +10300,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-04.30";
+    const BUILD_ID = "2026-12-04.31";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
