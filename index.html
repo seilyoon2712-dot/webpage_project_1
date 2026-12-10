@@ -19018,7 +19018,7 @@
 
     let tutNewSignupUid = "";
     let tutData = null; // null = 튜토리얼 없음(기존 계정 · 로그인 전)
-    const tutRt = { step: null, tip: null, shownKey: "", startMaxId: 0, boughtId: 0, forced: false, clicked: false, missSince: 0, queue: [], lastTipAt: -1e9, partySession: false, lastWriteAt: 0, chk: null, okPending: false, endPending: false, holdAt: 0, lockUntil: 0 };
+    const tutRt = { step: null, tip: null, shownKey: "", startMaxId: 0, boughtId: 0, forced: false, clicked: false, missSince: 0, queue: [], lastTipAt: -1e9, partySession: false, lastWriteAt: 0, chk: null, okPending: false, endPending: false, holdAt: 0, lockUntil: 0, welcomed: false, stepPressed: false, pendingAct: false, pendingNext: false, lastEatAt: 0, shownAt: 0, pendingKey: "" };
     function tutNormalize(t) {
       if (!t || typeof t !== "object") return null;
       const done = {};
@@ -19034,6 +19034,7 @@
       tutRt.forced = false;
       tutRt.okPending = false;
       tutRt.endPending = false;
+      tutRt.welcomed = false;
       setTimeout(tutSelfCheck, 3000); // 세이브를 불러온 뒤(퍼널 tut_chk는 불러온 진행 기록에)
     }
     // 관리자 「튜토 초기화」가 계정 문서를 바꾸면(내 쓰기 직후 3초는 무시) 다음 진입부터 처음부터
@@ -19085,6 +19086,7 @@
       return true;
     }
     const TUT_STEP6_OK = ["성공! 한 단계 올랐어요."];
+    const TUT_WELCOME_LINES = ["어서 오세요, 사령관님!", "처음이니 하나씩 알려 드릴게요."]; // 1단계 첫 말풍선(1-0 · 대상 없음 가운데 · main 번호 없음)
     const TUT_END_LINES = ["이제 마음껏 키워 보세요!"]; // 「끝」 말풍선(마스킹 없음 · 「확인」 → 종료 · 완료 토스트 겸함)
     function tutAfterStep6() {
       tutRt.okPending = true; // 다음 틱에 성공 말풍선(포커스 창) → 「다음」으로 7단계
@@ -19190,7 +19192,9 @@
       el.click();
     }
     function tutOnBtn() {
+      tutRt.stepPressed = true;
       if (tutRt.tip) tutFinishTip(tutRt.tip.key);
+      else if (tutRt.shownKey === "m0") tutRt.welcomed = true;
       else if (tutRt.endPending && tutData && tutData.main >= TUTORIAL_MAIN.length) tutRt.endPending = false;
       else if (tutRt.okPending) tutRt.okPending = false;
       else if (tutRt.step && tutRt.step.go === "next") tutFinishMain(tutRt.step.n);
@@ -19214,15 +19218,69 @@
     }
     function tutLocked() {
       const now = performance.now();
-      return (tutRt.holdAt > 0 && now - tutRt.holdAt < TUT_HOLD_MAX_MS) || now < tutRt.lockUntil;
+      if ((tutRt.holdAt > 0 && now - tutRt.holdAt < TUT_HOLD_MAX_MS) || now < tutRt.lockUntil) return true;
+      // 말풍선이 아직 자리를 잡지 않았으면(구멍 이동 중 · 첫 배치 전) 잠금으로 본다 — 그동안의 첫 누름은 미뤄 처리
+      if (tutRt.shownKey) {
+        const bub = document.querySelector("#tut-layer .tut-bubble");
+        if (!bub || getComputedStyle(bub).visibility === "hidden") return now - tutRt.shownAt < TUT_HOLD_MAX_MS;
+      }
+      return false;
     }
     function tutShow(item, key, opt) {
       if (tutRt.shownKey === key && tutUI.active) return;
       tutRt.shownKey = key;
       tutRt.holdAt = 0;
+      tutRt.shownAt = performance.now();
+      tutRt.stepPressed = false;
+      tutRt.pendingAct = tutRt.pendingNext = false;
       tutRt.lockUntil = performance.now() + (opt.lockMs || 250); // 구멍 이동(0.2초) · 서랍 여닫기 동안 입력 차단
+      setTimeout(tutFlushPending, (opt.lockMs || 250) + 20);
       if (item.sel && item.sel[0] !== "@") { const el = document.querySelector(item.sel); if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest", inline: "nearest" }); }
       tutUI.show({ target: opt.target || tutTargetOf(item), lines: item.lines, next: opt.action ? null : opt.next || "다음", action: !!opt.action, focus: opt.focus || null, onNext: tutOnBtn });
+    }
+    // 연타: 행동 단계 대상에 들어온 누름(한 동작이 끝난 click 기준)
+    // 좌표로 판정한다 — 구멍이 0.2초 이동하는 동안은 tutUI 막이(shield)가 위에 있어 e.target이 대상이 아니다
+    function tutPt(e) {
+      return e.touches && e.touches[0] ? e.touches[0] : e.changedTouches && e.changedTouches[0] ? e.changedTouches[0] : e;
+    }
+    function tutPtIn(e, r, pad) {
+      const p = tutPt(e);
+      return !!r && typeof p.clientX === "number" && p.clientX >= r.x - pad && p.clientX <= r.x + r.w + pad && p.clientY >= r.y - pad && p.clientY <= r.y + r.h + pad;
+    }
+    function tutActHit(e) {
+      const st = tutRt.step;
+      if (tutRt.tip || !st || st.go !== "act" || tutRt.shownKey !== "m" + st.n) return false;
+      if (st.sel === "@unit") return tutPtIn(e, tutUI.resolve({ world: tutUnitWorld }), 6);
+      const el = document.querySelector(st.sel); // 서랍이 열리는 중이라도 지금 그 자리에 있으면 대상 누름으로 본다
+      const r = el && el.getBoundingClientRect();
+      return !!r && r.width > 0 && tutPtIn(e, { x: r.left, y: r.top, w: r.width, h: r.height }, 0);
+    }
+    function tutBubbleBtnHit(e) {
+      const b = document.querySelector("#tut-layer .tut-bubble__next");
+      if (!b || b.style.display === "none") return false;
+      const r = b.getBoundingClientRect();
+      return r.width > 0 && tutPtIn(e, { x: r.left, y: r.top, w: r.width, h: r.height }, 4);
+    }
+    function tutAfterPress() {
+      tutRt.stepPressed = true;
+      tutRt.pendingAct = false;
+      tutRt.lockUntil = performance.now() + 400;
+      setTimeout(tutTick, 30); // 진행 판정을 곧바로(0.3초 틱을 기다리지 않음)
+    }
+    function tutFlushPending() {
+      if (!tutRt.pendingAct && !tutRt.pendingNext) return;
+      if (tutRt.pendingKey !== tutRt.shownKey || tutRt.stepPressed) { tutRt.pendingNext = tutRt.pendingAct = false; return; }
+      if (tutLocked()) { setTimeout(tutFlushPending, 30); return; }
+      if (tutRt.pendingNext) { // 등장 직후 「다음」 첫 누름
+        tutRt.pendingNext = tutRt.pendingAct = false;
+        if (tutRt.shownKey && tutUI.active) { tutRt.stepPressed = true; tutOnBtn(); }
+        return;
+      }
+      const st = tutRt.step;
+      tutRt.pendingAct = false;
+      if (!st || tutRt.shownKey !== "m" + st.n) return;
+      tutDoAct(st);
+      tutAfterPress();
     }
     function tutGuardOn() {
       return !!tutData && (!!tutRt.shownKey || tutLocked());
@@ -19241,10 +19299,34 @@
     for (const ty of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick", "touchstart", "touchend"]) {
       window.addEventListener(ty, (e) => {
         if (!tutGuardOn()) return;
-        if (tutLocked()) { tutEat(e); return; } // 전환 · 등장 전 · 서랍 여닫기 = 전부 차단
+        const prevPressAt = tutRt.lastEatAt;
+        if (ty === "pointerdown" || ty === "touchstart") tutRt.lastEatAt = performance.now(); // 마지막 누름 시각(통과 · 차단 모두)
+        if (tutLocked()) { // 전환 · 등장 전 · 서랍 여닫기 = 전부 차단. 단 등장 직후 대상에 들어온 첫 누름은 잠금이 끝나면 처리
+          if ((ty === "pointerdown" || ty === "touchstart") && !tutRt.holdAt && !tutRt.stepPressed) {
+            const was = tutRt.pendingAct || tutRt.pendingNext;
+            if (tutActHit(e)) { tutRt.pendingAct = true; tutRt.pendingKey = tutRt.shownKey; }
+            else if (tutBubbleBtnHit(e) && performance.now() - prevPressAt > 200) { tutRt.pendingNext = true; tutRt.pendingKey = tutRt.shownKey; }
+            if (!was && (tutRt.pendingAct || tutRt.pendingNext)) setTimeout(tutFlushPending, 30); // 잠금이 풀리면 곧바로 처리(풀릴 때까지 30ms마다 확인) // 연타가 이어지던 중이면(직전 단계 남은 누름) 버린다
+          }
+          tutEat(e);
+          return;
+        }
         if (typeof e.button === "number" && e.button !== 0) { tutEat(e); return; } // 우클릭 · 가운데 버튼
         if (e.touches && e.touches.length > 1) { tutEat(e); return; } // 두 손가락(핀치 줌)
-        if (ty === "dblclick" && !tutInBubble(e)) tutEat(e); // 동급 전체 선택
+        if (ty === "dblclick" && !tutInBubble(e)) { tutEat(e); return; } // 동급 전체 선택
+        if (tutRt.shownKey === "m0" && !tutInBubble(e)) { tutEat(e); return; } // 환영 말풍선 = 「다음」만
+        if (ty === "click" && tutActHit(e)) tutAfterPress();
+        if ((ty === "pointerdown" || ty === "touchstart") && tutActHit(e)) tutRt.pendingAct = tutRt.pendingNext = false; // 직접 누름이 통과했으면 미뤄 둔 것은 버린다 // 대상 누름 한 번 끝 → 남은 연타는 조용히 무시
+        // 「다음」 · 「확인」은 좌표로 직접 처리한다(말풍선이 움직이는 중에도 첫 누름 1회만 · 버튼 click은 버린다 — 두 번 넘김 방지)
+        if (tutBubbleBtnHit(e)) {
+          tutEat(e);
+          if ((ty === "pointerdown" || ty === "touchstart") && !tutRt.stepPressed) {
+            const k = tutRt.shownKey; // 누른 그 말풍선에만 적용(사이에 다음 말풍선이 떠도 넘기지 않는다)
+            tutRt.pendingNext = tutRt.pendingAct = false;
+            setTimeout(() => { if (!tutRt.stepPressed && tutRt.shownKey === k) tutOnBtn(); }, 0);
+          }
+          return;
+        }
       }, { capture: true, passive: false });
     }
     for (const ty of ["pointermove", "mousemove", "touchmove"]) {
@@ -19282,6 +19364,11 @@
           tutShow({ sel: "@unit", lines: TUT_STEP6_OK }, "m6ok", { target: { world: tutUnitWorld }, focus: { world: tutUnitWorld } });
           return;
         }
+        if (tutData.main === 0 && !tutRt.welcomed) { // 1-0 환영(로비에서 · 대상 없음)
+          if (ctx !== "lobby") { if (tutRt.shownKey) tutHide(); return; }
+          tutShow({ sel: "", lines: TUT_WELCOME_LINES }, "m0", {});
+          return;
+        }
         const st = tutResolveMain();
         if (!st) return;
         if (!tutRt.step || tutRt.step.n !== st.n) { // 단계 시작은 그 화면에서만(시작 기준값을 그때 잡는다)
@@ -19289,6 +19376,8 @@
           tutRt.step = st;
           tutRt.clicked = false;
           tutRt.missSince = 0;
+          tutRt.stepPressed = false;
+          tutRt.pendingAct = false;
           if (st.n === 4) { tutRt.startMaxId = state.units.reduce((m, u) => Math.max(m, u.id), 0); tutRt.boughtId = 0; }
           if (st.prep) st.prep();
         }
@@ -19476,7 +19565,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.138";
+    const BUILD_ID = "2026-12-10.139";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
