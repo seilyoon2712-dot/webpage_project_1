@@ -313,8 +313,114 @@
         <div class="font-bold text-slate-200 mb-1">강 도달 접속 시간 — 전체 계정 중앙값 <span class="font-normal text-slate-500">(진행 기록이 있는 ${logs.length}개 계정 · 우편 영향 전 · 기록 시작 전 도달 강 제외)</span></div>
         <table><tr class="text-slate-400">${PROG_SUMMARY_TIERS.map((T) => `<th class="px-2">${T}강</th>`).join("")}</tr><tr>${cells}</tr></table></div>`;
     }
+    // ---- 기획 12-10 퍼널 로그(progLog.f · s · st · d) — 계정 상세 표 · 전체 중앙값 · 내보내기 ----
+    const FUNNEL_USE = { roulette: "룰렛", shell: "야바위", supply: "보급", bounty: "현상수배", dailyAll: "일일 퀘스트 전부 클리어", gacha: "뽑기", crBreak: "카드·룬 돌파", mapPiece: "맵 퍼즐 조각" }; // mapPiece · mp<n> = 지시서 29 자리
+    const FUNNEL_PET = { fire: "불", water: "물", bolt: "번개" };
+    const FUNNEL_CY = { low: "하급", mid: "중급", high: "상급" };
+    const FUNNEL_ST = { player: "플레이어", dan: "단수", mastery: "숙련", cy_low: "하급 크리스탈", cy_mid: "중급 크리스탈", cy_high: "상급 크리스탈" };
+    function funnelLabel(k) {
+      let m;
+      if ((m = /^d(\d+)$/.exec(k))) return `허수아비 ${m[1]}단계 첫 처치`;
+      if ((m = /^pb(\d+)$/.exec(k))) return `개인 보스 ${m[1]}단계`;
+      if ((m = /^zb(\d+)$/.exec(k))) return `파티 보스 Lv.${m[1]}`;
+      if ((m = /^lv(\d+)$/.exec(k))) return `플레이어 Lv.${Number(m[1]).toLocaleString()}`;
+      if ((m = /^ms(\d+)$/.exec(k))) return `숙련 Lv.${Number(m[1]).toLocaleString()}`;
+      if ((m = /^dn(\d+)$/.exec(k))) return `단수 ${Number(m[1]).toLocaleString()}단`;
+      if ((m = /^g(\d+)$/.exec(k))) return `관문 ${m[1]}강 통과`;
+      if ((m = /^mp(\d+)$/.exec(k))) return `맵 ${m[1]} 해금`;
+      if ((m = /^u_(\w+)$/.exec(k))) return `첫 사용 · ${FUNNEL_USE[m[1]] || m[1]}`;
+      if ((m = /^pet_(\w+?)_(\d+)$/.exec(k))) return `${FUNNEL_PET[m[1]] || m[1]} 펫 +${m[2]}`;
+      if ((m = /^pet_(\w+)$/.exec(k))) return `펫 획득 · ${FUNNEL_PET[m[1]] || m[1]}`;
+      if ((m = /^cy_(\w+)$/.exec(k))) return `${FUNNEL_CY[m[1]] || m[1]} 크리스탈 첫 획득`;
+      if ((m = /^st_(\w+)$/.exec(k))) return `첫 분배 · ${FUNNEL_ST[m[1]] || m[1]}`;
+      return k;
+    }
+    // 정렬 순서: 사건 종류 → 숫자
+    const FUNNEL_ORDER = ["d", "pb", "zb", "lv", "ms", "dn", "g", "mp", "u_", "pet_", "cy_", "st_"];
+    function funnelSortKey(k) {
+      const i = FUNNEL_ORDER.findIndex((pre) => k.startsWith(pre) && (pre.endsWith("_") || /^\d/.test(k.slice(pre.length))));
+      const n = Number((/(\d+)$/.exec(k) || [0, 0])[1]);
+      return [i < 0 ? 99 : i, n, k];
+    }
+    function funnelKeysSorted(keys) {
+      return keys.slice().sort((a, b) => { const x = funnelSortKey(a), y = funnelSortKey(b); return x[0] - y[0] || x[1] - y[1] || (x[2] < y[2] ? -1 : 1); });
+    }
+    const fmtBig = (v) => { v = Number(v) || 0; const u = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"]; let i = 0; while (Math.abs(v) >= 1000 && i < u.length - 1) { v /= 1000; i++; } return (i ? v.toFixed(2) : Math.round(v)) + u[i]; };
+    function funnelHtml(pl) {
+      const f = pl.f && typeof pl.f === "object" ? pl.f : null;
+      if (!f) return `<div class="mt-1 text-[11px] text-slate-500">퍼널 기록 없음(이 빌드 이후 접속 시 생성)</div>`;
+      const keys = funnelKeysSorted(Object.keys(f));
+      const rows = keys.map((k) => { const e = f[k]; return `<tr class="border-t border-slate-800"><td class="pr-2">${esc(funnelLabel(k))}${e.n != null ? ` <span class="text-slate-500">(시도 ${Number(e.n).toLocaleString()})</span>` : ""}</td><td class="pr-2">${fmtHours(e.p)}</td><td class="pr-2 text-slate-400 whitespace-nowrap">${esc(fmtTime(e.t))}</td><td>${e.m ? `<span class="text-amber-300">우</span>` : ""}</td></tr>`; }).join("");
+      const sKeys = Object.keys(pl.s || {}).map(Number).sort((a, b) => a - b);
+      const sRows = sKeys.map((h) => { const e = pl.s[h] || {}; const ir = e.ir || {}; const cy = e.cy || {};
+        return `<tr class="border-t border-slate-800"><td class="pr-2">${h}h${e.m ? ` <span class="text-amber-300">우</span>` : ""}</td><td class="pr-2">${e.top || "-"}강</td><td class="pr-2">${e.dm || 0}</td><td class="pr-2">${e.pb || 0}</td><td class="pr-2">${(e.lv || 1).toLocaleString()} · ${(e.ms || 1).toLocaleString()} · ${(e.dn || 0).toLocaleString()}</td><td class="pr-2">${e.eb ?? 0}%p</td><td class="pr-2">${fmtBig(e.gph)}</td><td class="pr-2">${(e.u || 0).toLocaleString()}</td>
+          <td class="pr-2 whitespace-nowrap">${["player", "dan", "mastery", "cy_low", "cy_mid", "cy_high"].map((k) => `${{ player: "P", dan: "단", mastery: "숙", cy_low: "하", cy_mid: "중", cy_high: "상" }[k]} ${ir[k] ?? 0}%`).join(" · ")}</td>
+          <td class="pr-2 whitespace-nowrap">${["low", "mid", "high"].map((g) => `${FUNNEL_CY[g]} ${fmtBig(cy[g] && cy[g].h)}+${fmtBig(cy[g] && cy[g].i)}`).join(" · ")}</td></tr>`; }).join("");
+      const st = (Array.isArray(pl.st) ? pl.st : []).map((e) => `<tr class="border-t border-slate-800"><td class="pr-2">${e.k}강</td><td class="pr-2">${fmtHours(e.p)}부터</td><td>${fmtHours(e.l)}</td></tr>`).join("");
+      const days = Object.keys(pl.d || {}).sort().slice(-14).map((k) => `<span class="mr-2 whitespace-nowrap">${k.slice(4, 6)}/${k.slice(6)} ${fmtHours(pl.d[k].s)}·${pl.d[k].n}회</span>`).join("");
+      const n = keys.length + sKeys.length + (Array.isArray(pl.st) ? pl.st.length : 0);
+      return `<div class="mt-2 flex items-center gap-2 text-xs font-bold text-slate-200">퍼널 <span class="font-normal text-slate-500">(${n} / 300건 · 우 = 우편 영향 후)</span>
+          <button type="button" class="btn bg-slate-700 text-slate-100 !py-0.5" onclick="window.exportProgLogDetail()">내보내기</button></div>
+        <div class="max-h-48 overflow-auto border border-slate-800 rounded-lg p-1.5"><table class="w-full text-[11px]"><thead><tr class="text-left text-slate-500"><th class="pr-2">사건</th><th class="pr-2">접속 시간</th><th class="pr-2">일시</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="text-slate-500">아직 사건 없음</td></tr>`}</tbody></table></div>
+        <div class="mt-1 text-xs font-bold text-slate-200">구간 요약</div>
+        <div class="max-h-48 overflow-auto border border-slate-800 rounded-lg p-1.5"><table class="w-full text-[11px]"><thead><tr class="text-left text-slate-500 whitespace-nowrap"><th class="pr-2">접속</th><th class="pr-2">최고 강</th><th class="pr-2">허수아비</th><th class="pr-2">보스</th><th class="pr-2">Lv · 숙련 · 단수</th><th class="pr-2">강화 보너스</th><th class="pr-2">시간당 골드</th><th class="pr-2">유닛</th><th class="pr-2">투자율</th><th class="pr-2">크리스탈 보유+분배</th></tr></thead><tbody>${sRows || `<tr><td colspan="10" class="text-slate-500">아직 없음(접속 1시간부터)</td></tr>`}</tbody></table></div>
+        <div class="mt-1 grid grid-cols-2 gap-2"><div><div class="text-xs font-bold text-slate-200">정체 상위 3</div><table class="w-full text-[11px]"><tbody>${st || `<tr><td class="text-slate-500">없음</td></tr>`}</tbody></table></div>
+        <div><div class="text-xs font-bold text-slate-200">일자별 접속(최근 14일)</div><div class="text-[11px] text-slate-400 leading-5">${days || "없음"}</div></div></div>`;
+    }
+    function downloadText(name, text, type) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([text], { type }));
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    let progDetailExport = null; // 계정 상세에 띄운 progLog(내보내기용)
+    window.exportProgLogDetail = () => {
+      if (!progDetailExport) return alert("진행 기록이 없습니다.");
+      downloadText(`progLog_${progDetailExport.name}.json`, JSON.stringify(progDetailExport.pl, null, 1), "application/json");
+    };
+    // 전체 요약: 사건별 도달 접속 시간 중앙값(우편 영향 전) · 표본 수
+    function funnelSummaryHtml(list) {
+      const logs = list.map((a) => a.save && a.save.sca && a.save.sca.progLog).filter((pl) => pl && pl.f && typeof pl.f === "object");
+      const by = {};
+      for (const pl of logs) for (const [k, e] of Object.entries(pl.f)) if (e && !e.m) (by[k] || (by[k] = [])).push(Number(e.p) || 0);
+      const keys = funnelKeysSorted(Object.keys(by));
+      const cells = keys.map((k) => `<tr class="border-t border-slate-800"><td class="pr-3">${esc(funnelLabel(k))}</td><td class="pr-3 text-cyan-200 font-bold">${fmtHours(medianOf(by[k]))}</td><td class="text-slate-500">${by[k].length}</td></tr>`).join("");
+      return `<div class="border border-slate-800 rounded-lg p-2 inline-block align-top ml-2">
+        <div class="flex items-center gap-2 font-bold text-slate-200 mb-1">퍼널 — 사건별 도달 접속 시간 중앙값 <span class="font-normal text-slate-500">(${logs.length}개 계정 · 우편 영향 전)</span>
+          <button type="button" class="btn bg-slate-700 text-slate-100 !py-0.5" onclick="window.exportFunnelCsv()">전체 내보내기</button></div>
+        <div class="max-h-56 overflow-auto"><table class="text-[11px]"><thead><tr class="text-left text-slate-500"><th class="pr-3">사건</th><th class="pr-3">중앙값</th><th>표본</th></tr></thead><tbody>${cells || `<tr><td colspan="3" class="text-slate-500">아직 없음</td></tr>`}</tbody></table></div></div>`;
+    }
+    // 전체 내보내기(CSV): 계정 · 사건 · 접속 초 · 서버 시각 · 우편 영향 · 관문 시도 / 강 도달 · 구간 요약도 같은 표에
+    window.exportFunnelCsv = () => {
+      const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const out = [["uid", "loginId", "nickname", "measure", "kind", "key", "label", "p_sec", "t_ms", "mail_after", "n", "extra"].join(",")];
+      for (const a of accounts) {
+        const sca = a.save && a.save.sca; const pl = sca && sca.progLog;
+        if (!pl || typeof pl !== "object") continue;
+        const head = [a.uid, a.loginId, a.nickname, sca.measure ? 1 : 0];
+        const mailAfter = (p) => (pl.mailFx != null && Number(p) >= Number(pl.mailFx) ? 1 : 0);
+        for (const [k, e] of Object.entries(pl.tiers || {})) out.push([...head, "tier", k, `${k}강 도달`, e.p, e.t, mailAfter(e.p), "", e.b ? JSON.stringify(e.b) : ""].map(q).join(","));
+        for (const [k, e] of Object.entries(pl.f || {})) out.push([...head, "funnel", k, funnelLabel(k), e.p, e.t, e.m ? 1 : 0, e.n ?? "", ""].map(q).join(","));
+        for (const [h, e] of Object.entries(pl.s || {})) out.push([...head, "snap", h, `${h}h 요약`, Number(h) * 3600, "", e.m ? 1 : 0, "", JSON.stringify(e)].map(q).join(","));
+        for (const e of Array.isArray(pl.st) ? pl.st : []) out.push([...head, "stall", e.k, `${e.k}강 정체`, e.p, "", "", "", e.l].map(q).join(","));
+      }
+      downloadText(`funnel_all_${new Date().toISOString().slice(0, 10)}.csv`, "\ufeff" + out.join("\n"), "text/csv");
+    };
+    // 측정 계정 플래그(save.sca.measure): 켜면 우편 크레딧은 통계 제외로 치지 않는다(결제 유저 모의). 골드 · 유닛 · 상자 우편은 종전대로
+    async function measureAccount(a) {
+      const fresh = await getDoc(doc(db, "users", a.uid));
+      if (!fresh.exists()) return alert("계정이 없습니다.");
+      const cur = !!(fresh.data().save && fresh.data().save.sca && fresh.data().save.sca.measure);
+      if (!(await dialog("측정 계정", `<div class="text-xs text-slate-300">${esc(a.loginId)} · ${esc(a.nickname)}<br>현재: <b>${cur ? "켜짐" : "꺼짐"}</b> → <b>${cur ? "끄기" : "켜기"}</b><br><span class="text-slate-500">켜면 우편으로 받은 크레딧은 진행 통계 제외(mailFx)로 치지 않습니다. 접속 중인 게임은 다시 불러옵니다.</span></div>`, cur ? "끄기" : "켜기"))) return;
+      try {
+        await updateDoc(doc(db, "users", a.uid), { "save.sca.measure": !cur, adminRev: increment(1), updatedAt: Date.now() });
+        await loadAccounts();
+      } catch (e) { alert(`저장 실패: ${e.message}`); }
+    }
     const PROG_COUNTER_LABEL = { enhM: "강화 시도(수동)", enhA: "강화 시도(자동)", buy: "구매(기)", sell: "판매(기)", box: "상자 개봉", roulette: "룰렛", shell: "야바위", supply: "보급", bounty: "현상수배", pboss: "개인 보스 처치", zboss: "파티 보스 처치", buffSec: "버프 가동", offSec: "오프라인 정산" };
-    function progLogHtml(pl) {
+    function progLogHtml(pl, name = "account") {
+      progDetailExport = pl && typeof pl === "object" ? { pl, name } : null;
       if (!pl || typeof pl !== "object") return `<div class="mt-2 text-[11px] text-slate-500">진행 기록 없음(이 빌드 이후 접속 시 생성)</div>`;
       const tiers = Object.keys(pl.tiers || {}).map(Number).filter((n) => n >= 1).sort((a, b) => a - b);
       const rows = tiers.map((T) => {
@@ -329,14 +435,15 @@
       return `<div class="mt-2 text-xs font-bold text-slate-200">진행 기록 <span class="font-normal text-slate-500">(기록 시작: ${b.tier || 1}강 · 접속 ${fmtHours(b.p || 0)}${pl.mailFx != null ? ` · 우편 영향 시작 접속 ${fmtHours(pl.mailFx)}` : ""})</span></div>
         <div id="prog-log" class="max-h-48 overflow-auto border border-slate-800 rounded-lg p-1.5"><table class="w-full text-[11px]"><thead><tr class="text-left text-slate-500"><th class="pr-2">강</th><th class="pr-2">도달 접속 시간</th><th class="pr-2">시각</th><th>표시</th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="text-slate-500">아직 새로 도달한 강 없음</td></tr>`}</tbody></table></div>
         <div class="mt-1 text-[11px] text-slate-400 leading-5">${cnt}</div>
-        ${mails ? `<div class="mt-1 text-[11px] max-h-24 overflow-auto">${mails}</div>` : ""}`;
+        ${mails ? `<div class="mt-1 text-[11px] max-h-24 overflow-auto">${mails}</div>` : ""}
+        ${funnelHtml(pl)}`;
     }
 
     function renderAccounts() {
       const q = $("acc-search").value.trim().toLowerCase();
       const list = accounts.filter((a) => !q || (a.loginId || "").includes(q) || (a.nicknameLower || "").includes(q));
       $("acc-count").textContent = `${list.length} / 전체 ${accounts.length}개 계정`;
-      $("prog-summary").innerHTML = progSummaryHtml(accounts); // 12-10 B(검색과 무관하게 전체 계정)
+      $("prog-summary").innerHTML = progSummaryHtml(accounts) + funnelSummaryHtml(accounts); // 12-10 B(검색과 무관하게 전체 계정) · 퍼널
       $("acc-tbody").innerHTML = list.map((a) => `
         <tr>
           <td><input type="checkbox" class="acc-check" value="${a.uid}" /></td>
@@ -355,6 +462,7 @@
             <button class="btn bg-slate-700 text-slate-100" data-act="edit" data-uid="${a.uid}">편집</button>
             <button class="btn bg-cyan-700 text-white" data-act="mail" data-uid="${a.uid}">우편</button>
             <button class="btn ${a.dropBoostUntil > Date.now() ? "bg-emerald-600" : "bg-emerald-900"} text-white" data-act="boost" data-uid="${a.uid}" title="상자 드랍 테스트 버프">드랍 버프${a.dropBoostUntil > Date.now() ? ` ${Math.ceil((a.dropBoostUntil - Date.now()) / 60000)}분` : ""}</button>
+            <button class="btn ${a.save && a.save.sca && a.save.sca.measure ? "bg-violet-600" : "bg-violet-950"} text-white" data-act="measure" data-uid="${a.uid}" title="측정 계정: 우편 크레딧을 통계 제외로 치지 않음">측정${a.save && a.save.sca && a.save.sca.measure ? " 켜짐" : ""}</button>
             <button class="btn bg-amber-700 text-white" data-act="reset" data-uid="${a.uid}">초기화</button>
             <button class="btn bg-rose-800 text-white" data-act="delete" data-uid="${a.uid}">삭제</button>
           </td>
@@ -446,6 +554,7 @@
       if (btn.dataset.act === "mail") { setMailTargets([a.uid]); openTab("mail"); }
       else if (btn.dataset.act === "edit") editAccount(a);
       else if (btn.dataset.act === "boost") dropBoostAccount(a);
+      else if (btn.dataset.act === "measure") measureAccount(a);
       else if (btn.dataset.act === "reset") resetAccount(a);
       else if (btn.dataset.act === "delete") deleteAccount(a);
     };

@@ -4592,19 +4592,33 @@
       const pl = state.sca && state.sca.progLog;
       if (!pl || !(n > 0)) return;
       pl.c[k] = (pl.c[k] || 0) + n;
+      if (PROG_USE_KEYS[k] && pl.f && !pl.f["u_" + k]) progFirst("u_" + k); // 퍼널: 첫 사용
     }
     function progTierReached(tier) {
       const pl = state.sca && state.sca.progLog;
       if (!pl || !(tier > pl.top)) return;
+      const prevTop = pl.top;
       pl.top = tier;
-      pl.tiers[tier] = { p: Math.round(Number(state.sca.playTimeSec) || 0), t: progNowT() };
+      const p = Math.round(Number(state.sca.playTimeSec) || 0);
+      pl.tiers[tier] = { p, t: progNowT(), b: progBonusMix() };
+      // 퍼널 정체: 직전 최고 강이 유지된 구간(상위 3개)
+      if (pl.st) {
+        const from = pl.lt != null ? pl.lt : (pl.base ? Number(pl.base.p) || 0 : 0);
+        const len = p - from;
+        if (len > 0 && (pl.st.length < 3 || len > pl.st[pl.st.length - 1].l)) {
+          pl.st.push({ k: prevTop, p: from, l: len });
+          pl.st.sort((a, b) => b.l - a.l);
+          if (pl.st.length > 3) pl.st.length = 3;
+        }
+        pl.lt = p;
+      }
     }
     const PROG_MAIL_FX = (type) => type === "gold" || type === "credits" || type.startsWith("box_");
     function progMail(items) {
       const pl = state.sca && state.sca.progLog;
       if (!pl || !items.length) return;
       const p = Math.round(Number(state.sca.playTimeSec) || 0);
-      const fx = items.some((it) => PROG_MAIL_FX(it.type));
+      const fx = items.some((it) => PROG_MAIL_FX(it.type) && !(it.type === "credits" && state.sca.measure)); // 퍼널 4) 측정 계정: 크레딧 우편은 통계 제외로 치지 않는다
       const sumBy = {};
       for (const it of items) sumBy[it.type] = (sumBy[it.type] || 0) + it.amount;
       const s = Object.keys(sumBy).map((k) => `${k}:${Math.round(sumBy[k])}`).join(",").slice(0, 200);
@@ -4612,18 +4626,172 @@
       if (pl.mail.length > PROG_MAIL_MAX) pl.mail.splice(0, pl.mail.length - PROG_MAIL_MAX);
       if (fx && pl.mailFx == null) pl.mailFx = p;
     }
+    // ---- 기획 12-10 퍼널 로그(progLog 확장 · 같은 저장에 얹힘 · 새 저장 호출 없음 · 객체 / 객체 배열만) ----
+    //  f: 첫 도달 사건 { 키: { p: 접속 초, t: 서버 시각 ms, m?: 1 = 우편 영향 후, n?: 관문 누적 시도 } } — 키마다 1회
+    //    d<n> 허수아비 n단계 첫 처치 · pb<5n> 개인 보스 최고 단계 · zb<5n> 파티 보스 레벨 · lv<n> · ms<n>(숙련) · dn<n>(단수) = 10 · 50 · 100 · 200 · 500 · 1000 · 2000 · 5000 …
+    //    g<강> 고정 관문 통과(n = 그 강 누적 시도) · u_<roulette|shell|supply|bounty|dailyAll|gacha|crBreak> 첫 사용
+    //    (예약 · 지시서 29) mp<n> 맵 n 해금 · u_mapPiece 맵 퍼즐 조각 첫 사용
+    //    pet_<id> 펫 획득 · pet_<id>_<10n> 펫 +10 단위 · cy_<low|mid|high> 크리스탈 첫 획득 · st_<player|dan|mastery|cy_low|cy_mid|cy_high> 첫 분배
+    //  gn: 관문 강별 누적 시도 { "42": n } · lt: 마지막 최고 강 갱신 접속 초
+    //  s: 구간 요약 { "<접속 시간 h>": { top, dm, pb, lv, ms, dn, eb, gph, u, c, ir, ep, cy, m? } } — 1 · 2 · 5 · 10 · 20 · 50h + 100h 간격(100 ~ 3,000h)
+    //  st: 정체 상위 3 [{ k: 강, p: 시작 접속 초, l: 길이 초 }] · d: 일자별 접속 { "YYYYMMDD": { s: 접속 초, n: 세션 수 } } 최근 30일
+    //  tiers[강].b: 그 시점 강화 보너스 구성 %p { o: 기존 줄, s: 구간 줄, g: 관문 줄, c: 카드 · 룬, pt: 펫, mp: 맵 퍼즐 } (구간 · 관문 = 지시서 28 전 0 · 맵 = 29 전 0)
+    //  상한: f + s + st 합 300건. 기록은 사건 발생 지점 한 줄씩, 구간 요약 · 일자 접속만 접속 1분 주기
+    const PROG_LV_MARKS = [10, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000];
+    const PROG_GATES = { 42: 1, 58: 1, 59: 1, 79: 1, 80: 1, 89: 1, 90: 1, 99: 1, 100: 1, 101: 1 };
+    const PROG_SNAP_H = [1, 2, 5, 10, 20, 50, ...Array.from({ length: 30 }, (_, i) => (i + 1) * 100)];
+    const PROG_EVENT_MAX = 300;
+    const PROG_DAYS_MAX = 30;
+    const PROG_USE_KEYS = { roulette: 1, shell: 1, supply: 1, bounty: 1 };
+    let progGoldAcc = 0; // 허수아비 · 지휘관으로 번 골드 누계(저장 안 함 · 시간당 골드용)
+    let progGoldRing = []; // 1분마다 { p, g } 최근 11개(= 직전 10분)
+    let progNextCheckP = 0, progLastP = null, progFullPl = null;
+    function progPNow() { return Math.round(Number(state.sca.playTimeSec) || 0); }
+    function progEventCount(pl) { return Object.keys(pl.f).length + Object.keys(pl.s).length + pl.st.length; }
+    function progFirst(key, extra) {
+      const pl = state.sca && state.sca.progLog;
+      if (!pl || !pl.f || pl.f[key] || progFullPl === pl) return;
+      if (progEventCount(pl) >= PROG_EVENT_MAX) { progFullPl = pl; return; }
+      const p = progPNow();
+      const e = { p, t: progNowT() };
+      if (pl.mailFx != null && p >= pl.mailFx) e.m = 1;
+      if (extra) Object.assign(e, extra);
+      pl.f[key] = e;
+    }
+    function progLevels(kind, lv) {
+      for (const m of PROG_LV_MARKS) { if (m > lv) break; progFirst(kind + m); }
+    }
+    function progStep5(kind, v) {
+      for (let m = 5; m <= v; m += 5) progFirst(kind + m);
+    }
+    function progGateTry(tier) {
+      const pl = state.sca && state.sca.progLog;
+      if (pl && pl.gn) pl.gn[tier] = (pl.gn[tier] || 0) + 1;
+    }
+    function progGatePass(tier) {
+      const pl = state.sca && state.sca.progLog;
+      if (pl && pl.gn) progFirst("g" + tier, { n: pl.gn[tier] || 0 });
+    }
+    // 강화 보너스 구성(%p) — 지시서 28 배포 때 구간 줄(s) · 관문 줄(g)을 채운다
+    function progBonusMix() {
+      const r2 = (x) => Math.round((Number(x) || 0) * 100) / 100;
+      return { o: r2(poolLineTotal("player", "강화 확률") + poolLineTotal("dan", "강화 확률") + poolLineTotal("mastery", "강화 확률")), s: 0, g: 0, c: r2(crEff("enh")), pt: r2(petEff("enh")), mp: 0 }; // mp = 맵 퍼즐 공통 가산(지시서 29 전 0)
+    }
+    // 갈래별 투자율(분배 ÷ 유한 합, %) · 크리스탈은 등급별 분배 단계 ÷ 최대 단계
+    function progInvestRates() {
+      const r2 = (x) => Math.round(x * 100) / 100;
+      const out = {};
+      for (const pk of ["player", "dan", "mastery"]) {
+        let a = 0, b = 0;
+        for (const d of STAT_POOLS[pk].defs) { if (d.inf) continue; a += Math.min(d.cap, poolStat(pk, d.key)); b += d.cap; }
+        out[pk] = b ? r2((a / b) * 100) : 0;
+      }
+      for (const g of CRYSTAL_GRADES) {
+        let a = 0, b = 0;
+        for (const d of CRYSTAL_STAT_DEFS[g.id]) { a += Math.min(d.K, crystalStatK(g.id, d.key)); b += d.K; }
+        out["cy_" + g.id] = b ? r2((a / b) * 100) : 0;
+      }
+      return out;
+    }
+    // 강화 확률 계열 줄별 진행률(%) — 이름에 「강화 확률」이 든 줄(지시서 28 구간 · 관문 줄도 자동 포함)
+    function progEnhLineRates() {
+      const r2 = (x) => Math.round(x * 100) / 100;
+      const acc = {};
+      for (const pk of ["player", "dan", "mastery"]) for (const d of STAT_POOLS[pk].defs) {
+        if (d.inf || !String(d.line || "").includes("강화 확률")) continue;
+        const k = `${pk}:${d.line}`;
+        const e = acc[k] || (acc[k] = [0, 0]);
+        e[0] += Math.min(d.cap, poolStat(pk, d.key)); e[1] += d.cap;
+      }
+      for (const g of CRYSTAL_GRADES) for (const d of CRYSTAL_STAT_DEFS[g.id]) {
+        if (!String(d.label || "").includes("강화 확률") || String(d.label).includes("제외")) continue; // 「펫 효과 증폭 (강화 확률 제외)」는 아니다
+        const k = `cy_${g.id}:${d.label}`;
+        const e = acc[k] || (acc[k] = [0, 0]);
+        e[0] += Math.min(d.K, crystalStatK(g.id, d.key)); e[1] += d.K;
+      }
+      const out = {};
+      for (const k of Object.keys(acc)) out[k] = acc[k][1] ? r2((acc[k][0] / acc[k][1]) * 100) : 0;
+      return out;
+    }
+    // 크리스탈 등급별 { h: 보유, i: 분배에 쓴 개수 }
+    function progCrystalSum() {
+      const out = {};
+      for (const g of CRYSTAL_GRADES) {
+        let inv = 0;
+        for (const d of CRYSTAL_STAT_DEFS[g.id]) { const k = Math.min(d.K, crystalStatK(g.id, d.key)); for (let j = 1; j <= k; j++) inv += crystalCost(d, j); }
+        out[g.id] = { h: crystalCount(g.id), i: inv };
+      }
+      return out;
+    }
+    function progSnap(pl, h, p) {
+      if (progEventCount(pl) >= PROG_EVENT_MAX) return;
+      const R = progGoldRing;
+      let gph = 0;
+      if (R.length >= 2 && R[R.length - 1].p > R[0].p) gph = Math.round(((R[R.length - 1].g - R[0].g) / (R[R.length - 1].p - R[0].p)) * 3600);
+      let dm = 0;
+      for (let n = 1; n <= 20; n++) if (pl.f["d" + n]) dm = n;
+      const sca = state.sca;
+      const e = { top: pl.top, dm, pb: Number(sca.bossMax) || 0, lv: sca.level || 1, ms: sca.masteryLevel || 1, dn: sca.danLevel || 0, eb: getEnhanceBonusPct(), gph, u: state.units.length, c: { ...pl.c }, ir: progInvestRates(), ep: progEnhLineRates(), cy: progCrystalSum() };
+      if (pl.mailFx != null && p >= pl.mailFx) e.m = 1;
+      pl.s[h] = e;
+    }
+    // 접속 1분 주기: 일자별 접속 · 직전 10분 골드 · 구간 요약
+    function progMinute() {
+      const p = progPNow();
+      progNextCheckP = p + 60;
+      const pl = state.sca && state.sca.progLog;
+      if (!pl || !pl.d) return;
+      const day = kstDayKey(progNowT()).replace(/-/g, "");
+      const dd = pl.d[day] || (pl.d[day] = { s: 0, n: 0 });
+      if (progLastP != null && p > progLastP) dd.s += Math.min(120, p - progLastP); // 오프라인 정산으로 뛴 접속 초는 접속으로 치지 않는다
+      progLastP = p;
+      const days = Object.keys(pl.d).sort();
+      while (days.length > PROG_DAYS_MAX) delete pl.d[days.shift()];
+      progGoldRing.push({ p, g: progGoldAcc });
+      if (progGoldRing.length > 11) progGoldRing.shift();
+      const from = pl.base ? Number(pl.base.p) || 0 : 0;
+      for (const h of PROG_SNAP_H) {
+        if (h * 3600 > p) break;
+        if (!pl.s[h] && h * 3600 >= from) progSnap(pl, h, p); // 기록이 생기기 전에 지난 지점은 만들지 않는다
+      }
+    }
+    // 계정을 불러올 때 1회: 세션 수 +1 · 1분 주기 기준 초기화
+    function progSessionStart() {
+      progGoldRing = []; progFullPl = null;
+      progLastP = progPNow();
+      progNextCheckP = progLastP + 60;
+      const pl = state.sca && state.sca.progLog;
+      if (!pl || !pl.d) return;
+      const day = kstDayKey(progNowT()).replace(/-/g, "");
+      (pl.d[day] || (pl.d[day] = { s: 0, n: 0 })).n++;
+    }
     function normalizeProgLog(sca, bestTier) {
       const src = sca.progLog && typeof sca.progLog === "object" ? sca.progLog : null;
       const num0 = (v) => Math.max(0, Math.round(Number(v) || 0));
       if (!src) {
         const t = progNowT();
         const p = num0(sca.playTimeSec);
-        sca.progLog = { base: { tier: bestTier, p, t }, top: bestTier, tiers: p < 60 && bestTier <= 1 ? { 1: { p, t } } : {}, c: {}, mail: [], mailFx: null };
+        sca.progLog = { base: { tier: bestTier, p, t }, top: bestTier, tiers: p < 60 && bestTier <= 1 ? { 1: { p, t } } : {}, c: {}, mail: [], mailFx: null, f: {}, gn: {}, s: {}, st: [], lt: p, d: {} };
         for (const k of PROG_COUNTERS) sca.progLog.c[k] = 0;
         return;
       }
       const tiers = {};
-      for (const [k, v] of Object.entries(src.tiers || {})) if (v && typeof v === "object" && Number(k) >= 1) tiers[Math.floor(Number(k))] = { p: num0(v.p), t: num0(v.t) };
+      for (const [k, v] of Object.entries(src.tiers || {})) if (v && typeof v === "object" && Number(k) >= 1) {
+        const e = { p: num0(v.p), t: num0(v.t) };
+        if (v.b && typeof v.b === "object") e.b = { o: +v.b.o || 0, s: +v.b.s || 0, g: +v.b.g || 0, c: +v.b.c || 0, pt: +v.b.pt || 0, mp: +v.b.mp || 0 };
+        tiers[Math.floor(Number(k))] = e;
+      }
+      // 퍼널 확장 필드(없으면 빈 값 — 기존 기록에 얹는다)
+      const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+      const f = {};
+      for (const [k, v] of Object.entries(obj(src.f))) if (v && typeof v === "object") { const e = { p: num0(v.p), t: num0(v.t) }; if (v.m) e.m = 1; if (v.n != null) e.n = num0(v.n); f[String(k).slice(0, 24)] = e; }
+      const gn = {};
+      for (const [k, v] of Object.entries(obj(src.gn))) if (PROG_GATES[k]) gn[k] = num0(v);
+      const sn = {};
+      for (const [k, v] of Object.entries(obj(src.s))) if (v && typeof v === "object" && Number(k) > 0) sn[k] = v;
+      const st = (Array.isArray(src.st) ? src.st : []).filter((e) => e && typeof e === "object").slice(0, 3).map((e) => ({ k: num0(e.k), p: num0(e.p), l: num0(e.l) }));
+      const dd = {};
+      for (const k of Object.keys(obj(src.d)).sort().slice(-PROG_DAYS_MAX)) { const v = obj(src.d[k]); dd[k] = { s: num0(v.s), n: num0(v.n) }; }
       const c = {};
       for (const k of PROG_COUNTERS) c[k] = num0(src.c && src.c[k]);
       const b = src.base && typeof src.base === "object" ? src.base : {};
@@ -4632,7 +4800,9 @@
         top: Math.max(num0(src.top), ...Object.keys(tiers).map(Number), 0),
         tiers, c,
         mail: (Array.isArray(src.mail) ? src.mail : []).filter((e) => e && typeof e === "object").slice(-PROG_MAIL_MAX).map((e) => ({ t: num0(e.t), p: num0(e.p), fx: !!e.fx, s: String(e.s || "").slice(0, 200) })),
-        mailFx: src.mailFx == null ? null : num0(src.mailFx)
+        mailFx: src.mailFx == null ? null : num0(src.mailFx),
+        f, gn, s: sn, st, d: dd,
+        lt: src.lt != null ? num0(src.lt) : num0(b.p)
       };
     }
     function addPetCore(n, src) {
@@ -4781,6 +4951,7 @@
         if ((sca.level || 1) >= d.unlock && petLv(d.id) < 0) {
           sca.pets[d.id] = { lv: 0 };
           got.push(d.id);
+          progFirst("pet_" + d.id); // 퍼널
         }
       }
       if (got.length) {
@@ -4815,6 +4986,7 @@
       const r = rollWeighted(L >= 49 ? PET_ENH_ROWS_49 : PET_ENH_ROWS);
       const next = r === "up" ? L + 1 : r === "keep" ? L : r === "d1" ? Math.max(0, L - 1) : r === "d2" ? Math.max(0, L - 2) : 0;
       state.sca.pets[id].lv = next;
+      if (next > L && next % 10 === 0) progFirst(`pet_${id}_${next}`); // 퍼널: +10 단위
       petVer++;
       invalidateDPSCache();
       return { from: L, to: next, r, cost };
@@ -4980,7 +5152,7 @@
     function addCrystals(gid, n, src) {
       if (!(n > 0)) return;
       if (n >= GAIN_LOG_CRYSTAL_MIN) logGain(Object.keys(REWARD_ITEM_DEFS).find((k) => REWARD_ITEM_DEFS[k].crystal === gid) || `crystal_${gid}`, n, src); // 27-2
-      if (crystalCount(gid) <= 0) state.sca.invNew = true; // 처음 얻는 등급만 인벤토리 레드닷
+      if (crystalCount(gid) <= 0) { state.sca.invNew = true; progFirst("cy_" + gid); } // 처음 얻는 등급만 인벤토리 레드닷 · 퍼널
       setCrystalCount(gid, crystalCount(gid) + n);
     }
     function crystalStatK(gid, key) {
@@ -5047,6 +5219,7 @@
       setCrystalCount(gid, crystalCount(gid) - cost);
       if (!state.sca.crystalStats || !state.sca.crystalStats[gid]) normalizeCrystalFields(state.sca);
       state.sca.crystalStats[gid][key] = k + 1;
+      progFirst("st_cy_" + gid); // 퍼널: 첫 분배
       crystalChanged();
       renderModalBody("stats");
     };
@@ -5334,12 +5507,15 @@
 
     // ── 지시서 08 §1 판정 함수: 게임 결과 판정은 전부 이 둘을 거친다(연출용 난수는 제외) ──
     // 난수 = crypto.getRandomValues 32비트 → [0,1). 미지원 환경만 Math.random. 연속 결과 보정 없음.
-    const RNG_U32 = new Uint32Array(1);
+    //  기획 12-10 봇 가속: crypto 값을 4,096개씩 한 번에 받아 차례로 쓴다(같은 32비트 난수 · 같은 분포 · 호출당 비용만 약 1/150)
+    const RNG_POOL = 4096;
+    const RNG_U32 = new Uint32Array(RNG_POOL);
+    let rngIdx = RNG_POOL;
     const RNG_HAS_CRYPTO = typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function";
     function rand01() {
       if (RNG_HAS_CRYPTO) {
-        crypto.getRandomValues(RNG_U32);
-        return RNG_U32[0] / 4294967296;
+        if (rngIdx >= RNG_POOL) { crypto.getRandomValues(RNG_U32); rngIdx = 0; }
+        return RNG_U32[rngIdx++] / 4294967296;
       }
       return Math.random();
     }
@@ -5878,6 +6054,7 @@
       if (id === "all") {
         if (d.claimed.all || !DAILY_QUESTS.every((q) => d.claimed[q.id])) return;
         d.claimed.all = true;
+        progFirst("u_dailyAll"); // 퍼널
         state.sca.buffs.gold = (state.sca.buffs.gold || 0) + buffGainSec(DAILY_ALL_GOLD_BUFF_SEC, true);
         state.sca.credits = (state.sca.credits || 0) + DAILY_ALL_CREDITS;
         title = "일일 퀘스트 전부 클리어";
@@ -6235,6 +6412,7 @@
       if (e.n - 1 < need) return;
       e.n -= need;
       e.lb += 1;
+      progFirst("u_crBreak"); // 퍼널
       showToast(`${d.name} 한계 돌파 ${e.lb}단계! (효과 ×${crLbMult(e.lb).toFixed(2)})`, "celebrate");
       afterCardRuneChange();
       renderCrDetail();
@@ -6551,6 +6729,7 @@
       if (!t || have <= 0 || spectatingMemberKey) return;
       const n = all ? have : 1;
       setInvCount(id, have - n);
+      progFirst("u_gacha"); // 퍼널
       const res = Array.from({ length: n }, () => {
         const cid = rollCardRune(t.kind, t.rows);
         return { id: cid, isNew: grantCardRune(cid) };
@@ -7112,7 +7291,33 @@
             const n = Math.min(sim[pool.pointsKey], d.cap - (bag[d.key] || 0));
             bag[d.key] = (bag[d.key] || 0) + n;
             sim[pool.pointsKey] -= n;
+            if (n > 0) simStatVer++;
           }
+        };
+        // 기획 12-10 봇 가속: 확률 · 치명 · 보스 배율은 스탯이 바뀔 때만 달라진다 → 스탯 버전별로 캐시(난수 순서 · 횟수는 그대로 = 같은 시드면 결과 동일)
+        //  키 = 분배 횟수 · 레벨 · 숙련 레벨 · 업적 수 · 펫(petVer) · 카드(crVer). 바뀌면 전부 비운다
+        let simStatVer = 0, cKey = "";
+        let cFec = [], cGs = [], cCf = new Map(), cBdm = 0;
+        const syncCache = () => {
+          const key = `${simStatVer}|${sim.level}|${sim.masteryLevel}|${Object.keys(sim.achievements).length}|${petVer}|${crVer}`;
+          if (key === cKey) return;
+          cKey = key; cFec = []; cGs = []; cCf = new Map(); cBdm = getBossDmgMult();
+        };
+        const fec = (k) => { let v = cFec[k]; if (v === undefined) v = cFec[k] = getFinalEnhanceChance(k); return v; };
+        const cfOf = (res) => { let v = cCf.get(res); if (v === undefined) { v = critFactor(res); cCf.set(res, v); } return v; };
+        // rollGreatSuccess(k, false)와 같은 판정 · 같은 난수 소비(rollWeighted 1회 또는 0회)
+        const greatUp = (k) => {
+          let g = cGs[k];
+          if (g === undefined) {
+            const { p2, p3 } = getGreatSuccessPcts(k);
+            let stop = Math.min(MAX_UNIT_TIER, k + 3);
+            for (let f = k + 1; f < stop; f++) if (FIXED_ENHANCE_RATES[f] != null) { stop = f; break; }
+            g = cGs[k] = { roll: p2 > 0 || p3 > 0, rows: [[3, p3], [2, p2], [1, 100 - p2 - p3]] };
+          }
+          const kk = g.roll ? rollWeighted(g.rows) : 1;
+          let to = Math.min(MAX_UNIT_TIER, k + kk);
+          for (let f = k + 1; f < to; f++) if (FIXED_ENHANCE_RATES[f] != null) { to = f; break; }
+          return to - k;
         };
         const P_ORDER = ["enhance05", "enhance025", "enhance01", "enhance005", "gold1", "gold2", "gold3"];
         const M_ORDER = ["gs2a", "gold1", "gold2", "gold3"]; // 지시서 15-D: 숙련도는 gs2a → (25: 강화 확률 줄 삭제) → 골드
@@ -7133,6 +7338,26 @@
         const evMul = PL ? 1 / Math.max(0.05, PL.evRate) : 1; // 이벤트 참여율(1 = 쿨마다)
         let plOnline = 0, plDay = -1, plSessionOn = 0, plOffTot = 0, plQuestDays = 0, plPetUps = 0, plCores = 0;
         const topReach = {}; // 계정 최고 보유 강을 처음 넘긴 시각(초) — progLog.tiers 와 같은 정의
+        // 기획 12-10 퍼널: 실제 계정 sca.progLog 와 같은 형식(p = 봇 누적 시간 초, t = p × 1000 상대 시각, bot: true). 난수 소비 없음
+        const BL = { bot: true, base: { tier: 1, p: 0, t: 0 }, top: 1, tiers: {}, c: {}, mail: [], mailFx: null, f: {}, gn: {}, s: {}, st: [], lt: 0, d: {} };
+        const blN = () => Object.keys(BL.f).length + Object.keys(BL.s).length + BL.st.length;
+        const bf = (key, extra) => { if (BL.f[key] || blN() >= PROG_EVENT_MAX) return; const p = Math.round(t); BL.f[key] = { p, t: p * 1000, ...(extra || {}) }; };
+        const bLv = (kind, lv) => { for (const m of PROG_LV_MARKS) { if (m > lv) break; bf(kind + m); } };
+        let blPb = 0, blLv = 1, blMs = 1, blSnapI = 0, blGph = 0;
+        const blTop = (tp) => {
+          if (tp <= BL.top) return;
+          const p = Math.round(t);
+          for (let k = BL.top + 1; k <= tp; k++) if (!BL.tiers[k]) BL.tiers[k] = { p, t: p * 1000, b: progBonusMix() };
+          const len = p - BL.lt;
+          if (len > 0 && (BL.st.length < 3 || len > BL.st[BL.st.length - 1].l)) { BL.st.push({ k: BL.top, p: BL.lt, l: len }); BL.st.sort((a, b) => b.l - a.l); if (BL.st.length > 3) BL.st.length = 3; }
+          BL.lt = p; BL.top = tp;
+        };
+        const blCounters = () => ({ enhM: 0, enhA: allTries, buy: 0, sell: sold, box: boxes, roulette: L.roulette, shell: L.shell, supply: L.supply, bounty: L.bounty, pboss: kills, zboss: 0, buffSec: 0, offSec: Math.round(plOffTot) });
+        const blSnap = (h) => {
+          if (blN() >= PROG_EVENT_MAX) return;
+          let dm = 0; for (const k of Object.keys(dumFirst)) dm = Math.max(dm, Number(k));
+          BL.s[h] = { top: BL.top, dm, pb: bestBoss, lv: sim.level, ms: sim.masteryLevel, dn: sim.danLevel || 0, eb: getEnhanceBonusPct(), gph: Math.round(blGph), u: cnt.reduce((a, b) => a + b, 0), c: blCounters(), ir: progInvestRates(), ep: progEnhLineRates(), cy: progCrystalSum() };
+        };
         const ev = { r: 0, s: 0, p: 0, b: 0 };
         const pend = []; // 대박 드롭 · 보급 지원 · 상한 초과로 받은 상자(다음 드랍 처리에서 개봉)
         const L = { roulette: 0, jackpot: 0, shell: 0, goldCup: 0, supply: 0, supplyKinds: Object.fromEntries(SUPPLY_ROWS.map(([k]) => [k, 0])), tickets: 0, luckyBox: 0, goldenBoss: 0, great31to39: 0, bounty: 0 };
@@ -7167,7 +7392,9 @@
           simLuckOff = !LUCK;
           simKnobB5 = opts.b5 != null ? opts.b5 : null; // 19-G 손잡이: B5 확률 · B1 지속 시간(분)
           checkAch();
+          BL.tiers[1] = { p: 0, t: 0, b: progBonusMix() };
           while (t < maxSec) {
+            syncCache();
             const A = army();
             const full = A.n >= A.cap;
             const minT = full ? A.low : 0; // 상한을 못 채웠으면 아직 최저 강 기준 없음
@@ -7179,7 +7406,7 @@
             let dpsBase = 0;
             for (let k = 1; k <= MAX_UNIT_TIER; k++) if (A.h[k]) dpsBase += A.h[k] * getUnitEffectiveDPS(k, Infinity);
             if (opts.commander !== false && dpsBase > 0) dpsBase *= 1 + COMMANDER_DPS_PCT / 100; // 18-C 지휘관(수익·방어·보스 판정 합산, 드랍 유닛 수 제외)
-            const dpsVs = (res) => dpsBase * critFactor(res);
+            const dpsVs = (res) => dpsBase * cfOf(res);
             let income = 0, dummy = null;
             for (const d of DUMMIES) {
               if (d.isDan) continue;
@@ -7187,6 +7414,7 @@
               if (dumFirst[d.stage] == null && dpsVs(dummyCritResist(d)) > d.defenseDPS) {
                 let top = 1; for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { top = k; break; }
                 dumFirst[d.stage] = { h: +(t / 3600).toFixed(2), top, maxEnh, level: sim.level };
+                bf("d" + d.stage);
               }
               const v = Math.max(0, dpsVs(dummyCritResist(d)) - d.defenseDPS) * d.goldPerDmg;
               if (v > income) { income = v; dummy = d; }
@@ -7194,7 +7422,7 @@
             income *= getGoldMult(LUCK); // 행운 모드는 골드 버프(룰렛·이용권) 반영
             let pick = null;
             for (const b of PERSONAL_BOSSES) {
-              const eff = dpsVs(bossCritResist(b)) * getBossDmgMult() - b.defenseDPS;
+              const eff = dpsVs(bossCritResist(b)) * cBdm - b.defenseDPS;
               if (eff > 0 && b.hp / eff <= b.fightWindowSec) pick = { b, ttk: b.hp / eff };
             }
             let bossFrac = 0;
@@ -7227,18 +7455,23 @@
             }
             while (sim.level < MAX_LEVEL && sim.exp >= getExpNeeded(sim.level)) { sim.exp -= getExpNeeded(sim.level); sim.level++; sim.statPoints += PLAYER_POINTS_PER_LEVEL; }
             spend("player", P_ORDER);
+            syncCache();
+            if (sim.level !== blLv) { blLv = sim.level; bLv("lv", blLv); }
+            if (bestBoss > blPb) { for (let m = Math.floor(blPb / 5) * 5 + 5; m <= bestBoss; m += 5) bf("pb" + m); blPb = bestBoss; }
+            if (!BL.f.st_player && Object.keys(sim.stats).length) bf("st_player");
             if (PL) {
               // 펫: 레벨 도달 즉시 지급 · 코어는 받자마자 가장 낮은 펫부터 강화(+49까지, 실제 petEnhanceOnce)
               let pg = false;
               for (const d of PET_DEFS) if (sim.level >= d.unlock && !sim.pets[d.id]) { sim.pets[d.id] = { lv: 0 }; pg = true; }
-              if (pg) { petVer++; invalidateDPSCache(); }
+              if (pg) { petVer++; invalidateDPSCache(); for (const d of PET_DEFS) if (sim.pets[d.id]) bf("pet_" + d.id); }
               for (let guard = 0; guard < 200; guard++) {
                 const own = PET_DEFS.filter((d) => sim.pets[d.id] && sim.pets[d.id].lv < 49).sort((a, b) => sim.pets[a.id].lv - sim.pets[b.id].lv);
                 if (!own.length || sim.petCore < sim.pets[own[0].id].lv + 1) break;
                 const r = petEnhanceOnce(own[0].id);
                 if (!r) break;
-                if (r.r === "up") plPetUps++;
+                if (r.r === "up") { plPetUps++; if (r.to % 10 === 0) bf(`pet_${own[0].id}_${r.to}`); }
               }
+              syncCache();
             }
             // 본진 = 보유 − 사냥. 강화 목표 = 최저 강 + 1 (상한 미달이면 본진이 없으므로 구매로 채운다)
             const base = cnt.map((c, k) => c - (A.h[k] || 0));
@@ -7256,8 +7489,10 @@
                 tries++;
                 allTries++;
                 base[k]--; cnt[k]--;
-                if (rollEnhance(k, false).ok) {
-                  const k2 = k + rollGreatSuccess(k, false); // 15-B 대성공(실제 판정 함수)
+                if (PROG_GATES[k]) BL.gn[k] = (BL.gn[k] || 0) + 1;
+                if (rollPct(fec(k))) { // = rollEnhance(k, false).ok (캐시한 확률 · 같은 난수 1회)
+                  if (PROG_GATES[k]) bf("g" + k, { n: BL.gn[k] });
+                  const k2 = k + greatUp(k); // 15-B 대성공(= rollGreatSuccess(k, false))
                   if (k2 === k + 2) great2++; else if (k2 === k + 3) great3++;
                   if (k2 > k + 1 && k >= 31 && k <= 39) L.great31to39++;
                   base[k2]++; cnt[k2]++; touched[k2]++;
@@ -7279,7 +7514,7 @@
                 if (k0 > minT) break;
                 let Eenh = 0, Att = 0, surv = 1;
                 for (let k = k0; k < T; k++) {
-                  const pr = getFinalEnhanceChance(k) / 100;
+                  const pr = fec(k) / 100;
                   if (!(pr > 0)) { surv = 0; break; }
                   Eenh = (Eenh + UNITS_DB[k - 1].enhanceCost * enhPay) / pr;
                   Att = (Att + 1) / pr;
@@ -7344,6 +7579,9 @@
                 sim.masteryExp += exp;
                 while (sim.masteryExp >= getMasteryExpNeeded(sim.masteryLevel)) { sim.masteryExp -= getMasteryExpNeeded(sim.masteryLevel); sim.masteryLevel++; sim.masteryPoints += MASTERY_POINTS_PER_LEVEL; }
                 spend("mastery", M_ORDER);
+                syncCache();
+                if (sim.masteryLevel !== blMs) { blMs = sim.masteryLevel; bLv("ms", blMs); }
+                if (!BL.f.st_mastery && Object.keys(sim.masteryStats).length) bf("st_mastery");
               }
             }
             if (cnt[1] <= 0 && cnt.every((c) => c <= 0)) cnt[1] = 1; // 파산 방지(실제 게임과 같이 1강 1기)
@@ -7353,7 +7591,7 @@
               const stageNow = dummy ? dummy.stage : 1;
               ev.r += dt;
               if (ev.r >= ROULETTE_INTERVAL_SEC * evMul) {
-                ev.r = 0; L.roulette++;
+                ev.r = 0; L.roulette++; bf("u_roulette");
                 const c = ROULETTE_CELLS[pickRouletteCellIndex()];
                 if (c.type === "jackpot") { L.jackpot++; for (const k of ["gold", "mastery", "dan"]) sim.buffs[k] += (opts.b1 != null ? opts.b1 : ROULETTE_JACKPOT_MIN) * 60; }
                 else if (c.type !== "crTicket") sim.buffs[c.type] += c.min * 60;
@@ -7361,7 +7599,7 @@
               if (sim.level < MAX_LEVEL) {
                 ev.s += dt;
                 if (ev.s >= SHELL_INTERVAL_SEC * evMul) {
-                  ev.s = 0; L.shell++;
+                  ev.s = 0; L.shell++; bf("u_shell");
                   const pct = rollShellReward();
                   if (pct === SHELL_GOLD_REWARD) L.goldCup++;
                   sim.exp += Math.round(getExpNeeded(sim.level) * pct / 100);
@@ -7369,7 +7607,7 @@
               }
               ev.p += dt;
               if (ev.p >= SUPPLY_INTERVAL_SEC * evMul) {
-                ev.p = 0; L.supply++;
+                ev.p = 0; L.supply++; bf("u_supply");
                 const kind = rollSupply();
                 L.supplyKinds[kind]++;
                 let baseT = minT;
@@ -7396,7 +7634,7 @@
               // 19-H 현상수배: 수령 5분 뒤 발주 → 초록(권장 DPS 이상) 최고 단계·아래 2단계 중 균등 1종을 1회 처치(전투 30초 이내는 무시) → 바로 수령
               ev.b += dt;
               if (ev.b >= (BOUNTY_WAIT_MS / 1000) * evMul) {
-                ev.b = 0; L.bounty++;
+                ev.b = 0; L.bounty++; bf("u_bounty");
                 const st = pickBountyStage((b) => dpsVs(bossCritResist(b)) * getBossDmgMult() >= b.minRequiredDPS); // 12-08: 최고 초록 단계와 아래 2단계 중 균등
                 const r = rollBountyReward(st);
                 sim.exp += r.exp * (opts.expMult || 1);
@@ -7409,7 +7647,10 @@
               let tp = 1;
               for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { tp = k; break; }
               for (let k = 1; k <= tp; k++) if (topReach[k] == null) topReach[k] = t;
+              blTop(tp);
             }
+            blGph = income * (1 - bossFrac) * 3600; // 봇의 시간당 골드 = 그 시점 초당 수익 × 3600
+            while (blSnapI < PROG_SNAP_H.length && t >= PROG_SNAP_H[blSnapI] * 3600) blSnap(PROG_SNAP_H[blSnapI++]);
             if (PL) {
               plOnline += dt;
               plSessionOn += dt;
@@ -7419,7 +7660,7 @@
                 plDay = day; plQuestDays++;
                 const nQ = (PL.sessions * PL.minutes >= DAILY_PLAY_SEC / 60 ? 1 : 0) + 2;
                 for (let i = 0; i < nQ; i++) { const ty = rollWeighted(DAILY_BUFF_TYPES.map((x) => [x, 1])); sim.buffs[ty] += buffGainSec(DAILY_BUFF_SEC, true); }
-                if (nQ === 3) sim.buffs.gold += buffGainSec(DAILY_ALL_GOLD_BUFF_SEC, true);
+                if (nQ === 3) { sim.buffs.gold += buffGainSec(DAILY_ALL_GOLD_BUFF_SEC, true); bf("u_dailyAll"); }
               }
               // 세션 끝: 오프라인 정산(골드만 · 버프 반영 · 이벤트 충전은 흐른다 · 강화/구매/판매/상자 없음)
               if (plSessionOn >= PL.minutes * 60) {
@@ -7436,6 +7677,7 @@
                   let tp = 1;
                   for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { tp = k; break; }
                   for (let k = 1; k <= tp; k++) if (topReach[k] == null) topReach[k] = t;
+                  blTop(tp);
                 }
               }
             }
@@ -7480,6 +7722,18 @@
           rows,
           snaps, recTimes,
           topReach, // 12-10 D: 계정 최고 강 k를 처음 손에 넣은 시각(초, 오프라인 정산 포함)
+          progLog: (() => {
+            // 일자별 접속: 플레이어형 = 하루 sessions × minutes 접속 · 표준 = 하루 24시간 연속(최근 30일, 기준일 2026-01-01)
+            BL.c = blCounters();
+            const perDay = PL ? PL.sessions * PL.minutes * 60 : 86400;
+            const onl = PL ? plOnline : t;
+            const nd = Math.ceil(onl / perDay);
+            for (let i = Math.max(0, nd - PROG_DAYS_MAX); i < nd; i++) {
+              const key = new Date(Date.UTC(2026, 0, 1) + i * 86400000).toISOString().slice(0, 10).replace(/-/g, "");
+              BL.d[key] = { s: Math.round(Math.min(perDay, onl - i * perDay)), n: PL ? PL.sessions : 1 };
+            }
+            return BL;
+          })(),
           player: PL ? { ...PL, onlineH: +(plOnline / 3600).toFixed(2), offH: +(plOffTot / 3600).toFixed(2), questDays: plQuestDays, cores: plCores, petUps: plPetUps, pets: JSON.parse(JSON.stringify(sim.pets)), kills } : null,
           summary: {
             to40Hours: to40 != null ? +to40.toFixed(2) : "미도달",
@@ -7498,6 +7752,16 @@
             sold, soldExp: Math.round(soldExp), sellGold: formatNum(sellGold), sellShort, bossKills: kills, bestBoss, simHours: +(t / 3600).toFixed(2), endGold: formatNum(gold), totalTries: formatNum(allTries), units: cnt.reduce((x, y) => x + y, 0), dist: Object.fromEntries(cnt.map((c, k) => [k, c]).filter(([, c]) => c > 0))
           }
         };
+      },
+      // 기획 12-10 퍼널: 봇 결과의 progLog 를 JSON 파일로 저장(실제 계정 관리자 「내보내기」와 같은 형식)
+      exportProgLog(res, name = "bot") {
+        const pl = res && res.progLog ? res.progLog : res;
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(pl, null, 1)], { type: "application/json" }));
+        a.download = `progLog_${name}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        return JSON.stringify(pl).length;
       },
       // 지시서 17-B: 행운 요소 B1~B6 각 n회 — 실제 판정 함수 그대로, 기준 ±0.15%p
       luck(n = 1000000) {
@@ -7770,6 +8034,7 @@
       if (gained > 0) {
         const maxNote = state.sca.level >= MAX_LEVEL ? " · 만렙 달성!" : "";
         showToast(`레벨 업! Lv.${state.sca.level} 달성 (+${gained * PLAYER_POINTS_PER_LEVEL} 스탯 포인트 획득)${maxNote}`, "celebrate", "party");
+        progLevels("lv", state.sca.level); // 퍼널
         grantPetsByLevel(); // 23-1 펫 증정
         grantCmdLooksByLevel(); // [B] 지휘관 외형 해금 · 자동 장착
         onStatPointsChanged();
@@ -7796,6 +8061,7 @@
       if (sca.danLevel >= DAN_MAX) sca.danExp = 0;
       if (gained > 0) {
         showToast(`단수 상승! ${sca.danLevel.toLocaleString()}단 달성 (+${gained} 단수 포인트)`, "celebrate", "belt");
+        progLevels("dn", sca.danLevel); // 퍼널
         scheduleBackgroundSave();
         onStatPointsChanged();
       }
@@ -7824,6 +8090,7 @@
       if (sca.masteryLevel >= MASTERY_MAX) sca.masteryExp = 0;
       if (gained > 0) {
         showToast(`숙련도 레벨 업! Lv.${sca.masteryLevel.toLocaleString()} (+${gained * MASTERY_POINTS_PER_LEVEL} 숙련 포인트)`, "celebrate", "wrench");
+        progLevels("ms", sca.masteryLevel); // 퍼널
         scheduleBackgroundSave(activeCommanderNickname || sca.nickname);
         onStatPointsChanged();
       }
@@ -9246,6 +9513,7 @@
           petCore: Math.max(0, Math.floor(state.sca.petCore || 0)),
           gainLog: (state.sca.gainLog || []).slice(-GAIN_LOG_MAX).map((e) => ({ t: e.t, id: e.id, n: e.n, src: e.src })), // 27-2 객체 배열
           progLog: state.sca.progLog ? JSON.parse(JSON.stringify(state.sca.progLog)) : null, // 12-10 A 진행 기록(객체 · 객체 배열만)
+          measure: !!state.sca.measure, // 퍼널 4) 측정 계정(관리자가 켠다)
           zoneDaily: state.sca.zoneDaily ? { day: state.sca.zoneDaily.day || "", got: { ...(state.sca.zoneDaily.got || {}) } } : null, // 12-10 파티 보스 일일 수령 기록(객체)
           crystals: { ...(state.sca.crystals || {}) }, // 26-3 { low, mid, high }
           crystalStats: JSON.parse(JSON.stringify(state.sca.crystalStats || {})), // 26-4 { low: { key: k } }
@@ -9270,6 +9538,7 @@
         nickname: nick,
         progLog: (payload.sca && payload.sca.progLog) || null, // 12-10 A: 이전 계정 기록이 섞이지 않게(없으면 아래에서 새로 만든다)
         zoneDaily: (payload.sca && payload.sca.zoneDaily) || null, // 12-10 파티 보스 일일 수령(이전 계정 기록이 섞이지 않게)
+        measure: !!(payload.sca && payload.sca.measure), // 퍼널 4) 측정 계정
         stats: {
           ...state.sca.stats,
           ...((payload.sca && payload.sca.stats) || {})
@@ -9357,6 +9626,7 @@
         const codexTop = Math.max(1, ...Object.keys(state.sca.codex).map(Number).filter((n) => n >= 1 && n <= MAX_UNIT_TIER));
         normalizeProgLog(state.sca, codexTop);
         state.sca.progLog.top = Math.max(state.sca.progLog.top, codexTop);
+        progSessionStart(); // 퍼널: 세션 수 · 1분 주기 기준
       }
       grantCmdLooksByLevel(!("cmdLooks" in ps)); // [B] 기존 계정 = 소급(장착 = 최고 해금) · 그 외 = 누락분 해금
       syncCmdLookUI();
@@ -10358,6 +10628,7 @@
 
     function onZoneKilled(k, silent) {
       const boss = getZoneBoss(k);
+      progStep5("zb", boss.level); // 퍼널
       const contributed = state.zone.dmg > 0 && state.zone.rewardedKills < k;
       state.zone.kills = k + 1;
       state.zone.dmg = 0;
@@ -12435,6 +12706,7 @@
       } else {
         const g = share * d.goldPerDmg * v.goldMult;
         state.gold += g;
+        progGoldAcc += g;
         addFloatingText(dp.x + (Math.random() - 0.5) * 24, dp.y - 40, `+${formatNum(g)} G`, "#fde68a");
       }
     }
@@ -12598,10 +12870,12 @@
       state.gold -= paid;
       markJournalDirty();
       progCount(progEnhAuto ? "enhA" : "enhM"); // 12-10 A
+      if (PROG_GATES[unit.tier]) progGateTry(unit.tier); // 퍼널: 관문 누적 시도
       const roll = rollEnhance(unit.tier);
       const successRate = roll.p;
       if (roll.ok) {
         const prevTier = unit.tier;
+        if (PROG_GATES[prevTier]) progGatePass(prevTier); // 퍼널: 관문 첫 통과
         const step = rollGreatSuccess(prevTier);
         unit.tier = prevTier + step;
         markCodex(unit.tier); // [A]
@@ -13564,6 +13838,7 @@
       endPersonalBoss();
       const exp = Math.round(cfg.rewardExp * (golden ? GOLDEN_BOSS_EXP_MULT : 1) * (1 + crEff("pbExp") / 100)); // 21-B 개인 보스 경험치
       state.sca.bossMax = Math.max(Number(state.sca.bossMax) || 0, cfg.stage); // 최고 처치 단계(업적 「n단계 이상」)
+      progStep5("pb", state.sca.bossMax); // 퍼널
       addExp(exp);
       checkAchievements(boss.stage);
       bountyOnBossDefeated(cfg.stage);
@@ -15507,6 +15782,7 @@
     function simulate(dt, fx) {
       if (!accountProfile) return; // 로그인 전에는 게임 시간이 흐르지 않는다
       state.sca.playTimeSec += dt;
+      if (state.sca.playTimeSec >= progNextCheckP) progMinute(); // 퍼널: 접속 1분 주기(구간 요약 · 일자 접속)
       // 일일 퀘스트 접속 시간: 로그인한 채 게임 시간이 흐른 만큼(백그라운드 워커 포함, 오프라인 정산은 simulate를 거치지 않아 제외)
       // 지시서 15-C: 시각 확보 여부와 무관하게 쌓는다(시각은 날짜 경계와 받기에만 쓴다)
       ensureDailyDay();
@@ -15632,6 +15908,8 @@
                 } else {
                   const earnedGold = excessPerHit * d.goldPerDmg * goldMult;
                   state.gold += earnedGold;
+                  progGoldAcc += earnedGold;
+                  if (!(state.sca.progLog && state.sca.progLog.f && state.sca.progLog.f["d" + d.stage])) progFirst("d" + d.stage); // 퍼널: 허수아비 단계 첫 처치
                   if (Math.random() < 0.22) {
                     addFloatingText(targetDp.x + (Math.random() - 0.5) * 24, targetDp.y - 28, `+${formatNum(earnedGold)} G`, isCrit ? "#fde047" : "#34d399");
                   }
@@ -16911,6 +17189,7 @@
       const n = Math.min(room, pts, count === -1 ? Infinity : Math.max(1, Math.floor(count)));
       state.sca[pool.pointsKey] = pts - n;
       state.sca[pool.statsKey] = { ...(state.sca[pool.statsKey] || {}), [key]: cur + n };
+      progFirst("st_" + poolKey); // 퍼널: 첫 분배
       if (cur + n >= def.cap && depthBonusEligible(def)) showToast(`${def.line} ${lineDepthsDone(poolKey, def.line)}단계 완료 — 효과 +1%`, "success"); // 27-3: 팝업 없음
       onStatPointsChanged();
       scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
@@ -16959,7 +17238,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.108";
+    const BUILD_ID = "2026-12-10.109";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
