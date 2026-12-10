@@ -4600,7 +4600,13 @@
     const ROULETTE_JACKPOT_MIN = 30;
     const SHELL_GOLD_PCT = 4;            // B2 황금 컵: 현재 레벨 필요 경험치 200%
     const SHELL_GOLD_REWARD = 200;
-    const SHELL_REWARD_ROWS = [[0, 24], [5, 24], [20, 24], [50, 24], [SHELL_GOLD_REWARD, SHELL_GOLD_PCT]];
+    // 12-10 사용자 개선: 크레딧 보상 「cr1」(1 CR) · 「cr2」(2 CR · 최상위) — 서버 굴림(S-2) 배포 뒤 켠다. 꺼진 동안 표에서 빠진다(칩에도 안 보임) · 확률은 밸런스 값 대기
+    const SHELL_CR_ENABLED = false;
+    const SHELL_CR_REWARD = { cr1: 1, cr2: 2 };
+    const SHELL_REWARD_ROWS = [[0, 24], [5, 24], [20, 24], [50, 24], [SHELL_GOLD_REWARD, SHELL_GOLD_PCT], ...(SHELL_CR_ENABLED ? [["cr1", 0], ["cr2", 0]] : [])];
+    // 컵 수 2~5개 무작위(보상과 독립 · 판마다) — 자리는 shellSlotX(가운데 정렬) · 컵 그림 · 연출은 UI Cli
+    const SHELL_CUPS_VARIABLE = true;
+    const SHELL_CUP_COUNT_ROWS = [[2, 1], [3, 1], [4, 1], [5, 1]];
     const BOX_LUCKY_PCT = 2;             // B4 행운 개봉: 나온 유닛 +3강
     const BOX_LUCKY_STEP = 3;
     const GREAT_SUCCESS_BASE_P2_31_39 = 1; // B5 31~39강 기본 +2 확률(스탯 아님)
@@ -4684,6 +4690,8 @@
         exp: 0,
         statPoints: 0,
         credits: 0,
+        crIn: 0, // 12-10 크레딧 누계(얻음) — 서버 규칙 대조용 · 감소 없음
+        crOut: 0, // 12-10 크레딧 누계(씀)
         playTimeSec: 0,
         danLevel: 0,
         danExp: 0,
@@ -6688,7 +6696,7 @@
         d.claimed.all = true;
         progFirst("u_dailyAll"); // 퍼널
         state.sca.buffs.gold = (state.sca.buffs.gold || 0) + buffGainSec(DAILY_ALL_GOLD_BUFF_SEC, true);
-        state.sca.credits = (state.sca.credits || 0) + DAILY_ALL_CREDITS;
+        crGain(DAILY_ALL_CREDITS, "daily");
         title = "일일 퀘스트 전부 클리어";
         items = [{ type: "buffGold", amount: DAILY_ALL_GOLD_BUFF_SEC / 60 }, { type: "credits", amount: DAILY_ALL_CREDITS }];
       } else {
@@ -7243,7 +7251,7 @@
       const cost = n === 11 ? GACHA_COST_11 : GACHA_COST_1;
       if (!n || spectatingMemberKey || (state.sca.credits || 0) < cost) return;
       // 크레딧 차감과 결과 기록을 같은 저장 단위로: 차감 → 굴림 → 지급 → 즉시 저장
-      state.sca.credits -= cost;
+      if (!crSpend(cost, "gacha")) return;
       const ids = Array.from({ length: n }, () => rollCardRune(gachaKind));
       const res = ids.map((id) => ({ id, isNew: grantCardRune(id) }));
       afterCardRuneChange();
@@ -9494,6 +9502,9 @@
       normalizeCardRuneFields(sca); // 21-B(대기 시간·상한 계산보다 먼저)
       normalizePetFields(sca); // 23
       normalizeMapFields(sca); // 29
+      sca.credits = Math.floor(num(sca.credits)); // 12-10 크레딧 · 누계는 0 이상 정수(기존 계정 = 0에서 시작)
+      sca.crIn = Math.floor(num(sca.crIn));
+      sca.crOut = Math.floor(num(sca.crOut));
       sca.exp = sca.level >= MAX_LEVEL ? 0 : num(sca.exp);
       sca.statPoints = Math.floor(num(sca.statPoints));
       sca.danLevel = Math.min(DAN_MAX, Math.floor(num(sca.danLevel)));
@@ -10969,6 +10980,9 @@
         progLog: (payload.sca && payload.sca.progLog) || null, // 12-10 A: 이전 계정 기록이 섞이지 않게(없으면 아래에서 새로 만든다)
         zoneDaily: (payload.sca && payload.sca.zoneDaily) || null, // 12-10 파티 보스 일일 수령(이전 계정 기록이 섞이지 않게)
         measure: !!(payload.sca && payload.sca.measure), // 퍼널 4) 측정 계정
+        crIn: (payload.sca && payload.sca.crIn) || 0, // 12-10 크레딧 누계(이전 계정 값이 섞이지 않게)
+        crOut: (payload.sca && payload.sca.crOut) || 0,
+        evCr: (payload.sca && payload.sca.evCr) || null, // 12-10 이벤트 크레딧 오늘 · 누계
         adminUnit: !!(payload.sca && payload.sca.adminUnit), // 31-3
         stats: {
           ...state.sca.stats,
@@ -11646,11 +11660,31 @@
     }
     const rewardUnitCount = (items) => normalizeRewardItems(items).reduce((a, it) => a + (it.type === "unit" ? it.amount : 0), 0);
 
+    // 12-10 크레딧 증감은 전부 이 두 도우미로(서버 S-1 규칙: credits 변화 == ΔcrIn − ΔcrOut · 누계는 감소 없음 · 정수)
+    //  src = 출처(daily · mail · coupon · gacha · statReset · shop · shell …) — 메모리 기록 CR_LOG(최근 40) · 콘솔 ganghwaCrLog()
+    const CR_LOG = [];
+    window.ganghwaCrLog = () => CR_LOG.slice();
+    function crGain(n, src) {
+      n = Math.floor(Number(n) || 0);
+      if (!(n > 0)) return 0;
+      state.sca.credits = Math.floor(state.sca.credits || 0) + n;
+      state.sca.crIn = Math.floor(state.sca.crIn || 0) + n;
+      CR_LOG.push({ t: Date.now(), src, d: n }); if (CR_LOG.length > 40) CR_LOG.shift();
+      return n;
+    }
+    function crSpend(n, src) {
+      n = Math.floor(Number(n) || 0);
+      if (!(n > 0) || Math.floor(state.sca.credits || 0) < n) return false;
+      state.sca.credits = Math.floor(state.sca.credits || 0) - n;
+      state.sca.crOut = Math.floor(state.sca.crOut || 0) + n;
+      CR_LOG.push({ t: Date.now(), src, d: -n }); if (CR_LOG.length > 40) CR_LOG.shift();
+      return true;
+    }
     function grantRewardItems(items, src) {
       for (const it of items) {
         const a = it.amount;
         if (it.type === "gold") state.gold += a;
-        else if (it.type === "credits") state.sca.credits = (state.sca.credits || 0) + Math.floor(a);
+        else if (it.type === "credits") crGain(a, src || "reward");
         else if (it.type === "exp") addExp(a);
         else if (it.type === "danExp") addDanExp(a, true);
         else if (it.type === "masteryExp") addMasteryExp(a, true);
@@ -12894,9 +12928,23 @@
         <path d="M0 150 H300" stroke="#fcd34d" stroke-width="2"/>
         <rect x="1" y="1" width="298" height="174" rx="13" fill="none" stroke="#a16207" stroke-width="2"/>
       </svg>`;
-    const SHELL_SLOT_X = [6, 82, 158, 234];
+    const SHELL_SLOT_X = [6, 82, 158, 234]; // 4개일 때(종전)
+    function shellSlotX(i, n = 4) { // 12-10 컵 2~5개: 4개 자리의 가운데(120)를 기준으로 같은 간격(5개는 60px)
+      if (n === 4) return SHELL_SLOT_X[i];
+      const gap = n >= 5 ? 60 : 76;
+      return Math.round(120 + (i - (n - 1) / 2) * gap);
+    }
     // 보이는 등급(굴림 불변): 꽝 · +5 = 일반 / +20 · +50 = 좋음 / 200 = 대박
-    function shellGrade(v) { return v === SHELL_GOLD_REWARD ? 2 : v >= 20 ? 1 : 0; }
+    function shellGrade(v) { return v === SHELL_GOLD_REWARD || v === "cr2" ? 2 : v === "cr1" || v >= 20 ? 1 : 0; }
+    // 이벤트 크레딧 기록(관리자 표 「이벤트 CR 오늘 / 누계」): sca.evCr = { day: 서버 날짜키, today, total } — 상한 판정에는 쓰지 않는다
+    function evCrToday() {
+      let e = state.sca.evCr;
+      if (!e || typeof e !== "object") e = state.sca.evCr = { day: "", today: 0, total: 0 };
+      const sv = serverNowMs();
+      if (sv != null) { const d = kstDayKey(sv); if (e.day !== d) { e.day = d; e.today = 0; } }
+      return e;
+    }
+
     let shellRound = null; // { phase: "intro" | "shuffle" | "pick" | "reveal" | "done", order: [슬롯별 컵 번호] }
     const shellTimers = [];
     function shellLater(fn, ms) { shellTimers.push(setTimeout(fn, ms)); }
@@ -12914,20 +12962,21 @@
     }
 
     function shellRewardText(v) {
+      if (SHELL_CR_REWARD[v] != null) return `${SHELL_CR_REWARD[v]} CR`; // 12-10 크레딧 칸(2 CR 빛 연출은 UI Cli)
       return v === SHELL_GOLD_REWARD ? `${v}%` : v ? `+${v}%` : "꽝"; // 24-3: 「황금 200%」 → 「200%」
     }
     function renderShellStage() {
       const stage = document.getElementById("shell-stage");
       if (!stage) return;
       // 24-3 보상 목록(어느 컵인지는 드러내지 않는다) — 잭팟 칸만 강조
-      setHtmlIfChanged(document.getElementById("shell-rewards"), SHELL_REWARD_ROWS.map(([v]) => `<span class="shell-reward-chip${v === SHELL_GOLD_REWARD ? " jackpot-glow" : ""}">${shellRewardText(v)}</span>`).join(""));
+      setHtmlIfChanged(document.getElementById("shell-rewards"), SHELL_REWARD_ROWS.filter(([, w]) => w > 0).map(([v]) => `<span class="shell-reward-chip${v === SHELL_GOLD_REWARD ? " jackpot-glow" : ""}">${shellRewardText(v)}</span>`).join(""));
       const res = document.getElementById("shell-result");
       if (res) res.classList.remove("jackpot-glow");
       const plate = document.getElementById("shell-plate");
       if (plate && !plate.children.length) plate.innerHTML = eventPlateHtml("구슬 찾기", "shell-plate");
       stage.className = "relative mx-auto";
-      stage.innerHTML = SHELL_TABLE_SVG + `<div class="sh-timer" id="sh-timer"></div>` + [0, 1, 2, 3].map((i) => `
-        <div class="shell-slot" data-slot-of="${i}" style="left:${SHELL_SLOT_X[i]}px">
+      stage.innerHTML = SHELL_TABLE_SVG + `<div class="sh-timer" id="sh-timer"></div>` + Array.from({ length: shellCupN() }, (_, i) => i).map((i) => `
+        <div class="shell-slot" data-slot-of="${i}" style="left:${shellSlotX(i, shellCupN())}px">
           <div class="sh-aura"></div>
           <div class="sh-shadow"></div>
           <div class="sh-ball"></div>
@@ -12946,6 +12995,7 @@
       if (shellRound && shellRound.phase !== "done") return; // 진행 중인 판은 그대로
       shellRound = null;
       while (shellTimers.length) clearTimeout(shellTimers.pop());
+      if (state.sca.shellReady && state.sca.level < MAX_LEVEL) shellNextN = SHELL_CUPS_VARIABLE ? rollWeighted(SHELL_CUP_COUNT_ROWS) : 4; // 12-10 이번 판 컵 수(2~5)
       renderShellStage();
       toggleHidden(document.getElementById("shell-result"), true);
       toggleHidden(document.getElementById("shell-claim-btn"), true);
@@ -13437,10 +13487,13 @@
 
     // 41-3 구슬 넣기 → 섞기(빨라졌다 느려짐 · 두 컵이 위/아래 호를 그리며 자리 바꿈) 약 2.8초 — 보이는 것만, 결과는 고르는 순간 정한다
     const SHELL_SWAP_MS = [400, 320, 260, 215, 190, 185, 205, 250, 320, 400];
+    let shellNextN = 4; // 다음 판 컵 수(판 시작 때 굴림)
+    function shellCupN() { return shellRound && shellRound.n ? shellRound.n : shellNextN; }
     function startShellShuffle() {
-      const order = [0, 1, 2, 3]; // order[슬롯] = 컵 번호
+      const N = shellCupN();
+      const order = Array.from({ length: N }, (_, i) => i); // order[슬롯] = 컵 번호
       const reduced = hoverReduced();
-      shellRound = { phase: "intro", order };
+      shellRound = { phase: "intro", order, n: N };
       const stage = document.getElementById("shell-stage");
       const status = document.getElementById("shell-status");
       const slotEl = (cup) => document.querySelector(`#shell-stage [data-slot-of="${cup}"]`);
@@ -13448,9 +13501,9 @@
       // ① 컵이 들려 있고 구슬 4개가 하나씩 놓인다 → 컵이 덮는다
       setText(status, "구슬을 컵 아래에 넣는 중…");
       cups().forEach((b) => b.classList.add("is-up"));
-      [0, 1, 2, 3].forEach((i) => shellLater(() => slotEl(i)?.classList.add("is-ball"), reduced ? 0 : 120 + i * 130));
+      order.forEach((i) => shellLater(() => slotEl(i)?.classList.add("is-ball"), reduced ? 0 : 120 + i * 130));
       shellLater(() => cups().forEach((b) => b.classList.remove("is-up")), reduced ? 250 : 900);
-      shellLater(() => [0, 1, 2, 3].forEach((i) => slotEl(i)?.classList.remove("is-ball")), reduced ? 400 : 1250);
+      shellLater(() => order.forEach((i) => slotEl(i)?.classList.remove("is-ball")), reduced ? 400 : 1250);
       const plan = reduced ? [260, 260, 260] : SHELL_SWAP_MS;
       let n = 0;
       const step = () => {
@@ -13465,8 +13518,8 @@
           return;
         }
         const dur = plan[n];
-        const a = randIndex(4);
-        let b = randIndex(3);
+        const a = randIndex(N);
+        let b = randIndex(N - 1);
         if (b >= a) b++;
         const ca = order[a], cb = order[b];
         [order[a], order[b]] = [order[b], order[a]];
@@ -13474,13 +13527,13 @@
         [[ca, a, b, -22, 0.92], [cb, b, a, 9, 1.05]].forEach(([cup, from, to, dy, sc]) => {
           const el = slotEl(cup);
           if (!el) return;
-          el.style.left = `${SHELL_SLOT_X[to]}px`;
+          el.style.left = `${shellSlotX(to, N)}px`;
           el.style.zIndex = dy < 0 ? "1" : "3";
           if (!reduced && el.animate) {
             el.animate([
-              { left: `${SHELL_SLOT_X[from]}px`, transform: "translateY(0) scale(1)" },
+              { left: `${shellSlotX(from, N)}px`, transform: "translateY(0) scale(1)" },
               { offset: 0.5, transform: `translateY(${dy}px) scale(${sc})` },
-              { left: `${SHELL_SLOT_X[to]}px`, transform: "translateY(0) scale(1)" }
+              { left: `${shellSlotX(to, N)}px`, transform: "translateY(0) scale(1)" }
             ], { duration: dur, easing: "ease-in-out" });
           }
         });
@@ -13500,22 +13553,24 @@
       shellRound.phase = "done";
       // 선택 시점에 4개 컵에 보상을 무작위 1개씩 배정
       const pct = rollShellReward();
-      // 나머지 컵 3개 = 남은 보상 4종(황금 포함) 중 무작위 3개(공개용)
-      const rest = SHELL_REWARD_ROWS.map((r) => r[0]);
-      rest.splice(rest.indexOf(pct), 1);
-      for (let i = rest.length - 1; i > 0; i--) {
-        const j = randIndex(i + 1);
-        [rest[i], rest[j]] = [rest[j], rest[i]];
-      }
+      // 12-10: 나머지 컵 공개값 = 같은 표에서 컵마다 따로 굴림(공개용 · 지급 없음)
+      const N = shellRound.n || 4;
       const pcts = [];
-      for (let i = 0, k = 0; i < 4; i++) pcts.push(i === cup ? pct : rest[k++]);
-      // 보상량 = 현재 레벨 필요 경험치 × 비율, addExp 1회(남는 양은 다음 레벨로 이월, 버프 미적용)
-      const amount = Math.round(getExpNeeded(state.sca.level) * pct / 100);
+      for (let i = 0; i < N; i++) pcts.push(i === cup ? pct : rollWeighted(SHELL_REWARD_ROWS));
+      // 보상량 = 현재 레벨 필요 경험치 × 비율, addExp 1회(남는 양은 다음 레벨로 이월, 버프 미적용) · 크레딧 칸이면 crGain(출처 shell)
+      const crN = SHELL_CR_REWARD[pct] || 0;
+      const amount = crN ? 0 : Math.round(getExpNeeded(state.sca.level) * pct / 100);
       state.sca.shellReady = false;
       state.sca.shellCharge = 0;
       countDailyAction("shell");
       progCount("shell"); // 12-10 A
       if (amount > 0) addExp(amount);
+      if (crN > 0) {
+        crGain(crN, "shell");
+        const e = evCrToday(); e.today += crN; e.total += crN;
+        logGain("credits", crN, "shell");
+        progCount("shell_cr", crN); // 퍼널 c.shell_cr 누계
+      }
       // 41-3 공개(보이는 것만): 고른 컵 → 0.6초 뒤 나머지 → 결과 · 받기
       shellRound.phase = "reveal";
       const reduced = hoverReduced();
@@ -13542,7 +13597,7 @@
       document.querySelectorAll("#shell-stage .shell-cup").forEach((b) => { b.disabled = true; });
       document.querySelector(`#shell-stage [data-slot-of="${cup}"]`)?.classList.add("is-chosen");
       openCup(cup, false);
-      shellLater(() => [0, 1, 2, 3].forEach((i) => { if (i !== cup) openCup(i, true); }), 650 * k);
+      shellLater(() => pcts.forEach((_, i) => { if (i !== cup) openCup(i, true); }), 650 * k);
       shellLater(() => {
         if (!shellRound) return;
         shellRound.phase = "done";
@@ -13553,7 +13608,7 @@
         pctEl.className = "font-black " + (g === 2 ? "text-2xl text-amber-300 tracking-wide" : "text-lg");
         pctEl.style.color = g === 2 ? "" : pct ? SUPPLY_GRADE_COL[g] : "#cbd5e1";
         setText(pctEl, g === 2 ? `대박! ${shellRewardText(pct)}` : pct ? `찾았다! ${shellRewardText(pct)}` : "빈 컵이에요");
-        setText(document.getElementById("shell-result-exp"), pct ? `경험치 +${formatNum(amount)} 획득` : "이번에는 경험치를 얻지 못했습니다");
+        setText(document.getElementById("shell-result-exp"), crN ? `크레딧 +${crN} 획득` : pct ? `경험치 +${formatNum(amount)} 획득` : "이번에는 경험치를 얻지 못했습니다");
         toggleHidden(res, false);
         toggleHidden(document.getElementById("shell-claim-btn"), false);
         if (pct === SHELL_GOLD_REWARD) luckyFlash(); // 41: 팝업 안 「대박!」이 결과를 보여 주므로 보상 팝업을 겹쳐 띄우지 않는다
@@ -20420,7 +20475,7 @@
       if (!pool || spectatingMemberKey) return;
       const back = statPoolInvested(poolKey);
       if ((state.sca.credits || 0) < STAT_RESET_COST || back <= 0) return;
-      state.sca.credits -= STAT_RESET_COST;
+      if (!crSpend(STAT_RESET_COST, "statReset")) return;
       state.sca[pool.pointsKey] = Math.floor(state.sca[pool.pointsKey] || 0) + back;
       state.sca[pool.statsKey] = Object.fromEntries(pool.defs.map((d) => [d.key, 0]));
       onStatPointsChanged();
@@ -20505,7 +20560,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.156";
+    const BUILD_ID = "2026-12-10.157";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
