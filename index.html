@@ -386,13 +386,41 @@
     .icon-btn:disabled { opacity: 0.35; filter: grayscale(1); cursor: not-allowed; }
     body.is-portrait .icon-btn { width: 2.1rem; height: 2.1rem; font-size: 1.05rem; }
     body.is-portrait #hud-icons > .icon-btn { flex: 0 1 2.1rem; width: auto; min-width: 1.5rem; } /* 29: 맵 버튼 추가로 14개 — 375px에 들어가게 1.55 → 1.5rem */
-    .shell-slot { position: absolute; bottom: 0; width: 64px; height: 120px; transition: left 0.17s ease-in-out; }
-    .shell-cup { position: absolute; left: 0; bottom: 26px; width: 64px; height: 64px; transition: transform 0.35s ease-out; }
-    .shell-cup.is-lifted { transform: translateY(-38px); }
+    @keyframes evPulse { 0%, 100% { opacity: .15; } 50% { opacity: .75; } } /* 41: 이벤트 공용(룰렛 SVG 안 rlPulse에 기대지 않는다) */
+    /* 41-3 구슬 찾기 */
+    #shell-stage .sh-table { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; }
+    #shell-stage .sh-timer { position: absolute; left: 0; right: 0; top: 18px; text-align: center; pointer-events: none; }
+    .shell-slot { position: absolute; bottom: 14px; width: 64px; height: 150px; }
+    .shell-cup { position: absolute; left: 0; bottom: 6px; width: 64px; height: 72px; transition: transform 0.42s cubic-bezier(.3,1.25,.5,1), filter .3s; z-index: 2; }
+    .shell-cup svg { display: block; }
+    .shell-cup.is-up { transform: translateY(-52px); }
+    .shell-cup.is-lifted { transform: translateY(-56px); }
+    .shell-cup.is-dim { filter: saturate(.5) brightness(.75); }
     .shell-cup:not(:disabled) { cursor: pointer; }
-    .shell-cup:not(:disabled):hover { transform: translateY(-6px); }
-    .shell-label { position: absolute; left: 0; bottom: 26px; width: 64px; text-align: center; font-weight: 900; font-size: 15px; opacity: 0; transition: opacity 0.25s; }
-    .shell-label.is-shown { opacity: 1; }
+    .shell-cup:not(:disabled):hover { transform: translateY(-7px); }
+    .sh-shadow { position: absolute; left: 6px; bottom: 2px; width: 52px; height: 10px; border-radius: 50%; background: rgba(0,0,0,.45); transition: transform .42s, opacity .42s; }
+    .shell-slot:has(.shell-cup.is-up, .shell-cup.is-lifted) .sh-shadow { transform: scale(.7); opacity: .5; }
+    .sh-aura { position: absolute; left: -8px; bottom: -6px; width: 80px; height: 34px; border-radius: 50%; z-index: 1; background: radial-gradient(closest-side, rgba(253,224,71,.8), rgba(253,224,71,0)); opacity: 0; pointer-events: none; }
+    #shell-stage.is-pick .sh-aura { animation: evPulse 1.6s ease-in-out infinite; }
+    .sh-ball { position: absolute; left: 20px; bottom: 8px; width: 24px; height: 24px; border-radius: 50%; z-index: 1;
+      background: radial-gradient(circle at 35% 30%, #fff 0 14%, #e0f2fe 34%, #94a3b8 78%, #475569); box-shadow: 0 0 9px rgba(224,242,254,.55), 0 2px 3px rgba(0,0,0,.5); opacity: 0; transition: opacity .25s, transform .35s cubic-bezier(.3,1.5,.5,1), background .2s; }
+    .shell-slot.is-ball .sh-ball { opacity: 1; }
+    .sh-ball.g-miss { background: radial-gradient(circle at 35% 30%, #94a3b8 0 10%, #475569 45%, #1e293b); }
+    .sh-ball.g-0 { background: radial-gradient(circle at 35% 30%, #fff 0 12%, #7dd3fc 32%, #0284c7 78%, #0c4a6e); box-shadow: 0 0 10px rgba(56,189,248,.6), 0 2px 3px rgba(0,0,0,.5); }
+    .sh-ball.g-1 { background: radial-gradient(circle at 35% 30%, #fff 0 12%, #d8b4fe 32%, #9333ea 78%, #4c1d95); box-shadow: 0 0 12px rgba(192,132,252,.7), 0 2px 3px rgba(0,0,0,.5); }
+    .sh-ball.g-2 { background: radial-gradient(circle at 35% 30%, #fff 0 14%, #fef08a 34%, #eab308 75%, #854d0e); box-shadow: 0 0 16px rgba(253,224,71,.9), 0 2px 3px rgba(0,0,0,.5); transform: scale(1.25); }
+    .sh-spark { position: absolute; width: 8px; height: 8px; opacity: 0; pointer-events: none; z-index: 3;
+      background: radial-gradient(closest-side, #fff, rgba(253,224,71,0)); }
+    .shell-slot.is-jp .sh-spark { animation: evPulse 1.4s ease-in-out infinite; }
+    .shell-label { position: absolute; left: -8px; bottom: 38px; width: 80px; z-index: 3; line-height: 20px; text-align: center; font-weight: 900; font-size: 15px; opacity: 0; transform: translateY(4px); transition: opacity 0.25s, transform .25s; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+    .shell-label.is-shown { opacity: 1; transform: none; }
+    .shell-slot.is-chosen .shell-label { font-size: 17px; }
+    .shell-slot.is-chosen::after { content: ""; position: absolute; left: -3px; right: -3px; bottom: -6px; height: 8px; border-radius: 50%; border: 2px solid #fcd34d; opacity: .9; }
+    @media (prefers-reduced-motion: reduce) {
+      .shell-cup { transition-duration: .15s; }
+      #shell-stage.is-pick .sh-aura { animation: none; opacity: .5; }
+      .shell-slot.is-jp .sh-spark { animation: none; opacity: .8; }
+    }
     /* 24-3 구슬 찾기 잭팟(200%) 강조: 금색 테두리 맥동 + 배경 광채 · 이동·흔들림 없음(그림자·색만 변함) */
     .jackpot-glow { border: 2px solid #facc15; border-radius: 10px; background: radial-gradient(circle at 50% 50%, rgba(253, 224, 71, 0.38), rgba(250, 204, 21, 0.08) 70%); color: #fef08a !important; animation: jackpotPulse 1.3s ease-in-out infinite; }
     @keyframes jackpotPulse {
@@ -627,7 +655,7 @@
     #supply-stage .sp-body { transition: transform .15s ease-out; }
     #supply-stage .sp-cap.is-ready:hover .sp-body { transform: translateY(-4px); }
     #supply-stage .sp-aura { opacity: 0; }
-    #supply-stage .sp-cap.is-ready .sp-aura { animation: rlPulse 1.6s ease-in-out infinite; }
+    #supply-stage .sp-cap.is-ready .sp-aura { animation: evPulse 1.6s ease-in-out infinite; }
     #supply-stage .sp-lid { transition: transform .35s cubic-bezier(.3,1.4,.5,1); transform-box: fill-box; transform-origin: 0% 100%; }
     #supply-stage .sp-cap.is-open .sp-lid { transform: translate(-6px,-14px) rotate(-28deg); }
     #supply-stage .sp-beam { opacity: 0; transition: opacity .35s ease-out .1s; }
@@ -635,7 +663,7 @@
     #supply-stage .sp-cap.is-dim .sp-beam { opacity: .4; }
     #supply-stage .sp-cap.is-dim .sp-body { filter: saturate(.55) brightness(.8); }
     #supply-stage .sp-spark { opacity: 0; }
-    #supply-stage .sp-cap.is-open.is-jp:not(.is-dim) .sp-spark { opacity: 1; animation: rlPulse 1.4s ease-in-out infinite; }
+    #supply-stage .sp-cap.is-open.is-jp:not(.is-dim) .sp-spark { opacity: 1; animation: evPulse 1.4s ease-in-out infinite; }
     #supply-stage.is-wait .sp-cap { display: none; }
     .sp-label { min-height: 2.6rem; font-size: 11px; line-height: 1.25; text-align: center; font-weight: 700; opacity: 0; transform: translateY(4px); transition: opacity .3s, transform .3s; }
     .sp-label.is-on { opacity: 1; transform: none; }
@@ -1302,14 +1330,16 @@
         <button type="button" id="bounty-claim-btn" onclick="claimBounty()" class="hidden sc-btn sc-btn-gold w-full py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50">보상 받기</button>
         <div class="text-[10px] text-slate-400 text-center">받고 5분 뒤 새 의뢰 · 초록 테두리 보스 중 1종</div>
       </div>
-      <div data-event-pane="shell" class="hidden w-full flex-col items-center gap-3">
+      <div data-event-pane="shell" class="ev-plated hidden w-full flex-col items-center gap-2">
+        <div id="shell-plate" class="w-full"></div>
         <div id="shell-rewards" class="flex flex-wrap justify-center gap-1.5" aria-label="보상 목록"></div>
-        <div id="shell-stage" class="relative" style="width:300px;height:130px"></div>
-        <div id="shell-status" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
-        <div id="shell-result" class="hidden w-full rounded-xl border border-amber-400/60 bg-amber-500/10 py-3 text-center">
-          <div id="shell-result-pct" class="text-3xl font-black text-amber-300"></div>
-          <div id="shell-result-exp" class="text-sm text-slate-200 font-bold mt-1"></div>
+        <div id="shell-stage" class="relative mx-auto" style="width:300px;height:176px"></div>
+        <div id="shell-result" class="hidden w-full rounded-xl border py-2 px-3 text-center">
+          <div id="shell-result-pct" class="font-black"></div>
+          <div id="shell-result-exp" class="text-sm text-slate-200 font-bold mt-0.5"></div>
         </div>
+        <div id="shell-status" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
+        <button type="button" id="shell-claim-btn" onclick="closeEventModal()" class="hidden w-full py-2.5 rounded-full text-sm font-extrabold text-white border-2 border-amber-200/70 shadow-[0_4px_0_#78350f] active:translate-y-0.5 active:shadow-[0_2px_0_#78350f]" style="background:linear-gradient(#fcd34d,#f59e0b 55%,#d97706)">받기</button>
       </div>
     </div>
   </div>
@@ -12526,7 +12556,7 @@
         avail: () => state.sca.level < MAX_LEVEL,
         ready: () => state.sca.level < MAX_LEVEL && !!state.sca.shellReady,
         remain: () => shellIntervalSec() - state.sca.shellCharge,
-        busy: () => !!(shellRound && shellRound.phase === "shuffle"),
+        busy: () => !!(shellRound && (shellRound.phase === "intro" || shellRound.phase === "shuffle" || shellRound.phase === "reveal")),
         show: () => showShellPane()
       },
       {
@@ -12796,16 +12826,45 @@
     }
 
     // ── 구슬 찾기
-    const SHELL_CUP_SVG = `<svg viewBox="0 0 48 48" width="64" height="64" aria-hidden="true"><path d="M9 40 L14 9 Q23 4 32 9 L37 40 Z" fill="#b45309" stroke="#fde68a" stroke-width="2.2" stroke-linejoin="round"/><path d="M6 40 H40" stroke="#fde68a" stroke-width="2.8" stroke-linecap="round"/><path d="M16 17 Q23 14 30 17" stroke="#fcd34d" stroke-width="1.8" fill="none" opacity=".75"/></svg>`;
+    // 41-3 컵 그림: 옻칠 붉은 컵 · 금테 두 줄 · 꼭지 · 왼쪽 반사광 (그러데이션은 무대 탁자 SVG의 defs)
+    const SHELL_CUP_SVG = `<svg viewBox="0 0 64 72" width="64" height="72" aria-hidden="true">
+        <path d="M9 66 L16 16 Q32 6 48 16 L55 66 Z" fill="url(#sh-cup-g)" stroke="#2a0a0a" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M14 30 Q32 25 50 30" stroke="#fcd34d" stroke-width="3" fill="none"/>
+        <path d="M11 54 Q32 49 53 54" stroke="#fcd34d" stroke-width="3" fill="none"/>
+        <path d="M32 36 l5 6 -5 6 -5 -6 Z" fill="#fde68a" stroke="#92400e" stroke-width="1"/>
+        <path d="M18 20 L14 60" stroke="#fff" stroke-opacity=".35" stroke-width="3.5" stroke-linecap="round"/>
+        <ellipse cx="32" cy="66" rx="23" ry="4" fill="#450a0a" stroke="#fcd34d" stroke-width="2"/>
+        <rect x="27" y="4" width="10" height="6" rx="3" fill="#fcd34d" stroke="#92400e" stroke-width="1"/>
+      </svg>`;
+    const SHELL_TABLE_SVG = `<svg class="sh-table" viewBox="0 0 300 176" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="sh-cup-g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ef4444"/><stop offset=".45" stop-color="#b91c1c"/><stop offset="1" stop-color="#7f1d1d"/></linearGradient>
+          <radialGradient id="sh-felt" cx=".5" cy=".75" r=".8"><stop offset="0" stop-color="#4c1d95"/><stop offset=".7" stop-color="#2e1065"/><stop offset="1" stop-color="#140a2e"/></radialGradient>
+          <linearGradient id="sh-wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#92400e"/><stop offset="1" stop-color="#451a03"/></linearGradient>
+        </defs>
+        <rect x="0" y="0" width="300" height="176" rx="14" fill="url(#sh-felt)"/>
+        <path d="M0 26 Q150 4 300 26" stroke="#fcd34d" stroke-opacity=".18" stroke-width="1.5" fill="none"/>
+        <circle cx="40" cy="22" r="1.2" fill="#fde68a" opacity=".6"/><circle cx="262" cy="30" r="1.2" fill="#fde68a" opacity=".6"/><circle cx="150" cy="12" r="1" fill="#fde68a" opacity=".5"/>
+        <rect x="0" y="150" width="300" height="26" fill="url(#sh-wood)"/>
+        <path d="M0 150 H300" stroke="#fcd34d" stroke-width="2"/>
+        <rect x="1" y="1" width="298" height="174" rx="13" fill="none" stroke="#a16207" stroke-width="2"/>
+      </svg>`;
     const SHELL_SLOT_X = [6, 82, 158, 234];
-    let shellRound = null; // { phase: "shuffle" | "pick" | "done", order: [슬롯별 컵 번호] }
+    // 보이는 등급(굴림 불변): 꽝 · +5 = 일반 / +20 · +50 = 좋음 / 200 = 대박
+    function shellGrade(v) { return v === SHELL_GOLD_REWARD ? 2 : v >= 20 ? 1 : 0; }
+    let shellRound = null; // { phase: "intro" | "shuffle" | "pick" | "reveal" | "done", order: [슬롯별 컵 번호] }
+    const shellTimers = [];
+    function shellLater(fn, ms) { shellTimers.push(setTimeout(fn, ms)); }
 
     function syncShellUI() {
       const maxed = state.sca.level >= MAX_LEVEL;
       const ready = !maxed && state.sca.shellReady;
       const status = document.getElementById("shell-status");
       if (status && isEventModalOpen() && activeEventTab === "shell" && !shellRound) {
-        setText(status, ready ? "" : `다음 구슬 찾기까지 ${formatDuration(shellIntervalSec() - state.sca.shellCharge)}`);
+        const left = formatDuration(shellIntervalSec() - state.sca.shellCharge);
+        const tm = document.getElementById("sh-timer");
+        if (tm && !ready) tm.innerHTML = `<div class="text-[11px] font-bold text-violet-200/80">다음 구슬 찾기까지</div><div class="text-[28px] font-black text-amber-200 tabular-nums" style="text-shadow:0 2px 0 #1c0a00">${left}</div>`;
+        setText(status, ready ? "" : maxed ? "최고 레벨이라 쉬어 갑니다" : "");
       }
     }
 
@@ -12819,8 +12878,16 @@
       setHtmlIfChanged(document.getElementById("shell-rewards"), SHELL_REWARD_ROWS.map(([v]) => `<span class="shell-reward-chip${v === SHELL_GOLD_REWARD ? " jackpot-glow" : ""}">${shellRewardText(v)}</span>`).join(""));
       const res = document.getElementById("shell-result");
       if (res) res.classList.remove("jackpot-glow");
-      stage.innerHTML = [0, 1, 2, 3].map((i) => `
+      const plate = document.getElementById("shell-plate");
+      if (plate && !plate.children.length) plate.innerHTML = eventPlateHtml("구슬 찾기", "shell-plate");
+      stage.className = "relative mx-auto";
+      stage.innerHTML = SHELL_TABLE_SVG + `<div class="sh-timer" id="sh-timer"></div>` + [0, 1, 2, 3].map((i) => `
         <div class="shell-slot" data-slot-of="${i}" style="left:${SHELL_SLOT_X[i]}px">
+          <div class="sh-aura"></div>
+          <div class="sh-shadow"></div>
+          <div class="sh-ball"></div>
+          <span class="sh-spark" style="left:6px;bottom:30px"></span><span class="sh-spark" style="left:50px;bottom:26px;animation-delay:.35s"></span>
+          <span class="sh-spark" style="left:14px;bottom:4px;animation-delay:.7s"></span><span class="sh-spark" style="left:44px;bottom:2px;animation-delay:1.05s"></span>
           <div class="shell-label" data-label-of="${i}"></div>
           <button type="button" class="shell-cup" data-cup="${i}" onclick="pickShellCup(${i})" disabled aria-label="컵 ${i + 1}">${SHELL_CUP_SVG}</button>
         </div>`).join("");
@@ -12833,10 +12900,12 @@
     function showShellPane() {
       if (shellRound && shellRound.phase !== "done") return; // 진행 중인 판은 그대로
       shellRound = null;
+      while (shellTimers.length) clearTimeout(shellTimers.pop());
       renderShellStage();
       toggleHidden(document.getElementById("shell-result"), true);
-      if (state.sca.shellReady) startShellShuffle();
-      else syncShellUI();
+      toggleHidden(document.getElementById("shell-claim-btn"), true);
+      if (state.sca.shellReady && state.sca.level < MAX_LEVEL) startShellShuffle();
+      else { document.getElementById("shell-stage")?.classList.add("is-wait"); syncShellUI(); }
     };
 
     window.closeShellGame = () => window.closeEventModal();
@@ -13321,32 +13390,59 @@
       ctx.restore();
     }
 
-    // 섞는 연출 약 1.5초(보이는 것만 — 결과는 고르는 순간 정한다)
+    // 41-3 구슬 넣기 → 섞기(빨라졌다 느려짐 · 두 컵이 위/아래 호를 그리며 자리 바꿈) 약 2.8초 — 보이는 것만, 결과는 고르는 순간 정한다
+    const SHELL_SWAP_MS = [400, 320, 260, 215, 190, 185, 205, 250, 320, 400];
     function startShellShuffle() {
       const order = [0, 1, 2, 3]; // order[슬롯] = 컵 번호
-      shellRound = { phase: "shuffle", order };
-      setText(document.getElementById("shell-status"), "컵을 섞는 중…");
+      const reduced = hoverReduced();
+      shellRound = { phase: "intro", order };
+      const stage = document.getElementById("shell-stage");
+      const status = document.getElementById("shell-status");
+      const slotEl = (cup) => document.querySelector(`#shell-stage [data-slot-of="${cup}"]`);
+      const cups = () => document.querySelectorAll("#shell-stage .shell-cup");
+      // ① 컵이 들려 있고 구슬 4개가 하나씩 놓인다 → 컵이 덮는다
+      setText(status, "구슬을 컵 아래에 넣는 중…");
+      cups().forEach((b) => b.classList.add("is-up"));
+      [0, 1, 2, 3].forEach((i) => shellLater(() => slotEl(i)?.classList.add("is-ball"), reduced ? 0 : 120 + i * 130));
+      shellLater(() => cups().forEach((b) => b.classList.remove("is-up")), reduced ? 250 : 900);
+      shellLater(() => [0, 1, 2, 3].forEach((i) => slotEl(i)?.classList.remove("is-ball")), reduced ? 400 : 1250);
+      const plan = reduced ? [260, 260, 260] : SHELL_SWAP_MS;
       let n = 0;
       const step = () => {
-        if (!shellRound || shellRound.phase !== "shuffle") return;
-        if (n >= 8) {
+        if (!shellRound || (shellRound.phase !== "shuffle" && shellRound.phase !== "intro")) return;
+        shellRound.phase = "shuffle";
+        if (n === 0) setText(status, "컵을 섞는 중…");
+        if (n >= plan.length) {
           shellRound.phase = "pick";
-          document.querySelectorAll("#shell-stage .shell-cup").forEach((b) => { b.disabled = false; });
-          setText(document.getElementById("shell-status"), "컵 하나를 고르세요");
+          cups().forEach((b) => { b.disabled = false; });
+          stage?.classList.add("is-pick");
+          setText(status, "컵 하나를 고르세요");
           return;
         }
-        const a = Math.floor(Math.random() * 4);
-        let b = Math.floor(Math.random() * 3);
+        const dur = plan[n];
+        const a = randIndex(4);
+        let b = randIndex(3);
         if (b >= a) b++;
+        const ca = order[a], cb = order[b];
         [order[a], order[b]] = [order[b], order[a]];
-        order.forEach((cup, slot) => {
-          const el = document.querySelector(`#shell-stage [data-slot-of="${cup}"]`);
-          if (el) el.style.left = `${SHELL_SLOT_X[slot]}px`;
+        // 한 컵은 위로(조금 작게), 다른 컵은 아래로(조금 크게) 호를 그려 경로가 보인다
+        [[ca, a, b, -22, 0.92], [cb, b, a, 9, 1.05]].forEach(([cup, from, to, dy, sc]) => {
+          const el = slotEl(cup);
+          if (!el) return;
+          el.style.left = `${SHELL_SLOT_X[to]}px`;
+          el.style.zIndex = dy < 0 ? "1" : "3";
+          if (!reduced && el.animate) {
+            el.animate([
+              { left: `${SHELL_SLOT_X[from]}px`, transform: "translateY(0) scale(1)" },
+              { offset: 0.5, transform: `translateY(${dy}px) scale(${sc})` },
+              { left: `${SHELL_SLOT_X[to]}px`, transform: "translateY(0) scale(1)" }
+            ], { duration: dur, easing: "ease-in-out" });
+          }
         });
         n++;
-        setTimeout(step, 185);
+        shellLater(step, dur + 20);
       };
-      setTimeout(step, 150);
+      shellLater(step, reduced ? 450 : 1450);
     }
 
     // 고른 컵의 보상 = 4개 보상 중 균등 1개(지시서 08 §1)
@@ -13375,30 +13471,48 @@
       countDailyAction("shell");
       progCount("shell"); // 12-10 A
       if (amount > 0) addExp(amount);
-      document.querySelectorAll("#shell-stage .shell-cup").forEach((b) => {
-        const i = Number(b.dataset.cup);
-        b.disabled = true;
-        b.classList.add("is-lifted");
-        const lab = document.querySelector(`#shell-stage [data-label-of="${i}"]`);
+      // 41-3 공개(보이는 것만): 고른 컵 → 0.6초 뒤 나머지 → 결과 · 받기
+      shellRound.phase = "reveal";
+      const reduced = hoverReduced();
+      const k = reduced ? 0.3 : 1;
+      const stage = document.getElementById("shell-stage");
+      stage?.classList.remove("is-pick");
+      setText(document.getElementById("shell-status"), "");
+      const openCup = (i, dim) => {
+        const b = document.querySelector(`#shell-stage .shell-cup[data-cup="${i}"]`);
+        const slot = document.querySelector(`#shell-stage [data-slot-of="${i}"]`);
+        const ball = slot && slot.querySelector(".sh-ball");
+        if (b) { b.disabled = true; b.classList.add("is-lifted"); if (dim) b.classList.add("is-dim"); }
+        if (ball) ball.className = "sh-ball " + (pcts[i] ? `g-${shellGrade(pcts[i])}` : "g-miss");
+        slot?.classList.add("is-ball");
+        if (pcts[i] === SHELL_GOLD_REWARD && !dim) slot?.classList.add("is-jp");
+        const lab = slot && slot.querySelector(".shell-label");
         if (lab) {
           lab.textContent = shellRewardText(pcts[i]);
           if (pcts[i] === SHELL_GOLD_REWARD) lab.classList.add("jackpot-glow"); // 24-3: 뽑았든 못 뽑았든 잭팟 컵은 공개 때 강조
-          lab.style.color = i === cup ? (pcts[i] === SHELL_GOLD_REWARD ? "#fde047" : pcts[i] ? "#fcd34d" : "#94a3b8") : "#64748b";
-          lab.classList.add("is-shown");
+          lab.style.color = dim ? "#94a3b8" : pcts[i] ? SUPPLY_GRADE_COL[shellGrade(pcts[i])] : "#cbd5e1";
+          shellLater(() => lab.classList.add("is-shown"), 220 * k);
         }
-        if (i === cup) b.style.filter = "drop-shadow(0 0 0 #fff)";
-      });
-      const chosenSlot = document.querySelector(`#shell-stage [data-slot-of="${cup}"]`);
-      if (chosenSlot) chosenSlot.style.outline = "2px solid #fcd34d", chosenSlot.style.outlineOffset = "2px", chosenSlot.style.borderRadius = "12px";
-      setText(document.getElementById("shell-status"), "결과");
-      setText(document.getElementById("shell-result-pct"), shellRewardText(pct));
-      document.getElementById("shell-result").classList.toggle("jackpot-glow", pct === SHELL_GOLD_REWARD);
-      if (pct === SHELL_GOLD_REWARD) {
-        luckyFlash();
-        showRewardPopup("잭팟 200%", [{ type: "exp", amount }]);
-      }
-      setText(document.getElementById("shell-result-exp"), pct ? `경험치 +${formatNum(amount)} 획득` : "이번에는 경험치를 얻지 못했습니다");
-      toggleHidden(document.getElementById("shell-result"), false);
+      };
+      document.querySelectorAll("#shell-stage .shell-cup").forEach((b) => { b.disabled = true; });
+      document.querySelector(`#shell-stage [data-slot-of="${cup}"]`)?.classList.add("is-chosen");
+      openCup(cup, false);
+      shellLater(() => [0, 1, 2, 3].forEach((i) => { if (i !== cup) openCup(i, true); }), 650 * k);
+      shellLater(() => {
+        if (!shellRound) return;
+        shellRound.phase = "done";
+        const g = shellGrade(pct);
+        const res = document.getElementById("shell-result");
+        res.className = "w-full rounded-xl border py-2 px-3 text-center " + (g === 2 ? "jackpot-glow border-amber-300 bg-amber-500/15" : pct && g === 1 ? "border-violet-400/70 bg-violet-500/10" : pct ? "border-sky-500/50 bg-sky-500/10" : "border-slate-600 bg-slate-800/40");
+        const pctEl = document.getElementById("shell-result-pct");
+        pctEl.className = "font-black " + (g === 2 ? "text-2xl text-amber-300 tracking-wide" : "text-lg");
+        pctEl.style.color = g === 2 ? "" : pct ? SUPPLY_GRADE_COL[g] : "#cbd5e1";
+        setText(pctEl, g === 2 ? `대박! ${shellRewardText(pct)}` : pct ? `찾았다! ${shellRewardText(pct)}` : "빈 컵이에요");
+        setText(document.getElementById("shell-result-exp"), pct ? `경험치 +${formatNum(amount)} 획득` : "이번에는 경험치를 얻지 못했습니다");
+        toggleHidden(res, false);
+        toggleHidden(document.getElementById("shell-claim-btn"), false);
+        if (pct === SHELL_GOLD_REWARD) luckyFlash(); // 41: 팝업 안 「대박!」이 결과를 보여 주므로 보상 팝업을 겹쳐 띄우지 않는다
+      }, 1100 * k);
       writeJournal();
       saveCommanderRecord(null, true, true);
       syncShellUI();
@@ -20321,7 +20435,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.154";
+    const BUILD_ID = "2026-12-10.155";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
