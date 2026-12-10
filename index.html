@@ -190,6 +190,7 @@
     #party-hud { top: 8px; left: 8px; }
     #party-hud:not(.is-folded) { min-width: 14rem; }
     #party-hud.is-folded { padding: 4px 6px; }
+    #party-hud.is-overlay:not(.is-folded) { z-index: 25; background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
     #party-hud.is-folded > :not(:first-child) { display: none; }
     #party-hud.is-folded > :first-child { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
     #boss-banner { left: 8px; right: 8px; transform: none; top: 8px; padding: 6px 8px; }
@@ -201,6 +202,8 @@
     #zone-panel { left: 8px; right: 8px; bottom: 8px; transform: none; padding: 6px 8px; }
     #zone-panel-info { font-size: 13px; line-height: 18px; min-width: 0; }
     #zone-panel-info > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #zone-panel-info > .zp-l1 { display: flex; flex-wrap: wrap; column-gap: 0.75em; white-space: normal; overflow: visible; }
+    #zone-panel-info > .zp-l1 > span { white-space: nowrap; }
     /* 세로: 정보 2줄(전체 폭) 위 · 버튼 2개 아래(반반) — 좁은 폭에서 정보가 말줄임으로 사라지지 않게 */
     body.is-portrait #zone-panel > div, #zone-panel.is-stacked > div { flex-direction: column; align-items: stretch; gap: 6px; }
     body.is-portrait #zone-panel > div > div:last-child > button, #zone-panel.is-stacked > div > div:last-child > button { flex: 1 1 0; }
@@ -9352,6 +9355,7 @@
       if (path) path.setAttribute("d", folded ? "M3.5 6 L8 10.5 L12.5 6" : "M3.5 10 L8 5.5 L12.5 10");
       const btn = document.getElementById("btn-party-hud-fold");
       if (btn) btn.title = folded ? "파티 창 펼치기" : "파티 창 접기";
+      if (typeof layoutStageHud === "function") try { layoutStageHud(); } catch (e) {} // 펼친 카드 겹쳐 띄우기 즉시 반영
     }
     let partyHudFolded = true;
     try { partyHudFolded = localStorage.getItem(PARTY_HUD_FOLD_KEY) !== "0"; } catch (e) {}
@@ -12172,6 +12176,7 @@
     }
     // 전장 HUD 고정 구역 쌓기(겹침 0): [세로 버프 띠] → 파티 카드 → 상단 상황판 → 우측 버튼열. 아래 = 하단 패널 · 왼쪽 아래 = 선택 창 / 지휘관 카드
     const HUD_M = 8, HUD_GAP = 6;
+    let phFoldH = 0; // 파티 카드 접힌 높이(펼쳐 겹쳐 띄울 때 자리 계산용)
     function layoutStageHud() {
       const frame = document.getElementById("stage-frame");
       if (!frame) return;
@@ -12198,7 +12203,12 @@
         else { put(el, "left", HUD_M); put(el, "right", full ? HUD_M + "px" : "auto"); put(el, "width", "auto"); put(el, "maxWidth", `calc(100% - ${HUD_M * 2}px)`); }
         if (vis(el)) y += el.offsetHeight + HUD_GAP;
       };
-      place(ph, false);
+      // 세로 등(옆 띠 없음): 펼친 파티 카드는 맵 위에 겹쳐 띄운다 — 자리는 접힌 높이만 잡아 맵 크기가 바뀌지 않게(기획 12-10)
+      const phOpen = vis(ph) && !ph.classList.contains("is-folded");
+      if (ph && ph.classList.contains("is-overlay") !== (!side && phOpen)) ph.classList.toggle("is-overlay", !side && phOpen);
+      if (vis(ph) && !phOpen) phFoldH = ph.offsetHeight;
+      if (!side && phOpen) { const y0 = y; place(ph, false); y = y0 + (phFoldH || ((ph.firstElementChild && ph.firstElementChild.offsetHeight) || 22) + 10) + HUD_GAP; }
+      else place(ph, false);
       place(bb, true);
       let bottom = 0;
       if (zp) {
@@ -12217,6 +12227,8 @@
         const lv = Math.min(host.right, window.innerWidth) - HUD_M - w; // 뷰포트 x
         // 파티 카드를 펼쳐 위 칸이 길어지면 버튼열이 아래로 밀려 잘린다 → 상황판 · 카드와 가로로 안 겹칠 때만 하단 패널 위까지 끌어올린다
         let zt = side ? HUD_M : y;
+        // 겹쳐 띄운 카드와 가로로 겹치면 카드 아래로(하단 패널 위까지만)
+        if (ph && ph.classList.contains("is-overlay")) { const q = ph.getBoundingClientRect(); if (q.right > lv - HUD_GAP) zt = Math.max(HUD_M, Math.min(Math.max(zt, q.bottom - fr.top + HUD_GAP), fr.height - bottom - HUD_M - (zc.offsetHeight || 150))); }
         const hb = zc.offsetHeight || 150;
         const maxT = fr.height - bottom - HUD_M - hb;
         if (zt > maxT) {
@@ -17077,7 +17089,7 @@
       const panel = document.getElementById("zone-panel");
       toggleHidden(panel, !(state.zone.viewing && inRoom));
       if (state.zone.viewing && inRoom) {
-        setHtmlIfChanged(document.getElementById("zone-panel-info"), `<div>파티 DPS <b class="text-amber-300">${formatNum(partyDps)}</b> · 요구 ${formatNum(zoneBoss.defenseDPS)} · 예상 ${eta}</div><div class="text-[11px] text-slate-300">${zu ? `내 유닛 ${zu.tier}강 · ${!isZoneUnitChip(zu) ? `DPS ${formatNum(myDps)}` : `<span class="text-rose-300">요구 DPS 미달 · 최소 피해 ${formatNum(myDps)}/초</span>`}` : "내 유닛: 대기 중 — 「유닛 보내기」로 최고 유닛 1기"}</div>`);
+        setHtmlIfChanged(document.getElementById("zone-panel-info"), `<div class="zp-l1"><span>파티 DPS <b class="text-amber-300">${formatNum(partyDps)}</b></span><span>요구 ${formatNum(zoneBoss.defenseDPS)} · 예상 ${eta}</span></div><div class="text-[11px] text-slate-300">${zu ? `내 유닛 ${zu.tier}강 · ${!isZoneUnitChip(zu) ? `DPS ${formatNum(myDps)}` : `<span class="text-rose-300">요구 DPS 미달 · 최소 피해 ${formatNum(myDps)}/초</span>`}` : "내 유닛: 대기 중 — 「유닛 보내기」로 최고 유닛 1기"}</div>`);
         toggleHidden(document.getElementById("zone-send-btn"), !!zu);
         toggleHidden(document.getElementById("zone-recall-btn"), !zu);
       }
@@ -17595,7 +17607,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.115";
+    const BUILD_ID = "2026-12-10.116";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
