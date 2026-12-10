@@ -3909,6 +3909,8 @@
     const MASTERY_EXP_BASE = 10;
     const MASTERY_EXP_TIER_GROWTH = 1.6;
     const MASTERY_EXP_TIER_GROWTH_81 = 1.3; // 22-6
+    // 28-4(C-2 §4-b): 60~80강 판매 숙련 = 59강과 같은 시도당 효율(전 수단 계정 기준 기대 시도 비) · 80강만 ×1.5. 실패 숙련(÷30)도 이 값을 따른다
+    const MASTERY_SELL_EXP_60_80 = { 60: 3812205409, 61: 3818416972, 62: 3824628535, 63: 3830840097, 64: 3837051660, 65: 3843263223, 66: 3849474785, 67: 3855686348, 68: 3861897911, 69: 3868109473, 70: 3874321036, 71: 3880532599, 72: 3886744161, 73: 3892955724, 74: 3899167287, 75: 3905378849, 76: 3911590412, 77: 3917801975, 78: 3924013537, 79: 3930225100, 80: 39311568342 };
 
     // 지시서 13 §1: 단계마다 기본 DPS가 직전 단계의 1.30배 이상이 되게, 미달 단계만 공격력을 올린다(공속은 그대로)
     const UNIT_MIN_DPS_STEP = 1.30;
@@ -3927,7 +3929,7 @@
       const directBuyCost = BUY_BASE_PRICES[tier] || null;
       // 22-6: 81강 이상은 단계당 ×1.3(80강까지 ×1.6 그대로)
       // 26-3: 81강 이상 판매 숙련 0(크리스탈 지급) → 실패 숙련(판매의 1/10)도 0
-      const masteryExp = tier >= 81 ? 0 : tier >= MASTERY_CURVE_TIER
+      const masteryExp = tier >= 81 ? 0 : MASTERY_SELL_EXP_60_80[tier] ? MASTERY_SELL_EXP_60_80[tier] : tier >= MASTERY_CURVE_TIER
         ? Math.round(MASTERY_EXP_BASE * Math.pow(MASTERY_EXP_TIER_GROWTH, Math.min(tier, 80) - MASTERY_CURVE_TIER) * Math.pow(MASTERY_EXP_TIER_GROWTH_81, Math.max(0, tier - 80)))
         : MASTERY_LOW_TIER_EXP[tier] || 0;
       // 반경(UI 지시서 01 §3): r(t) = 17 + 43 × ((t − 1) / 109)^1.6 — 1강 17 · 60강 ≈ 33 · 110강 60
@@ -3996,7 +3998,10 @@
     // 23-0: 20단계 방어 = 0.85 × E20. E20 = 110강 20기 군단 실효 DPS(22-6 유한 스탯 전부 만렙 · 카드 · 룬 · 펫 없음 봇 계정,
     //  20단계 치명 저항 60% · 지휘관 포함) ÷ (1 − 방어 관통 20%) — 관통을 반영해 실제로 받는 방어가 군단 DPS의 0.85배가 되게
     //  13~19단계 = def(12) × (def(20)/def(12))^((n − 12)/8). 1~12단계 · 골드/피해는 그대로. 값은 봇 측정값 고정(검증: ganghwaSim.dummy20E())
-    const DUMMY20_E = 2.8445e24;
+    // 28-4(C-2 §4-c): 기준 군단 「110강 20기」 → 「101강 20기」(BALANCE_ANCHOR_TIER). 기준 계정 = 유한 스탯 전부 만렙 · 카드 · 룬 · 펫 · 크리스탈 없음.
+    //  값은 그 계정의 측정값(종전 2.8445e24). 로드 직후 같은 정의로 다시 재서 5% 넘게 어긋나면 콘솔 경고(checkBalanceAnchors)
+    const BALANCE_ANCHOR_TIER = 101;
+    const DUMMY20_E = 7.2873e22;
     (() => {
       const d12 = DUMMIES[12].defenseDPS;
       const d20 = 0.85 * DUMMY20_E;
@@ -4223,7 +4228,8 @@
     //  def(50) = 0.85 × E110 · hp(50) = 4 × N × (E110 − def(50)) × 21600초(N = 플레이어당 입장 1기) → 가상 계정 4인 Lv.50 ≈ 6시간
     //  Lv.21~49 = Lv.20 → Lv.50 기하 보간 · tierF(L) = 76 + (L − 20) × 50/30 (Lv.50 = 126강 · 저항 76%)
     //  값은 봇의 가상 계정 측정값을 고정해 둔다(로드 시 계정 상태에 의존하지 않게). 검증: ganghwaSim.zoneE110()
-    const ZONE_E110 = 5.0436e24;
+    // 28-4(C-2 §4-c): 기준을 「101강 4인 약 6시간」으로(이름은 호환용으로 그대로 · 종전 110강 5.0436e24). 저항은 Lv.50 그대로(126강 상당 76%)
+    const ZONE_E110 = 1.1314e23;
     const ZONE_PLAYER_UNITS = 1;
     (() => {
       const a = ZONE_BOSSES[ZONE_BASE_LEVELS - 2], b = ZONE_BOSSES[ZONE_BASE_LEVELS - 1];
@@ -6224,6 +6230,20 @@
       { id: "box_singularity", name: "특이점", color: "#1e1b4b", edge: "#e0e7ff", cosmic: "singularity", table: [[79, 40], [80, 28], [81, 16], [82, 9], [83, 4.5], [84, 2], [85, 0.5]] }
     ];
     const UNIT_BOX_BY_ID = Object.fromEntries(UNIT_BOXES.map((b) => [b.id, b]));
+    // 28-4(C-2 §4-e) 상자 하향: 지급 순간 「상자 내용 최저 강 > 계정 역대 최고 강」이면 한 등급씩 낮춘다(나무가 하한).
+    //  사냥 · 보급 · 보스 대박 · 현상수배 공통(우편 · 쿠폰 · 룰렛 · 퀘스트 지급은 그대로). 역대 최고 강 = progLog.top(저장값)과 지금 보유 최고 강 중 큰 값
+    const UNIT_BOX_MIN_TIER = Object.fromEntries(UNIT_BOXES.map((b) => [b.id, Math.min(...b.table.map((r) => r[0]))]));
+    function capBoxId(id, best) {
+      let i = UNIT_BOXES.findIndex((b) => b.id === id);
+      if (i < 0) return id;
+      while (i > 0 && UNIT_BOX_MIN_TIER[UNIT_BOXES[i].id] > best) i--;
+      return UNIT_BOXES[i].id;
+    }
+    function accountBestTier() {
+      const pl = state.sca.progLog;
+      return Math.max(pl && pl.top > 0 ? pl.top : 1, getMaxUnitTier());
+    }
+    const capBoxForAccount = (id) => capBoxId(id, accountBestTier());
     for (const b of UNIT_BOXES) {
       const sum = Math.round(b.table.reduce((a, r) => a + r[1], 0) * 100) / 100;
       if (sum !== 100) console.error(`[상자 확률] ${b.id} 합계 ${sum} ≠ 100.00`);
@@ -7277,6 +7297,16 @@
     }
     // 허수아비 1~10단계 방어의 기준 강(DUMMIES 정의의 getReferenceDPSAtTier 인자와 같다). 11~20단계는 80강+스탯이라 보스가 닿지 않는다
     const DUMMY_REF_TIERS = [1, 16, 25, 33, 40, 46, 54, 62, 70, 77, 83, 86, 89, 92, 95, 98, 101, 104, 107, 110]; // 12-08: 11~20단계 기준 강까지(보스 대응 단계 1~20)
+    // 28-4(C-2 §4-d): 13~20단계는 실제 방어에서 환산 강을 로드 시 계산(0.85 × 그 강 기준 DPS = 방어 · 110강 초과는 강당 ×1.42)
+    //  → 20단계 기준이 바뀌어도 보스 대박 · 현상수배 상자 대응표가 자동으로 맞는다
+    function dummyEquivTier(def) {
+      const x = def / 0.85, top = getReferenceDPSAtTier(MAX_UNIT_TIER);
+      if (x >= top) return MAX_UNIT_TIER + Math.log(x / top) / Math.log(1.42);
+      let lo = 1, hi = MAX_UNIT_TIER;
+      for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (getReferenceDPSAtTierF(m) < x) lo = m; else hi = m; }
+      return Math.round(((lo + hi) / 2) * 100) / 100;
+    }
+    for (const d of DUMMIES) if (!d.isDan && d.stage >= 13 && d.stage <= 20) DUMMY_REF_TIERS[d.stage - 1] = Math.round(dummyEquivTier(d.defenseDPS) * 100) / 100;
     function bossEquivDummyStage(bossStage) {
       const t = getPersonalBossTargetTier(Math.max(1, Math.min(PERSONAL_BOSS_COUNT, bossStage)));
       let k = 1;
@@ -7348,10 +7378,11 @@
       const tickets = ticketDropStep(ticketDropAcc, dt, dummy.stage, ticketDropMult()); // 21-D 뽑기 티켓(상자 상한과 별개)
       for (const id of tickets) addInventoryItem(id, 1, `hunt:${dummy.stage}`);
       const tkText = tickets.length ? ticketsText(tickets) : "";
-      for (const ids of got) {
+      for (const ids0 of got) {
+        const ids = ids0.map(capBoxForAccount); // 28-4 상자 하향
         for (const id of ids) addInventoryItem(id, 1, `hunt:${dummy.stage}`);
         const boxText = ids.length === 1 ? `${INVENTORY_ITEMS[ids[0]].label} 획득` : `상자 ${ids.length}개 획득 · ${ids.map((id) => UNIT_BOX_BY_ID[id].name).join(" · ")}`;
-        showToast(tkText && ids === got[0] ? `${boxText} · ${tkText}` : boxText, "success"); // 같은 순간 티켓은 상자 토스트에 합친다
+        showToast(tkText && ids0 === got[0] ? `${boxText} · ${tkText}` : boxText, "success"); // 같은 순간 티켓은 상자 토스트에 합친다
         scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
       }
       if (tkText && !got.length) {
@@ -7366,6 +7397,17 @@
       const got = (ok / n) * 100;
       return { got: +got.toFixed(3), lo: +(p - half).toFixed(3), hi: +(p + half).toFixed(3), inCI: got >= p - half - 1e-9 && got <= p + half + 1e-9 };
     }
+    // 28-4(C-2 §4-c ③): 로드 직후 기준 계정으로 E20 · 파티 E를 다시 재서 고정값과 5% 넘게 어긋나면 콘솔 경고
+    function checkBalanceAnchors() {
+      try {
+        // 계정을 불러오기 전(새 상태 · 펫 · 크리스탈 없음)에 잰다 — 고정값을 잰 조건과 같다
+        const d = window.ganghwaSim.dummy20E([BALANCE_ANCHOR_TIER]), z = window.ganghwaSim.zoneE110();
+        for (const [nm, m, f] of [["DUMMY20_E", d.measured, DUMMY20_E], ["ZONE_E110", z.measured, ZONE_E110]]) {
+          if (!(Math.abs(f / m - 1) <= 0.05)) console.warn(`[기준 점검] ${nm} 고정값 ${f.toExponential(4)} · 재측정 ${m.toExponential(4)} (${((f / m - 1) * 100).toFixed(2)}%) — 5% 초과, 값 갱신 필요`);
+        }
+      } catch (e) { console.warn("[기준 점검] 실패", e); }
+    }
+    setTimeout(checkBalanceAnchors, 0);
     window.ganghwaSim = {
       // 지시서 13 §5: 진행 모의 봇. 실제 게임 함수(유닛표·강화 확률·강화비·구매가·허수아비·개인 보스·경험치·숙련도·업적)로
       //  신규 계정을 화면 없이 돌린다. 결과 판정 난수는 rollEnhance(=rollPct) 그대로. 실행 중에만 state.sca를 모의 계정으로 바꿔 끼우고 끝나면 원복
@@ -7473,6 +7515,7 @@
         };
         const ev = { r: 0, s: 0, p: 0, b: 0 };
         const pend = []; // 대박 드롭 · 보급 지원 · 상한 초과로 받은 상자(다음 드랍 처리에서 개봉)
+        let simBest = 1; // 28-4: 시뮬 계정 역대 최고 강(상자 하향 판정)
         const L = { roulette: 0, jackpot: 0, shell: 0, goldCup: 0, supply: 0, supplyKinds: Object.fromEntries(SUPPLY_ROWS.map(([k]) => [k, 0])), tickets: 0, luckyBox: 0, goldenBoss: 0, great31to39: 0, bounty: 0 };
         const huntCap = () => HUNT_CAP_BASE + Object.keys(sim.achievements).length;
         const checkAch = () => {
@@ -7673,9 +7716,10 @@
                 if (PL && got.cores) { sim.petCore += got.cores; plCores += got.cores; } // 23-5 펫 코어(표준 봇은 펫 없음)
               }
               if (pend.length) { dropIds.push(...pend); pend.length = 0; }
+              if (dropIds.length) { for (let k = MAX_UNIT_TIER; k > simBest; k--) if (cnt[k] > 0) { simBest = k; break; } } // 28-4 상자 하향 기준(시뮬 역대 최고 강)
               for (const id of dropIds) {
                 boxes++;
-                let tier = rollUnitBox(UNIT_BOX_BY_ID[id]);
+                let tier = rollUnitBox(UNIT_BOX_BY_ID[capBoxId(id, simBest)]);
                 if (LUCK && rollPct(BOX_LUCKY_PCT)) { tier = Math.min(MAX_UNIT_TIER, tier + BOX_LUCKY_STEP); L.luckyBox++; } // B4
                 if (full && tier >= MASTERY_MIN_SELL_TIER && tier <= minT - 4) {
                   const sc = opts.sellFree ? 0 : Math.max(1, Math.round(UNITS_DB[tier - 1].enhanceCost * enhPay)); // 12-08 판매 비용 = 강화비(골드 부족이면 팔지 않고 보유) · opts.sellFree = 대조군
@@ -8064,19 +8108,19 @@
         }
       },
       // E110 재계산(코드에 고정한 ZONE_E110과 대조)
-      zoneE110() {
+      zoneE110(tier = BALANCE_ANCHOR_TIER) {
         return this._vacc(() => {
-          const E = getUnitEffectiveDPS(110, critResistOfTier(126)) * getZoneBossDmgMult();
+          const E = getUnitEffectiveDPS(tier, critResistOfTier(126)) * getZoneBossDmgMult();
           return { measured: E, fixed: ZONE_E110, diffPct: ((ZONE_E110 / E - 1) * 100).toFixed(4) };
         });
       },
       // 23-0: 20단계 기준값 E20 재계산(코드 고정값 DUMMY20_E와 대조) · 같은 계정 tier별 20기 판정
-      dummy20E(tiers = [110, 105, 100]) {
+      dummy20E(tiers = [110, 105, 101, 100], anchor = BALANCE_ANCHOR_TIER) {
         return this._vacc(() => {
           const d = DUMMIES[20];
           const res = dummyCritResist(d);
           const army = (t) => 20 * getUnitEffectiveDPS(t, res) * (1 + commanderDpsPct() / 100);
-          const E = army(110) / (1 - dummyPiercePct() / 100);
+          const E = army(anchor) / (1 - dummyPiercePct() / 100);
           const def = dummyDefense(d);
           return { measured: E, fixed: DUMMY20_E, diffPct: ((DUMMY20_E / E - 1) * 100).toFixed(4), defRaw: d.defenseDPS, defAfterPierce: def, rows: tiers.map((t) => ({ tier: t, army: army(t), hit: army(t) > def })) };
         });
@@ -11390,6 +11434,7 @@
       const now = serverNowMs();
       if (now == null) { if (!auto) showToast("서버 시각을 확인하는 중입니다. 잠시 뒤 다시 시도하세요.", "warn"); return; }
       const r = rollBountyReward(b.stage);
+      r.boxes = r.boxes.map(capBoxForAccount); // 28-4 상자 하향
       addExp(r.exp);
       const cnt = {};
       r.boxes.forEach((id) => { addInventoryItem(id, 1, "bounty"); cnt[id] = (cnt[id] || 0) + 1; });
@@ -11685,9 +11730,9 @@
       for (const t of c.units) {
         const u = state.units.length < MAX_TOTAL_UNITS ? spawnUnit(t) : null;
         if (u) res.spawned.push(u);
-        else { const id = rollHuntDropBox(stage); addInventoryItem(id, 1, "supply"); res.items.push(id); res.replaced++; }
+        else { const id = capBoxForAccount(rollHuntDropBox(stage)); addInventoryItem(id, 1, "supply"); res.items.push(id); res.replaced++; }
       }
-      for (const id of c.boxes) { addInventoryItem(id, 1, "supply"); res.items.push(id); }
+      for (const id0 of c.boxes) { const id = capBoxForAccount(id0); addInventoryItem(id, 1, "supply"); res.items.push(id); } // 28-4 상자 하향
       for (const id of c.tickets) { addInventoryItem(id, 1, "supply"); res.items.push(id); }
       invalidateDPSCache();
       return res;
@@ -14167,7 +14212,7 @@
       for (const id of bossTickets) addInventoryItem(id, 1, `pboss:${cfg.stage}`);
       const tkNote = bossTickets.length ? ` · ${ticketsText(bossTickets)}` : "";
       if (golden) {
-        const boxes = rollGoldenBossBoxes(cfg.stage);
+        const boxes = rollGoldenBossBoxes(cfg.stage).map(capBoxForAccount); // 28-4 상자 하향
         boxes.forEach((id) => addInventoryItem(id, 1, `pboss:${cfg.stage}`));
         luckyFlash();
         const boxText = boxes.length ? ` · 상자 ${boxes.length}개: ${boxes.map((id) => UNIT_BOX_BY_ID[id].name).join(" · ")}` : "";
