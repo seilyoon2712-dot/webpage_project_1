@@ -5007,8 +5007,8 @@
     function addPetCore(n, src) {
       if (!(n > 0)) return;
       logGain("petCore", n, src);
-      dropFxGain("petCore", n, src); // 36 드랍 이펙트(UI)
       state.sca.petCore = petCoreCount() + n;
+      dropFxGain("petCore", n, src); // 36 드랍 이펙트(UI) — 지급 뒤
       petCoreToastN += n;
       if (!petCoreToastT) petCoreToastT = setTimeout(flushPetCoreToast, 1000);
       markJournalDirty();
@@ -5147,9 +5147,9 @@
     function addMapPieces(n, src) {
       if (!(n > 0)) return;
       logGain("mapPiece", n, src);
-      dropFxGain("mapPiece", n, src); // 36 드랍 이펙트(UI)
       if (mapPieceCount() === 0 && !Object.keys((state.sca.maps && state.sca.maps.p) || {}).length && !state.sca.mapNew) { state.sca.mapNew = true; syncMapUI(); } // 첫 조각 = 새 기능 알림(레드닷 · 팝업 강제 열기 없음)
       state.sca.mapPiece = mapPieceCount() + n;
+      dropFxGain("mapPiece", n, src); // 36 드랍 이펙트(UI) — 지급 뒤
       mapPieceToastN += n;
       if (!mapPieceToastT) mapPieceToastT = setTimeout(flushMapPieceToast, 1000);
       markJournalDirty();
@@ -5526,9 +5526,9 @@
     function addCrystals(gid, n, src) {
       if (!(n > 0)) return;
       if (n >= GAIN_LOG_CRYSTAL_MIN) logGain(Object.keys(REWARD_ITEM_DEFS).find((k) => REWARD_ITEM_DEFS[k].crystal === gid) || `crystal_${gid}`, n, src); // 27-2
-      dropFxGain(`crystal_${gid}`, n, src); // 36 드랍 이펙트(UI)
       if (crystalCount(gid) <= 0) { state.sca.invNew = true; progFirst("cy_" + gid); } // 처음 얻는 등급만 인벤토리 레드닷 · 퍼널
       setCrystalCount(gid, crystalCount(gid) + n);
+      dropFxGain(`crystal_${gid}`, n, src); // 36 드랍 이펙트(UI) — 지급 뒤
     }
     function crystalStatK(gid, key) {
       const s = state.sca.crystalStats && state.sca.crystalStats[gid];
@@ -7237,8 +7237,8 @@
     function addInventoryItem(id, n, src) {
       if (!(n > 0)) return;
       logGain(id, n, src); // 27-2: 상자 · 티켓(INVENTORY_ITEMS 전부)
-      dropFxGain(id, n, src); // 36 드랍 이펙트(UI)
       setInvCount(id, invCount(id) + n);
+      dropFxGain(id, n, src); // 36 드랍 이펙트(UI) — 지급 뒤
       state.sca.invNew = true;
       markJournalDirty();
       syncInventoryUI();
@@ -18842,7 +18842,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.128";
+    const BUILD_ID = "2026-12-10.129";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
