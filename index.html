@@ -521,10 +521,10 @@
     .map-pop__list { display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px 6px; scrollbar-width: thin; overscroll-behavior-x: contain; }
     .map-card { flex: 0 0 72px; border-radius: 9px; border: 1.5px solid #1e293b; background: #0b1222; padding: 3px; position: relative; text-align: left; display: block; }
     .map-card canvas { display: block; width: 64px; height: 40px; border-radius: 5px; }
-    .map-card__nm { display: block; font-size: 10px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #cbd5e1; }
+    .map-card__nm { display: block; font-size: 11px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #cbd5e1; }
     .map-card__pg { display: block; height: 4px; border-radius: 2px; background: #1e293b; margin-top: 3px; overflow: hidden; }
     .map-card__pg i { display: block; height: 100%; background: linear-gradient(90deg, #0891b2, #22d3ee); }
-    .map-card__st { display: block; font-size: 9.5px; color: #94a3b8; margin-top: 2px; white-space: nowrap; }
+    .map-card__st { display: block; font-size: 11px; color: #94a3b8; margin-top: 2px; white-space: nowrap; }
     .map-card.is-done { border-color: rgba(250, 204, 21, 0.75); }
     .map-card.is-done .map-card__st { color: #fde047; font-weight: 700; }
     .map-card.is-done .map-card__pg i { background: linear-gradient(90deg, #ca8a04, #fde047); }
@@ -545,17 +545,28 @@
     .map-pop__info b { color: #fde68a; }
     .map-pop__btns { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 6px; }
     .map-btn { min-height: 44px; border-radius: 9px; font-weight: 800; font-size: 13px; border: 1px solid; color: #e2e8f0; line-height: 1.15; touch-action: manipulation; }
-    .map-btn small { display: block; font-size: 10px; font-weight: 600; opacity: .85; }
+    .map-btn small { display: block; font-size: 11px; font-weight: 600; opacity: .9; }
     .map-btn--one { background: rgba(8, 145, 178, 0.25); border-color: rgba(34, 211, 238, 0.6); color: #a5f3fc; }
     .map-btn--all { background: rgba(245, 158, 11, 0.22); border-color: rgba(251, 191, 36, 0.65); color: #fde68a; }
     .map-btn--chg { background: rgba(16, 185, 129, 0.22); border-color: rgba(52, 211, 153, 0.65); color: #a7f3d0; }
     .map-btn:disabled { background: #0f172a; border-color: #334155; color: #64748b; }
-    .map-pop__hint { margin: 6px 2px 0; font-size: 10.5px; color: #64748b; }
+    .map-pop__hint { margin: 6px 2px 0; font-size: 11px; color: #8494a9; }
     /* 35: 선택 해제 버튼 — 보이는 상자는 작게, 터치 영역은 44px(음수 여백으로 칸 크기는 그대로) */
     #selection-info .sel-info__text { padding-right: 30px; }
     .sel-clear-btn { position: absolute; top: 6px; right: 6px; z-index: 1; width: 28px; height: 28px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(148, 163, 184, 0.5); color: #e2e8f0; touch-action: manipulation; }
     .sel-clear-btn::after { content: ""; position: absolute; inset: -8px; }
     /* 36 드랍 이펙트: 아이템이 닿은 획득처 버튼이 한 번 반짝 */
+    /* 38 UI 전수 점검(A) — 대비 · 최소 글자 크기. 모양은 그대로, 읽기만 쉽게 */
+    body .text-slate-500 { color: #8494a9; }            /* 회색 보조 글자 3.7 → 4.7:1 이상(어두운 판 위) */
+    body .bg-cyan-600 { background-color: #0e7490; }    /* 활성 버튼 흰 글자 3.7 → 5.4:1 */
+    .text-\[8px\], .text-\[9px\], .text-\[10px\] { font-size: 11px !important; }  /* 본문 11px 이상(38-2) */
+    .icon-sub { font-size: 10px !important; }  /* 아이콘 아래 타이머 배지(아이콘 폭 24.7px 안) */
+    .pb-hp, .pb-cr { font-size: 10px !important; white-space: nowrap; letter-spacing: -0.02em; } /* 개인 보스 5열 카드: 11px면 HP가 두 줄로 꺾여 10px · 한 줄 고정(38 전/후 비교) */
+    .map-card__num, .map-card__eq { font-size: 11px !important; }
+    body .bg-amber-600\/90 { background-color: rgb(120 53 15 / 0.95); } /* 선택된 허수아비 카드: 밝은 주황 위 분홍 · 흰 글자 2.0~3.8 → 5:1 이상(테두리 · 링으로 선택 표시 유지) */
+    body .bg-amber-600 { background-color: #b45309; }   /* 활성 탭(주황) 흰 글자 3.2 → 5.0:1 */
+    #roulette-spin-btn { text-shadow: 0 1px 0 #14532d, 0 0 2px #14532d; }  /* 밝은 초록 위 흰 글자 외곽 */
+    #roulette-spin-btn:disabled { background: linear-gradient(#1f6b3a, #14532d) !important; opacity: 1; color: #bbf7d0; }  /* 대기 중 1.7 → 7:1 */           /* 아이콘 아래 타이머 배지(아이콘 폭 24.7px 안) */
     /* 37 튜토리얼 — 마스킹 · 말풍선(게임 패널과 같은 결 · 담백하게: 단색 · 얇은 테두리 · 움직임 없음) */
     #tut-layer .tut-hole { position: fixed; box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.55), 0 0 10px 1px rgba(103, 232, 249, 0.22), 0 0 0 200vmax rgba(0, 0, 0, 0.7); pointer-events: none; }
     #tut-layer .tut-block { position: fixed; pointer-events: auto; }
@@ -833,7 +844,7 @@
       </div>
       <div class="flex items-center gap-3">
         <span class="hidden lg:inline text-[11px] text-slate-400">
-          조작: <b class="text-emerald-400">좌클릭 드래그</b> 선택 · <b class="text-emerald-400">더블클릭</b> 동급 전체선택 · <b class="text-cyan-400">우클릭</b> 이동/공격
+          <b class="text-emerald-400">드래그</b> 선택 · <b class="text-emerald-400">더블클릭</b> 같은 강 · <b class="text-cyan-400">우클릭</b> 이동
         </span>
         <button onclick="toggleConsoleCollapse()" id="btn-collapse-console" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700">
           ▼ 접기
@@ -864,7 +875,7 @@
         <div id="tier-buy-grid" class="grid grid-cols-4 sm:grid-cols-7 lg:grid-cols-14 gap-1.5"></div>
 
         <div class="flex flex-wrap items-center justify-between text-[11px] text-slate-400 pt-0.5">
-          <div id="autobuy-hint">자동 구매 <b class="text-slate-200">OFF</b>: 버튼 클릭 시 즉시 구매 | <b class="text-emerald-300">ON</b>: 버튼 클릭 시 활성화되어 <span data-auto-tick></span>초마다 자동 구매 (재클릭 시 해제, 다른 버튼 클릭 시 전환)</div>
+          <div id="autobuy-hint">자동 구매를 켜고 유닛을 누르면 <span data-auto-tick></span>초마다 계속 사요</div>
           <div class="flex items-center gap-3">
             <span id="base-unit-count" class="text-cyan-300 font-semibold">본진: 0기 | 전체: 0기</span>
             <span id="hud-max-tier" class="font-sc font-bold text-amber-300"></span>
@@ -894,13 +905,13 @@
       <div id="panel-sell" class="hidden flex-col gap-2">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2">
-            <span class="font-bold text-violet-300">단계별 자동 판매 (본진 유닛 · <span data-mastery-min></span>강 이상 → 숙련도 경험치)</span>
+            <span class="leading-tight"><span class="block font-bold text-violet-300 whitespace-nowrap">단계별 자동 판매</span><span class="block text-[11px] text-slate-400 whitespace-nowrap"><span data-mastery-min></span>강 이상 · 팔면 숙련도</span></span>
             <button onclick="setAllAutoSell(false)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-semibold">모두 OFF</button>
             <button type="button" onclick="toggleAutoOrder('autoSellOrder')" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-600 hover:bg-slate-700 text-[11px] font-bold whitespace-nowrap" title="골드가 모자라면 그 순서에서 멈춥니다"><span class="text-slate-400 font-semibold">순서</span> <span id="auto-sell-order" class="text-cyan-300">낮은 등급 우선</span></button>
           </div>
           <span class="text-[11px] text-slate-400">사냥터·파티 보스 존 유닛은 팔지 않습니다</span>
         </div>
-        <div class="text-[11px] text-amber-200 bg-amber-900/30 border border-amber-500/40 rounded px-2 py-1">ⓘ 같은 단계에 <b>자동 강화</b>와 <b>자동 판매</b>가 함께 켜져 있으면 <b>자동 판매가 우선</b>합니다. 자동 강화 토글은 꺼지지 않고 그대로 유지되며, 자동 판매를 끄면 다시 강화됩니다.</div>
+        <div class="text-[11px] text-amber-200 bg-amber-900/30 border border-amber-500/40 rounded px-2 py-1">같은 단계에 둘 다 켜면 <b>자동 판매가 먼저</b>예요.</div>
         <div id="auto-sell-grid" class="grid grid-cols-7 sm:grid-cols-10 md:grid-cols-15 lg:grid-cols-20 gap-1"></div>
       </div>
 
@@ -914,7 +925,7 @@
         </div>
         <div class="bg-slate-900/80 border border-purple-500/40 rounded-xl p-2.5">
           <div class="flex items-center justify-between mb-2">
-            <span class="font-bold text-purple-300"><i data-ic="shield"></i> 파티 보스 존 (방 공유 · 1인 1기 · 최대 4인 · 타이머 없음)</span>
+            <span class="font-bold text-purple-300"><i data-ic="shield"></i> 파티 보스 존 (1인 1기 · 최대 4인)</span>
           </div>
           <div id="zone-summary" class="text-[11px] text-slate-300 space-y-1"></div>
           <div class="flex gap-1.5 mt-2">
@@ -959,7 +970,7 @@
         <input id="auth-signup-pw2" type="password" maxlength="64" autocomplete="new-password" placeholder="비밀번호 확인" class="w-full bg-slate-900 border border-cyan-500/40 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400" />
         <input id="auth-signup-nick" type="text" maxlength="14" placeholder="사령관 닉네임 (2~14자 · 중복 불가)" class="w-full bg-slate-900 border border-emerald-500/40 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
         <button type="submit" data-auth-submit class="w-full sc-btn sc-btn-emerald py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-50">회원가입 후 시작</button>
-        <p class="text-[10px] text-slate-500 leading-relaxed">이 게임 전용 비밀번호를 쓰세요(다른 사이트와 같은 비밀번호 금지). 비밀번호 찾기 기능은 없으니 잊으면 운영자에게 문의하세요.</p>
+        <p class="text-[10px] text-slate-500 leading-relaxed">이 게임 전용 비밀번호를 쓰세요 · 찾기 기능 없음</p>
       </form>
       <div id="auth-status-msg" class="text-xs font-semibold min-h-[1rem] text-slate-400"></div>
     </div>
@@ -1147,13 +1158,13 @@
           <button id="btn-solo-start" onclick="startSoloMode()" class="sc-btn sc-btn-emerald px-4 py-2 rounded-xl text-sm font-bold text-white whitespace-nowrap">솔로 플레이 시작</button>
           <button onclick="logoutAccount()" class="sc-btn px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 border border-slate-600 text-slate-300 hover:bg-slate-700 whitespace-nowrap">로그아웃</button>
         </div>
-        <div id="nickname-status-msg" class="w-full text-[11px] text-slate-400">진행 정보는 계정 서버에 자동 저장됩니다(F9 즉시 저장).</div>
+        <div id="nickname-status-msg" class="w-full text-[11px] text-slate-400">자동으로 저장돼요 · F9 바로 저장</div>
       </div>
 
       <div id="lobby-room-area" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
         <div class="bg-slate-900/80 border border-cyan-500/30 rounded-xl p-3">
           <div class="text-xs font-bold text-cyan-300 mb-2"><i data-ic="home"></i> 새 방 호스팅 (최대 4인)</div>
-          <p class="text-[11px] text-slate-400 mb-2.5">2~4인 플레이 시 인원당 +15% 파티 버프 · 파티 보스 존 협동!</p>
+          <p class="text-[11px] text-slate-400 mb-2.5">2~4인 · 인원당 +15% · 파티 보스 함께 잡기</p>
           <button onclick="createMultiplayerRoom()" class="w-full sc-btn sc-btn-cyan py-2 rounded-lg text-xs font-bold text-white">
             방 만들기 (호스트)
           </button>
@@ -1209,7 +1220,7 @@
         <div id="bounty-status" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
         <button type="button" id="bounty-summon-btn" onclick="summonBountyBoss()" class="hidden sc-btn sc-btn-crimson w-full py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50">의뢰 보스 소환</button>
         <button type="button" id="bounty-claim-btn" onclick="claimBounty()" class="hidden sc-btn sc-btn-gold w-full py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50">보상 받기</button>
-        <div class="text-[10px] text-slate-400 text-center">수령 5분 뒤 새 의뢰 · 대상 = 지금 권장 DPS를 넘는(초록 테두리) 개인 보스 중 1종 · 보상 경험치 · 상자</div>
+        <div class="text-[10px] text-slate-400 text-center">받고 5분 뒤 새 의뢰 · 초록 테두리 보스 중 1종</div>
       </div>
       <div data-event-pane="shell" class="hidden w-full flex-col items-center gap-3">
         <div id="shell-rewards" class="flex flex-wrap justify-center gap-1.5" aria-label="보상 목록"></div>
@@ -1397,6 +1408,7 @@
     const MAX_UNIT_TIER = 112; // 22-4 · 30-1: 110 → 112
     // 30: 밸런스 기준 곡선(허수아비 · 보스 · 환산 강 · 맵 배치)은 110강까지로 둔다 — 111 · 112강 추가가 기존 수치를 바꾸지 않게
     const BALANCE_MAX_TIER = 110;
+    const UNIT_R1 = 22.8, UNIT_R_STEP = 0.5067; // 지시서 39 유닛 반경 직선(1강 22.8 · 10강 27.4 · 60강 52.7 · 110강 78.0 · 112강 79.0)
     // 30-2: 110 → 111 · 111 → 112는 「봉인 강」 — 고정 확률(어떤 보정도 없음 · 대성공 없음) · 자동/일괄 강화 제외 · 수동 단건 + 확인
     const ENH_SEALED_RATES = { 110: 0.5, 111: 0.08 };
     const AUTO_ENH_LAST_TIER = 109; // 자동 · 일괄 강화가 건드리는 마지막 강(109 → 110까지)
@@ -4098,8 +4110,9 @@
       const masteryExp = tier >= 81 ? 0 : MASTERY_SELL_EXP_60_80[tier] ? MASTERY_SELL_EXP_60_80[tier] : tier >= MASTERY_CURVE_TIER
         ? Math.round(MASTERY_EXP_BASE * Math.pow(MASTERY_EXP_TIER_GROWTH, Math.min(tier, 80) - MASTERY_CURVE_TIER) * Math.pow(MASTERY_EXP_TIER_GROWTH_81, Math.max(0, tier - 80)))
         : MASTERY_LOW_TIER_EXP[tier] || 0;
-      // 반경(UI 지시서 01 §3): r(t) = 17 + 43 × ((t − 1) / 109)^1.6 — 1강 17 · 60강 ≈ 33 · 110강 60
-      const radius = 17 + 43 * Math.pow((tier - 1) / 109, 1.6);
+      // 반경(지시서 39 · 사용자 12-10): 1~112강 모두 직선으로 조금씩 커진다 — r(t) = UNIT_R1 + UNIT_R_STEP × (t − 1)
+      //  10강 = 1강 × 1.2 · 110강 = 종전(60) × 1.3 = 78. 표시 · 클릭 · 배치 간격 전용(전투 판정에는 쓰지 않는다)
+      const radius = UNIT_R1 + UNIT_R_STEP * (tier - 1);
 
       return {
         tier,
@@ -4681,12 +4694,12 @@
       return STAT_POOLS[poolKey].defs.reduce((a, d) => a + (d.inf ? 0 : d.cap), 0);
     }
     function getStatGate(poolKey, def) {
-      if (def.inf) return poolFiniteMaxed(poolKey) ? { unlocked: true, reason: "" } : { unlocked: false, reason: "유한 스탯 전부 만렙 시 해금" };
+      if (def.inf) return poolFiniteMaxed(poolKey) ? { unlocked: true, reason: "" } : { unlocked: false, reason: "유한 스탯 전부 만렙 시 해금", short: "위 칸 전부 다 찍으면 열려요" };
       if (!def.req) return { unlocked: true, reason: "" };
       const reqDef = STAT_POOLS[poolKey].defs.find((d) => d.key === def.req);
       const cur = poolStat(poolKey, def.req);
       if (reqDef && cur < reqDef.cap) {
-        return { unlocked: false, reason: `${reqDef.line} +${Number(reqDef.per.toPrecision(4))}${reqDef.unit} 만렙 필요 (${cur.toLocaleString()}/${reqDef.cap.toLocaleString()})` };
+        return { unlocked: false, reason: `${reqDef.line} +${Number(reqDef.per.toPrecision(4))}${reqDef.unit} 만렙 필요 (${cur.toLocaleString()}/${reqDef.cap.toLocaleString()})`, short: `위 칸 ${cur.toLocaleString()}/${reqDef.cap.toLocaleString()}` };
       }
       return { unlocked: true, reason: "" };
     }
@@ -5309,11 +5322,11 @@
         const on = open && eq === i;
         return `<div class="rounded-xl px-2.5 py-2 border ${on ? "bg-cyan-950/60 border-cyan-400" : open ? "bg-slate-900/85 border-slate-700" : "bg-slate-950/80 border-slate-800 opacity-60"} flex items-center gap-2" data-look="${i}">
           <span class="shrink-0 w-14 h-14 flex items-end justify-center">${getCmdLookThumb(i, !open)}</span>
-          <span class="min-w-0 flex-1"><span class="block text-sm font-bold ${open ? "text-slate-100" : "text-slate-500"}">${cmdLookName(i)}</span><span class="block text-[11px] ${open ? "text-slate-400" : "text-amber-300/80"}">${i === 0 ? "처음부터" : `플레이어 Lv.${req.toLocaleString()}`}${open ? "" : ` · 잠김 (현재 Lv.${lv.toLocaleString()})`}</span></span>
+          <span class="min-w-0 flex-1"><span class="block text-sm font-bold ${open ? "text-slate-100" : "text-slate-500"}">${cmdLookName(i)}</span><span class="block text-[11px] ${open ? "text-slate-400" : "text-amber-300/80"}">${i === 0 ? "처음부터" : `플레이어 Lv.${req.toLocaleString()}`}${open ? "" : ` · 지금 Lv.${lv.toLocaleString()}`}</span></span>
           ${on ? `<span class="shrink-0 text-xs font-bold text-cyan-300 px-2">장착 중</span>` : `<button type="button" onclick="equipCmdLook(${i})" ${open ? "" : "disabled"} class="sc-btn sc-btn-emerald shrink-0 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold disabled:opacity-40">장착</button>`}
         </div>`;
       }).join("");
-      setHtmlIfChanged(el, `<div class="text-[11px] text-slate-400 mb-2">지휘관 외형은 보기만 바뀝니다(능력치 변화 없음). 해금된 외형은 언제든 바꿀 수 있습니다.</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${cards}</div>`);
+      setHtmlIfChanged(el, `<div class="text-[11px] text-slate-400 mb-2">보기만 바뀌어요 · 능력치 변화 없음</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${cards}</div>`);
     }
     function grantPetsByLevel(silent = false) {
       const sca = state.sca;
@@ -5744,17 +5757,21 @@
 
     // ── 본진 배회(연출 전용 · 충돌 없음 · 전투 계산과 무관)
     const petRt = {};
-    function petBaseBox() {
-      return { x0: 30, x1: Math.max(60, dividerX - 30), y0: 70, y1: Math.max(100, ch - 30) };
+    // 39-4(사용자 12-10): 펫 반경 = 현행 2배(26)에서 강화마다 직선으로 — r(lv) = 26 + 0.52 × lv(+50 = 52 = 기본의 2배)
+    const PET_R0 = 26, PET_R_STEP = 0.52;
+    function petRadius(lv = 0) {
+      return (PET_R0 + PET_R_STEP * Math.max(0, lv || 0)) * unitDrawScale();
     }
-    function petRadius() {
-      return 13 * unitDrawScale();
+    // 배회 범위: 펫 몸이 본진 밖 · 화면 밖으로 나가지 않게 반경만큼 안쪽
+    function petBaseBox(R = petRadius()) {
+      const m = Math.max(30, R + 6);
+      return { x0: m, x1: Math.max(m + 30, dividerX - m), y0: Math.max(70, R + 50), y1: Math.max(Math.max(70, R + 50) + 30, ch - m) };
     }
     // rt = 배회 상태 저장소, lvOf = 펫 강 조회(−1 = 미보유). 관전 화면은 멤버별 저장소 · 받은 강으로 같은 함수를 쓴다
     function stepPets(dt, rt = petRt, lvOf = petLv) {
-      const B = petBaseBox();
       for (const d of PET_DEFS) {
         if (lvOf(d.id) < 0) { delete rt[d.id]; continue; }
+        const B = petBaseBox(petRadius(lvOf(d.id)));
         let p = rt[d.id];
         if (!p) {
           p = rt[d.id] = { x: B.x0 + Math.random() * (B.x1 - B.x0), y: B.y0 + Math.random() * (B.y1 - B.y0), tx: 0, ty: 0, wait: Math.random() * 2, face: 1 };
@@ -5775,10 +5792,9 @@
     }
     function petHitTest(pt, pad = 10) {
       if (spectatingMemberKey || state.zone.viewing) return null; // 관전 · 존 화면에서는 내 펫이 그려지지 않는다
-      const R = petRadius();
       for (const d of PET_DEFS) {
         const p = petRt[d.id];
-        if (p && Math.hypot(p.x - pt.x, p.y - pt.y) <= R + pad) return d.id;
+        if (p && Math.hypot(p.x - pt.x, p.y - pt.y) <= petRadius(petLv(d.id)) + pad) return d.id;
       }
       return null;
     }
@@ -5841,11 +5857,11 @@
     }
     function drawPetsWorld(ctx, dt, timeSec, rt = petRt, lvOf = petLv) {
       stepPets(dt, rt, lvOf);
-      const R = petRadius();
       for (const d of PET_DEFS) {
         const p = rt[d.id];
         if (!p) continue;
         const L = lvOf(d.id);
+        const R = petRadius(L);
         ctx.save();
         ctx.translate(p.x, p.y);
         uprightRotate();
@@ -6248,7 +6264,7 @@
       const groups = ["개인 보스", "플레이어 레벨", "숙련도", "최초 강화"];
       setHtmlIfChanged(el, `
         <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-3 text-xs text-slate-300 mb-2 flex items-center justify-between gap-2">
-          <span>업적 1개 달성마다 <b class="text-amber-200">사냥터 배치 +1</b> (자동 달성)</span>
+          <span>업적 1개마다 <b class="text-amber-200">사냥터 배치 +1</b></span>
           <b class="font-sc text-emerald-300 text-sm whitespace-nowrap">사냥터 ${cap} / ${HUNT_CAP_BASE + ACHIEVEMENTS.length}</b>
         </div>
         <div class="space-y-2 max-h-[60%] overflow-y-auto">
@@ -6468,7 +6484,7 @@
           <div class="flex items-center justify-between gap-2">
             <div class="min-w-0">
               <div class="text-sm font-bold text-slate-100">${q.label} <span class="text-[11px] font-normal text-slate-400">${q.cond}</span></div>
-              <div class="text-[11px] text-cyan-200">${q.ticket ? `보상: ${CR_TICKETS[q.ticket].label} 1장` : "보상: 버프 ×3 1분 (골드 · 판매 숙련도 · 단수 중 무작위 1종)"}</div>
+              <div class="text-[11px] text-cyan-200">${q.ticket ? `보상: ${CR_TICKETS[q.ticket].label} 1장` : "보상: 무작위 버프 ×3 (1분)"}</div>
             </div>
             ${btn(q.id, ok, d.claimed[q.id])}
           </div>
@@ -6488,7 +6504,7 @@
         </div>`;
       setHtmlIfChanged(el, `
         <div class="bg-slate-900/90 border border-cyan-500/40 rounded-xl p-2.5 text-[11px] text-slate-300 mb-2 flex items-center justify-between gap-2">
-          <span>매일 00:00(한국 시간) 초기화 · 받지 않은 보상은 사라집니다</span>
+          <span>매일 0시 초기화 · 안 받으면 사라져요</span>
           <b class="text-cyan-200 whitespace-nowrap">${resetText}</b>
         </div>
         <div class="space-y-2">${rows}${allRow}</div>`);
@@ -11365,7 +11381,7 @@
       contentEl.__lastHtml = null;
       contentEl.innerHTML = `
         <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-4 space-y-3">
-          <div class="text-xs text-slate-300">쿠폰 번호를 입력하세요. 쿠폰은 계정당 1번만 사용할 수 있습니다.</div>
+          <div class="text-xs text-slate-300">쿠폰 번호를 넣어 주세요 · 계정당 1번</div>
           <form onsubmit="event.preventDefault(); redeemCoupon();" class="flex gap-2">
             <input id="coupon-code-input" type="text" maxlength="24" autocomplete="off" placeholder="쿠폰 번호" class="flex-1 bg-slate-950 border border-amber-500/40 rounded-xl px-3 py-2 text-sm uppercase font-sc text-amber-200 focus:outline-none focus:border-amber-400" />
             <button type="submit" class="sc-btn sc-btn-gold px-4 py-2 rounded-xl text-sm font-bold text-white whitespace-nowrap">사용</button>
@@ -12281,7 +12297,7 @@
       if (b.stage > 0) {
         const cfg = PERSONAL_BOSSES[b.stage - 1];
         setHtmlIfChanged(info, `<div class="text-[11px] text-slate-400">의뢰 대상</div><div class="font-sc font-bold text-rose-300 text-sm">${cfg.name}</div><div class="text-[11px] text-slate-300 mt-1">목표: 1마리 처치 ${b.done ? `<b class="text-emerald-300">· 완료</b>` : ""}</div><div class="text-[11px] text-amber-200 mt-0.5">보상: 경험치 + 상자 0~2개</div>`);
-        setText(document.getElementById("bounty-status"), b.done ? "처치 완료! 보상을 받으세요" : "의뢰 진행 중 — 보스 탭에서 처치하세요");
+        setText(document.getElementById("bounty-status"), b.done ? "처치 완료! 보상을 받으세요" : "의뢰 중 · 보스 탭에서 잡으세요");
       } else {
         setHtmlIfChanged(info, `<div class="text-[11px] text-slate-400">현재 의뢰 없음</div>`);
         const now = serverNowMs();
@@ -12338,7 +12354,7 @@
         const av = t.avail(), rd = t.ready();
         const mark = !av ? `<span class="text-[10px] text-slate-500">이용 불가</span>`
           : rd ? `<span class="inline-block w-2 h-2 rounded-full bg-rose-500 align-middle"></span>`
-          : t.remain() == null ? `<span class="text-[10px] font-normal opacity-80">진행 중</span>`
+          : t.remain() == null ? `<span class="text-[10px] font-normal opacity-80">의뢰 중</span>`
           : `<span class="text-[10px] font-normal opacity-80">${formatDuration(Math.max(0, t.remain()))}</span>`;
         return `<button type="button" onclick="setEventTab('${t.id}')" ${av ? "" : "disabled"} class="flex-1 min-w-0 px-1 py-1 rounded-lg text-xs font-bold border transition flex flex-col items-center justify-center gap-0.5 leading-tight whitespace-nowrap disabled:opacity-50 ${on ? "bg-amber-600 border-amber-300 text-white" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-500"}">${t.label} ${mark}</button>`;
       }).join(""));
@@ -15314,7 +15330,7 @@
         <button data-stage="${b.stage}" onclick="summonPersonalBoss(${b.stage})" class="sc-btn sc-btn-crimson py-1.5 px-0.5 rounded-lg text-center flex flex-col items-center border-2" title="${b.name} (제한 ${personalBossTimeLimit()}s · ${personalBossInfoLine(b)})">
           <span class="font-sc font-bold text-white">${b.stage}단계</span>
           <span class="pb-hp text-[9px] text-amber-200">${formatNum(b.hp)} HP</span>${bossCritResist(b) > 0 ? `
-          <span class="text-[8px] leading-tight tracking-tighter whitespace-nowrap text-sky-300">치명 저항 ${bossCritResist(b)}%</span>` : ""}
+          <span class="pb-cr leading-tight tracking-tighter whitespace-nowrap text-sky-300">치명 ${bossCritResist(b)}%</span>` : ""}
         </button>
       `).join("");
       syncPersonalBossButtons();
@@ -17338,13 +17354,13 @@
       }
 
       unitLabelQueue = [];
-      syncSpectatedUnitsAndCombat(watched, dt, timeSec, hitX, hitY);
-      // 사용자 12-08: 관전 중인 상대의 펫도 그 상대 본진에서 배회(받은 강으로 외형 · 배회 위치는 내 화면에서 따로 굴림)
+      // 사용자 12-08: 관전 중인 상대의 펫도 그 상대 본진에서 배회(받은 강으로 외형 · 배회 위치는 내 화면에서 따로 굴림) — 39-4: 유닛보다 먼저(아래층)
       if (watched.pet) {
         let rt = spectPetRt.get(watched.memberKey);
         if (!rt) spectPetRt.set(watched.memberKey, (rt = {}));
         drawPetsWorld(ctx, dt, timeSec, rt, (id) => (typeof watched.pet[id] === "number" ? watched.pet[id] : -1));
       }
+      syncSpectatedUnitsAndCombat(watched, dt, timeSec, hitX, hitY);
       if (watched.cmd) {
         const sp = commanderSpot(true);
         const rc = spectCommanders.get(watched.memberKey) || { x: sp.x, y: sp.y, cd: 1, recoil: 0, facing: 1, walkPhase: 0 };
@@ -17877,6 +17893,7 @@
           }
         }
 
+        drawPetsWorld(ctx, dt, timeSec); // 23-2 펫(본진 배회 · 공격 없음) — 39-4: 커진 펫이 유닛을 가리지 않게 유닛보다 먼저(아래층)
         unitLabelQueue = [];
         stackDraw.clear();
         for (const u of state.units) {
@@ -17899,7 +17916,6 @@
           drawUnitSprite(ctx, g.u, UNITS_DB[g.u.tier - 1], timeSec);
           if (g.n > 1) unitLabelQueue[unitLabelQueue.length - 1].n = g.n; // 기획 12-10: 묶음 표지 「n강 ×m」
         }
-        drawPetsWorld(ctx, dt, timeSec); // 23-2 펫(본진 배회 · 공격 없음)
         if (state.commander.placed) drawCommanderSprite(ctx, state.commander, timeSec);
         flushUnitLabels();
         drawEnhanceFxWorld();
@@ -18382,7 +18398,7 @@
           ? `<div>현재 <b class="text-purple-200">${zoneBoss.name}</b> · 남은 체력 ${hpPct.toFixed(1)}% (${formatNum(zoneBoss.hp - dealt)} / ${formatNum(zoneBoss.hp)})</div>
              <div>최소 요구 DPS(보스 피해 기준) <b class="text-rose-300">${formatNum(zoneBoss.defenseDPS)}</b> · 파티 DPS ${formatNum(partyDps)} · 예상 ${eta}</div>
              <div>${myLine} · 처치 보상(피해를 1이라도 준 사람 각자 전액): ${formatNum(zoneBoss.rewardGold)} G · ${zoneBoss.rewardExp.toLocaleString()} EXP · 단수 경험치 ${formatNum(zoneBoss.rewardDanExp)}</div>`
-          : `<div class="text-amber-300">멀티플레이 방에 참가하면 방마다 파티 보스 존이 열립니다(방 생성 시 Lv.1부터, 최대 Lv.${ZONE_MAX_LEVEL}).</div>`;
+          : `<div class="text-amber-300">방에 들어가면 열려요 (Lv.1~${ZONE_MAX_LEVEL})</div>`;
         setHtmlIfChanged(summary, html);
       }
     }
@@ -18440,12 +18456,12 @@
     function statPoolHeader(poolKey) {
       const sca = state.sca;
       if (poolKey === "player") {
-        return { lv: sca.level >= MAX_LEVEL ? `Lv.${MAX_LEVEL} (MAX)` : `Lv.${sca.level.toLocaleString()}`, exp: sca.level >= MAX_LEVEL ? "MAX" : `${formatNum(sca.exp)} / ${formatNum(getExpNeeded(sca.level))}`, note: `레벨당 ${PLAYER_POINTS_PER_LEVEL}포인트 · 만렙 ${MAX_LEVEL.toLocaleString()} · 보스·파티 보스 존 처치로 경험치 획득` };
+        return { lv: sca.level >= MAX_LEVEL ? `Lv.${MAX_LEVEL} (MAX)` : `Lv.${sca.level.toLocaleString()}`, exp: sca.level >= MAX_LEVEL ? "MAX" : `${formatNum(sca.exp)} / ${formatNum(getExpNeeded(sca.level))}`, note: `레벨당 ${PLAYER_POINTS_PER_LEVEL}포인트 · 보스 처치로 경험치` };
       }
       if (poolKey === "dan") {
-        return { lv: `${(sca.danLevel || 0).toLocaleString()}단`, exp: sca.danLevel >= DAN_MAX ? "MAX" : `${formatNum(sca.danExp || 0)} / ${formatNum(getDanExpNeeded(sca.danLevel || 0))}`, note: `단 1 상승마다 1포인트 · 최대 ${DAN_MAX.toLocaleString()}단 · 단수 허수아비·파티 보스 존에서 경험치 획득` };
+        return { lv: `${(sca.danLevel || 0).toLocaleString()}단`, exp: sca.danLevel >= DAN_MAX ? "MAX" : `${formatNum(sca.danExp || 0)} / ${formatNum(getDanExpNeeded(sca.danLevel || 0))}`, note: `1단마다 1포인트 · 단수 허수아비 · 파티 보스로 경험치` };
       }
-      return { lv: `Lv.${(sca.masteryLevel || 1).toLocaleString()}`, exp: sca.masteryLevel >= MASTERY_MAX ? "MAX" : `${formatNum(sca.masteryExp || 0)} / ${formatNum(getMasteryExpNeeded(sca.masteryLevel || 1))}`, note: `레벨당 ${MASTERY_POINTS_PER_LEVEL}포인트 · 최대 Lv.${MASTERY_MAX.toLocaleString()} · ${MASTERY_MIN_SELL_TIER}강 이상 유닛 판매로 경험치 획득` };
+      return { lv: `Lv.${(sca.masteryLevel || 1).toLocaleString()}`, exp: sca.masteryLevel >= MASTERY_MAX ? "MAX" : `${formatNum(sca.masteryExp || 0)} / ${formatNum(getMasteryExpNeeded(sca.masteryLevel || 1))}`, note: `레벨당 ${MASTERY_POINTS_PER_LEVEL}포인트 · ${MASTERY_MIN_SELL_TIER}강 이상 판매로 경험치` };
     }
 
     function renderStatsBody(contentEl) {
@@ -18481,7 +18497,7 @@
           <div class="flex items-center justify-between gap-2 bg-slate-900/90 border ${maxed ? "border-emerald-500/50" : gate.unlocked ? "border-slate-700/80" : "border-slate-800 opacity-70"} rounded-xl px-3 py-2">
             <div class="min-w-0">
               <div class="font-bold text-xs text-slate-100">${d.line}${depthStarsHtml(poolKey, d)} (+${Number(d.per.toPrecision(4))}${d.unit}/포인트)${d.line === "치명타 확률" && !d.req ? ` <span class="text-[10px] text-rose-300">· 기본 ${CRIT_CHANCE_BASE}% · 합계 ${Number(getPlayerCritChance().toFixed(2))}% · 대상 저항만큼 깎임</span>` : ""}${d.key === "gs2a" ? ` <span class="text-[10px] text-amber-300">· 기본 ${GREAT_SUCCESS_BASE_P2}%</span>` : d.key === "gs2b" ? ` <span class="text-[10px] text-amber-300">· 31~39강 기본 ${GREAT_SUCCESS_BASE_P2_31_39}%</span>` : ""}</div>
-              <div class="text-[11px] ${gate.unlocked ? "text-cyan-300" : "text-amber-300"}">${cur.toLocaleString()} / ${d.inf ? "∞" : d.cap.toLocaleString()} · 현재 +${Number(total.toFixed(2)).toLocaleString()}${d.unit}${maxed ? " · MAX" : ""}${gate.unlocked ? "" : ` · 잠금: ${gate.reason}`}</div>
+              <div class="text-[11px] ${gate.unlocked ? "text-cyan-300" : "text-amber-300"}">${cur.toLocaleString()} / ${d.inf ? "∞" : d.cap.toLocaleString()} · 현재 +${Number(total.toFixed(2)).toLocaleString()}${d.unit}${maxed ? " · MAX" : ""}${gate.unlocked ? "" : gate.short ? ` · <span class="whitespace-nowrap">잠금 ${gate.short}</span>` : ` · 잠금: ${gate.reason}`}</div>
             </div>
             <div class="flex gap-1 shrink-0">${btn(1, "+1")}${btn(10, "+10")}${btn(-1, "MAX")}</div>
           </div>`;
@@ -18520,7 +18536,7 @@
           </div>
           <div class="flex flex-wrap gap-1.5">${danExtra}${resetBtn}</div>
         </div>
-        <div class="text-[11px] text-slate-400">같은 능력치는 위 칸을 최대치까지 찍어야 다음 칸이 열립니다.</div>
+        <div class="text-[11px] text-slate-400">위 칸을 다 찍으면 다음 칸이 열려요</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${rows}</div>${segRowsHtml}${gsRows}${infRows}
       `);
       setText(document.getElementById("modal-pool-exp"), head.exp);
@@ -18583,7 +18599,7 @@
           ].join(""))}
         </div>
         <div class="grid grid-cols-1 gap-2 text-xs mt-2">
-          ${sec(`카드 · 룬 <span class="text-[10px] text-slate-400 font-normal">카드 ${CARD_LIST.filter((d) => crEntry(d.id).n > 0).length}/${CARD_LIST.length}종 보유 · 룬 ${(state.sca.runeSlots || []).length}/${runeSlotCount()}칸 장착</span>`, "border-fuchsia-500/40 text-fuchsia-200", crRows || `<div class="text-slate-500 py-1">아직 적용 중인 카드 · 룬 효과가 없습니다 (뽑기 · 티켓으로 획득)</div>`)}
+          ${sec(`카드 · 룬 <span class="text-[10px] text-slate-400 font-normal">카드 ${CARD_LIST.filter((d) => crEntry(d.id).n > 0).length}/${CARD_LIST.length}종 보유 · 룬 ${(state.sca.runeSlots || []).length}/${runeSlotCount()}칸 장착</span>`, "border-fuchsia-500/40 text-fuchsia-200", crRows || `<div class="text-slate-500 py-1">적용 중인 카드 · 룬 없음 · 뽑기로 얻어요</div>`)}
         </div>
         <div class="text-xs font-bold text-slate-300 mt-1">현재 적용 중인 버프</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
@@ -18873,7 +18889,7 @@
             <button type="button" class="map-btn map-btn--all" id="map-useall" onclick="mapUse(${MAP_PIECES})">일괄 사용<small id="map-allsub"></small></button>
             <button type="button" class="map-btn map-btn--chg" id="map-chg" onclick="mapEquip()">변경<small id="map-chgsub"></small></button>
           </div>
-          <div class="map-pop__hint">버프는 해금한 맵 중 가장 높은 번호의 것이 적용됩니다. 깔아 둔 맵과는 무관합니다.</div></div>
+          <div class="map-pop__hint">버프는 완성한 맵 중 가장 높은 번호 하나 · 깔린 맵과 무관</div></div>
         </div>`;
         for (const c of el.querySelectorAll(".map-card")) { const n = +c.dataset.map, cv = c.querySelector("canvas"), g = cv.getContext("2d"); const A = mapArt(n); g.drawImage(A, 0, (A.height - A.width * 80 / 128) / 2, A.width, A.width * 80 / 128, 0, 0, 128, 80); }
         mapPopRender(true);
@@ -18888,7 +18904,7 @@
       const watching = !!spectatingMemberKey;
       setText(document.getElementById("map-own"), mapFmt(mapPieceCount()));
       const m = mapBestDone();
-      setHtmlIfChanged(document.getElementById("map-buff"), m ? `<b>적용 중인 맵 버프 · ${m}번 「${MAP_THEMES[m].name}」</b><br>${mapBuffText(m)} <span class="s">(공격력은 허수아비 · 개인 · 파티 보스 공통 · 강화 확률은 비고정 강만)</span>` : `<b>맵 버프 없음</b> — 퍼즐을 완성한 맵이 생기면 가장 높은 번호의 버프가 적용됩니다.`);
+      setHtmlIfChanged(document.getElementById("map-buff"), m ? `<b>적용 중인 맵 버프 · ${m}번 「${MAP_THEMES[m].name}」</b><br>${mapBuffText(m)} <span class="s">(공격력은 허수아비 · 개인 · 파티 보스 공통 · 강화 확률은 비고정 강만)</span>` : `<b>맵 버프 없음</b> · 퍼즐을 완성하면 생겨요`);
       const cur = getEquippedMapNo();
       for (const c of root.querySelectorAll(".map-card")) {
         const n = +c.dataset.map, pv = n ? mapProg(n) : MAP_PIECES;
@@ -19460,7 +19476,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.137";
+    const BUILD_ID = "2026-12-10.138";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
