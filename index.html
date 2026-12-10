@@ -701,7 +701,7 @@
       <button onclick="openModal('inv')" id="btn-inv" class="icon-btn" title="인벤토리" aria-label="인벤토리"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M17 12 Q17 5 24 5 Q31 5 31 12" fill="none" stroke="#fde68a" stroke-width="2.6" stroke-linecap="round"/><path d="M10 20 Q10 12 18 12 H30 Q38 12 38 20 V39 Q38 43 34 43 H14 Q10 43 10 39 Z" fill="#92400e" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M10 24 H38" stroke="#fcd34d" stroke-width="2.2"/><rect x="17" y="27" width="14" height="9" rx="2" fill="#b45309" stroke="#fde68a" stroke-width="2"/><path d="M24 27 V31" stroke="#fde68a" stroke-width="2.2" stroke-linecap="round"/></svg><span id="btn-inv-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('pet')" id="btn-pet" class="icon-btn" title="펫" aria-label="펫"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5" fill="#f97316" stroke="#fde68a" stroke-width="2.2"/><circle cx="12" cy="20" r="4.6" fill="#22d3ee" stroke="#e0f2fe" stroke-width="2"/><circle cx="20" cy="12.5" r="4.6" fill="#facc15" stroke="#fef9c3" stroke-width="2"/><circle cx="28" cy="12.5" r="4.6" fill="#facc15" stroke="#fef9c3" stroke-width="2"/><circle cx="36" cy="20" r="4.6" fill="#22d3ee" stroke="#e0f2fe" stroke-width="2"/></svg><span id="btn-pet-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('map')" id="btn-map" class="icon-btn" title="맵" aria-label="맵"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M5 11 L16 7 L31 11 L43 7 V37 L31 41 L16 37 L5 41 Z" fill="#0f766e" stroke="#99f6e4" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 7 V37 L31 41 V11 Z" fill="#14b8a6"/><path d="M16 7 V37 M31 11 V41" stroke="#99f6e4" stroke-width="2" fill="none"/><path d="M27 26 H31 A3 3 0 1 1 37 26 H42 V45 H27 V40 A3 3 0 1 0 27 34 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.2" stroke-linejoin="round"/></svg><span id="btn-map-dot" class="icon-reddot hidden"></span></button>
-      <button onclick="openModal('stats')" class="icon-btn" title="스탯 분배 — 플레이어·단수·숙련도 (단축키 O)" aria-label="스탯 분배"><i data-ic="chart" data-ic-size="22" data-ic-color="#a5b4fc"></i><span id="hud-any-points" class="hidden icon-badge">!</span></button>
+      <button id="btn-stats" onclick="openModal('stats')" class="icon-btn" title="스탯 분배 — 플레이어·단수·숙련도 (단축키 O)" aria-label="스탯 분배"><i data-ic="chart" data-ic-size="22" data-ic-color="#a5b4fc"></i><span id="hud-any-points" class="hidden icon-badge">!</span></button>
       <button onclick="openModal('codex')" class="icon-btn" title="유닛 도감 (단축키 B)" aria-label="유닛 도감"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M24 12 Q15 7 6 9 V38 Q15 36 24 41 Z" fill="#1e3a8a" stroke="#93c5fd" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 Q33 7 42 9 V38 Q33 36 24 41 Z" fill="#1d4ed8" stroke="#93c5fd" stroke-width="2.2" stroke-linejoin="round"/><path d="M10 16 Q15 15 20 17 M10 22 Q15 21 20 23 M28 17 Q33 15 38 16 M28 23 Q33 21 38 22" stroke="#bfdbfe" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M24 12 V41" stroke="#e0f2fe" stroke-width="1.6"/></svg></button>
       <button onclick="openModal('mail')" class="icon-btn" title="우편함" aria-label="우편함"><i data-ic="mail" data-ic-size="22" data-ic-color="#fca5a5"></i><span id="hud-mail-badge" class="hidden icon-badge">0</span></button>
       <button onclick="openModal('coupon')" class="icon-btn" title="쿠폰 입력" aria-label="쿠폰 입력"><i data-ic="ticket" data-ic-size="22" data-ic-color="#fcd34d"></i></button>
@@ -795,7 +795,7 @@
             <div id="sel-summary" class="font-bold text-emerald-300">0기</div>
           </div>
           <div class="sel-info__actions flex items-center gap-2 flex-wrap">
-            <button onclick="enhanceSelectedUnits()" class="sc-btn sc-btn-gold px-3 py-1.5 rounded-lg font-bold text-white text-xs whitespace-nowrap">
+            <button id="btn-sel-enhance" onclick="enhanceSelectedUnits()" class="sc-btn sc-btn-gold px-3 py-1.5 rounded-lg font-bold text-white text-xs whitespace-nowrap">
               <i data-ic="bolt"></i> <span class="sel-long">선택 유닛 </span>강화 (E)
             </button>
             <span id="sel-enh-rate" class="hidden text-[11px] font-sc font-bold text-amber-300 whitespace-nowrap"></span>
@@ -874,7 +874,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2">
             <span class="font-bold text-emerald-300">단계별 자동 강화 (본진 유닛 대상)</span>
-            <button onclick="setAllAutoEnhance(true)" class="px-2 py-0.5 rounded bg-emerald-700/80 hover:bg-emerald-600 text-white text-[11px] font-semibold">모두 ON</button>
+            <button id="btn-auto-all-on" onclick="setAllAutoEnhance(true)" class="px-2 py-0.5 rounded bg-emerald-700/80 hover:bg-emerald-600 text-white text-[11px] font-semibold">모두 ON</button>
             <button onclick="setAllAutoEnhance(false)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-semibold">모두 OFF</button>
             <button type="button" onclick="toggleAutoOrder('autoEnhanceOrder')" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-600 hover:bg-slate-700 text-[11px] font-bold whitespace-nowrap" title="골드가 모자라면 그 순서에서 멈춥니다"><span class="text-slate-400 font-semibold">순서</span> <span id="auto-enh-order" class="text-cyan-300">낮은 등급 우선</span></button>
           </div>
@@ -1141,13 +1141,13 @@
           <div class="font-bold text-emerald-300 text-sm"><span id="lobby-account-nick">-</span> <span class="text-slate-500 font-normal text-xs">(아이디 <span id="lobby-account-id">-</span>)</span></div>
         </div>
         <div class="flex gap-2">
-          <button onclick="startSoloMode()" class="sc-btn sc-btn-emerald px-4 py-2 rounded-xl text-sm font-bold text-white whitespace-nowrap">솔로 플레이 시작</button>
+          <button id="btn-solo-start" onclick="startSoloMode()" class="sc-btn sc-btn-emerald px-4 py-2 rounded-xl text-sm font-bold text-white whitespace-nowrap">솔로 플레이 시작</button>
           <button onclick="logoutAccount()" class="sc-btn px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 border border-slate-600 text-slate-300 hover:bg-slate-700 whitespace-nowrap">로그아웃</button>
         </div>
         <div id="nickname-status-msg" class="w-full text-[11px] text-slate-400">진행 정보는 계정 서버에 자동 저장됩니다(F9 즉시 저장).</div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+      <div id="lobby-room-area" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
         <div class="bg-slate-900/80 border border-cyan-500/30 rounded-xl p-3">
           <div class="text-xs font-bold text-cyan-300 mb-2"><i data-ic="home"></i> 새 방 호스팅 (최대 4인)</div>
           <p class="text-[11px] text-slate-400 mb-2.5">2~4인 플레이 시 인원당 +15% 파티 버프 · 파티 보스 존 협동!</p>
@@ -10828,6 +10828,7 @@
         const data = snap.data();
         // 관리자 상자 드랍 테스트 버프(지시서 07-B): 관리자가 users/{uid}.dropBoostUntil 만 바꾼다(adminRev 그대로 → 재로드 없음)
         dropBoostUntil = Math.max(0, Number(data.dropBoostUntil) || 0);
+        if (data.tut) tutOnRemote(data.tut); // 37: 관리자 「튜토 초기화」
         if (data.activeSession && data.activeSession !== SESSION_ID) {
           handleSessionKicked();
           return;
@@ -10950,6 +10951,7 @@
         return false;
       }
       accountProfile = { uid: user.uid, loginId: d.loginId || "", nickname: d.nickname || "Commander" };
+      tutLoadFromAccount(d.tut, tutNewSignupUid === user.uid); // 37: tut 없음 = 기존 계정(완료 간주)
       accountAdminRev = d.adminRev || 0;
       activeCommanderNickname = accountProfile.nickname;
       state.sca.nickname = accountProfile.nickname;
@@ -11088,6 +11090,9 @@
         setAuthBusy(false);
         return;
       }
+      // 37: 새 계정 튜토리얼 시작값(가입 트랜잭션 밖 · 실패해도 이 세션은 새 계정으로 본다)
+      tutNewSignupUid = cred.user.uid;
+      try { await updateDoc(doc(db, "users", cred.user.uid), { tut: { v: TUT_V, main: 0, done: {} } }); } catch (e) { console.warn("[튜토리얼] 시작값 저장 실패", e); }
       setAuthStatus("가입 완료! 접속 중…", "ok");
       const ok = await enterAccount(cred.user);
       if (!ok) await signOut(auth);
@@ -14316,18 +14321,20 @@
       markJournalDirty();
       progCount(progEnhAuto ? "enhA" : "enhM"); // 12-10 A
       if (PROG_GATES[unit.tier]) progGateTry(unit.tier); // 퍼널: 관문 누적 시도
-      const roll = rollEnhance(unit.tier);
+      const tutForce = tutStep6Enhance(unit); // 37: 튜토리얼 6단계 확정 성공(그 1회만 · 대성공 없음)
+      const roll = tutForce ? { ok: true, p: 100 } : rollEnhance(unit.tier);
       const successRate = roll.p;
       if (roll.ok) {
         const prevTier = unit.tier;
         if (PROG_GATES[prevTier]) progGatePass(prevTier); // 퍼널: 관문 첫 통과
-        const step = rollGreatSuccess(prevTier);
+        const step = tutForce ? 1 : rollGreatSuccess(prevTier);
         unit.tier = prevTier + step;
         markCodex(unit.tier); // [A]
         onEnhanceSuccessAchievement(unit.tier, prevTier);
         if (!unit.inZone) spawnEnhanceFx(unit.x, unit.y, unit.tier, true, step > 1 ? 1.5 : 1);
         invalidateDPSCache();
         for (let t = prevTier + 1; t <= unit.tier; t++) checkMilestone(t);
+        if (tutForce) tutAfterStep6();
         if (step > 1 && (!silent || performance.now() - lastGreatToastAt >= 1000)) {
           lastGreatToastAt = performance.now();
           showToast(`대성공 +${step}! ${unit.tier}강 [${UNITS_DB[unit.tier - 1].name}]`, "success");
@@ -18886,6 +18893,337 @@
       scheduleBackgroundSave();
       mapPopRender(false);
     };
+    // =========================================================================
+    // 지시서 37 튜토리얼 — 첫 진입 7단계 + 상황별 짧은 안내 11종
+    //  정의는 아래 표 두 개(TUTORIAL_MAIN · TUTORIAL_TIPS)뿐. 문구 · 대상 · 트리거를 다른 곳에 두지 않는다
+    //  저장: users/{uid}.tut = { v, main(완료 단계 수 0~7), done{키: true} } — 단계마다 그 필드만 즉시 updateDoc(전진만 · 되감기는 관리자)
+    //  tut 필드가 없는 계정(이 기능 전 가입) = 전부 완료로 본다
+    //  모양(마스킹 · 말풍선)은 .tut-* 클래스 — UI Cli가 CSS만 바꿔도 되게 흐름과 분리
+    // =========================================================================
+    const TUT_V = 1;
+    const TUT_TIP_GAP_SEC = 30;
+    // at: "lobby" = 로비 화면 · "game" = 내 본진 화면. go: "next" = 「다음」 · "act" = 강조된 곳을 직접 누름
+    // sel: DOM 선택자 · "@unit" = 방금 산 유닛(캔버스). allow: 강조하지 않지만 누를 수 있는 곳
+    const TUTORIAL_MAIN = [
+      { n: 1, at: "lobby", sel: "#btn-solo-start", go: "next", lines: ["혼자서 플레이하려면 여기예요."] },
+      { n: 2, at: "lobby", sel: "#lobby-room-area", go: "next", lines: ["친구랑 하고 싶다면 방을 만들거나 들어가요.", "같이 하면 더 강해져요."] },
+      { n: 3, at: "lobby", sel: "#btn-solo-start", also: "#lobby-room-area", go: "act", act: () => window.startSoloMode(), lines: ["오늘은 혼자 시작해 볼까요?"], done: () => !tutLobbyOpen() },
+      { n: 4, at: "game", sel: '#tier-buy-grid [data-tier="1"]', prep: () => tutOpenConsoleTab("buy"), go: "act", lines: ["먼저 유닛을 사 볼게요.", "1강 유닛을 눌러 보세요."], act: () => window.handleTierButtonClick(1), done: () => !!tutBoughtUnit() },
+      { n: 5, at: "game", sel: "@unit", prep: () => { if (isPortrait && !state.consoleCollapsed) setConsoleCollapsed(true); }, go: "act", lines: ["방금 산 유닛을 눌러 보세요."], done: () => { const u = tutStepUnit(); return !!(u && u.selected); } },
+      { n: 6, at: "game", sel: "#btn-sel-enhance", go: "act", act: () => window.enhanceSelectedUnits(), lines: ["누르면 한 단계 강해져요.", "실패하면 사라지니 조심하세요!"], done: () => tutRt.forced },
+      { n: 7, at: "game", sel: "#btn-autobuy-toggle", prep: () => tutOpenConsoleTab("buy"), go: "act", lines: ["자동 구매를 켜면", "알아서 계속 사 줘요."], act: () => { if (!state.autoBuyEnabled) window.toggleAutoBuyMaster(); }, done: () => !!state.autoBuyEnabled },
+      { n: 8, at: "game", sel: '#tier-buy-grid [data-tier="1"]', prep: () => tutOpenConsoleTab("buy"), go: "act", lines: ["사고 싶은 유닛을 누르면", "그 유닛을 계속 사요."], act: () => { if (state.autoBuyEnabled && state.autoBuyTier == null) window.handleTierButtonClick(1); }, done: () => !!state.autoBuyEnabled && state.autoBuyTier != null },
+      { n: 9, at: "game", sel: "#tab-auto", go: "act", lines: ["이번엔 자동 강화예요."], act: () => tutOpenConsoleTab("auto"), done: () => state.activeTab === "auto" && !state.consoleCollapsed },
+      { n: 10, at: "game", sel: "#btn-auto-all-on", prep: () => tutOpenConsoleTab("auto"), go: "act", lines: ["모두 켜 두면", "알아서 계속 강화해 줘요."], done: () => tutRt.clicked || tutAllAutoOn() },
+      { n: 11, at: "game", sel: "#btn-auto-deploy", go: "act", lines: ["강한 유닛을 사냥터로", "한 번에 보내요."], done: () => tutRt.clicked }
+    ];
+    // on: 표 한 줄로 켜고 끈다. when: 트리거(참이 되면 대기열에 넣고 30초 간격으로 1개씩)
+    const TUTORIAL_TIPS = {
+      box: { on: true, at: "game", sel: "#btn-inv", lines: ["상자가 생겼어요!", "가방을 눌러 열어 보세요."], when: () => Object.keys(INVENTORY_ITEMS).some((id) => INVENTORY_ITEMS[id].kind === "box" && invCount(id) > 0) },
+      map: { on: true, at: "game", sel: "#btn-map", lines: ["맵 조각을 모으면", "새 맵이 열리고 더 강해져요."], when: () => mapPieceCount() > 0 || mapBestDone() > 0 },
+      event: { on: true, at: "game", sel: "#btn-event", lines: ["이벤트가 열렸어요!", "눌러서 선물을 받아 보세요."], when: () => EVENT_TABS.some((t) => t.avail() && t.ready()) },
+      sell15: { on: true, at: "game", sel: "#tab-sell", lines: ["15강부터는 팔 수 있어요.", "팔면 숙련도가 올라요."], when: () => tutTopTier() >= MASTERY_MIN_SELL_TIER },
+      stat: { on: true, at: "game", sel: "#btn-stats", lines: ["레벨이 올랐어요!", "여기서 능력치를 올려 보세요."], when: () => (state.sca.level || 1) >= 2 },
+      boss: { on: true, at: "game", sel: "#tab-boss", lines: ["보스를 잡으면 보상이 커요.", "도전해 보세요!"], when: () => !!PERSONAL_BOSSES[0] && personalBossDpsGrade(PERSONAL_BOSSES[0]) !== "low" },
+      auto: { on: true, at: "game", sel: "#tab-auto", lines: ["켜 두면 알아서 강화해 줘요."], when: () => tutTopTier() >= 2 },
+      pet: { on: true, at: "game", sel: "#btn-pet", lines: ["펫이 생겼어요!", "펫 코어로 키울 수 있어요."], when: () => Object.keys(state.sca.pets || {}).length > 0 },
+      card: { on: true, at: "game", sel: "#btn-gacha", lines: ["카드는 갖고만 있어도", "효과가 생겨요."], when: () => Object.values(state.sca.cards || {}).some((c) => c && c.n > 0) || Object.keys(state.sca.runes || {}).length > 0 },
+      crystal: { on: true, at: "game", sel: "#btn-inv", lines: ["크리스탈로 강화 성공률을", "올릴 수 있어요."], when: () => ["low", "mid", "high"].some((g) => crystalCount(g) > 0) },
+      party: { on: true, at: "lobby", sel: "#lobby-room-area", lines: ["친구랑 방에서 같이 해 볼까요?", "파티 보스도 함께 잡을 수 있어요."], when: () => tutRt.partySession }
+    };
+    const TUT_TIP_KEYS = Object.keys(TUTORIAL_TIPS);
+    // 판정 · 대기: 이 창들이 떠 있으면 튜토리얼은 숨었다가 닫힌 뒤 다시 띄운다
+    const TUT_BLOCK_MODALS = ["auth-screen", "reward-modal", "sealed-enh-modal", "sell-confirm-modal", "pet-confirm-modal", "pet-result-modal", "cr-bulk-modal", "cry-modal", "stat-reset-modal", "gacha-modal", "event-modal", "game-modal"];
+
+    let tutNewSignupUid = "";
+    let tutData = null; // null = 튜토리얼 없음(기존 계정 · 로그인 전)
+    const tutRt = { step: null, tip: null, shownKey: "", startMaxId: 0, boughtId: 0, forced: false, clicked: false, missSince: 0, queue: [], lastTipAt: -1e9, partySession: false, lastWriteAt: 0, chk: null, okPending: false, endPending: false };
+    function tutNormalize(t) {
+      if (!t || typeof t !== "object") return null;
+      const done = {};
+      if (t.done && typeof t.done === "object") for (const k of TUT_TIP_KEYS) if (t.done[k] === true) done[k] = true;
+      return { v: Math.max(1, Math.floor(Number(t.v) || 1)), main: Math.max(0, Math.min(TUTORIAL_MAIN.length, Math.floor(Number(t.main) || 0))), done };
+    }
+    // 로그인 시 1회: 계정 문서의 tut(없으면 null = 완료 간주). party = 첫 튜토리얼을 이미 마친 상태로 연 세션에서만
+    function tutLoadFromAccount(raw, isNewSignup) {
+      tutData = tutNormalize(raw) || (isNewSignup ? { v: TUT_V, main: 0, done: {} } : null);
+      tutRt.partySession = !!tutData && tutData.main >= TUTORIAL_MAIN.length;
+      tutRt.queue = [];
+      tutRt.step = tutRt.tip = null;
+      tutRt.forced = false;
+      tutRt.okPending = false;
+      tutRt.endPending = false;
+      setTimeout(tutSelfCheck, 3000); // 세이브를 불러온 뒤(퍼널 tut_chk는 불러온 진행 기록에)
+    }
+    // 관리자 「튜토 초기화」가 계정 문서를 바꾸면(내 쓰기 직후 3초는 무시) 다음 진입부터 처음부터
+    function tutOnRemote(raw) {
+      const t = tutNormalize(raw);
+      if (!t || !tutData || performance.now() - tutRt.lastWriteAt < 3000) return;
+      const back = t.main < tutData.main || Object.keys(t.done).length < Object.keys(tutData.done).length;
+      if (!back) return;
+      tutData = t;
+      tutRt.partySession = false;
+      tutRt.forced = false;
+      tutRt.queue = [];
+      tutHide();
+    }
+    // 저장: 바뀐 필드만(필드 경로) · 전진만
+    function tutSave(fields) {
+      tutRt.lastWriteAt = performance.now();
+      if (!accountProfile || !db) return;
+      updateDoc(doc(db, "users", accountProfile.uid), { ...fields, saveSession: SESSION_ID }).catch((e) => console.warn("[튜토리얼] 저장 실패", e));
+    }
+    function tutFinishMain(n) {
+      if (!tutData || tutData.main >= n) return;
+      tutData.main = n;
+      tutSave({ "tut.main": n });
+      progFirst("tut_m" + n);
+      tutRt.step = null;
+      tutRt.clicked = false;
+      tutRt.missSince = 0;
+      if (n === 10) tutFinishTip("auto"); // 첫 튜토리얼에서 배웠다 → 상황별 auto 중복 방지
+      if (n >= TUTORIAL_MAIN.length) {
+        tutRt.endPending = true;
+        tutRt.lastTipAt = performance.now() / 1000; // 첫 상황별 안내도 30초 뒤
+      }
+    }
+    function tutFinishTip(key) {
+      if (!tutData || tutData.done[key]) return;
+      tutData.done[key] = true;
+      tutSave({ ["tut.done." + key]: true });
+      progFirst("tut_" + key);
+      tutRt.tip = null;
+      tutRt.lastTipAt = performance.now() / 1000;
+    }
+    // 6단계 확정 성공(튜토리얼 그 1회만 · 1강 → 2강 · 대성공 없음). S-3 서버 판정으로 바뀔 자리 — 이 함수 하나에 모은다
+    function tutStep6Enhance(unit) {
+      if (!tutData || tutData.main !== 5 || tutRt.forced || !unit || unit.tier !== 1) return false;
+      const st = tutRt.step;
+      if (!st || st.n !== 6) return false;
+      tutRt.forced = true;
+      return true;
+    }
+    const TUT_STEP6_OK = ["성공! 한 단계 올랐어요."];
+    const TUT_END_LINES = ["이제 마음껏 키워 보세요!"]; // 「끝」 말풍선(마스킹 없음 · 「확인」 → 종료 · 완료 토스트 겸함)
+    function tutAllAutoOn() {
+      for (let t = 1; t <= AUTO_ENH_LAST_TIER; t++) if (!state.autoEnhanceTiers[t]) return false;
+      return true;
+    }
+    function tutAfterStep6() {
+      tutRt.okPending = true; // 다음 틱에 성공 말풍선(포커스 창) → 「다음」으로 7단계
+    }
+
+    function tutLobbyOpen() {
+      const l = document.getElementById("lobby-modal");
+      return !!l && !l.classList.contains("hidden");
+    }
+    function tutBlocked() {
+      return TUT_BLOCK_MODALS.some((id) => { const e = document.getElementById(id); return e && !e.classList.contains("hidden"); });
+    }
+    function tutCtx() {
+      if (!accountProfile && !window.__dbgRun && !tutRt.dbg) return "busy";
+      if (tutBlocked()) return "busy";
+      if (tutLobbyOpen()) return "lobby";
+      if (state.zone.viewing || spectatingMemberKey) return "away";
+      return "game";
+    }
+    function tutTopTier() {
+      let m = 1;
+      for (const u of state.units) if (u.tier > m) m = u.tier;
+      for (const k of Object.keys(state.sca.codex || {})) { const n = Number(k); if (n > m && n <= MAX_UNIT_TIER) m = n; }
+      return m;
+    }
+    function tutOpenConsoleTab(tab) {
+      if (state.activeTab !== tab || state.consoleCollapsed) {
+        if (state.consoleCollapsed) setConsoleCollapsed(false);
+        if (state.activeTab !== tab) window.switchConsoleTab(tab);
+      }
+    }
+    function tutBoughtUnit() {
+      if (!tutRt.boughtId) {
+        const u = state.units.find((x) => x.id > tutRt.startMaxId && !x.inZone);
+        if (u) tutRt.boughtId = u.id;
+      }
+      return tutRt.boughtId ? state.units.find((x) => x.id === tutRt.boughtId) : null;
+    }
+    // 5 · 6단계 대상 유닛: 방금 산 유닛 → (중간에 껐다 켠 경우) 본진의 1강 → 본진에서 가장 낮은 강
+    function tutStepUnit() {
+      const b = tutBoughtUnit();
+      if (b && !b.inZone && !b.inHunt) return b;
+      const base = state.units.filter((u) => !u.inZone && !u.inHunt);
+      if (!base.length) return null;
+      const one = base.find((u) => u.tier === 1);
+      const u = one || base.reduce((a, c) => (c.tier < a.tier ? c : a));
+      tutRt.boughtId = u.id;
+      return u;
+    }
+    // 지금 보여 줄 첫 튜토리얼 단계(앞 단계 조건이 깨졌으면 화면만 앞 단계로 — 저장값은 되돌리지 않는다)
+    function tutResolveMain() {
+      const idx = tutData.main;
+      let st = TUTORIAL_MAIN[idx];
+      if (!st) return null;
+      if (st.n === 6) {
+        const u = tutStepUnit();
+        if (!u) st = TUTORIAL_MAIN[3];
+        else if (!u.selected && !tutRt.forced) st = TUTORIAL_MAIN[4];
+      } else if (st.n === 5 && !tutStepUnit()) st = TUTORIAL_MAIN[3];
+      else if (st.n === 8 && !state.autoBuyEnabled) st = TUTORIAL_MAIN[6];
+      return st;
+    }
+    // 대상 화면 위치(px, 뷰포트). 없거나 안 보이면 null
+    function tutTargetRect(sel) {
+      if (sel === "@unit") {
+        const u = tutStepUnit();
+        if (!u || !canvas) return null;
+        const r = (UNITS_DB[u.tier - 1].radius || 16) * unitDrawScale();
+        const a = worldToClient(u.x, u.y), b = worldToClient(u.x + r, u.y);
+        const pr = Math.max(26, Math.hypot(b.x - a.x, b.y - a.y) * 1.25);
+        return { left: a.x - pr, top: a.y - pr * 1.2, width: pr * 2, height: pr * 2.2 };
+      }
+      const el = document.querySelector(sel);
+      if (!el || !el.getClientRects().length) return null;
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return null;
+      return { left: r.left, top: r.top, width: r.width, height: r.height };
+    }
+
+    // ── 화면은 UI Cli 컴포넌트 tutUI(마스킹 · 말풍선 · 구멍 밖 입력 막기 · 매 프레임 추적). 여기는 무엇을 · 언제만 정한다
+    function tutUnitWorld() {
+      const u = tutStepUnit();
+      return u ? { x: u.x, y: u.y, r: (UNITS_DB[u.tier - 1].radius || 16) * unitDrawScale() * 1.25 } : null;
+    }
+    function tutTargetOf(item) {
+      if (item.sel === "@unit") return { world: tutUnitWorld };
+      if (!item.also) return item.sel;
+      return () => {
+        const rs = [item.sel, item.also].map((q) => tutUI.resolve(q)).filter(Boolean);
+        if (!rs.length) return null;
+        const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));
+        return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
+      };
+    }
+    // 행동 단계의 버튼(모든 말풍선에 버튼 — 사용자 피드백 12-10) = 강조된 곳을 대신 눌러 준다
+    function tutDoAct(item) {
+      tutRt.clicked = true;
+      if (item.act) { item.act(); return; }
+      if (item.sel === "@unit") {
+        const u = tutStepUnit();
+        if (!u) return;
+        state.units.forEach((x) => (x.selected = false));
+        u.selected = true;
+        updateSelectionUI();
+        return;
+      }
+      const el = document.querySelector(item.sel);
+      if (!el) return;
+      tutRt.clicked = true;
+      el.click();
+    }
+    function tutOnBtn() {
+      if (tutRt.tip) tutFinishTip(tutRt.tip.key);
+      else if (tutRt.endPending && tutData && tutData.main >= TUTORIAL_MAIN.length) tutRt.endPending = false;
+      else if (tutRt.okPending) tutRt.okPending = false;
+      else if (tutRt.step && tutRt.step.go === "next") tutFinishMain(tutRt.step.n);
+      else if (tutRt.step) { tutDoAct(tutRt.step); }
+      tutHide();
+      tutTick();
+    }
+    function tutHide() {
+      tutRt.shownKey = "";
+      tutUI.hide();
+    }
+    function tutShow(item, key, opt) {
+      if (tutRt.shownKey === key && tutUI.active) return;
+      tutRt.shownKey = key;
+      if (item.sel && item.sel[0] !== "@") { const el = document.querySelector(item.sel); if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+      tutUI.show({ target: opt.target || tutTargetOf(item), lines: item.lines, next: opt.next || "다음", action: !!opt.action, focus: opt.focus || null, onNext: tutOnBtn });
+    }
+    // 직접 누름 감지(사냥 배치처럼 결과가 바로 상태에 안 남는 단계)
+    window.addEventListener("click", (e) => {
+      const st = tutRt.step;
+      if (!tutRt.shownKey || tutRt.tip || !st || st.go !== "act" || st.sel[0] === "@") return;
+      const el = document.querySelector(st.sel);
+      if (el && el.contains(e.target)) tutRt.clicked = true;
+    }, true);
+
+    // ── 흐름(0.3초마다)
+    function tutTick() {
+      if (!tutData) { if (tutRt.shownKey) tutHide(); return; }
+      const ctx = tutCtx();
+      // 상황별 트리거 → 대기열(한 번 넣으면 조건이 사라져도 남는다)
+      for (const k of TUT_TIP_KEYS) {
+        const tp = TUTORIAL_TIPS[k];
+        if (!tp.on || tutData.done[k] || tutRt.queue.includes(k)) continue;
+        let hit = false;
+        try { hit = !!tp.when(); } catch (e) {}
+        if (hit) tutRt.queue.push(k);
+      }
+      if (tutData.main < TUTORIAL_MAIN.length) {
+        tutRt.tip = null;
+        if (tutRt.okPending && tutData.main === 6) { // 6단계 성공 확인: 강화된 그 유닛을 말풍선 맨 위에 확대(세로 화면 인지)
+          if (ctx !== "game" || !tutUnitWorld()) { if (tutRt.shownKey) tutHide(); return; }
+          tutShow({ sel: "@unit", lines: TUT_STEP6_OK }, "m6ok", { target: { world: tutUnitWorld }, focus: { world: tutUnitWorld } });
+          return;
+        }
+        const st = tutResolveMain();
+        if (!st) return;
+        if (!tutRt.step || tutRt.step.n !== st.n) { // 단계 시작은 그 화면에서만(시작 기준값을 그때 잡는다)
+          if (st.at !== ctx) { if (tutRt.shownKey) tutHide(); return; }
+          tutRt.step = st;
+          tutRt.clicked = false;
+          tutRt.missSince = 0;
+          if (st.n === 4) { tutRt.startMaxId = state.units.reduce((m, u) => Math.max(m, u.id), 0); tutRt.boughtId = 0; }
+          if (st.prep) st.prep();
+        }
+        if (st.done && st.done()) {
+          if (st.n === tutData.main + 1) tutFinishMain(st.n);
+          else tutRt.step = null; // 화면만 앞 단계였다 → 저장된 다음 단계로 돌아간다
+          tutHide();
+          return;
+        }
+        if (st.at !== ctx) { if (tutRt.shownKey) tutHide(); return; }
+        if (st.sel[0] !== "@" && !document.querySelector(st.sel)) { // 대상이 사라졌으면 경고 후 넘긴다(멈추지 않는다)
+          if (!tutRt.missSince) tutRt.missSince = performance.now();
+          else if (performance.now() - tutRt.missSince > 2000) { console.warn(`[튜토리얼] ${st.n}단계 대상 없음(${st.sel}) — 건너뜀`); tutFinishMain(st.n); }
+          return;
+        }
+        tutShow(st, "m" + st.n, { action: st.go === "act" });
+        return;
+      }
+      if (tutRt.endPending) {
+        if (ctx !== "game") { if (tutRt.shownKey) tutHide(); return; }
+        tutShow({ sel: "", lines: TUT_END_LINES }, "mend", { next: "확인" }); // 대상 없음 → tutUI가 마스킹 없이 화면 가운데
+        return;
+      }
+      // 상황별 — 30초에 1개 · 화면이 맞을 때만
+      if (tutRt.tip) {
+        if (tutRt.tip.at !== ctx) { tutHide(); return; }
+        tutShow(tutRt.tip, "t" + tutRt.tip.key, { next: "확인" });
+        return;
+      }
+      if (performance.now() / 1000 - tutRt.lastTipAt < TUT_TIP_GAP_SEC) return;
+      const key = tutRt.queue.find((k) => TUTORIAL_TIPS[k].at === ctx && !tutData.done[k]);
+      if (!key) return;
+      const tp = TUTORIAL_TIPS[key];
+      if (!document.querySelector(tp.sel)) { console.warn(`[튜토리얼] 안내 ${key} 대상 없음(${tp.sel}) — 건너뜀`); tutFinishTip(key); return; }
+      tutRt.tip = { ...tp, key };
+      tutShow(tutRt.tip, "t" + key, { next: "확인" });
+    }
+    setInterval(tutTick, 300);
+    // 자가 점검: 모든 대상 선택자가 실제로 있는지(로드 · 하네스). 없으면 콘솔 경고 + 퍼널 tut_chk(관리자 「튜토 점검」)
+    function tutSelfCheck() {
+      const miss = [];
+      for (const s of TUTORIAL_MAIN) if (s.sel[0] !== "@" && !document.querySelector(s.sel)) miss.push(`m${s.n}:${s.sel}`);
+      for (const k of TUT_TIP_KEYS) if (TUTORIAL_TIPS[k].on && !document.querySelector(TUTORIAL_TIPS[k].sel)) miss.push(`${k}:${TUTORIAL_TIPS[k].sel}`);
+      tutRt.chk = miss;
+      if (miss.length) {
+        console.warn("[튜토리얼 점검] 대상 없음 →", miss.join(" · "));
+        progFirst("tut_chk", { miss: miss.join(" · ").slice(0, 200) });
+      }
+      return miss;
+    }
+    window.tutSelfCheck = tutSelfCheck;
+
     window.openModal = function (type) {
       activeModalType = type;
       renderModalBody(type);
@@ -19021,7 +19359,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.133";
+    const BUILD_ID = "2026-12-10.134";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;

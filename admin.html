@@ -503,6 +503,8 @@
             ${a.save && a.save.sca && a.save.sca.adminUnit ? `<span class="px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 text-[11px] whitespace-nowrap" title="관리자 유닛 직접 지급을 받은 계정 — 측정 모집단 제외">유닛 지급</span>` : ""}
             <button class="btn ${a.save && a.save.sca && a.save.sca.measure ? "bg-violet-600" : "bg-violet-950"} text-white" data-act="measure" data-uid="${a.uid}" title="측정 계정: 우편 크레딧을 통계 제외로 치지 않음">측정${a.save && a.save.sca && a.save.sca.measure ? " 켜짐" : ""}</button>
             <button class="btn bg-amber-700 text-white" data-act="reset" data-uid="${a.uid}">초기화</button>
+            <button class="btn bg-sky-800 text-white" data-act="tutreset" data-uid="${a.uid}" title="튜토리얼을 처음부터(다음 진입 시)">튜토 초기화</button>
+            ${tutBadgeHtml(a)}
             <button class="btn bg-rose-800 text-white" data-act="delete" data-uid="${a.uid}">삭제</button>
           </td>
         </tr>`).join("") || `<tr><td colspan="13" class="text-center text-slate-500 py-6">계정이 없습니다.</td></tr>`;
@@ -586,6 +588,7 @@
       else if (btn.dataset.act === "edit") editAccount(a);
       else if (btn.dataset.act === "measure") measureAccount(a);
       else if (btn.dataset.act === "reset") resetAccount(a);
+      else if (btn.dataset.act === "tutreset") tutResetAccount(a);
       else if (btn.dataset.act === "delete") deleteAccount(a);
     };
 
@@ -721,6 +724,27 @@
       batch.delete(doc(db, "users", a.uid));
       if (a.nicknameLower) batch.delete(doc(db, "nicknames", a.nicknameLower));
       await batch.commit();
+    }
+    // 지시서 37: 튜토리얼 진행 배지 · 「튜토 초기화」. tut 없음 = 이 기능 전 가입(완료 간주). 판 번호는 게임 TUT_V 와 같게
+    const ADMIN_TUT_V = 1;
+    const ADMIN_TUT_MAIN = 11;
+    function tutBadgeHtml(a) {
+      const t = a.tut;
+      const main = t && typeof t === "object" ? Math.max(0, Math.min(ADMIN_TUT_MAIN, Number(t.main) || 0)) : ADMIN_TUT_MAIN;
+      const chk = a.save && a.save.sca && a.save.sca.progLog && a.save.sca.progLog.f && a.save.sca.progLog.f.tut_chk;
+      const b = main >= ADMIN_TUT_MAIN
+        ? `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[11px] whitespace-nowrap" title="${t ? "첫 튜토리얼 완료" : "튜토리얼 없음(기존 계정 · 완료 간주)"}">완료</span>`
+        : `<span class="px-1.5 py-0.5 rounded bg-sky-950 text-sky-200 text-[11px] whitespace-nowrap">튜토 ${main}/${ADMIN_TUT_MAIN}</span>`;
+      return b + (chk ? `<span class="px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 text-[11px] whitespace-nowrap" title="${esc(chk.miss || "")}">튜토 점검</span>` : "");
+    }
+    async function tutResetAccount(a) {
+      if (!(await dialog("튜토 초기화", `<b class="text-amber-300">${esc(a.nickname)}</b> (${esc(a.loginId)}) 계정의 튜토리얼을 처음부터 다시 보게 합니다.<br/>진행 데이터는 그대로 · 접속 중이면 다음 진입부터 적용됩니다.`, "튜토 초기화"))) return;
+      try {
+        await updateDoc(doc(db, "users", a.uid), { tut: { v: ADMIN_TUT_V, main: 0, done: {} } });
+        await loadAccounts();
+      } catch (e) {
+        alert(`튜토 초기화 실패: ${e.message}`);
+      }
     }
     async function resetAccount(a) {
       const st = { hard: false };
