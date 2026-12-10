@@ -555,6 +555,8 @@
     #selection-info .sel-info__text { padding-right: 30px; }
     .sel-clear-btn { position: absolute; top: 6px; right: 6px; z-index: 1; width: 28px; height: 28px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(148, 163, 184, 0.5); color: #e2e8f0; touch-action: manipulation; }
     .sel-clear-btn::after { content: ""; position: absolute; inset: -8px; }
+    /* 36 드랍 이펙트: 아이템이 닿은 획득처 버튼이 한 번 반짝 */
+    .is-drop-hit { box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.85), 0 0 12px 2px rgba(253, 224, 71, 0.55) !important; }
     .sel-clear-btn:hover { background: rgba(225, 29, 72, 0.85); color: #fff; }
     #selection-info.is-compact .sel-detail,
     #selection-info.is-compact .sel-long,
@@ -5005,6 +5007,7 @@
     function addPetCore(n, src) {
       if (!(n > 0)) return;
       logGain("petCore", n, src);
+      dropFxGain("petCore", n, src); // 36 드랍 이펙트(UI)
       state.sca.petCore = petCoreCount() + n;
       petCoreToastN += n;
       if (!petCoreToastT) petCoreToastT = setTimeout(flushPetCoreToast, 1000);
@@ -5144,6 +5147,7 @@
     function addMapPieces(n, src) {
       if (!(n > 0)) return;
       logGain("mapPiece", n, src);
+      dropFxGain("mapPiece", n, src); // 36 드랍 이펙트(UI)
       if (mapPieceCount() === 0 && !Object.keys((state.sca.maps && state.sca.maps.p) || {}).length && !state.sca.mapNew) { state.sca.mapNew = true; syncMapUI(); } // 첫 조각 = 새 기능 알림(레드닷 · 팝업 강제 열기 없음)
       state.sca.mapPiece = mapPieceCount() + n;
       mapPieceToastN += n;
@@ -5522,6 +5526,7 @@
     function addCrystals(gid, n, src) {
       if (!(n > 0)) return;
       if (n >= GAIN_LOG_CRYSTAL_MIN) logGain(Object.keys(REWARD_ITEM_DEFS).find((k) => REWARD_ITEM_DEFS[k].crystal === gid) || `crystal_${gid}`, n, src); // 27-2
+      dropFxGain(`crystal_${gid}`, n, src); // 36 드랍 이펙트(UI)
       if (crystalCount(gid) <= 0) { state.sca.invNew = true; progFirst("cy_" + gid); } // 처음 얻는 등급만 인벤토리 레드닷 · 퍼널
       setCrystalCount(gid, crystalCount(gid) + n);
     }
@@ -7232,6 +7237,7 @@
     function addInventoryItem(id, n, src) {
       if (!(n > 0)) return;
       logGain(id, n, src); // 27-2: 상자 · 티켓(INVENTORY_ITEMS 전부)
+      dropFxGain(id, n, src); // 36 드랍 이펙트(UI)
       setInvCount(id, invCount(id) + n);
       state.sca.invNew = true;
       markJournalDirty();
@@ -7361,6 +7367,441 @@
       const sx = isPortrait ? y : x;
       const sy = isPortrait ? MAP_W - x : y;
       return { x: rect.left + (((sx - camera.x) * camera.zoom) / screenW) * rect.width, y: rect.top + (((sy - camera.y) * camera.zoom) / screenH) * rect.height };
+    }
+    // =========================================================================
+    // 지시서 36 드랍 이펙트 — 대상 자리에서 포물선으로 튀어나와 바닥에 떨어진다.
+    //  골드: 머문 뒤 그 자리에서 페이드 · 아이템: 트레일과 함께 획득처 버튼으로 흡수(좌 · 우 휘어짐 랜덤)
+    //  화면 고정 캔버스(클릭 통과) · 동시 아이콘 12개 이하 · 흔들림 없음 · 가산 혼합은 트레일에만
+    //  지급은 건드리지 않는다 — 지급 함수 안의 한 줄 훅(dropFxGain · dropFxGold)이 지급 확정 뒤에 부른다
+    // =========================================================================
+    const DROPFX_MAX = 12;
+    const DROPFX_POP = 0.45, DROPFX_HOLD = 0.5, DROPFX_FLY = 0.55; // 튀어나오기 · 머묾 · 흡수(아이템)
+    const DROPFX_GOLD_HOLD = 0.6, DROPFX_GOLD_FADE = 0.2; // 골드: 머묾 · 페이드
+    const DROPFX_GOLD_BUNDLE = 0.25; // 골드 묶음 시간 — 초당 최대 4개(군단 20기가 동시에 때려도 1개)
+    const DROPFX_ITEM_GAP = 0.15; // 상한에 걸린 아이템은 대기열에서 이 간격으로 발사
+    const DROPFX_KIND_GAP = 0.4; // 같은 출처 · 같은 종류는 이 시간 안에 1개만(개수와 무관하게 1개)
+    const DROPFX_ICON_PX = 26;
+    let dropFxList = [];
+    let dropFxQueue = [];
+    let dropFxLayer = null;
+    let dropFxRaf = 0;
+    let dropFxNextItemAt = 0;
+    const dropFxKindAt = new Map();
+    const dropFxGoldAcc = {}; // 보는 화면(view)별 묶음
+    const dropFxStats = { peak: 0, goldSkipped: 0, emitted: 0 }; // 판정용 카운터(동시 최대 · 생략한 골드)
+    const dropFxHitAt = new Map(); // 버튼 반짝임 간격(초당 3회 미만)
+    function dropFxNow() {
+      return performance.now() / 1000;
+    }
+    function dropFxReduced() { // 「연출 줄이기」 = OS 동작 줄이기 설정
+      return !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+    }
+    // 지금 보는 화면: 내 전장 "self" · 파티 존 "zone" · 관전 "spec:키"
+    function dropFxView() {
+      return spectatingMemberKey ? `spec:${spectatingMemberKey}` : state.zone.viewing ? "zone" : "self";
+    }
+
+    // ── 골드 오브젝트 12단계(36-7): 기준액 G(t) = (정원 × t강 DPS − 허수아비 방어) × 골드/피해 × 0.25초
+    //   스탯 0 · 정원 20기 · 지휘관 기본 몫 · 허수아비는 그 DPS로 수익이 가장 큰 단계. 로드 뒤 처음 쓸 때 계산(상수 없음)
+    let dropGoldBounds = null;
+    function dropGoldIncome(t) {
+      const cfg = UNITS_DB[t - 1];
+      if (!cfg) return 0;
+      let best = 0;
+      for (const d of DUMMIES) {
+        if (d.isDan) continue;
+        const cc = Math.max(0, Math.min(100, CRIT_CHANCE_BASE - dummyCritResist(d))) / 100;
+        const unit = cfg.atk * cfg.aspd * (1 + cc * (1.8 - 1)) * (1 + COMMANDER_DPS_PCT / 100); // 치명 배율 기본 1.8
+        const v = Math.max(0, HUNT_CAP_BASE * unit - d.defenseDPS) * d.goldPerDmg * DROPFX_GOLD_BUNDLE;
+        if (v > best) best = v;
+      }
+      return best;
+    }
+    // 경계 12칸: 동화 = 허수아비 2 · 3 · 4단계 진입 강(8 · 16 · 25강) 드랍액 · 은화 1닢 = 41강 · 금화 1닢 = 76강 · 금화 주머니 = 105강, 사이는 로그 등간격
+    function getDropGoldBounds() {
+      if (dropGoldBounds) return dropGoldBounds;
+      const G = dropGoldIncome, s = G(41), g = G(76), p = G(105);
+      const rs = Math.pow(g / s, 1 / 4), rg = Math.pow(p / g, 1 / 3);
+      dropGoldBounds = [0, G(8), G(16), G(25), s, s * rs, s * rs * rs, s * rs * rs * rs, g, g * rg, g * rg * rg, p];
+      return dropGoldBounds;
+    }
+    function dropGoldTier(v) {
+      const b = getDropGoldBounds();
+      let k = 1;
+      for (let i = 1; i < 12; i++) if (v >= b[i] * 0.999) k = i + 1; // 경계 비교 0.1% 여유
+      return k;
+    }
+    const DROP_GOLD_NAMES = ["동화 1닢", "동화 2닢", "동화 무더기", "동화 주머니", "은화 1닢", "은화 2닢", "은화 무더기", "은화 주머니", "금화 1닢", "금화 2닢", "금화 무더기", "금화 주머니"];
+    // 도트 팔레트: 테두리 · 그늘 · 바탕 · 밝음 · 반짝 / 주머니 천: 테두리 · 그늘 · 바탕 · 밝음
+    const DROP_METALS = [
+      { c: ["#4a1a08", "#8a3a12", "#c8692a", "#f0a868", "#ffe2c4"], cloth: ["#2e1608", "#5c3315", "#80502a", "#a8743f"] },
+      { c: ["#2a3444", "#5d6b80", "#a3afc0", "#dbe3ee", "#ffffff"], cloth: ["#1e2633", "#3f4b5e", "#5f6d84", "#8593aa"] },
+      { c: ["#5a3004", "#a86a12", "#eab21c", "#fde27a", "#fffbe6"], cloth: ["#3b1d05", "#7a4a0e", "#a8701c", "#d6a03c"] }
+    ];
+    let dropGoldSprites = null;
+    function dropPxCanvas(w, h, draw) {
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const g = c.getContext("2d");
+      draw((x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); });
+      return c;
+    }
+    // 정면 동전(지름 2R): 테두리 · 오른쪽 아래 그늘 · 왼쪽 위 밝음 · 가운데 새김
+    function dropCoinFace(P, cx, cy, R, m) {
+      const c = m.c;
+      for (let y = Math.floor(cy - R); y <= Math.ceil(cy + R); y++) {
+        for (let x = Math.floor(cx - R); x <= Math.ceil(cx + R); x++) {
+          const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy);
+          if (d > R) continue;
+          let col = c[2];
+          if (d > R - 1) col = c[0];
+          else if (d > R - 2 && dx + dy > 0) col = c[1];
+          else if (dx + dy < -R * 0.7) col = c[3];
+          else if (R >= 4 && Math.abs(dx) < 1.2 && Math.abs(dy) < 1.6) col = c[1];
+          P(x, y, col);
+        }
+      }
+      P(Math.round(cx - R * 0.45) - 1, Math.round(cy - R * 0.45) - 1, c[4]);
+    }
+    // 눕힌 동전(무더기용): 윗면 타원 + 아래 두께 1칸
+    function dropCoinFlat(P, cx, cy, rx, m) {
+      const c = m.c, ry = rx * 0.5;
+      const inE = (x, y, oy) => { const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy - oy) / ry; return dx * dx + dy * dy <= 1; };
+      for (let y = Math.floor(cy - ry) - 1; y <= Math.ceil(cy + ry) + 2; y++) {
+        for (let x = Math.floor(cx - rx) - 1; x <= Math.ceil(cx + rx) + 1; x++) {
+          const top = inE(x, y, 0), side = inE(x, y, 1.2);
+          if (!top && !side) continue;
+          if (!top) { P(x, y, inE(x, y + 1, 1.2) ? c[1] : c[0]); continue; }
+          const edge = !inE(x - 1, y, 0) || !inE(x + 1, y, 0) || !inE(x, y - 1, 0) || !inE(x, y + 1, 0);
+          const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+          P(x, y, edge ? c[0] : dx + dy * 2 < -rx * 0.5 ? c[3] : c[2]);
+        }
+      }
+    }
+    // 주머니: 둥근 몸통 · 졸라맨 목 · 위 주름 · 끈(금속 밝은색) · 가운데 동전 무늬
+    function dropPouch(P, m) {
+      const k = m.cloth, c = m.c;
+      const body = (x, y) => { const dx = (x + 0.5 - 10) / 8.2, dy = (y + 0.5 - 13.2) / 6.4; return dx * dx + dy * dy <= 1; };
+      const neck = (x, y) => y >= 5 && y <= 8 && Math.abs(x + 0.5 - 10) <= (y <= 6 ? 4.6 - (6 - y) * 0.2 : 3.2);
+      const top = (x, y) => y >= 2 && y <= 4 && Math.abs(x + 0.5 - 10) <= 5.2 - (4 - y) * 0.6 && !(y === 2 && (x === 8 || x === 11));
+      const inside = (x, y) => body(x, y) || neck(x, y) || top(x, y);
+      for (let y = 0; y < 21; y++) {
+        for (let x = 0; x < 20; x++) {
+          if (!inside(x, y)) continue;
+          const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
+          let col = edge ? k[0] : k[2];
+          if (!edge && (x + 0.5 - 10) * 0.6 + (y + 0.5 - 13) > 4.2) col = k[1];
+          else if (!edge && (x + 0.5 - 10) + (y - 9) < -4.5) col = k[3];
+          if (!edge && y === 4) col = k[1];
+          if (y === 7 && !edge) col = c[2];
+          if (y === 7 && edge) col = c[0];
+          P(x, y, col);
+        }
+      }
+      for (let x = 7; x <= 12; x++) if (inside(x, 7)) P(x, 7, x === 7 || x === 12 ? c[1] : x === 8 ? c[3] : c[2]);
+      P(12, 8, c[2]); P(13, 9, c[1]); // 늘어진 끈 끝
+      dropCoinFace(P, 10, 13.5, 3, m);
+    }
+    function buildDropGoldSprites() {
+      const out = [];
+      for (const m of DROP_METALS) {
+        out.push(dropPxCanvas(10, 10, (P) => dropCoinFace(P, 5, 5, 4.5, m)));
+        out.push(dropPxCanvas(14, 12, (P) => { dropCoinFace(P, 5, 6.6, 4.5, m); dropCoinFace(P, 9, 5.4, 4.5, m); }));
+        out.push(dropPxCanvas(18, 15, (P) => {
+          for (const [x, y] of [[4, 12], [9, 12.4], [14, 12], [6.5, 9.6], [11.5, 9.6], [9, 7.2]]) dropCoinFlat(P, x, y, 3.6, m);
+          dropCoinFace(P, 13.4, 5, 3.4, m);
+          dropCoinFace(P, 5, 5.6, 3, m);
+        }));
+        out.push(dropPxCanvas(20, 21, (P) => dropPouch(P, m)));
+      }
+      return out;
+    }
+    function getDropGoldSprite(tier) {
+      if (!dropGoldSprites) dropGoldSprites = buildDropGoldSprites();
+      return dropGoldSprites[Math.max(1, Math.min(12, tier)) - 1];
+    }
+    // 화면 크기: 도트 1칸 = 1.5px × (1 + 단계 × 3.5%) — 단계마다 조금씩 커지고 주머니 ≈ 1닢의 2배
+    function dropGoldScale(tier) {
+      return 1.5 * (1 + 0.035 * (tier - 1));
+    }
+
+    // ── 아이템 아이콘(기존 SVG를 그림으로 바꿔 캐시) · 획득처
+    const dropIconCache = new Map();
+    function dropIconSvg(id) {
+      if (id === "petCore") return petCoreIconSvg(32);
+      if (id === "mapPiece") return mapPieceIconSvg(32);
+      if (/^crystal_/.test(id)) return crystalIconSvg(id.slice(8), 32);
+      if (INVENTORY_ITEMS[id]) return INVENTORY_ITEMS[id].icon(32);
+      const def = REWARD_ITEM_DEFS[id];
+      if (def && typeof def.icon === "string") return def.icon;
+      return "";
+    }
+    function dropIconImage(id) {
+      let e = dropIconCache.get(id);
+      if (e) return e;
+      const svg = dropIconSvg(id);
+      e = { img: null, ok: false };
+      if (svg) {
+        const img = new Image();
+        img.onload = () => { e.ok = true; };
+        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.includes("xmlns") ? svg : svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '));
+        e.img = img;
+      }
+      dropIconCache.set(id, e);
+      return e;
+    }
+    function dropItemColor(id) {
+      const it = INVENTORY_ITEMS[id];
+      if (it && it.color) return it.color;
+      if (id === "petCore") return "#a5b4fc";
+      if (id === "mapPiece") return "#fbbf24";
+      if (/^crystal_/.test(id)) return "#67e8f9";
+      return "#fde68a";
+    }
+    // 36-3: 인벤토리 아이템은 전부 인벤토리 버튼 · 팝업 특수 재화만 따로(카드 · 룬 → 뽑기 버튼, 크레딧 → 상단 CR)
+    const DROPFX_DEST_EL = { inv: "btn-inv", gacha: "btn-gacha", credits: "hud-credits" };
+    function dropFxDestEl(dest) {
+      return document.getElementById(DROPFX_DEST_EL[dest] || DROPFX_DEST_EL.inv);
+    }
+    function dropFxDestPoint(dest) {
+      const el = dropFxDestEl(dest);
+      let r = el && el.getClientRects().length ? el.getBoundingClientRect() : null;
+      const off = !r || r.width <= 0 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth;
+      if (off) { // 버튼이 화면 밖 · 접힘이면 그 버튼 묶음(상단 바) 위치로
+        const hd = document.querySelector("header");
+        r = hd ? hd.getBoundingClientRect() : { left: innerWidth / 2, right: innerWidth / 2, top: 0, bottom: 0 };
+      }
+      return { x: Math.max(8, Math.min(innerWidth - 8, (r.left + r.right) / 2)), y: Math.max(8, Math.min(innerHeight - 8, (r.top + r.bottom) / 2)) };
+    }
+    function dropFxFlashDest(dest) {
+      const el = dropFxDestEl(dest);
+      if (!el) return;
+      const now = dropFxNow();
+      if (now - (dropFxHitAt.get(dest) || 0) < 0.4) return; // 깜빡임 초당 3회 미만
+      dropFxHitAt.set(dest, now);
+      el.classList.remove("is-drop-hit");
+      void el.offsetWidth;
+      el.classList.add("is-drop-hit");
+      setTimeout(() => el.classList.remove("is-drop-hit"), 360);
+    }
+
+    // ── 발사
+    // 월드 좌표(x, y) · 반경 r → 화면 좌표 · 화면 반경
+    function dropFxOrigin(wx, wy, wr) {
+      const a = worldToClient(wx, wy), b = worldToClient(wx + wr, wy);
+      return { x: a.x, y: a.y, r: Math.max(30, Math.hypot(b.x - a.x, b.y - a.y)) }; // 화면 반경 최소 30px(세로 375에서도 퍼짐이 보이게)
+    }
+    function dropFxMake(o, view) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = o.r * (0.6 + Math.random() * 0.8);
+      const sx = o.x + (Math.random() - 0.5) * o.r * 0.3, sy = o.y - o.r * 0.25;
+      return { view, t0: dropFxNow(), sx, sy, lx: o.x + Math.cos(ang) * dist, ly: o.y + Math.sin(ang) * dist * 0.55 + o.r * 0.2, h: o.r * (0.5 + Math.random() * 0.5) };
+    }
+    function dropFxEnsureLoop() {
+      if (!dropFxRaf) dropFxRaf = requestAnimationFrame(drawDropFxLayer);
+    }
+    function dropFxLaunchGold(amount, o, view) {
+      if (dropFxReduced() || !(amount > 0)) return;
+      if (dropFxList.length >= DROPFX_MAX) { dropFxStats.goldSkipped++; return; } // 상한 → 새 골드부터 생략
+      const tier = dropGoldTier(amount);
+      const f = dropFxMake(o, view);
+      f.kind = "gold";
+      f.tier = tier;
+      dropFxList.push(f);
+      dropFxStats.emitted++;
+      dropFxStats.peak = Math.max(dropFxStats.peak, dropFxList.length);
+      dropFxEnsureLoop();
+    }
+    function dropFxLaunchItem(it) {
+      const f = dropFxMake(it.o, it.view);
+      f.kind = "item";
+      f.id = it.id;
+      f.dest = it.dest;
+      f.color = dropItemColor(it.id);
+      f.bend = (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.22); // 좌 · 우 휘어짐 랜덤
+      if (dropFxReduced()) { f.lx = f.sx; f.ly = f.sy; f.t0 -= DROPFX_POP + DROPFX_HOLD; } // 연출 줄이기: 흡수만
+      f.trail = [];
+      dropIconImage(it.id);
+      dropFxList.push(f);
+      dropFxStats.emitted++;
+      dropFxStats.peak = Math.max(dropFxStats.peak, dropFxList.length);
+    }
+    function dropFxPump() {
+      const now = dropFxNow();
+      for (const [view, acc] of Object.entries(dropFxGoldAcc)) {
+        if (acc.amt > 0 && now - acc.t0 >= DROPFX_GOLD_BUNDLE) {
+          if (view === dropFxView()) dropFxLaunchGold(acc.amt, acc.o, view);
+          acc.amt = 0;
+        }
+      }
+      dropFxQueue = dropFxQueue.filter((it) => it.view === dropFxView());
+      while (dropFxQueue.length && dropFxList.length < DROPFX_MAX && now >= dropFxNextItemAt) {
+        dropFxLaunchItem(dropFxQueue.shift());
+        dropFxNextItemAt = now + DROPFX_ITEM_GAP;
+      }
+    }
+    // 훅 ① 골드(허수아비 타격 · 지휘관 타격 · 관전 타격): 같은 화면의 0.25초치를 1덩이로 묶는다
+    //   view 생략 = 내 전장. 관전 화면은 "spec"(상대 골드만), 다른 화면을 보는 중이면 내 골드는 그리지 않는다
+    function dropFxGold(amount, wx, wy, wr, view = "self") {
+      if (document.hidden || !(amount > 0)) return;
+      if (view === "spec") view = spectatingMemberKey ? `spec:${spectatingMemberKey}` : "";
+      if (!view || view !== dropFxView()) return;
+      const acc = dropFxGoldAcc[view] || (dropFxGoldAcc[view] = { amt: 0, t0: 0, o: null });
+      if (acc.amt <= 0) { acc.t0 = dropFxNow(); acc.o = dropFxOrigin(wx, wy, wr); }
+      acc.amt += amount;
+      dropFxEnsureLoop();
+    }
+    // 보스 처치 골드 = 한 덩이 즉시
+    function dropFxGoldBurst(amount, wx, wy, wr, view) {
+      if (document.hidden || view !== dropFxView()) return;
+      dropFxLaunchGold(amount, dropFxOrigin(wx, wy, wr), view);
+    }
+    // 훅 ② 아이템(addInventoryItem · addPetCore · addCrystals): src = hunt:n · pboss:n · zone:n 만 연출(우편 · 상점 등은 제외)
+    function dropFxGain(id, n, src, dest = "inv") {
+      if (document.hidden || !(n > 0) || typeof src !== "string") return;
+      const m = /^(hunt|pboss|zone):(\d+)/.exec(src);
+      if (!m) return;
+      let view = "self", p, r;
+      if (m[1] === "zone") {
+        view = "zone"; // 파티 존: 존 화면을 보고 있을 때 보스 자리에서
+        p = ZONE_BOSS_POS();
+        r = getZoneBossRadius(Number(m[2]));
+      } else if (m[1] === "pboss") {
+        p = getPersonalBossPos();
+        r = getPersonalBossRadius(Number(m[2]));
+      } else {
+        p = getActiveDummyPosition();
+        r = getDummyRadius(p.idx);
+      }
+      if (view !== dropFxView()) return;
+      const now = dropFxNow(), key = `${m[1]}|${id}`;
+      if (now - (dropFxKindAt.get(key) || -9) < DROPFX_KIND_GAP) return; // 종류당 1개
+      dropFxKindAt.set(key, now);
+      dropFxQueue.push({ id, dest, view, o: dropFxOrigin(p.x, p.y, r) });
+      dropFxEnsureLoop();
+    }
+    // 관전 타격 1회의 대략 골드(스탯 0 기준 — 20기가 0.25초 때리면 G(t))
+    function dropFxSpecGoldPerHit(tier) {
+      const cfg = UNITS_DB[tier - 1];
+      return cfg ? dropGoldIncome(tier) / (HUNT_CAP_BASE * Math.max(0.2, cfg.aspd) * DROPFX_GOLD_BUNDLE) : 0;
+    }
+    document.addEventListener("visibilitychange", () => { // 백그라운드 → 대기열 비우기(돌아왔을 때 한꺼번에 쏟아지지 않게)
+      if (!document.hidden) return;
+      dropFxList = [];
+      dropFxQueue = [];
+      for (const acc of Object.values(dropFxGoldAcc)) acc.amt = 0;
+    });
+
+    // ── 그리기
+    const dropEaseOut = (k) => 1 - (1 - k) * (1 - k);
+    function dropFxGround(f, el) { // 튀어나오기 위치(0.8 = 큰 포물선, 나머지 = 작게 한 번 튐)
+      const k = Math.min(1, el / DROPFX_POP);
+      if (k < 0.8) {
+        const p = dropEaseOut(k / 0.8);
+        return { x: f.sx + (f.lx - f.sx) * p, y: f.sy + (f.ly - f.sy) * p - f.h * 4 * p * (1 - p) };
+      }
+      const q = (k - 0.8) / 0.2;
+      return { x: f.lx, y: f.ly - f.h * 0.16 * 4 * q * (1 - q) };
+    }
+    function drawDropFxLayer() {
+      dropFxRaf = 0;
+      dropFxPump();
+      if (!dropFxLayer) {
+        dropFxLayer = document.createElement("canvas");
+        dropFxLayer.id = "drop-fx-layer";
+        dropFxLayer.setAttribute("aria-hidden", "true");
+        dropFxLayer.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:89";
+        document.documentElement.appendChild(dropFxLayer); // body 변환(세로 프레임) 밖 — 화면 좌표 그대로
+      }
+      const cv = dropFxLayer;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const W = innerWidth, H = innerHeight;
+      if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+      const g = cv.getContext("2d");
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, W, H);
+      g.imageSmoothingEnabled = false;
+      const now = dropFxNow(), view = dropFxView();
+      dropFxList = dropFxList.filter((f) => {
+        if (f.view !== view) return false; // 화면을 바꾸면 그 화면의 연출은 끝
+        const el = now - f.t0;
+        return f.kind === "gold" ? el < DROPFX_POP + DROPFX_GOLD_HOLD + DROPFX_GOLD_FADE : el < DROPFX_POP + DROPFX_HOLD + DROPFX_FLY;
+      });
+      for (const f of dropFxList) {
+        const el = now - f.t0;
+        if (f.kind === "gold") {
+          const p = dropFxGround(f, el);
+          const sp = getDropGoldSprite(f.tier), s = dropGoldScale(f.tier);
+          const fade = el > DROPFX_POP + DROPFX_GOLD_HOLD ? 1 - (el - DROPFX_POP - DROPFX_GOLD_HOLD) / DROPFX_GOLD_FADE : 1;
+          const w = sp.width * s, h = sp.height * s;
+          g.globalAlpha = Math.max(0, fade) * 0.35;
+          g.fillStyle = "#000";
+          g.beginPath(); g.ellipse(f.lx, f.ly + 2, w * 0.4, w * 0.13, 0, 0, Math.PI * 2); g.fill();
+          g.globalAlpha = Math.max(0, fade);
+          g.drawImage(sp, Math.round(p.x - w / 2), Math.round(p.y - h + 2), Math.round(w), Math.round(h));
+          continue;
+        }
+        let x, y, sc = 1;
+        if (el < DROPFX_POP + DROPFX_HOLD) {
+          const p = dropFxGround(f, el);
+          x = p.x; y = p.y;
+          if (!f.trail.length) f.trail.push({ x, y }); // 흡수 시작점(트레일은 흡수 중에만)
+          f.trail[0] = { x, y };
+        } else {
+          if (!f.to) f.to = dropFxDestPoint(f.dest);
+          const k = Math.min(1, (el - DROPFX_POP - DROPFX_HOLD) / DROPFX_FLY);
+          const t = k * k; // 가속
+          const ax = f.lx, ay = f.ly, bx = f.to.x, by = f.to.y;
+          const mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
+          const cx = mx - (dy / len) * len * f.bend, cy = my + (dx / len) * len * f.bend - len * 0.12;
+          x = (1 - t) * (1 - t) * ax + 2 * (1 - t) * t * cx + t * t * bx;
+          y = (1 - t) * (1 - t) * ay + 2 * (1 - t) * t * cy + t * t * by;
+          sc = 1 - 0.35 * t;
+          const tl = f.trail[f.trail.length - 1];
+          if (!tl || tl.x !== x || tl.y !== y) f.trail.push({ x, y }); // 같은 시각에 두 번 그려도 트레일이 뭉치지 않게
+          if (f.trail.length > 9) f.trail.shift();
+          if (f.trail.length > 1) { // 트레일(가산 혼합은 여기만)
+            g.save();
+            g.globalCompositeOperation = "lighter";
+            g.lineCap = "round";
+            g.strokeStyle = f.color;
+            for (let i = 1; i < f.trail.length; i++) {
+              const a = f.trail[i - 1], b = f.trail[i], q = i / f.trail.length;
+              g.strokeStyle = f.color; // 겉: 아이템 색
+              g.globalAlpha = 0.8 * q;
+              g.lineWidth = 2 + 6 * q;
+              g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+              g.strokeStyle = "#fff7d6"; // 속: 밝은 심
+              g.globalAlpha = 0.6 * q;
+              g.lineWidth = 1 + 2 * q;
+              g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+            }
+            g.restore();
+          }
+          if (k >= 1 && !f.hit) { f.hit = true; dropFxFlashDest(f.dest); }
+        }
+        const ic = dropIconImage(f.id), S = DROPFX_ICON_PX * sc;
+        g.globalAlpha = 1;
+        if (el < DROPFX_POP + DROPFX_HOLD) {
+          g.globalAlpha = 0.3;
+          g.fillStyle = "#000";
+          g.beginPath(); g.ellipse(f.lx, f.ly + 2, S * 0.36, S * 0.12, 0, 0, Math.PI * 2); g.fill();
+          g.globalAlpha = 1;
+        }
+        if (ic.ok) {
+          g.imageSmoothingEnabled = true;
+          g.drawImage(ic.img, x - S / 2, y - S + 3, S, S);
+          g.imageSmoothingEnabled = false;
+        } else {
+          g.fillStyle = f.color;
+          g.beginPath(); g.arc(x, y - S / 2, S * 0.3, 0, Math.PI * 2); g.fill();
+        }
+      }
+      g.globalAlpha = 1;
+      const pending = dropFxList.length || dropFxQueue.length || Object.values(dropFxGoldAcc).some((a) => a.amt > 0);
+      if (pending) dropFxRaf = requestAnimationFrame(drawDropFxLayer);
+      else g.clearRect(0, 0, W, H);
     }
     function launchBoxTrails(entries) {
       const bursts = entries.filter((e) => e.burst && e.from);
@@ -11204,6 +11645,7 @@
       progCount("zboss"); // 12-10 A 파티 보스 처치(보상을 받은 처치만)
       const gold = boss.rewardGold * getGoldBuffFactor();
       state.gold += gold;
+      { const zp = ZONE_BOSS_POS(); dropFxGoldBurst(gold, zp.x, zp.y, getZoneBossRadius(boss.level), "zone"); } // 36 드랍 이펙트(UI)
       addExp(boss.rewardExp);
       addDanExp(boss.rewardDanExp);
       if (rollPct(PET_PARTY_CORE_PCT)) addPetCore(1 + Math.floor(boss.level / 10), `zone:${boss.level}`); // 23-5: 참가자 각각 33.3% · (1 + floor(Lv/10))개
@@ -13530,6 +13972,7 @@
         const g = share * d.goldPerDmg * v.goldMult;
         state.gold += g;
         progGoldAcc += g;
+        dropFxGold(g, dp.x, dp.y, getDummyRadius(state.activeDummyIdx)); // 36 드랍 이펙트(UI)
         addFloatingText(dp.x + (Math.random() - 0.5) * 24, dp.y - 40, `+${formatNum(g)} G`, "#fde68a");
       }
     }
@@ -16532,6 +16975,7 @@
             if (!watched.boss) {
               const dummyCfg = DUMMIES[wDummyIdx] || DUMMIES[0];
               const approxGold = Math.max(1, Math.round((cfg.atk * 0.12) * dummyCfg.goldPerDmg * 10));
+              if (!dummyCfg.isDan) dropFxGold(dropFxSpecGoldPerHit(cfg.tier), hitX, hitY, getDummyRadius(wDummyIdx), "spec"); // 36: 관전 = 상대 골드만
               if (Math.random() < 0.35) {
                 addFloatingText(
                   hitX + (Math.random() - 0.5) * 32,
@@ -16831,6 +17275,7 @@
                   const earnedGold = excessPerHit * d.goldPerDmg * goldMult;
                   state.gold += earnedGold;
                   progGoldAcc += earnedGold;
+                  dropFxGold(earnedGold, targetDp.x, targetDp.y, getDummyRadius(targetDp.idx)); // 36 드랍 이펙트(UI)
                   if (!(state.sca.progLog && state.sca.progLog.f && state.sca.progLog.f["d" + d.stage])) progFirst("d" + d.stage); // 퍼널: 허수아비 단계 첫 처치
                   if (Math.random() < 0.22) {
                     addFloatingText(targetDp.x + (Math.random() - 0.5) * 24, targetDp.y - 28, `+${formatNum(earnedGold)} G`, isCrit ? "#fde047" : "#34d399");
@@ -18397,7 +18842,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.126";
+    const BUILD_ID = "2026-12-10.127";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
