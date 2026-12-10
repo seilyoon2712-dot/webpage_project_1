@@ -560,6 +560,7 @@
     #tut-layer .tut-hole { position: fixed; box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.55), 0 0 10px 1px rgba(103, 232, 249, 0.22), 0 0 0 200vmax rgba(0, 0, 0, 0.7); pointer-events: none; }
     #tut-layer .tut-block { position: fixed; pointer-events: auto; }
     #tut-layer .tut-bubble { position: fixed; left: 0; top: 0; pointer-events: auto; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 10px 12px; border-radius: 10px; background: #2a3a52; border: 1px solid rgba(103, 232, 249, 0.7); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); color: #f8fafc; font-size: 14px; line-height: 1.5; font-weight: 600; word-break: keep-all; }
+    #tut-layer .tut-bubble__focus { display: block; width: 132px; height: 84px; margin: 0 auto 8px; border-radius: 6px; border: 1px solid rgba(103, 232, 249, 0.7); background: #0b1424; image-rendering: pixelated; }
     #tut-layer .tut-bubble__next { display: block; margin: 6px 0 0 auto; min-width: 48px; min-height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12px; font-weight: 700; color: #fff; }
     #tut-layer .tut-bubble__tail { position: absolute; width: 18px; height: 18px; background: #2a3a52; border: 1px solid rgba(103, 232, 249, 0.7); transform: rotate(45deg); }
     #tut-layer .tut-bubble__tail.is-up { top: -10px; border-right: 0; border-bottom: 0; }
@@ -13419,6 +13420,8 @@
     //   next   = 버튼 글자(기본 「다음」 · 상황별 안내는 「확인」)
     //   action = true면 행동 단계: 구멍 안 대상도 누를 수 있다(나머지는 막힘). false면 구멍까지 막고 버튼만 눌린다
     //   onNext = 버튼을 눌렀을 때
+    //   focus  = { world: () => ({x,y,r}) } — 말풍선 맨 위에 그 유닛을 크게 비추는 작은 창(강화 성공처럼 꼭 봐야 하는 장면 · 사용자 12-10)
+    //            게임 화면을 매 프레임 확대 복사한다(세로 화면에서 패널에 가려도 보인다)
     //  tutUI.hide() · tutUI.resolve(target) → 화면 사각형 | null(자가 점검용 — 없음 · 숨김 · 크기 0이면 null)
     //  대상 위치는 매 프레임 다시 잰다(카메라 이동 · 줌 · 화면 방향 · 스크롤). 흔들림 · 깜빡임 없음 · 이모지 없음
     // =========================================================================
@@ -13446,7 +13449,7 @@
         const bub = document.createElement("div");
         bub.className = "tut-bubble";
         bub.setAttribute("role", "dialog");
-        bub.innerHTML = `<div class="tut-bubble__text"></div><button type="button" class="tut-bubble__next sc-btn sc-btn-cyan"></button><i class="tut-bubble__tail" aria-hidden="true"></i>`;
+        bub.innerHTML = `<canvas class="tut-bubble__focus" width="264" height="168" aria-hidden="true"></canvas><div class="tut-bubble__text"></div><button type="button" class="tut-bubble__next sc-btn sc-btn-cyan"></button><i class="tut-bubble__tail" aria-hidden="true"></i>`;
         bub.querySelector(".tut-bubble__next").addEventListener("click", (e) => {
           e.stopPropagation();
           const f = cur && cur.onNext;
@@ -13454,7 +13457,7 @@
         });
         root.appendChild(bub);
         document.documentElement.appendChild(root); // 몸체 변형(transform) 밖 — 화면 좌표 그대로
-        return (els = { root, hole, blk, bub, text: bub.querySelector(".tut-bubble__text"), btn: bub.querySelector(".tut-bubble__next"), tail: bub.querySelector(".tut-bubble__tail") });
+        return (els = { root, hole, blk, bub, focus: bub.querySelector(".tut-bubble__focus"), text: bub.querySelector(".tut-bubble__text"), btn: bub.querySelector(".tut-bubble__next"), tail: bub.querySelector(".tut-bubble__tail") });
       }
       function elRect(el) {
         if (!el || !el.isConnected) return null;
@@ -13509,9 +13512,25 @@
         tail.style.left = tl - 9 + "px";
         tail.className = "tut-bubble__tail " + (down ? "is-up" : "is-down");
       }
+      // 포커스 창: 유닛 둘레(반경 × 2.8 · 가로 1.57 : 1)를 게임 캔버스에서 잘라 확대해 그린다
+      function drawFocus() {
+        const f = cur.focus && cur.focus.world && cur.focus.world();
+        if (!f) return;
+        const cv = els.focus, g = cv.getContext("2d"), rect = canvas.getBoundingClientRect();
+        const p = worldToClient(f.x, f.y), q = worldToClient(f.x + (f.r || 20), f.y);
+        const rr = Math.max(10, Math.hypot(q.x - p.x, q.y - p.y));
+        const kx = canvas.width / rect.width, ky = canvas.height / rect.height;
+        const hh = rr * 2.8, hw = hh * (cv.width / cv.height);
+        const sx = (p.x - hw / 2 - rect.left) * kx, sy = (p.y - hh * 0.58 - rect.top) * ky; // 머리 위 강 표시까지 들어오게 위쪽을 더 담는다
+        g.fillStyle = "#0b1424";
+        g.fillRect(0, 0, cv.width, cv.height);
+        g.imageSmoothingEnabled = false;
+        g.drawImage(canvas, sx, sy, hw * kx, hh * ky, 0, 0, cv.width, cv.height);
+      }
       function loop() {
         raf = 0;
         if (!cur) return;
+        if (cur.focus) drawFocus();
         const r = resolve(cur.target);
         if (r) {
           if (!cur.moved) { cur.moved = true; ensureVisible(r); }
@@ -13523,7 +13542,8 @@
       }
       function show(o) {
         build();
-        cur = { target: o.target, onNext: o.onNext, action: !!o.action, pad: o.pad == null ? PAD : o.pad, moved: false };
+        cur = { target: o.target, onNext: o.onNext, action: !!o.action, pad: o.pad == null ? PAD : o.pad, moved: false, focus: o.focus || null };
+        els.focus.style.display = o.focus ? "" : "none";
         const lines = (o.lines || []).slice(0, 2);
         els.text.textContent = "";
         lines.forEach((s, i) => { if (i) els.text.appendChild(document.createElement("br")); els.text.appendChild(document.createTextNode(s)); });
@@ -18981,7 +19001,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.131";
+    const BUILD_ID = "2026-12-10.132";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
