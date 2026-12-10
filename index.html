@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>무작정 강화하기 - RTS Defense & Enhancement</title>
+  <!-- 34-2: 홈 화면에 추가 → 주소창 없이 실행(iPhone은 전체 화면 API 불가) -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="무작정 강화" />
+  <meta name="theme-color" content="#030711" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Noto+Sans+KR:wght@400;500;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
   <style>
@@ -177,6 +185,12 @@
     /* 세로: 게임 화면 전체(HUD + 맵 + 콘솔)를 보이는 영역 안의 9:16 프레임 하나에 담는다(기획 지시서 04-B).
        크기·위치는 fitPortraitFrame()이 visualViewport와 안전 영역으로 계산한다. transform 으로 fixed 자식(모달·로그인·토스트)도 프레임 안에 가둔다 */
     html.is-portrait-frame { background: #000; }
+    /* 34-1: 모달 목록은 vh 대신 모달 안 남은 높이를 채운다(9:16 프레임 · iOS 주소창에서 vh가 보이는 높이보다 커서 하단이 잘림).
+       .modal-fill 목록이 있으면 #modal-content가 세로 flex가 되고 목록만 스크롤 · 하단 안전 영역 여백 */
+    #modal-content { min-height: 0; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+    #modal-content:has(> .modal-fill) { display: flex; flex-direction: column; overflow: hidden; }
+    #modal-content:has(> .modal-fill) > :not(.modal-fill) { flex-shrink: 0; }
+    .modal-fill { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
     body.is-portrait {
       position: fixed;
       transform: translateZ(0);
@@ -679,7 +693,7 @@
         <div id="boss-banner" class="hidden absolute z-10 sc-panel rounded-xl border-rose-500/60 shadow-lg shadow-rose-900/30">
           <div class="boss-banner__row flex items-center justify-between gap-2 mb-1">
             <span class="flex items-baseline gap-2 min-w-0">
-              <span id="boss-banner-name" class="font-sc font-bold text-rose-300 truncate shrink-0 max-w-full">개인 보스 1단계</span>
+              <span id="boss-banner-name" class="font-sc font-bold text-rose-300 truncate shrink-0 max-w-full">1단계</span>
               <span id="boss-banner-info" class="hidden text-slate-300 truncate min-w-0"></span>
             </span>
             <div class="flex items-center gap-2 shrink-0">
@@ -885,12 +899,12 @@
 
   <!-- ==================== 획득 아이템 팝업 ==================== -->
   <div id="reward-modal" class="hidden fixed inset-0 z-[55] bg-slate-950/85 flex items-center justify-center p-4">
-    <div class="sc-panel rounded-2xl w-full max-w-sm p-5 border-amber-400/70 shadow-2xl space-y-3">
+    <div class="sc-panel rounded-2xl w-full max-w-sm max-h-[86%] flex flex-col p-5 border-amber-400/70 shadow-2xl space-y-3">
       <div class="text-center">
         <div class="text-3xl"><i data-ic="gift" data-ic-size="32"></i></div>
         <h2 id="reward-title" class="font-sc font-bold text-lg text-amber-300 mt-1">획득 아이템</h2>
       </div>
-      <div id="reward-list" class="space-y-2 max-h-[50%] overflow-y-auto"></div>
+      <div id="reward-list" class="space-y-2 flex-1 min-h-0 overflow-y-auto overscroll-contain"></div>
       <button type="button" onclick="closeRewardPopup()" class="w-full sc-btn sc-btn-gold py-2.5 rounded-xl text-sm font-bold text-white">확인</button>
     </div>
   </div>
@@ -928,9 +942,9 @@
 
   <!-- 24-4: 카드 · 룬 일괄 돌파 확인 → 결과(같은 팝업에서 단계 전환) -->
   <div id="cr-bulk-modal" class="hidden fixed inset-0 z-[58] bg-slate-950/85 flex items-center justify-center p-4">
-    <div class="sc-panel rounded-2xl w-full max-w-xs p-5 border-amber-400/70 shadow-2xl space-y-3">
+    <div class="sc-panel rounded-2xl w-full max-w-xs max-h-[86%] flex flex-col p-5 border-amber-400/70 shadow-2xl space-y-3">
       <h2 id="cr-bulk-title" class="font-sc font-bold text-base text-amber-300 text-center">일괄 돌파</h2>
-      <div id="cr-bulk-body" class="text-xs text-slate-200 space-y-1 max-h-[50vh] overflow-y-auto"></div>
+      <div id="cr-bulk-body" class="text-xs text-slate-200 space-y-1 flex-1 min-h-0 overflow-y-auto overscroll-contain"></div>
       <div id="cr-bulk-ask" class="flex gap-2">
         <button type="button" onclick="closeCrBulk()" class="flex-1 sc-btn py-2 rounded-xl text-sm font-bold bg-slate-700 border border-slate-500 text-slate-100">취소</button>
         <button type="button" onclick="confirmCrBulk()" class="flex-1 sc-btn sc-btn-gold py-2 rounded-xl text-sm font-bold text-white">돌파</button>
@@ -1833,31 +1847,21 @@
       return `<svg viewBox="-8 -8 116 116" width="${w}" height="${w}" aria-hidden="true" style="display:block;overflow:visible"><defs>${defs}</defs>${behind}<path d="${shape}" fill="url(#${u}m)"/><g clip-path="url(#${u}c)">${inside}</g>${carve}<path d="${shape}" fill="none" stroke="${edge}" stroke-width="2.6" stroke-linejoin="round"/>${over}</svg>`;
     }
 
-    // 유닛 이름표(기획 지시서 03 · 우주 SF). 이름을 쓰는 곳은 전부 UNITS_DB[].name → 이 표 1개에서 읽는다
-    const UNIT_NAMES_80 = [
-      "견습 신병", "경보병", "순찰 보병", "전기창 보병", "플라스마 창병",
-      "돌격 창기병", "레일 사수", "정찰 저격병", "장거리 저격수", "방벽 보병",
-      "역장 방패병", "중방벽 수비병", "볼트건 사수", "연발 볼트병", "강습 볼트병",
-      "수류탄병", "파쇄탄 투척병", "폭파 공병", "근접 강습병", "광검 돌격병",
-      "강습 분대장", "동력 갑주병", "중갑 강습병", "강화 외골격병", "사이오닉 견습생",
-      "사이오닉 요원", "사이오닉 전투원", "화염 투사병", "열선 방사병", "플라스마 소각병",
-      "냉각탄 사수", "극저온 포격병", "절대영도 사수", "전격 교란병", "아크 방전병",
-      "뇌격 지휘관", "정찰 로봇", "경계 로봇", "전투 로봇", "경보행 포대",
-      "중보행 포대", "강습 보행 포대", "드론 조종사", "편대 드론 지휘관", "군집 드론 통제관",
-      "중장 강습 기갑", "미사일 기갑", "요새 기갑", "이온 폭풍체", "플라스마 와류체",
-      "운석 거석체", "소행성 거석체", "액체 금속체", "나노 유체 군집", "광자 코어체",
-      "항성 코어체", "암흑물질 망령", "공허 그림자체", "쌍광검 결투가", "위상 결투가",
-      "고대 수호 기계", "강습 포격정", "6족 공성 기계", "태양열 비익체", "빙결 행성 거인",
-      "전격 고리 기사", "시간 왜곡술사", "결정체 기사", "외계 비룡 유체", "고대 궤도 거포",
-      "성광 대검사", "혜성 질주자", "특이점 술사", "강철 천익체", "태양 플레어체",
-      "성좌 사도", "차원 절단자", "행성 생태 수호자", "오로라 성룡", "우주 기원 군주",
-      // 22-4: 81~110강
-      "행성 고리 기사", "성운 방랑자", "중력 렌즈 사수", "퀘이사 창기사", "펄서 맥동체",
-      "은하 날개 수호자", "성간 구름 거신", "초신성 전령", "중성자 갑주병", "블랙홀 포식자",
-      "시공 균열 검사", "사건 지평 감시자", "웜홀 도약자", "암흑 에너지 술사", "은하핵 기사단장",
-      "초은하단 거인", "우주 끈 직조자", "다중우주 관측자", "차원 붕괴체", "은하 군주",
-      "성단 황제", "은하 쌍익 성령", "항성 탄생 모체", "우주 배경 복사체", "엔트로피 지배자",
-      "시간 종언 집행자", "대폭발 잔향체", "무한 팽창 성신", "창세 성운 신", "만물 기원 절대자"
+    // 유닛 이름표(지시서 33 · 33-7 그림 대조 반영). 이름은 표시 전용 — 저장 · 로그 · 통신 · 관리자는 전부 강(tier)으로 다룬다.
+    //  이름을 쓰는 곳은 전부 UNITS_DB[].name → 이 표 1개에서 읽는다. 111 · 112강은 지시서 30 반영 때 쓰인다
+    const UNIT_NAMES = [
+      "새싹", "새내기", "훈련병", "창잡이", "번개창", "창기병", "총잡이", "정찰병", "저격수", "방패지기",
+      "방패병", "철벽 수호", "연사수", "쌍권총 소녀", "돌격 사수", "꼬마 폭탄", "수류탄 소녀", "폭파병", "돌격병", "광검사",
+      "분대장", "갑옷 소녀", "중갑병", "강철 갑옷", "초능력자", "염동 소녀", "사이킥", "불씨", "불꽃 소녀", "화염술사",
+      "서리 사수", "얼음 사수", "빙결 저격수", "찌릿이", "번개 소녀", "뇌전술사", "로봇 소녀", "경비 로봇", "전투 로봇", "꼬마 메카",
+      "메카 소녀", "중장 메카", "드론 소녀", "드론 편대장", "드론 사령관", "기갑 소녀", "미사일 기갑", "요새 기갑", "폭풍 소녀", "소용돌이",
+      "운석 소녀", "별똥별", "은빛 물결", "나노 소녀", "빛의 소녀", "빛무리 소녀", "그림자 소녀", "밤그림자", "쌍검 소녀", "위상 검사",
+      "룬 수호병", "포격수", "거미 메카", "해날개", "서리 기사", "번개 기사", "시간 마녀", "수정 기사", "용 소녀", "거포 소녀",
+      "빛의 검사", "혜성 소녀", "블랙홀 마녀", "강철 날개", "태양 무녀", "별자리 무녀", "차원 낫잡이", "숲의 무녀", "오로라 용", "밤하늘 공주",
+      "고리 기사", "성운 나그네", "중력 사수", "별창 기사", "별구슬 무희", "은하 날개", "구름 공주", "별의 전령", "별갑 기사", "블랙홀 공주",
+      "시공 검사", "천리안 무녀", "웜홀 소녀", "암흑 마녀", "은하 기사장", "별무리 공주", "베틀 공주", "점성술사", "차원 공주", "은하 여왕",
+      "별의 여제", "쌍익 성녀", "탄생의 여신", "새벽의 여신", "운명의 여신", "시간의 여신", "홍룡의 여신", "무한의 여신", "창세의 여신", "대여신",
+      "찬란한 여신", "태초의 빛"
     ];
 
     const ASPD_PATTERN = [1.45, 1.65, 1.35, 1.55, 1.75, 1.9, 1.5, 1.4, 2.0, 1.85];
@@ -2099,10 +2103,12 @@
       return Math.ceil(v / mag) * mag;
     }
 
-    // 21-A: 40강 이상 구매가 = 강화 기대비용 × M(t), M(t) = 3 + 3·(t − 40)/19 (40강 3배 → 59강 6배)
+    // 21-A: 40강 이상 구매가 = 강화 기대비용 × M(t), M(t) = 3 + 3·(t − 40)/19 (40강 3배 → 59강 6배) — 28-5 하한(보너스 0 기대비용 × 1.6, 46강까지)이 위에 얹힌다
     //  기대비용 계산 확률(40강 이상): 고정 단계(42·58·59)는 고정값, 그 밖은 max(1%, 기본 확률 + 20%p). 종전 하한 50% 미사용
     //  기대비용 = 39강 이하 구매 단계에서 사서 t강까지 강화하는 경로 중 가장 비싼 값(40강 이상 구매가는 출발점으로 쓰지 않는다 — 배율이 겹쳐 쌓이지 않게)
     const BUY_HIGH_TIER = 40;
+    const BUY_FLOOR_MAX_TIER = 46; // 28-5
+    const BUY_FLOOR_MULT = 1.6;
     const BUY_HIGH_RATE_BONUS = 20;
     function getBuyHighMultiplier(t) {
       return 3 + (3 * (t - BUY_HIGH_TIER)) / 19;
@@ -2112,7 +2118,7 @@
       return Math.max(1, (BASE_ENHANCE_RATES[tier] ?? 0) + BUY_HIGH_RATE_BONUS) / 100;
     }
     // 봇이 R39·g·G를 바꿔 볼 때 같은 식으로 다시 계산할 수 있게 함수로 둔다(computeBuyPrices)
-    //  withExpected = true면 { prices, expected }(40강 이상 기대비용 — 판정 표용)
+    //  withExpected = true면 { prices, expected, expected0 }(40강 이상 기대비용 · 28-5 보너스 0 기대비용 — 판정 표용)
     function computeBuyPrices(withExpected) {
       const prices = {};
       const expected = {};
@@ -2142,7 +2148,22 @@
         prices[t] = p;
         expected[t] = worst;
       }
-      return withExpected ? { prices, expected } : prices;
+      // 28-5: 구매가 하한 = 보너스 0 강화 기대비용 × 1.6(5~46강) — 1강 100G에서 기본 확률(고정 강은 고정값)로 올리는 기대비용
+      //  하한 적용 뒤 어느 강이든 직전 구매 강 이하가 되면 직전 × 1.1(47강+는 현행 식 + 이 규칙만)
+      const c0 = { 1: 100 };
+      for (let k = 1; k < BUY_FLOOR_MAX_TIER; k++) {
+        const r = (FIXED_ENHANCE_RATES[k] != null ? FIXED_ENHANCE_RATES[k] : Math.max(0, BASE_ENHANCE_RATES[k] ?? 0)) / 100;
+        c0[k + 1] = r > 0 ? (c0[k] + getEnhanceCostForTier(k)) / r : Infinity;
+      }
+      let prev = 0;
+      for (const t of BUYABLE_TIERS) {
+        let v = prices[t];
+        if (t > 4 && t <= BUY_FLOOR_MAX_TIER && Number.isFinite(c0[t])) v = Math.max(v, roundPrice(BUY_FLOOR_MULT * c0[t]));
+        if (v <= prev) v = roundPrice(prev * 1.1);
+        prices[t] = v;
+        prev = v;
+      }
+      return withExpected ? { prices, expected, expected0: c0 } : prices;
     }
     const BUY_BASE_PRICES = computeBuyPrices();
 
@@ -3994,7 +4015,7 @@
 
       return {
         tier,
-        name: UNIT_NAMES_80[idx] || `${tier}강 유닛`,
+        name: UNIT_NAMES[idx] || `${tier}강 유닛`,
         group,
         color: getColorByTier(tier),
         atk,
@@ -4024,33 +4045,34 @@
       return a * Math.pow(b / a, f);
     }
 
+    // 33-2: 허수아비 이름(깡통 로봇) — 표시 전용. 저장 · 하트비트는 배열 위치(activeDummyIdx)
     const DUMMIES = [
-      { id: 0, refTier: 1, stageLabel: "1단계", name: "초급 허수아비", accent: "#fbbf24", defenseDPS: getReferenceDPSAtTier(1) * 0.4, goldPerDmg: 0.045 },
-      { id: 1, refTier: 16, stageLabel: "2단계", name: "강철 훈련병", accent: "#94a3b8", defenseDPS: getReferenceDPSAtTier(16) * 0.85, goldPerDmg: 0.14 },
-      { id: 2, refTier: 25, stageLabel: "3단계", name: "룬 수정 수호자", accent: "#22d3ee", defenseDPS: getReferenceDPSAtTier(25) * 0.85, goldPerDmg: 0.55 },
-      { id: 3, refTier: 33, stageLabel: "4단계", name: "공성 원자로", accent: "#fb923c", defenseDPS: getReferenceDPSAtTier(33) * 0.85, goldPerDmg: 2.4 },
-      { id: 4, refTier: 40, stageLabel: "5단계", name: "심연의 감시자", accent: "#c084fc", defenseDPS: getReferenceDPSAtTier(40) * 0.85, goldPerDmg: 11.5 },
-      { id: 5, refTier: 46, stageLabel: "6단계", name: "초월 성좌 거상", accent: "#fde047", defenseDPS: getReferenceDPSAtTier(46) * 0.85, goldPerDmg: 58.0 },
-      { id: 6, refTier: 54, stageLabel: "7단계", name: "성운의 수호기", accent: "#38bdf8", defenseDPS: getReferenceDPSAtTier(54) * 0.85, goldPerDmg: 260.0 },
-      { id: 7, refTier: 62, stageLabel: "8단계", name: "차원의 감시자", accent: "#f472b6", defenseDPS: getReferenceDPSAtTier(62) * 0.85, goldPerDmg: 1180.0 },
-      { id: 8, refTier: 70, stageLabel: "9단계", name: "공허의 군단장", accent: "#a855f7", defenseDPS: getReferenceDPSAtTier(70) * 0.85, goldPerDmg: 5400.0 },
-      { id: 9, refTier: 77, stageLabel: "10단계", name: "궁극의 고대 거상", accent: "#fb7185", defenseDPS: getReferenceDPSAtTier(77) * 0.85, goldPerDmg: 24500.0 },
+      { id: 0, refTier: 1, stageLabel: "1단계", name: "깡통이", accent: "#fbbf24", defenseDPS: getReferenceDPSAtTier(1) * 0.4, goldPerDmg: 0.045 },
+      { id: 1, refTier: 16, stageLabel: "2단계", name: "양철이", accent: "#94a3b8", defenseDPS: getReferenceDPSAtTier(16) * 0.85, goldPerDmg: 0.14 },
+      { id: 2, refTier: 25, stageLabel: "3단계", name: "수정이", accent: "#22d3ee", defenseDPS: getReferenceDPSAtTier(25) * 0.85, goldPerDmg: 0.55 },
+      { id: 3, refTier: 33, stageLabel: "4단계", name: "공사봇", accent: "#fb923c", defenseDPS: getReferenceDPSAtTier(33) * 0.85, goldPerDmg: 2.4 },
+      { id: 4, refTier: 40, stageLabel: "5단계", name: "끈적봇", accent: "#c084fc", defenseDPS: getReferenceDPSAtTier(40) * 0.85, goldPerDmg: 11.5 },
+      { id: 5, refTier: 46, stageLabel: "6단계", name: "꼬마별봇", accent: "#fde047", defenseDPS: getReferenceDPSAtTier(46) * 0.85, goldPerDmg: 58.0 },
+      { id: 6, refTier: 54, stageLabel: "7단계", name: "유리봇", accent: "#38bdf8", defenseDPS: getReferenceDPSAtTier(54) * 0.85, goldPerDmg: 260.0 },
+      { id: 7, refTier: 62, stageLabel: "8단계", name: "홀로봇", accent: "#f472b6", defenseDPS: getReferenceDPSAtTier(62) * 0.85, goldPerDmg: 1180.0 },
+      { id: 8, refTier: 70, stageLabel: "9단계", name: "망토봇", accent: "#a855f7", defenseDPS: getReferenceDPSAtTier(70) * 0.85, goldPerDmg: 5400.0 },
+      { id: 9, refTier: 77, stageLabel: "10단계", name: "강철봇", accent: "#fb7185", defenseDPS: getReferenceDPSAtTier(77) * 0.85, goldPerDmg: 24500.0 },
       // 단수 허수아비: 골드 대신 단수 경험치를 준다. 일반 허수아비 순환에서는 빠지고 전용 버튼으로 오간다
-      { id: 10, refTier: 20, stageLabel: "단수", name: "단수 허수아비", accent: "#f97316", defenseDPS: getReferenceDPSAtTier(20) * 0.85, goldPerDmg: 0, isDan: true },
+      { id: 10, refTier: 20, stageLabel: "단수", name: "수련봇", accent: "#f97316", defenseDPS: getReferenceDPSAtTier(20) * 0.85, goldPerDmg: 0, isDan: true },
       // 11~20단계(기획 지시서 06 · 22-5): 세이브·하트비트가 배열 위치(activeDummyIdx)로 저장되므로 단수 허수아비(10) 뒤에 붙인다
       //  80강 이후에는 강이 없어 방어를 ×3씩(≈3강 분), 골드/피해는 ×4.5 유지 — 스탯을 키운 80강 군단의 사냥터
       // 22-5: 11~20단계 기준 강 = 83강부터 3강씩, 방어 ref(기준 강) × 0.85(1~10단계와 같은 규칙), 골드/피해 = 11단계 110,000 × 4.5^(단계 − 11)
       //  13~20단계는 index 13~20에 덧붙인다(세이브 호환)
-      { id: 11, refTier: 83, stageLabel: "11단계", name: "궤도 요새 거상", accent: "#60a5fa", defenseDPS: getReferenceDPSAtTier(83) * 0.85, goldPerDmg: 110000.0 },
-      { id: 12, refTier: 86, stageLabel: "12단계", name: "은하 핵 거상", accent: "#e879f9", defenseDPS: getReferenceDPSAtTier(86) * 0.85, goldPerDmg: 495000.0 },
-      { id: 13, refTier: 89, stageLabel: "13단계", name: "항성풍 방벽", accent: "#fbbf24", defenseDPS: getReferenceDPSAtTier(89) * 0.85, goldPerDmg: 2227500.0 },
-      { id: 14, refTier: 92, stageLabel: "14단계", name: "중력 렌즈 거상", accent: "#818cf8", defenseDPS: getReferenceDPSAtTier(92) * 0.85, goldPerDmg: 10023750.0 },
-      { id: 15, refTier: 95, stageLabel: "15단계", name: "펄서 등대", accent: "#2dd4bf", defenseDPS: getReferenceDPSAtTier(95) * 0.85, goldPerDmg: 45106875.0 },
-      { id: 16, refTier: 98, stageLabel: "16단계", name: "암흑물질 요새", accent: "#a78bfa", defenseDPS: getReferenceDPSAtTier(98) * 0.85, goldPerDmg: 202980938.0 },
-      { id: 17, refTier: 101, stageLabel: "17단계", name: "시공 닻", accent: "#38bdf8", defenseDPS: getReferenceDPSAtTier(101) * 0.85, goldPerDmg: 913414219.0 },
-      { id: 18, refTier: 104, stageLabel: "18단계", name: "퀘이사 포대", accent: "#f472b6", defenseDPS: getReferenceDPSAtTier(104) * 0.85, goldPerDmg: 4110363984.0 },
-      { id: 19, refTier: 107, stageLabel: "19단계", name: "사건의 지평선 감시자", accent: "#f97316", defenseDPS: getReferenceDPSAtTier(107) * 0.85, goldPerDmg: 18496637930.0 },
-      { id: 20, refTier: 110, stageLabel: "20단계", name: "기원의 표적성", accent: "#fde047", defenseDPS: getReferenceDPSAtTier(110) * 0.85, goldPerDmg: 83234870684.0 }
+      { id: 11, refTier: 83, stageLabel: "11단계", name: "구슬봇", accent: "#60a5fa", defenseDPS: getReferenceDPSAtTier(83) * 0.85, goldPerDmg: 110000.0 },
+      { id: 12, refTier: 86, stageLabel: "12단계", name: "회오리봇", accent: "#e879f9", defenseDPS: getReferenceDPSAtTier(86) * 0.85, goldPerDmg: 495000.0 },
+      { id: 13, refTier: 89, stageLabel: "13단계", name: "금빛봇", accent: "#fbbf24", defenseDPS: getReferenceDPSAtTier(89) * 0.85, goldPerDmg: 2227500.0 },
+      { id: 14, refTier: 92, stageLabel: "14단계", name: "고리봇", accent: "#818cf8", defenseDPS: getReferenceDPSAtTier(92) * 0.85, goldPerDmg: 10023750.0 },
+      { id: 15, refTier: 95, stageLabel: "15단계", name: "등대봇", accent: "#2dd4bf", defenseDPS: getReferenceDPSAtTier(95) * 0.85, goldPerDmg: 45106875.0 },
+      { id: 16, refTier: 98, stageLabel: "16단계", name: "그림자봇", accent: "#a78bfa", defenseDPS: getReferenceDPSAtTier(98) * 0.85, goldPerDmg: 202980938.0 },
+      { id: 17, refTier: 101, stageLabel: "17단계", name: "시계봇", accent: "#38bdf8", defenseDPS: getReferenceDPSAtTier(101) * 0.85, goldPerDmg: 913414219.0 },
+      { id: 18, refTier: 104, stageLabel: "18단계", name: "토끼봇", accent: "#f472b6", defenseDPS: getReferenceDPSAtTier(104) * 0.85, goldPerDmg: 4110363984.0 },
+      { id: 19, refTier: 107, stageLabel: "19단계", name: "불고리봇", accent: "#f97316", defenseDPS: getReferenceDPSAtTier(107) * 0.85, goldPerDmg: 18496637930.0 },
+      { id: 20, refTier: 110, stageLabel: "20단계", name: "무적봇", accent: "#fde047", defenseDPS: getReferenceDPSAtTier(110) * 0.85, goldPerDmg: 83234870684.0 }
     ];
     // 23-0: 20단계 방어 = 0.85 × E20. E20 = 110강 20기 군단 실효 DPS(22-6 유한 스탯 전부 만렙 · 카드 · 룬 · 펫 없음 봇 계정,
     //  20단계 치명 저항 60% · 지휘관 포함) ÷ (1 − 방어 관통 20%) — 관통을 반영해 실제로 받는 방어가 군단 DPS의 0.85배가 되게
@@ -4143,23 +4165,14 @@
     }
 
 
-    // 지시서 14 §3 · 19-F: 80단계 이름(홀수 단계 = 기존 30종, 짝수 단계 = 신규)
+    // 33-3: 개인 보스 이름 24종 — 그림(bossSpriteKey · getModelBucket 경계)과 같이 5단계씩 공유, ⌊(단계 − 1) / 5⌋로 고른다
     const PERSONAL_BOSS_TITLES = [
-      "강철 감시병", "정찰 드론 편대장", "화염 파수꾼", "장갑 순찰기", "고위 암살자", "궤도 강하 병장", "공성 집행관", "플라스마 돌격대장", "심연의 마도사", "전자전 교란기",
-      "황혼의 군주", "중력 포격수", "태양 기사단장", "기계 거미 여왕", "폭풍의 집정관", "이온 폭풍 술사", "그림자 대공", "항성풍 기갑장", "성좌의 수호자", "결정체 거신",
-      "성운의 파멸자", "성간 해적 두목", "은하의 포식자", "암흑물질 추적자", "초신성 지휘관", "중성자 포대", "차원의 집행자", "웜홀 침입자", "시공의 군주", "퀘이사 기사",
-      "광휘의 심판관", "반물질 집행관", "항성 파괴자", "펄서 감시자", "공허의 사령관", "플라스마 비룡", "기원의 수호신", "특이점 사도", "불멸의 황제", "성운 요새 함장",
-      "태초의 집정관", "은하 핵 수호기", "무한의 파수꾼", "차원 균열체", "절대 영도자", "시간 역류자", "천공의 군왕", "초신성 잔해체", "심연의 지배자", "성간 거신병",
-      "성역의 대천사", "블랙홀 군주", "월식의 마왕", "우주 끈 직조자", "운명의 집행자", "다중우주 관측자", "초월의 신관", "엔트로피 화신", "궁극의 초월자", "최후의 특이점",
-      // 지시서 19-F: 61~80단계
-      "항성 요새 군주", "은하 방벽 거신", "성간 함대 제독", "퀘이사 포식자", "중성자별 수호자", "블랙홀 심판자", "다중 차원 사령관", "시간 결정체 거상", "암흑 에너지 화신", "우주 지평선 감시자",
-      "초공간 침략자", "엔트로피 군주", "성운 핵 지배자", "차원 붕괴체", "궤도 고리 파괴자", "빅뱅 잔향체", "무한 회랑 수문장", "특이점 황제", "우주 끝의 집행자", "최초의 별",
-      // 지시서 22-2: 81~120단계(우주 SF · 고유명사 없음 — Cli 작성)
-      "성간 방주 수호병", "항성 단조 거인", "중력파 사냥꾼", "은하 나선 기병", "감마선 폭주체", "시공 직조 기계", "암흑 성운 여제", "성계 포식 함선", "초신성 심장 거상", "차원 문 파수장",
-      "반물질 거룡", "항성 고리 집정관", "은하단 정복자", "블랙홀 왕관 기사", "우주 배경 망령", "다차원 감옥 간수", "시간선 절단자", "별 무덤 수호왕", "무한 중력 거신", "은하 왕좌 계승자",
-      "성간 공허 대군주", "차원 너머 관찰자", "우주 거미줄 직조자", "항성 붕괴 집행자", "시공 왜곡 대마도사", "퀘이사 왕관 군주", "은하 장벽 파쇄자", "영겁의 함대 사령관", "우주 팽창 화신", "별의 요람 지배자",
-      "초은하단 군주", "시간의 끝 수호자", "암흑 우주 황제", "차원 대해일", "만물 붕괴체", "영원의 특이점", "우주 법칙 파괴자", "무의 지평선 군주", "창세의 대적자", "만유의 끝"
+      "강철 악동", "악동 사수", "황혼 아가씨", "전격 술사", "사신 소녀", "대포 소녀",
+      "흑화 성기사", "홍룡 소녀", "비취 마녀", "태엽 마녀", "은빛 타천사", "밤의 마녀",
+      "불꽃 기사", "일식 마녀", "푸른 자객", "섬광 마녀", "방패 창기사", "채찍 마녀",
+      "마족 여왕", "악의 사령관", "흑기사", "얼음 여왕", "타락 여신", "파멸의 여신"
     ];
+    const personalBossTitle = (stage) => PERSONAL_BOSS_TITLES[Math.min(PERSONAL_BOSS_TITLES.length - 1, Math.floor((stage - 1) / 5))];
 
     const BOSS_EXP_BASE_PERSONAL = 25;
     const BOSS_EXP_STAGE_GROWTH = 1.2;
@@ -4225,7 +4238,10 @@
         return {
           stage,
           targetTier,
-          name: `개인 보스 ${stage}단계 · ${PERSONAL_BOSS_TITLES[i]}`,
+          // 33-4: title = 이름 · name = 「n단계 · 이름」(보스 탭 · 상황판 · 맵) · fullName = 「개인 보스 n단계 · 이름」(토스트처럼 맥락이 없는 곳)
+          title: personalBossTitle(stage),
+          name: `${stage}단계 · ${personalBossTitle(stage)}`,
+          fullName: `개인 보스 ${stage}단계 · ${personalBossTitle(stage)}`,
           hp,
           fightWindowSec,
           defenseDPS,
@@ -4247,16 +4263,13 @@
     const ZONE_BASE_LEVELS = 20; // Lv.1~20은 종전 식 그대로(곡선 f = (Lv−1)/19)
     const ZONE_CHIP_RATIO = 0.01;
     const ZONE_GROWN_STAT_MULT = 50;
+    // 33-4: 파티 보스 이름 10종 — 그림과 같이 5레벨씩 공유, ⌊(Lv − 1) / 5⌋
     const ZONE_BOSS_TITLES = [
-      "협동 철갑 거신", "연쇄 뇌전 드레이크", "심연 골렘", "성채 방어 코어", "균열의 수호자",
-      "성단 집행 타이탄", "마력 폭풍 오벨리스크", "차원 붕괴자", "황금 성좌 군단장", "심연의 여왕",
-      "성운 요새 코어", "은하 집단의식체", "초신성 레비아탄", "차원의 수호룡", "시공의 대현자",
-      "광휘의 성좌신", "항성 용광로 거신", "공허의 대군주", "기원의 수호 거상", "최종 기원 신격",
-      // 22-3: Lv.21~50(우주 SF · 고유명사 없음 — Cli 작성)
-      "궤도 방벽 수호체", "성간 군단 모함", "중력 우물 감시자", "항성 갑주 거룡", "은하 회랑 집행체", "플라스마 성채", "공허 결정 여왕", "차원 교차 수문장", "시간 침식체", "암흑 별 군체",
-      "성운 포식 거수", "중성자 철벽 거상", "감마 폭풍 군주", "우주 해류 지배자", "초광속 추적 함대", "별 붕괴 거신", "다중 궤도 요새", "시공 단층 거인", "반물질 핵 군주", "은하단 수호 거신",
-      "영겁 회귀체", "창공 너머의 군세", "우주 장막 파수꾼", "성계 파쇄 거룡", "무한 확장체", "차원 왕좌 수호자", "기원 성운 화신", "시간 너머의 군주", "만상 붕괴 거신", "최후 기원 성역"
+      "철갑 공주", "대검 공주", "수정 마녀", "별자리 마녀", "방벽 여왕",
+      "화염 여왕", "별먹는 용", "붕괴의 마왕", "영겁의 마녀", "수정 여신"
     ];
+    const zoneBossTitle = (level) => ZONE_BOSS_TITLES[Math.min(ZONE_BOSS_TITLES.length - 1, Math.floor((level - 1) / 5))];
+    const zoneBossNames = (level) => ({ title: zoneBossTitle(level), name: `Lv.${level} · ${zoneBossTitle(level)}`, fullName: `파티 보스 Lv.${level} · ${zoneBossTitle(level)}` });
     const ZONE_BOSSES = Array.from({ length: ZONE_BASE_LEVELS }, (_, i) => {
       const level = i + 1;
       const f = i / (ZONE_BASE_LEVELS - 1);
@@ -4270,7 +4283,7 @@
       return {
         level,
         tierF,
-        name: `파티 보스 Lv.${level} · ${ZONE_BOSS_TITLES[i]}`,
+        ...zoneBossNames(level),
         hp,
         defenseDPS,
         windowSec,
@@ -4298,7 +4311,7 @@
       for (let level = L0 + 1; level <= ZONE_MAX_LEVEL; level++) {
         const prev = ZONE_BOSSES[level - 2];
         const x = (level - L0) / span;
-        const nb = { level, tierF: 76 + ((level - L0) * 50) / span, name: `파티 보스 Lv.${level} · ${ZONE_BOSS_TITLES[level - 1]}` };
+        const nb = { level, tierF: 76 + ((level - L0) * 50) / span, ...zoneBossNames(level) };
         nb.defenseDPS = b.defenseDPS * Math.pow(def50 / b.defenseDPS, x);
         nb.hp = b.hp * Math.pow(hp50 / b.hp, x);
         for (const k of keys) nb[k] = prev[k] * ratio[k];
@@ -10947,9 +10960,9 @@
         markJournalDirty();
         syncZoneDailyLabel();
         const gold = grantZoneReward(boss);
-        showToast(`${boss.name} 처치! (+${formatNum(gold)} G · +${boss.rewardExp.toLocaleString()} EXP · 단수 경험치 +${formatNum(boss.rewardDanExp * (isBuffActive("dan") ? BUFF_MULT : 1))})`, "celebrate", "trophy");
+        showToast(`${boss.fullName} 처치! (+${formatNum(gold)} G · +${boss.rewardExp.toLocaleString()} EXP · 단수 경험치 +${formatNum(boss.rewardDanExp * (isBuffActive("dan") ? BUFF_MULT : 1))})`, "celebrate", "trophy");
       } else if (!silent) {
-        showToast(`파티원이 ${boss.name}을(를) 처치했습니다. 다음: Lv.${getZoneBoss(state.zone.kills).level}`, "info", "shield");
+        showToast(`파티원이 ${boss.fullName}을(를) 처치했습니다. 다음: Lv.${getZoneBoss(state.zone.kills).level}`, "info", "shield");
       }
       netSendHeartbeat();
     }
@@ -11463,7 +11476,7 @@
       if (now < b.nextAt) return;
       const stage = pickBountyStage((cfg) => personalBossDpsGrade(cfg) === "ok");
       state.sca.bounty = { stage, issuedAt: Math.round(now), done: false, nextAt: 0, seen: false };
-      showToast(`긴급 현상수배: ${PERSONAL_BOSSES[stage - 1].name} 처치 의뢰가 들어왔습니다 (이벤트)`, "info", "target");
+      showToast(`긴급 현상수배: ${PERSONAL_BOSSES[stage - 1].fullName} 처치 의뢰가 들어왔습니다 (이벤트)`, "info", "target");
       scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
     }
     function bountyOnBossDefeated(stage) {
@@ -14236,13 +14249,13 @@
       state.personalBoss = { ...cfg, maxHp: cfg.hp, timer: limit, limit };
       requestAnimationFrame(frameBossIfInView); // 12-10: 체력 창이 뜬 다음 프레임에 창 ~ 발끝이 들어오게
       reformHunters();
-      showToast(`${cfg.name} 소환! (제한시간 ${limit}초 · ${personalBossInfoLine(cfg)})`, "warn", "boss");
+      showToast(`${cfg.fullName} 소환! (제한시간 ${limit}초 · ${personalBossInfoLine(cfg)})`, "warn", "boss");
       updateHUD();
     };
 
     window.cancelActiveBoss = function () {
       if (state.personalBoss) {
-        const canceledName = state.personalBoss.name;
+        const canceledName = state.personalBoss.fullName || state.personalBoss.name;
         endPersonalBoss();
         showToast(`${canceledName} 소환을 취소하고 허수아비로 복귀했습니다.`, "info", "ban");
         updateHUD();
@@ -14273,10 +14286,10 @@
         boxes.forEach((id) => addInventoryItem(id, 1, `pboss:${cfg.stage}`));
         luckyFlash();
         const boxText = boxes.length ? ` · 상자 ${boxes.length}개: ${boxes.map((id) => UNIT_BOX_BY_ID[id].name).join(" · ")}` : "";
-        showToast(`대박 드롭! ${cfg.name} 처치 (+${exp.toLocaleString()} EXP${boxText}${tkNote})`, "jackpot");
+        showToast(`대박 드롭! ${cfg.fullName} 처치 (+${exp.toLocaleString()} EXP${boxText}${tkNote})`, "jackpot");
       }
       scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
-      if (!golden) showToast(`${cfg.name} 처치! (+${exp.toLocaleString()} EXP${tkNote})`, "success", "swords");
+      if (!golden) showToast(`${cfg.fullName} 처치! (+${exp.toLocaleString()} EXP${tkNote})`, "success", "swords");
       updateHUD();
     }
 
@@ -16271,7 +16284,7 @@
       if (state.personalBoss) {
         state.personalBoss.timer -= dt;
         if (state.personalBoss.timer <= 0) {
-          showToast(`${state.personalBoss.name} 제한시간(${state.personalBoss.limit || 30}초) 초과! 허수아비로 돌아갑니다.`, "error", "alarm");
+          showToast(`${state.personalBoss.fullName || state.personalBoss.name} 제한시간(${state.personalBoss.limit || 30}초) 초과! 허수아비로 돌아갑니다.`, "error", "alarm");
           endPersonalBoss();
         }
       }
@@ -17535,7 +17548,7 @@
         codexThumbPending = false;
         setHtmlIfChanged(contentEl, `
           <div class="flex flex-wrap gap-1 mb-2">${cTabs}</div>
-          <div class="flex flex-col gap-1.5 max-h-[60vh] overflow-y-auto overflow-x-hidden pr-0.5">
+          <div class="modal-fill flex flex-col gap-1.5 overflow-x-hidden pr-0.5">
             ${UNITS_DB.filter((u) => u.tier >= cFrom && u.tier <= cTo).map((u) => {
               // [C] 1줄 칸: 왼쪽 정사각 전신 모델(칸 높이) · 오른쪽 「n강 이름」 + 핵심 스탯. 미획득 = 검정 50% 덮개
               const cell = codexCellPx(u.tier);
@@ -17709,7 +17722,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.118";
+    const BUILD_ID = "2026-12-10.119";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
@@ -17784,40 +17797,87 @@
     }, { passive: false });
     document.addEventListener("touchmove", (e) => { if (e.touches && e.touches.length > 1 && !(e.target.closest && e.target.closest("canvas"))) e.preventDefault(); }, { passive: false });
     // 19-C: 전체 화면 토글(Fullscreen API + webkit 접두)
+    // 34-2: iPhone · iPod WebKit은 동영상 말고는 전체 화면 API를 허용하지 않는데 webkit* 를 노출해 fsSupported가 참이 된다
+    //  → iPhone은 API를 쓰지 않고 「홈 화면에 추가」 안내 카드. 그 밖에서도 진입 요청이 실패하면 같은 카드.
+    //  홈 화면에서 실행 중(standalone)이면 버튼을 숨긴다. 안드로이드 · PC는 종전 그대로
     const fsRoot = document.documentElement;
     const fsSupported = !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) && (fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen));
+    const fsIsIPhone = /iPhone|iPod/.test(navigator.userAgent);
+    const fsStandaloneMq = window.matchMedia ? window.matchMedia("(display-mode: standalone), (display-mode: fullscreen)") : null;
+    const fsIsStandalone = () => navigator.standalone === true || !!(fsStandaloneMq && fsStandaloneMq.matches);
     const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
     function syncFullscreenBtn() {
       const btn = document.getElementById("fullscreen-btn");
       if (!btn) return;
-      btn.classList.toggle("hidden", !fsSupported);
+      btn.classList.toggle("hidden", fsIsStandalone() || !(fsSupported || fsIsIPhone));
       const on = !!fsElement();
       btn.querySelector('[data-fs="enter"]').style.display = on ? "none" : "";
       btn.querySelector('[data-fs="exit"]').style.display = on ? "" : "none";
       btn.title = on ? "전체 화면 나가기" : "전체 화면";
       btn.setAttribute("aria-label", btn.title);
     }
+    window.openA2hsCard = function () {
+      const card = document.getElementById("a2hs-card");
+      if (!card) return;
+      const ios = fsIsIPhone || /iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+      setText(document.getElementById("a2hs-step1"), ios ? "아래(또는 주소창 옆) 공유 버튼을 누릅니다" : "브라우저 메뉴를 엽니다");
+      card.classList.remove("hidden");
+    };
+    window.closeA2hsCard = function () {
+      const card = document.getElementById("a2hs-card");
+      if (card) card.classList.add("hidden");
+    };
     window.toggleFullscreen = function () {
-      if (!fsSupported) return;
-      const p = fsElement()
-        ? (document.exitFullscreen || document.webkitExitFullscreen).call(document)
-        : (fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen).call(fsRoot);
-      if (p && p.catch) p.catch(() => {});
+      if (fsIsIPhone || !fsSupported) {
+        openA2hsCard();
+        return;
+      }
+      if (fsElement()) {
+        const p = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        if (p && p.catch) p.catch(() => {});
+        return;
+      }
+      let p;
+      try {
+        p = (fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen).call(fsRoot);
+      } catch (e) {
+        openA2hsCard();
+        return;
+      }
+      if (p && p.catch) p.catch(() => openA2hsCard());
     };
     ["fullscreenchange", "webkitfullscreenchange"].forEach((ev) => document.addEventListener(ev, () => {
       syncFullscreenBtn();
       scheduleFitFrame();
     }));
+    if (fsStandaloneMq && fsStandaloneMq.addEventListener) fsStandaloneMq.addEventListener("change", syncFullscreenBtn);
     syncFullscreenBtn();
     requestAnimationFrame(gameLoop);
   </script>
   <!-- 토스트 = 모든 팝업보다 위층(z-[100]). body 직속 fixed — 세로는 body(9:16 프레임, transform)가 기준이라 프레임 밖으로 나가지 않는다.
        pointer-events: none 이라 아래 팝업 버튼 클릭을 막지 않는다 -->
-  <!-- 19-C: 전체 화면 토글(우측 최상단 · 가로·세로 공통). 지원하지 않는 브라우저(iPhone Safari 등)에서는 숨긴다 -->
+  <!-- 19-C: 전체 화면 토글(우측 최상단 · 가로·세로 공통). 34-2: iPhone은 「홈 화면에 추가」 안내 · 홈 화면 실행 중에는 숨긴다 -->
   <button id="fullscreen-btn" type="button" class="hidden" onclick="toggleFullscreen()" title="전체 화면" aria-label="전체 화면">
     <svg data-fs="enter" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>
     <svg data-fs="exit" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:none"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/></svg>
   </button>
+  <!-- 34-2: 「홈 화면에 추가」 안내(전체 화면 버튼을 눌렀을 때만 · iPhone 또는 요청 실패). SVG 아이콘만 -->
+  <div id="a2hs-card" class="hidden fixed inset-0 z-[96] bg-slate-950/85 flex items-center justify-center p-4" onclick="if (event.target === this) closeA2hsCard()">
+    <div class="sc-panel rounded-2xl w-full max-w-xs max-h-[86%] overflow-y-auto p-5 border-cyan-400/60 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="font-sc font-bold text-base text-cyan-300">전체 화면으로 플레이</h2>
+        <button type="button" onclick="closeA2hsCard()" aria-label="닫기" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white flex items-center justify-center"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l8 8M11 3l-8 8"/></svg></button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">이 브라우저는 버튼으로 전체 화면을 켤 수 없습니다. 홈 화면에 추가해 아이콘으로 실행하면 주소창 없이 전체 화면으로 플레이합니다.</p>
+      <ol class="space-y-2 text-xs text-slate-100">
+        <li class="flex items-center gap-2.5"><span class="shrink-0 w-8 h-8 rounded-lg bg-slate-800 border border-slate-600 flex items-center justify-center text-cyan-300"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V2M5.5 5.2L9 1.8l3.5 3.4M6 8H4v8h10V8h-2"/></svg></span><span><b class="text-cyan-200">1.</b> <span id="a2hs-step1">아래(또는 주소창 옆) 공유 버튼을 누릅니다</span></span></li>
+        <li class="flex items-center gap-2.5"><span class="shrink-0 w-8 h-8 rounded-lg bg-slate-800 border border-slate-600 flex items-center justify-center text-cyan-300"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="2.5" y="2.5" width="13" height="13" rx="3"/><path d="M9 6v6M6 9h6"/></svg></span><span><b class="text-cyan-200">2.</b> 「홈 화면에 추가」를 누릅니다</span></li>
+        <li class="flex items-center gap-2.5"><span class="shrink-0 w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-700 flex items-center justify-center font-sc font-extrabold text-[10px] text-white">무강</span><span><b class="text-cyan-200">3.</b> 홈 화면의 아이콘으로 실행합니다</span></li>
+      </ol>
+      <p class="text-[11px] text-slate-400">홈 화면 아이콘으로 처음 실행할 때는 로그인이 한 번 더 필요할 수 있습니다.</p>
+      <button type="button" onclick="closeA2hsCard()" class="w-full sc-btn sc-btn-gold py-2.5 rounded-xl text-sm font-bold text-white">확인</button>
+    </div>
+  </div>
   <div id="toast-container" class="fixed left-1/2 -translate-x-1/2 z-[100] pointer-events-none w-[92%] max-w-md h-0" style="top:5rem"></div>
 </body>
 </html>
