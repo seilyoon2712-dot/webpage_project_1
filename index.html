@@ -7471,7 +7471,10 @@
     //  지급은 건드리지 않는다 — 지급 함수 안의 한 줄 훅(dropFxGain · dropFxGold)이 지급 확정 뒤에 부른다
     // =========================================================================
     const DROPFX_MAX = 12;
-    const DROPFX_POP = 0.36, DROPFX_HOLD = 0.5, DROPFX_FLY = 0.55; // 튀어나오기 · 머묾 · 흡수(아이템)
+    // 36-9(사용자 12-10): 아이템만 머묾 0.5 → 1.0초 · 흡수 0.55 → 0.79초(약 −30%) · 흡수 곡선 t = k³. 골드는 그대로
+    const DROPFX_POP = 0.36, DROPFX_HOLD = 1.0, DROPFX_FLY = 0.79; // 튀어나오기 · 머묾 · 흡수(아이템)
+    // 수명이 1.41 → 2.15초로 늘어 아이템이 상한을 오래 잡는다 → 아이템은 동시 8개까지(골드 몫 4칸 이상 보장 · 합계 12 그대로)
+    const DROPFX_ITEM_MAX = 8;
     const DROPFX_GOLD_HOLD = 0.6, DROPFX_GOLD_FADE = 0.2; // 골드: 머묾 · 페이드
     const DROPFX_GOLD_BUNDLE = 0.25; // 골드 묶음 시간 — 초당 최대 4개(군단 20기가 동시에 때려도 1개)
     const DROPFX_ITEM_GAP = 0.15; // 상한에 걸린 아이템은 대기열에서 이 간격으로 발사
@@ -7793,7 +7796,7 @@
         }
       }
       dropFxQueue = dropFxQueue.filter((it) => it.view === dropFxView());
-      while (dropFxQueue.length && dropFxList.length < DROPFX_MAX && now >= dropFxNextItemAt) {
+      while (dropFxQueue.length && dropFxList.length < DROPFX_MAX && dropFxList.filter((f) => f.kind === "item").length < DROPFX_ITEM_MAX && now >= dropFxNextItemAt) {
         const it = dropFxQueue.shift();
         try { dropFxLaunchItem(it); } catch (e) { dropFxErr(`launch ${it && it.id}`, e); }
         dropFxNextItemAt = now + DROPFX_ITEM_GAP;
@@ -7924,7 +7927,7 @@
         } else {
           if (!f.to) f.to = dropFxDestPoint(f.dest);
           const k = Math.min(1, (el - DROPFX_POP - DROPFX_HOLD) / DROPFX_FLY);
-          const t = k * k; // 가속
+          const t = k * k * k; // 36-9: 처음 천천히 → 갈수록 빠르게
           const ax = f.lx, ay = f.ly, bx = f.to.x, by = f.to.y;
           const mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
           const cx = mx - (dy / len) * len * f.bend, cy = my + (dx / len) * len * f.bend - len * 0.12;
@@ -19876,7 +19879,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.147";
+    const BUILD_ID = "2026-12-10.148";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
