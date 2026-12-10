@@ -741,14 +741,15 @@
       <button onclick="openModal('map')" id="btn-map" class="icon-btn" title="맵" aria-label="맵"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M5 11 L16 7 L31 11 L43 7 V37 L31 41 L16 37 L5 41 Z" fill="#0f766e" stroke="#99f6e4" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 7 V37 L31 41 V11 Z" fill="#14b8a6"/><path d="M16 7 V37 M31 11 V41" stroke="#99f6e4" stroke-width="2" fill="none"/><path d="M27 26 H31 A3 3 0 1 1 37 26 H42 V45 H27 V40 A3 3 0 1 0 27 34 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.2" stroke-linejoin="round"/></svg><span id="btn-map-dot" class="icon-reddot hidden"></span></button>
       <button id="btn-stats" onclick="openModal('stats')" class="icon-btn" title="스탯 분배 — 플레이어·단수·숙련도 (단축키 O)" aria-label="스탯 분배"><i data-ic="chart" data-ic-size="22" data-ic-color="#a5b4fc"></i><span id="hud-any-points" class="hidden icon-badge">!</span></button>
       <button onclick="openModal('codex')" class="icon-btn" title="유닛 도감 (단축키 B)" aria-label="유닛 도감"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M24 12 Q15 7 6 9 V38 Q15 36 24 41 Z" fill="#1e3a8a" stroke="#93c5fd" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 Q33 7 42 9 V38 Q33 36 24 41 Z" fill="#1d4ed8" stroke="#93c5fd" stroke-width="2.2" stroke-linejoin="round"/><path d="M10 16 Q15 15 20 17 M10 22 Q15 21 20 23 M28 17 Q33 15 38 16 M28 23 Q33 21 38 22" stroke="#bfdbfe" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M24 12 V41" stroke="#e0f2fe" stroke-width="1.6"/></svg></button>
-      <!-- 38 B1(기획 승인): 덜 쓰는 5개를 「더보기」로 — 묶인 것 중 알림이 있으면 더보기에 점 -->
-      <button id="btn-more" type="button" onclick="toggleHudMore()" class="icon-btn" title="더보기 (종합 스테이터스 · 업적 · 우편함 · 쿠폰 · 저장)" aria-label="더보기" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="2.2" fill="#cbd5e1"/><circle cx="12" cy="12" r="2.2" fill="#cbd5e1"/><circle cx="19" cy="12" r="2.2" fill="#cbd5e1"/></svg><span id="btn-more-dot" class="icon-reddot hidden"></span></button>
+      <!-- 사용자 12-10: 저장은 중요 버튼이라 상단 바로 복귀(1뎁스) -->
+      <button id="btn-save" onclick="manualSaveSCA()" class="icon-btn" title="데이터 수동 저장 (단축키 F9)" aria-label="저장"><i data-ic="save" data-ic-size="22" data-ic-color="#93c5fd"></i></button>
+      <!-- 38 B1(기획 승인): 덜 쓰는 4개를 「더보기」로 — 묶인 것 중 알림이 있으면 더보기에 점 -->
+      <button id="btn-more" type="button" onclick="toggleHudMore()" class="icon-btn" title="더보기 (종합 스테이터스 · 업적 · 우편함 · 쿠폰)" aria-label="더보기" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="2.2" fill="#cbd5e1"/><circle cx="12" cy="12" r="2.2" fill="#cbd5e1"/><circle cx="19" cy="12" r="2.2" fill="#cbd5e1"/></svg><span id="btn-more-dot" class="icon-reddot hidden"></span></button>
       <div id="hud-more-pop" class="hidden" role="menu">
         <button onclick="openModal('buffs')" id="btn-status" class="icon-btn more-item" title="종합 스테이터스 (단축키 P)" aria-label="종합 스테이터스"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="4" fill="#0f766e" stroke="#99f6e4" stroke-width="2.4"/><circle cx="17" cy="21" r="5" fill="#ccfbf1" stroke="#134e4a" stroke-width="1.6"/><path d="M9 34 Q9 27 17 27 Q25 27 25 34 Z" fill="#ccfbf1" stroke="#134e4a" stroke-width="1.6" stroke-linejoin="round"/><path d="M29 18 H38 M29 24 H38 M29 30 H35" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round"/></svg><span id="btn-status-dot" class="icon-reddot hidden"></span><span class="more-label">종합 스테이터스</span></button>
         <button onclick="openModal('ach')" id="btn-ach" class="icon-btn more-item" title="업적 (달성마다 사냥터 배치 +1)" aria-label="업적"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M15 7 H33 V20 Q33 30 24 31 Q15 30 15 20 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 11 H8 Q8 21 16 22 M33 11 H40 Q40 21 32 22" fill="none" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round"/><path d="M24 31 V37 M16 41 H32 M18 37 H30 V41 H18 Z" stroke="#fde68a" stroke-width="2.4" fill="#b45309" stroke-linejoin="round"/><path d="M20 13 L22 18" stroke="#fff7d6" stroke-width="2" stroke-linecap="round" opacity=".8"/></svg><span id="btn-ach-dot" class="icon-reddot hidden"></span><span class="more-label">업적</span></button>
         <button onclick="openModal('mail')" class="icon-btn more-item" title="우편함" aria-label="우편함"><i data-ic="mail" data-ic-size="22" data-ic-color="#fca5a5"></i><span id="hud-mail-badge" class="hidden icon-badge">0</span><span class="more-label">우편함</span></button>
         <button onclick="openModal('coupon')" class="icon-btn more-item" title="쿠폰 입력" aria-label="쿠폰 입력"><i data-ic="ticket" data-ic-size="22" data-ic-color="#fcd34d"></i><span class="more-label">쿠폰 입력</span></button>
-        <button onclick="manualSaveSCA()" class="icon-btn more-item" title="데이터 수동 저장 (단축키 F9)" aria-label="저장"><i data-ic="save" data-ic-size="22" data-ic-color="#93c5fd"></i><span class="more-label">저장</span></button>
       </div>
       </div>
     </div>
@@ -19853,7 +19854,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.145";
+    const BUILD_ID = "2026-12-10.146";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
