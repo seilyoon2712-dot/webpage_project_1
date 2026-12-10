@@ -727,7 +727,7 @@
     }
     // 지시서 37: 튜토리얼 진행 배지 · 「튜토 초기화」. tut 없음 = 이 기능 전 가입(완료 간주). 판 번호는 게임 TUT_V 와 같게
     const ADMIN_TUT_V = 1;
-    const ADMIN_TUT_MAIN = 11;
+    const ADMIN_TUT_MAIN = 12;
     function tutBadgeHtml(a) {
       const t = a.tut;
       const main = t && typeof t === "object" ? Math.max(0, Math.min(ADMIN_TUT_MAIN, Number(t.main) || 0)) : ADMIN_TUT_MAIN;

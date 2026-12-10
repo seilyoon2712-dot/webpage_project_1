@@ -18914,8 +18914,9 @@
       { n: 7, at: "game", sel: "#btn-autobuy-toggle", prep: () => tutOpenConsoleTab("buy"), go: "act", lines: ["자동 구매를 켜면", "알아서 계속 사 줘요."], act: () => { if (!state.autoBuyEnabled) window.toggleAutoBuyMaster(); }, done: () => !!state.autoBuyEnabled },
       { n: 8, at: "game", sel: '#tier-buy-grid [data-tier="1"]', prep: () => tutOpenConsoleTab("buy"), go: "act", lines: ["사고 싶은 유닛을 누르면", "그 유닛을 계속 사요."], act: () => { if (state.autoBuyEnabled && state.autoBuyTier == null) window.handleTierButtonClick(1); }, done: () => !!state.autoBuyEnabled && state.autoBuyTier != null },
       { n: 9, at: "game", sel: "#tab-auto", go: "act", lines: ["이번엔 자동 강화예요."], act: () => tutOpenConsoleTab("auto"), done: () => state.activeTab === "auto" && !state.consoleCollapsed },
-      { n: 10, at: "game", sel: "#btn-auto-all-on", prep: () => tutOpenConsoleTab("auto"), go: "act", lines: ["모두 켜 두면", "알아서 계속 강화해 줘요."], done: () => tutRt.clicked || tutAllAutoOn() },
-      { n: 11, at: "game", sel: "#btn-auto-deploy", go: "act", lines: ["강한 유닛을 사냥터로", "한 번에 보내요."], done: () => tutRt.clicked }
+      { n: 10, at: "game", sel: "#btn-auto-all-on", prep: () => tutOpenConsoleTab("auto"), go: "next", lines: ["이걸 누르면 모든 단계를", "한꺼번에 자동 강화해요."] }, // 설명만(누를 수 없음 · 「다음」 = 넘어감) — 사용자 크리티컬 12-10
+      { n: 11, at: "game", sel: '#auto-enhance-grid [data-auto-tier="1"]', prep: () => tutOpenConsoleTab("auto"), go: "act", lines: ["지금은 1강만 켜 볼게요."], act: () => { if (!state.autoEnhanceTiers[1]) window.toggleAutoEnhanceTier(1); }, done: () => !!state.autoEnhanceTiers[1] },
+      { n: 12, at: "game", sel: "#btn-auto-deploy", go: "act", lines: ["강한 유닛을 사냥터로", "한 번에 보내요."], done: () => tutRt.clicked }
     ];
     // on: 표 한 줄로 켜고 끈다. when: 트리거(참이 되면 대기열에 넣고 30초 간격으로 1개씩)
     const TUTORIAL_TIPS = {
@@ -18981,7 +18982,7 @@
       tutRt.step = null;
       tutRt.clicked = false;
       tutRt.missSince = 0;
-      if (n === 10) tutFinishTip("auto"); // 첫 튜토리얼에서 배웠다 → 상황별 auto 중복 방지
+      if (n === 11) tutFinishTip("auto"); // 첫 튜토리얼에서 배웠다 → 상황별 auto 중복 방지
       if (n >= TUTORIAL_MAIN.length) {
         tutRt.endPending = true;
         tutRt.lastTipAt = performance.now() / 1000; // 첫 상황별 안내도 30초 뒤
@@ -19005,10 +19006,6 @@
     }
     const TUT_STEP6_OK = ["성공! 한 단계 올랐어요."];
     const TUT_END_LINES = ["이제 마음껏 키워 보세요!"]; // 「끝」 말풍선(마스킹 없음 · 「확인」 → 종료 · 완료 토스트 겸함)
-    function tutAllAutoOn() {
-      for (let t = 1; t <= AUTO_ENH_LAST_TIER; t++) if (!state.autoEnhanceTiers[t]) return false;
-      return true;
-    }
     function tutAfterStep6() {
       tutRt.okPending = true; // 다음 틱에 성공 말풍선(포커스 창) → 「다음」으로 7단계
     }
@@ -19359,7 +19356,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.134";
+    const BUILD_ID = "2026-12-10.135";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
