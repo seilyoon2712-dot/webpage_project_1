@@ -14169,7 +14169,7 @@
     function buildBossButtons() {
       const pGrid = document.getElementById("personal-boss-grid");
       pGrid.innerHTML = PERSONAL_BOSSES.map((b) => `
-        <button data-stage="${b.stage}" onclick="summonPersonalBoss(${b.stage})" class="sc-btn sc-btn-crimson py-1.5 px-1 rounded-lg text-center flex flex-col items-center border-2" title="${b.name} (제한 ${personalBossTimeLimit()}s · ${personalBossInfoLine(b)})">
+        <button data-stage="${b.stage}" onclick="summonPersonalBoss(${b.stage})" class="sc-btn sc-btn-crimson py-1.5 px-0.5 rounded-lg text-center flex flex-col items-center border-2" title="${b.name} (제한 ${personalBossTimeLimit()}s · ${personalBossInfoLine(b)})">
           <span class="font-sc font-bold text-white">${b.stage}단계</span>
           <span class="pb-hp text-[9px] text-amber-200">${formatNum(b.hp)} HP</span>${bossCritResist(b) > 0 ? `
           <span class="text-[8px] leading-tight tracking-tighter whitespace-nowrap text-sky-300">치명 저항 ${bossCritResist(b)}%</span>` : ""}
@@ -14226,7 +14226,7 @@
         if (!cfg) continue;
         const grade = personalBossDpsGrade(cfg);
         btn.disabled = cd || busy;
-        setClass(btn, `sc-btn sc-btn-crimson py-1.5 px-1 rounded-lg text-center flex flex-col items-center border-2 ${PB_GRADE_CLASS[grade]} ${cd ? "grayscale opacity-50" : ""}`);
+        setClass(btn, `sc-btn sc-btn-crimson py-1.5 px-0.5 rounded-lg text-center flex flex-col items-center border-2 ${PB_GRADE_CLASS[grade]} ${cd ? "grayscale opacity-50" : ""}`);
         setText(btn.querySelector(".pb-hp"), cd ? `${personalBossCooldown.toFixed(1)}` : `${formatNum(cfg.hp)} HP`);
         const tip = `${cfg.name} (제한 ${personalBossTimeLimit()}s · ${personalBossInfoLine(cfg)})`; // 카드·룬이 바뀌면 방어 · 권장도 따라 바뀐다
         if (btn.title !== tip) btn.title = tip;
@@ -17151,6 +17151,7 @@
         const zcr = bossCritResist(zoneBoss);
         toggleHidden(zbi, !(zcr > 0));
         if (zcr > 0) setText(zbi, `치명 저항 ${zcr}%`);
+        fitBannerInfo(zbi);
         setText(document.getElementById("boss-banner-timer"), "타이머 없음");
         toggleHidden(document.getElementById("boss-banner-cancel"), true);
         setWidth(document.getElementById("boss-banner-hpbar"), `${(((zoneBoss.hp - dealt) / zoneBoss.hp) * 100).toFixed(2)}%`);
@@ -17163,6 +17164,7 @@
         const bInfo = document.getElementById("boss-banner-info");
         toggleHidden(bInfo, false);
         setText(bInfo, personalBossInfoLine(b));
+        fitBannerInfo(bInfo);
         setText(document.getElementById("boss-banner-timer"), `${Math.max(0, b.timer).toFixed(1)}s`);
         const hpPct = Math.max(0, Math.min(100, (b.hp / b.maxHp) * 100));
         setWidth(document.getElementById("boss-banner-hpbar"), `${hpPct}%`);
@@ -17189,6 +17191,12 @@
       refreshOpenModalIfNeeded();
     }
 
+    // 상황판 이름 옆 보조 줄: 자리가 좁아 몇 글자만 남으면(세로 375 · 「방」 한 글자 등) 숨긴다 — 다 들어가거나 72px 이상일 때만 표시
+    function fitBannerInfo(el) {
+      if (!el || el.classList.contains("hidden")) return;
+      if (el.style.visibility) el.style.visibility = "";
+      if (el.clientWidth < Math.min(el.scrollWidth, 72)) el.style.visibility = "hidden";
+    }
     function updateZoneUI(zoneBoss) {
       const zu = getZoneUnit();
       const myDps = zu ? getZoneUnitDPS(zu) : 0;
@@ -17722,7 +17730,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.119";
+    const BUILD_ID = "2026-12-10.120";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
