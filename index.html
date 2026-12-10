@@ -1954,7 +1954,7 @@
       { key: "gold3", line: "골드 획득량", per: 0.5, unit: "%", cap: 500, req: "gold2" },
       { key: "gold4", line: "골드 획득량", per: 0.05, unit: "%", cap: 5000, req: "gold3" },
       { key: "gold5", line: "골드 획득량", per: 0.01, unit: "%", cap: 25000, req: "gold4" },
-      { key: "gold6", line: "골드 획득량", per: 0.0025, unit: "%", cap: 5222, req: "gold5" }, // 지시서 28-2: 75,222 → 5,222(−70,000 = 구간 줄 50,000 + 관문 101강 20,000 · 유한 합 160,000 유지) // 기획 12-10: 유한 합 399,999 → 160,000(상한 ×0.4 · 효과 ÷0.4 · 줄별 총효과 불변) — gold6가 잔여 흡수
+      { key: "gold6", line: "골드 획득량", per: 0.0025, unit: "%", cap: 5222, req: "gold5" }, // 값은 ENH_SEG_TUNING.masteryGold6로 덮는다 // 지시서 28-2: 75,222 → 5,222(−70,000 = 구간 줄 50,000 + 관문 101강 20,000 · 유한 합 160,000 유지) // 기획 12-10: 유한 합 399,999 → 160,000(상한 ×0.4 · 효과 ÷0.4 · 줄별 총효과 불변) — gold6가 잔여 흡수
       { key: "bossDmg", line: "보스 피해량", per: 12.5, unit: "%", cap: 16 },
       { key: "bossDmg2", line: "보스 피해량", per: 0.625, unit: "%", cap: 320, req: "bossDmg" },
       { key: "bossDmg3", line: "보스 피해량", per: 0.1, unit: "%", cap: 2000, req: "bossDmg2" },
@@ -1995,11 +1995,12 @@
     // =========================================================================
     const ENH_SEG_TUNING = {
       mult: { 60: 1, 81: 1, 91: 1, 102: 1 },
-      depthPt: [1, 3, 9, 27],
-      // [상한 %p, 포인트 합]
-      player: { 60: [70, 4000], 81: [75, 8000], 91: [80, 14000], 102: [85, 20000] },
-      dan: { 60: [60, 5000], 81: [65, 15000], 91: [67, 40000], 102: [70, 100000] },
-      mastery: { 60: [53, 2000], 81: [58, 6000], 91: [58, 14000], 102: [58, 28000] },
+      // 구간 줄: 갈래 → 구간 → 뎁스별 [포인트, 포인트당 %p](뎁스 수는 배열 길이 · 앞 뎁스 만렙 시 다음 뎁스 해금)
+      //  현 값 = C-2 모형(뎁스마다 상한의 1/4 · 포인트 1 : 3 : 9 : 27). 밸런스 개정 v4가 오면 이 표만 바꾼다
+      player: { 60: [[100, 17.5 / 100], [300, 17.5 / 300], [900, 17.5 / 900], [2700, 17.5 / 2700]], 81: [[200, 18.75 / 200], [600, 18.75 / 600], [1800, 18.75 / 1800], [5400, 18.75 / 5400]], 91: [[350, 20 / 350], [1050, 20 / 1050], [3150, 20 / 3150], [9450, 20 / 9450]], 102: [[500, 21.25 / 500], [1500, 21.25 / 1500], [4500, 21.25 / 4500], [13500, 21.25 / 13500]] },
+      dan: { 60: [[125, 15 / 125], [375, 15 / 375], [1125, 15 / 1125], [3375, 15 / 3375]], 81: [[375, 16.25 / 375], [1125, 16.25 / 1125], [3375, 16.25 / 3375], [10125, 16.25 / 10125]], 91: [[1000, 16.75 / 1000], [3000, 16.75 / 3000], [9000, 16.75 / 9000], [27000, 16.75 / 27000]], 102: [[2500, 17.5 / 2500], [7500, 17.5 / 7500], [22500, 17.5 / 22500], [67500, 17.5 / 67500]] },
+      mastery: { 60: [[50, 13.25 / 50], [150, 13.25 / 150], [450, 13.25 / 450], [1350, 13.25 / 1350]], 81: [[150, 14.5 / 150], [450, 14.5 / 450], [1350, 14.5 / 1350], [4050, 14.5 / 4050]], 91: [[350, 14.5 / 350], [1050, 14.5 / 1050], [3150, 14.5 / 3150], [9450, 14.5 / 9450]], 102: [[700, 14.5 / 700], [2100, 14.5 / 2100], [6300, 14.5 / 6300], [18900, 14.5 / 18900]] },
+      masteryGold6: 5222, // 숙련 골드 6뎁스 상한(구간 · 관문 줄과 합쳐 숙련 유한 합 160,000)
       // 크리스탈 구간 줄(28-8: 상한 −4%p · b · r 불변) — 1회 0.5%p
       crystal: { 60: { g: "mid", K: 98, b: 0.017, r: 1.298 }, 81: { g: "high", K: 108, b: 23, r: 1.027 }, 91: { g: "high", K: 118, b: 660, r: 1.0185 }, 102: { g: "high", K: 128, b: 9900, r: 1.021 } },
       crystalPer: 0.5,
@@ -2020,17 +2021,18 @@
     const enhGateLine = (gk) => `관문 강화 확률 (${ENH_SEG_TUNING.gates[gk].tiers.join("·")}강)`;
     (function buildEnhSegStatDefs() {
       const T = ENH_SEG_TUNING;
+      MASTERY_STAT_DEFS.find((d) => d.key === "gold6").cap = T.masteryGold6;
       for (const [pk, defs] of [["player", PLAYER_STAT_DEFS], ["dan", DAN_STAT_DEFS], ["mastery", MASTERY_STAT_DEFS]]) {
         const add = [];
         let prevLast = null;
         for (const sg of ENH_SEGS) {
-          const [capPct, ptSum] = T[pk][sg.id];
-          const unit = ptSum * (T.mult[sg.id] || 1) / T.depthPt.reduce((a, b) => a + b, 0);
-          T.depthPt.forEach((w, i) => {
-            const cap = Math.max(1, Math.round(unit * w));
-            add.push({ key: `enh${sg.id}_${i + 1}`, group: "구간", seg: sg.id, line: enhSegLine(sg), per: capPct / 4 / cap, unit: "%p", cap, req: i ? `enh${sg.id}_${i}` : prevLast || undefined });
+          const m = T.mult[sg.id] || 1; // 배수: 포인트 × m · 포인트당 ÷ m(뎁스 총효과 불변)
+          const depths = T[pk][sg.id];
+          depths.forEach(([pts, per], i) => {
+            const cap = Math.max(1, Math.round(pts * m));
+            add.push({ key: `enh${sg.id}_${i + 1}`, group: "구간", seg: sg.id, line: enhSegLine(sg), per: (per * pts) / cap, unit: "%p", cap, req: i ? `enh${sg.id}_${i}` : prevLast || undefined });
           });
-          prevLast = `enh${sg.id}_4`;
+          prevLast = `enh${sg.id}_${depths.length}`;
         }
         for (const gk of Object.keys(T.gates)) {
           const gt = T.gates[gk];
@@ -4384,6 +4386,7 @@
         goldStatVer: 2,
         masteryStatVer: 5,
         enhSegStatVer: 1,
+        enhSegCryVer: 1,
         danStats: {},
         masteryLevel: 1,
         masteryExp: 0,
@@ -5168,13 +5171,15 @@
     // 지시서 28-2: 크리스탈 구간 줄(중급 60~80강 · 상급 81~109강) · 관문 줄(58·59 하급 · 79·80 중급 · 89·90 상급) — 수치는 ENH_SEG_TUNING
     (function buildEnhSegCrystalDefs() {
       const T = ENH_SEG_TUNING;
+      // 28-3: 기존 크리스탈 스탯 비용 b × 등급 배수(r 불변). b0 = 종전 b(1회 자동 반환 계산용)
+      for (const gid of Object.keys(CRYSTAL_STAT_DEFS)) for (const d of CRYSTAL_STAT_DEFS[gid]) { d.b0 = d.b; d.b = d.b * (T.crystalOldMult[gid] || 1); }
       for (const gk of Object.keys(T.gates)) {
         const gt = T.gates[gk];
-        if (gt.g) CRYSTAL_STAT_DEFS[gt.g].push({ key: gk, eff: gk, enhGate: gk, label: enhGateLine(gk), per: gt.per, unit: "%p", K: gt.K, b: gt.b, r: gt.r });
+        if (gt.g) CRYSTAL_STAT_DEFS[gt.g].push({ key: gk, eff: gk, enhGate: gk, label: enhGateLine(gk), per: gt.per, unit: "%p", K: gt.K, b: gt.b, b0: gt.b, r: gt.r });
       }
       for (const sg of ENH_SEGS) {
         const c = T.crystal[sg.id];
-        CRYSTAL_STAT_DEFS[c.g].push({ key: "enh" + sg.id, eff: "enh" + sg.id, enhSeg: sg.id, label: enhSegLine(sg), per: T.crystalPer, unit: "%p", K: c.K, b: c.b * (T.mult[sg.id] || 1), r: c.r });
+        CRYSTAL_STAT_DEFS[c.g].push({ key: "enh" + sg.id, eff: "enh" + sg.id, enhSeg: sg.id, label: enhSegLine(sg), per: T.crystalPer, unit: "%p", K: c.K, b: c.b * (T.mult[sg.id] || 1), b0: c.b * (T.mult[sg.id] || 1), r: c.r });
       }
     })();
     const CRYSTAL_EXCHANGE = { low: { to: "mid", rate: 100000000 }, mid: { to: "high", rate: 1000000000 } };
@@ -5329,7 +5334,7 @@
     function renderCrystalStatsBody(gid) {
       const g = CRYSTAL_GRADES.find((x) => x.id === gid);
       const have = crystalCount(gid);
-      const rows = CRYSTAL_STAT_DEFS[gid].map((d) => {
+      const rowOf = (d) => {
         const k = Math.min(d.K, crystalStatK(gid, d.key));
         const maxed = k >= d.K;
         const cost = maxed ? 0 : crystalCost(d, k + 1);
@@ -5342,7 +5347,12 @@
             </div>
             <button type="button" onclick="investCrystalStat('${gid}','${d.key}')" ${can ? "" : "disabled"} class="sc-btn sc-btn-gold shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">1회 분배</button>
           </div>`;
-      }).join("");
+      };
+      // 28: 일반 스탯 / 구간 강화 확률 / 관문 강화 확률 묶음
+      const defsG = CRYSTAL_STAT_DEFS[gid];
+      const grp = (title, cls, list) => (list.length ? `<div class="text-xs font-bold ${cls} mt-1">${title}</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${list.map(rowOf).join("")}</div>` : "");
+      const plain = defsG.filter((d) => !d.enhSeg && !d.enhGate);
+      const rows = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${plain.map(rowOf).join("")}</div>` + grp(`구간 강화 확률 <span class="text-[11px] font-normal text-slate-400">· 그 구간 비고정 강에만</span>`, "text-purple-200", defsG.filter((d) => d.enhSeg)) + grp(`관문 강화 확률 <span class="text-[11px] font-normal text-slate-400">· 그 고정 강에만(고정값 + 관문 줄)</span>`, "text-rose-200", defsG.filter((d) => d.enhGate));
       const spent = CRYSTAL_STAT_DEFS[gid].reduce((a, d) => a + crystalSpent(d, Math.min(d.K, crystalStatK(gid, d.key))), 0);
       return `
         <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-cyan-500/30 rounded-xl px-3 py-2">
@@ -5352,7 +5362,7 @@
           </div></div>
           <div class="flex flex-wrap gap-1.5">${crystalExchangeBtn(gid)}<button type="button" onclick="openCrystalReset('${gid}')" ${spent > 0 ? "" : "disabled"} class="sc-btn px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-slate-800 border border-cyan-500/60 disabled:opacity-40">초기화 · 무료</button></div>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${rows}</div>`;
+        ${rows}`;
     }
     function petStatText(s, L) {
       const v = petStatAt(s.max, L);
@@ -7370,7 +7380,7 @@
         const BUY_PER_SEC = Math.floor(128 / AUTO_TICK_SEC);
         const enhPay = 1 - Math.min(CR_EFFECTS.enhCost.cap, opts.enhCut || 0) / 100; // 21 보정: 카드·룬 강화 비용 감소% 가정(시뮬 계정엔 카드가 없다)
         const sim = {
-          level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5, enhSegStatVer: 1,
+          level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5, enhSegStatVer: 1, enhSegCryVer: 1,
           masteryLevel: 1, masteryExp: 0, masteryPoints: 0, masteryStats: {}, buffs: { gold: 0, dan: 0, mastery: 0 }, achievements: {},
           pets: {}, petCore: 0
         };
@@ -8249,6 +8259,23 @@
         if (back.player + back.dan + back.mastery > 0) setTimeout(() => showToast(`강화 확률 스탯이 구간 · 관문 줄로 개편되어 투자한 포인트를 무료로 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 단수 +${back.dan.toLocaleString()} · 숙련 +${back.mastery.toLocaleString()})`, "info"), 1600);
       }
       normalizeCrystalFields(sca); // 26-3 · 26-4
+      if (sca.enhSegCryVer !== 1) {
+        // 지시서 28-3: 크리스탈 스탯 비용이 바뀌었다(하급 ×588 · 중급 ×282 · 상급 ×0.06) → 분배한 크리스탈을 「분배 당시 비용(b0)」으로 1회 자동 반환 · 다시 찍게 한다
+        const back = {};
+        for (const g of CRYSTAL_GRADES) {
+          let n = 0;
+          for (const d of CRYSTAL_STAT_DEFS[g.id]) {
+            const k = Math.min(d.K, crystalStatK(g.id, d.key));
+            for (let j = 1; j <= k; j++) n += Math.ceil(d.b0 * Math.pow(d.r, j - 1) * (1 - 1e-12));
+          }
+          back[g.id] = n;
+          if (n > 0) sca.crystals[g.id] = Math.min(CRYSTAL_MAX_COUNT, (sca.crystals[g.id] || 0) + n);
+          sca.crystalStats[g.id] = Object.fromEntries(CRYSTAL_STAT_DEFS[g.id].map((d) => [d.key, 0]));
+        }
+        sca.enhSegCryVer = 1;
+        cryVer++;
+        if (back.low + back.mid + back.high > 0) setTimeout(() => showToast(`크리스탈 스탯 비용이 개편되어 분배한 크리스탈을 돌려드렸습니다 (하급 +${back.low.toLocaleString()} · 중급 +${back.mid.toLocaleString()} · 상급 +${back.high.toLocaleString()})`, "info"), 1700);
+      }
       normalizeGainLog(sca); // 27-2
       normalizeZoneDaily(sca); // 12-10 파티 보스 일일 수령
       normalizeCodexFields(sca); // [A]
@@ -9672,6 +9699,7 @@
       if (!("goldStatVer" in ps)) state.sca.goldStatVer = 0; // 19-D 개편 전 기록 → 골드 줄 포인트 반환 대상
       if (!("masteryStatVer" in ps)) state.sca.masteryStatVer = 0; // 24-1 숙련 재조정 전 기록 → 숙련 스탯 무료 1회 초기화 대상
       state.sca.enhSegStatVer = Number(ps.enhSegStatVer) || 0; // 28-2 개편 전 기록 → 세 갈래 스탯 무료 1회 반환 대상
+      state.sca.enhSegCryVer = Number(ps.enhSegCryVer) || 0; // 28-3 개편 전 기록 → 크리스탈 스탯 1회 자동 반환 대상
       if (!("buffs" in ps)) state.sca.buffs = { gold: 0, dan: 0, mastery: 0 };
       if (!("rouletteCharge" in ps)) Object.assign(state.sca, { rouletteCharge: 0, rouletteReady: false });
       if (!("shellCharge" in ps)) Object.assign(state.sca, { shellCharge: 0, shellReady: false });
@@ -17160,10 +17188,13 @@
       const infRows = infDefs.length ? `
         <div class="text-xs font-bold text-fuchsia-200 mt-1">무한 스탯 <span class="text-[11px] font-normal text-slate-400">· ${infOpen ? "상한 없음" : "유한 스탯 전부 만렙 시 해금"}</span></div>
         ${infOpen ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${infDefs.map(rowOf).join("")}</div>` : ""}` : "";
-      const segDefs = pool.defs.filter((d) => d.group === "구간" || d.group === "관문");
-      const segRowsHtml = segDefs.length ? `
-        <div class="text-xs font-bold text-purple-200 mt-1">구간 · 관문 강화 확률 <span class="text-[11px] font-normal text-slate-400">· 구간 줄 = 그 구간 비고정 강만 · 관문 줄 = 그 고정 강에만 · 다음 구간은 앞 구간 4뎁스 만렙 시 해금</span></div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${segDefs.map(rowOf).join("")}</div>` : "";
+      const segDefs = pool.defs.filter((d) => d.group === "구간");
+      const gateDefs = pool.defs.filter((d) => d.group === "관문");
+      const segRowsHtml = (segDefs.length ? `
+        <div class="text-xs font-bold text-purple-200 mt-1">구간 강화 확률 <span class="text-[11px] font-normal text-slate-400">· 그 구간 비고정 강에만 · 다음 구간은 앞 구간 마지막 뎁스 만렙 시 해금</span></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${segDefs.map(rowOf).join("")}</div>` : "") + (gateDefs.length ? `
+        <div class="text-xs font-bold text-rose-200 mt-1">관문 강화 확률 <span class="text-[11px] font-normal text-slate-400">· 그 고정 강에만(고정값 + 관문 줄)</span></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${gateDefs.map(rowOf).join("")}</div>` : "");
       const gsDefs = pool.defs.filter((d) => d.group === "대성공");
       const gsRows = gsDefs.length ? `
         <div class="text-xs font-bold text-amber-200 mt-1">대성공 <span class="text-[11px] font-normal text-slate-400">· 강화에 성공하면 이 확률로 +2강·+3강 (구간 = 강화 전 강)</span></div>
@@ -17548,7 +17579,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.112";
+    const BUILD_ID = "2026-12-10.113";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
