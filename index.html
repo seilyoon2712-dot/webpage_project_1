@@ -3720,8 +3720,57 @@
       g.imageSmoothingEnabled = prev;
       return true;
     }
+    // 지시서 30-4: 112강 「태초의 빛」 = 캐릭터 없는 빛의 구체(코드 이펙트 · 그림 파일 없음)
+    //  흰 중심 + 사방 광선 다발 2겹(서로 반대로 천천히 회전) · 맥동 0.4Hz · 가산 혼합 · 반짝이 8개 · 흔들림 없음 · 깜빡임 없음
+    //  광선 끝 = 110강 그림 반폭(r × SPRITE_K)의 1.5배까지
+    const LIGHT_ORB_TIER = 112;
+    let lightOrbRays = null, lightOrbCore = null;
+    function buildLightOrb() {
+      const S = 256, c = S / 2;
+      lightOrbRays = document.createElement("canvas"); lightOrbRays.width = lightOrbRays.height = S;
+      const g = lightOrbRays.getContext("2d");
+      const glow = g.createRadialGradient(c, c, 0, c, c, c);
+      glow.addColorStop(0, "rgba(255,244,214,0.55)"); glow.addColorStop(0.35, "rgba(255,226,160,0.18)"); glow.addColorStop(1, "rgba(255,210,140,0)");
+      g.fillStyle = glow; g.fillRect(0, 0, S, S);
+      g.translate(c, c);
+      for (let k = 0; k < 18; k++) {
+        const a = (k / 18) * Math.PI * 2 + (k % 3) * 0.06, L = c * (k % 2 ? 0.62 : 0.98) * (k % 3 === 2 ? 0.8 : 1), w = c * (k % 2 ? 0.035 : 0.055);
+        g.save(); g.rotate(a);
+        const lg = g.createLinearGradient(0, 0, L, 0);
+        lg.addColorStop(0, "rgba(255,252,240,0.95)"); lg.addColorStop(0.35, "rgba(255,232,170,0.55)"); lg.addColorStop(1, "rgba(255,206,120,0)");
+        g.fillStyle = lg; g.beginPath(); g.moveTo(0, -w); g.lineTo(L, 0); g.lineTo(0, w); g.closePath(); g.fill();
+        g.restore();
+      }
+      lightOrbCore = document.createElement("canvas"); lightOrbCore.width = lightOrbCore.height = 128;
+      const h = lightOrbCore.getContext("2d"), cg = h.createRadialGradient(64, 64, 0, 64, 64, 64);
+      cg.addColorStop(0, "rgba(255,255,255,1)"); cg.addColorStop(0.28, "rgba(255,255,250,1)"); cg.addColorStop(0.5, "rgba(255,240,200,0.75)"); cg.addColorStop(0.78, "rgba(255,214,150,0.22)"); cg.addColorStop(1, "rgba(255,200,130,0)");
+      h.fillStyle = cg; h.fillRect(0, 0, 128, 128);
+    }
+    function drawLightOrb(g, r, time, still) {
+      if (!lightOrbRays) buildLightOrb();
+      const t = still ? 0 : time || 0, pulse = 1 + 0.06 * Math.sin(t * 2.5), R = r * SPRITE_K * 1.5 * pulse;
+      g.save();
+      g.globalCompositeOperation = "lighter";
+      g.save(); g.rotate(t * 0.12); g.globalAlpha = 0.9; g.drawImage(lightOrbRays, -R, -R, R * 2, R * 2); g.restore();
+      g.save(); g.rotate(-t * 0.07 + 0.17); g.globalAlpha = 0.55; g.drawImage(lightOrbRays, -R * 0.72, -R * 0.72, R * 1.44, R * 1.44); g.restore();
+      const cr = R * (0.36 + 0.03 * Math.sin(t * 2.5 + 1));
+      g.globalAlpha = 1; g.drawImage(lightOrbCore, -cr, -cr, cr * 2, cr * 2);
+      for (let i = 0; i < 8; i++) { // 반짝이 8개(입자 ≤ 12) — 천천히 공전 · 밝기만 부드럽게
+        const a = i * 0.785 + t * (0.18 + (i % 3) * 0.04), d = R * (0.45 + 0.4 * ((i * 37) % 10) / 10), s = R * 0.035 * (1 + (i % 2));
+        g.globalAlpha = 0.45 + 0.4 * Math.sin(t * (1.1 + i * 0.13) + i);
+        const x = Math.cos(a) * d, y = Math.sin(a) * d;
+        g.fillStyle = "#fff6dc"; g.beginPath(); g.moveTo(x, y - s * 2); g.lineTo(x + s * 0.5, y); g.lineTo(x, y + s * 2); g.lineTo(x - s * 0.5, y); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(x - s * 2, y); g.lineTo(x, y + s * 0.5); g.lineTo(x + s * 2, y); g.lineTo(x, y - s * 0.5); g.closePath(); g.fill();
+      }
+      g.restore();
+    }
     // 스프라이트로 그렸으면 true. atk = 공격 반동(1 → 0)
     function drawUnitSpriteModel(g, tier, r, pxRadius, time, atk) {
+      if (tier >= LIGHT_ORB_TIER) {
+        const dx = atk > 0 ? r * SPRITE_LUNGE * Math.sin(Math.min(1, atk) * Math.PI * 0.5) : 0;
+        g.save(); g.translate(dx, 0); drawLightOrb(g, r, time); g.restore();
+        return true;
+      }
       const spec = spriteManifest && spriteManifest.units[getModelBucket(tier)];
       if (!spec) return false;
       // 공격 = 대기 첫 프레임을 정면(+x)으로 짧게 내민다(기획 U-1 회신 · 섬광은 기존 FX). 반동 1 → 0 동안 앞 → 제자리
@@ -3748,6 +3797,14 @@
       const cell = codexCellPx(tier);
       const hit = codexThumbCache.get(tier);
       if (hit) return hit;
+      if (tier >= LIGHT_ORB_TIER) { // 112강 = 빛의 구체(코드 그림)
+        const cv = document.createElement("canvas"); cv.width = cv.height = cell;
+        const g = cv.getContext("2d"); g.translate(cell / 2, cell / 2);
+        drawLightOrb(g, cell / 2 / (SPRITE_K * 1.5), 0, true);
+        const out = { url: cv.toDataURL(), w: cell, h: cell };
+        codexThumbCache.set(tier, out);
+        return out;
+      }
       if (!spriteManifestDone) return null;
       const spec = spriteManifest && spriteManifest.units[getModelBucket(tier)];
       let out = null;
@@ -17652,7 +17709,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.117";
+    const BUILD_ID = "2026-12-10.118";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
