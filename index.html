@@ -7473,8 +7473,40 @@
     const dropFxKindAt = new Map();
     const dropFxGoldAcc = {}; // 보는 화면(view)별 묶음
     const dropFxStats = { peak: 0, goldSkipped: 0, emitted: 0, goldEmitted: 0, itemHooked: 0, itemDropped: 0, itemQueued: 0, itemEmitted: 0, itemDrawn: 0, itemErr: 0, lastErr: "" }; // 판정용 카운터(동시 최대 · 생략한 골드 · 아이템 단계별)
-    // 디버그: localStorage dropFxDebug = "1" → 아이템 1개당 콘솔 1줄
-    const dropFxDbg = (msg) => { try { if (localStorage.getItem("dropFxDebug") === "1") console.info("[dropFx] " + msg); } catch (e) {} };
+    // 디버그: 주소 ?fxdebug=1 또는 localStorage dropFxDebug = "1" → 아이템 1개당 콘솔 1줄 + 화면 구석 카운터(아이폰은 콘솔이 없어 캡처로 회신 · 기본 꺼짐)
+    const DROPFX_DEBUG = (() => {
+      try {
+        const q = new URLSearchParams(location.search).get("fxdebug");
+        if (q === "1") return true;
+        if (q === "0") return false;
+        return localStorage.getItem("dropFxDebug") === "1";
+      } catch (e) { return false; }
+    })();
+    const dropFxDbg = (msg) => { if (DROPFX_DEBUG) console.info("[dropFx] " + msg); };
+    // 카운터 오버레이(디버그 때만): 글자만 바꾼다(누를 것 없음 · 입력 통과)
+    let dropFxDbgEl = null;
+    function dropFxDbgPaint() {
+      if (!dropFxDbgEl) {
+        dropFxDbgEl = document.createElement("div");
+        dropFxDbgEl.id = "drop-fx-debug";
+        dropFxDbgEl.setAttribute("aria-hidden", "true");
+        dropFxDbgEl.style.cssText = "position:fixed;left:4px;bottom:64px;z-index:2147483000;pointer-events:none;max-width:min(70vw,320px);padding:4px 6px;border-radius:6px;background:rgba(0,0,0,.78);color:#e5e7eb;font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all";
+        document.documentElement.appendChild(dropFxDbgEl); // body 변환(세로 프레임) 밖 — 화면 좌표 그대로
+      }
+      const st = dropFxStats;
+      let view = "?";
+      try { view = dropFxView(); } catch (e) { view = "ERR " + (e && e.message); }
+      const cover = (() => { try { return (dropFxCoverEls || []).filter((e) => !e.classList.contains("hidden")).map((e) => e.id).join(",") || "-"; } catch (e) { return "?"; } })();
+      dropFxDbgEl.textContent =
+        `fxdebug ${BUILD_ID}\n` +
+        `view ${view} · cover ${cover}\n` +
+        `item hooked ${st.itemHooked} · skip ${st.itemDropped} · queued ${st.itemQueued}\n` +
+        `emitted ${st.itemEmitted} · drawn ${st.itemDrawn} · err ${st.itemErr}\n` +
+        `gold ${st.goldEmitted} · live ${dropFxList.length} · q ${dropFxQueue.length} · raf ${dropFxRaf ? 1 : 0}\n` +
+        `hidden ${document.hidden ? 1 : 0} · reduced ${dropFxReduced() ? 1 : 0}\n` +
+        `last ${st.lastErr || "-"}`;
+    }
+    if (DROPFX_DEBUG) setInterval(dropFxDbgPaint, 500);
     function dropFxErr(where, e) {
       dropFxStats.itemErr++;
       dropFxStats.lastErr = `${where}: ${e && e.message ? e.message : e}`;
@@ -19807,7 +19839,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.143";
+    const BUILD_ID = "2026-12-10.144";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
