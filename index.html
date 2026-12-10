@@ -13415,7 +13415,8 @@
     // =========================================================================
     // 지시서 37 튜토리얼 UI 컴포넌트(UI/UX Cli) — 마스킹 + 말풍선. 흐름 · 저장 · 문구 표는 구현 Cli(TUTORIAL_MAIN · TUTORIAL_TIPS)
     //  tutUI.show({ target, lines, next, onNext, action, pad })  — 「다음」 버튼은 모든 말풍선에 둔다(사용자 12-10: 읽고 버튼으로 넘긴다)
-    //   target = CSS 선택자 | 요소 | () => 요소 | () => {x,y,w,h}(화면 좌표) | { world: () => ({x,y,r}) }(전장 좌표 — 화면 밖이면 카메라를 옮김)
+    //   target = 없음(null) → 「끝」처럼 마스킹 없이 화면 가운데 말풍선만(꼬리 없음 · 화면은 막지 않음) |
+    //            CSS 선택자 | 요소 | () => 요소 | () => {x,y,w,h}(화면 좌표) | { world: () => ({x,y,r}) }(전장 좌표 — 화면 밖이면 카메라를 옮김)
     //   lines  = 말풍선 1~2줄(표 문구 그대로)
     //   next   = 버튼 글자(기본 「다음」 · 상황별 안내는 「확인」)
     //   action = true면 행동 단계: 구멍 안 대상도 누를 수 있다(나머지는 막힘). false면 구멍까지 막고 버튼만 눌린다
@@ -13527,10 +13528,26 @@
         g.imageSmoothingEnabled = false;
         g.drawImage(canvas, sx, sy, hw * kx, hh * ky, 0, 0, cv.width, cv.height);
       }
+      // 대상 없음: 마스킹 · 막이 · 꼬리를 걷고 말풍선만 화면 가운데
+      function placeFree() {
+        const { hole, blk, bub, tail } = els;
+        hole.style.display = "none";
+        blk.forEach((b) => (b.style.display = "none"));
+        tail.style.display = "none";
+        bub.style.left = Math.round((innerWidth - bub.offsetWidth) / 2) + "px";
+        bub.style.top = Math.round((innerHeight - bub.offsetHeight) / 2) + "px";
+      }
       function loop() {
         raf = 0;
         if (!cur) return;
         if (cur.focus) drawFocus();
+        if (cur.free) {
+          placeFree();
+          els.root.style.visibility = "";
+          els.root.style.opacity = "1";
+          raf = requestAnimationFrame(loop);
+          return;
+        }
         const r = resolve(cur.target);
         if (r) {
           if (!cur.moved) { cur.moved = true; ensureVisible(r); }
@@ -13542,7 +13559,10 @@
       }
       function show(o) {
         build();
-        cur = { target: o.target, onNext: o.onNext, action: !!o.action, pad: o.pad == null ? PAD : o.pad, moved: false, focus: o.focus || null };
+        cur = { target: o.target, onNext: o.onNext, action: !!o.action, pad: o.pad == null ? PAD : o.pad, moved: false, focus: o.focus || null, free: !o.target };
+        els.hole.style.display = "";
+        els.tail.style.display = "";
+        els.blk.forEach((b) => (b.style.display = ""));
         els.focus.style.display = o.focus ? "" : "none";
         const lines = (o.lines || []).slice(0, 2);
         els.text.textContent = "";
@@ -19001,7 +19021,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.132";
+    const BUILD_ID = "2026-12-10.133";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
