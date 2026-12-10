@@ -385,7 +385,7 @@
     }
     .icon-btn:disabled { opacity: 0.35; filter: grayscale(1); cursor: not-allowed; }
     body.is-portrait .icon-btn { width: 2.1rem; height: 2.1rem; font-size: 1.05rem; }
-    body.is-portrait #hud-icons > .icon-btn { flex: 0 1 2.1rem; width: auto; min-width: 1.55rem; }
+    body.is-portrait #hud-icons > .icon-btn { flex: 0 1 2.1rem; width: auto; min-width: 1.5rem; } /* 29: 맵 버튼 추가로 14개 — 375px에 들어가게 1.55 → 1.5rem */
     .shell-slot { position: absolute; bottom: 0; width: 64px; height: 120px; transition: left 0.17s ease-in-out; }
     .shell-cup { position: absolute; left: 0; bottom: 26px; width: 64px; height: 64px; transition: transform 0.35s ease-out; }
     .shell-cup.is-lifted { transform: translateY(-38px); }
@@ -447,7 +447,7 @@
       padding-top: 2px;
     }
     body.is-portrait #hud-toolbar-sep { display: none; }
-    body.is-portrait #hud-icons { order: -1; justify-content: space-between; gap: 3px; padding: 4px 1px 2px; }
+    body.is-portrait #hud-icons { order: -1; justify-content: space-between; gap: 1px; padding: 4px 1px 2px; } /* 29: 3 → 1px(14개) */
     body.is-portrait #hud-actions {
       overflow-x: auto;
       scrollbar-width: none;
@@ -510,6 +510,47 @@
     #selection-info {
       max-width: calc(100% - 1.5rem);
     }
+    /* 지시서 29 맵 팝업(UI 시안 P-2 ③) */
+    .map-pop { font-size: 13px; color: #e2e8f0; }
+    .map-pop__top { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+    .map-pop__own { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.45); color: #fde68a; font-weight: 700; font-size: 12px; }
+    .map-pop__own b { color: #fde68a; }
+    .map-pop__buff { padding: 6px 9px; border-radius: 8px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(52, 211, 153, 0.35); font-size: 11.5px; color: #a7f3d0; line-height: 1.45; }
+    .map-pop__buff b { color: #6ee7b7; }
+    .map-pop__buff .s { color: #94a3b8; font-size: 10.5px; }
+    .map-pop__list { display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px 6px; scrollbar-width: thin; overscroll-behavior-x: contain; }
+    .map-card { flex: 0 0 72px; border-radius: 9px; border: 1.5px solid #1e293b; background: #0b1222; padding: 3px; position: relative; text-align: left; display: block; }
+    .map-card canvas { display: block; width: 64px; height: 40px; border-radius: 5px; }
+    .map-card__nm { display: block; font-size: 10px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #cbd5e1; }
+    .map-card__pg { display: block; height: 4px; border-radius: 2px; background: #1e293b; margin-top: 3px; overflow: hidden; }
+    .map-card__pg i { display: block; height: 100%; background: linear-gradient(90deg, #0891b2, #22d3ee); }
+    .map-card__st { display: block; font-size: 9.5px; color: #94a3b8; margin-top: 2px; white-space: nowrap; }
+    .map-card.is-done { border-color: rgba(250, 204, 21, 0.75); }
+    .map-card.is-done .map-card__st { color: #fde047; font-weight: 700; }
+    .map-card.is-done .map-card__pg i { background: linear-gradient(90deg, #ca8a04, #fde047); }
+    .map-card.is-zero canvas { filter: grayscale(.7) brightness(.55); }
+    .map-card.is-sel { border-color: #22d3ee; box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.35); }
+    .map-card__eq { position: absolute; top: 5px; left: 5px; font-size: 9px; font-weight: 800; color: #022c22; background: #34d399; border-radius: 4px; padding: 0 4px; }
+    .map-card__num { position: absolute; top: 5px; right: 5px; font-size: 9px; font-weight: 800; color: #e2e8f0; background: rgba(2, 6, 23, .75); border-radius: 4px; padding: 0 3px; }
+    .map-pop__dh { display: flex; align-items: baseline; gap: 6px; margin: 2px 2px 6px; min-width: 0; }
+    .map-pop__dh .t { font-size: 15px; font-weight: 800; color: #f1f5f9; white-space: nowrap; }
+    .map-pop__dh .m { font-size: 11px; color: #94a3b8; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .map-pop__dh .n { margin-left: auto; font-weight: 800; color: #67e8f9; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .map-pop__foot { position: sticky; bottom: calc(-1rem - env(safe-area-inset-bottom)); z-index: 2; margin: 0 -2px; padding: 0 2px calc(2px + env(safe-area-inset-bottom)); background: rgba(10, 16, 30, 0.97); }
+    .map-pop__board { position: relative; width: 100%; max-width: min(420px, max(220px, calc(100dvh - 400px))); margin: 0 auto; aspect-ratio: 1; border-radius: 10px; background: #050a16; border: 1px solid rgba(34, 211, 238, 0.25); overflow: hidden; }
+    .map-pop__board canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .map-pop__stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.85); opacity: 0; padding: 8px 18px; border-radius: 10px; border: 2px solid #fde047; color: #fde047; background: rgba(2, 6, 23, 0.72); font-size: 20px; font-weight: 900; letter-spacing: .12em; transition: opacity .35s, transform .35s; pointer-events: none; }
+    .map-pop__stamp.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .map-pop__info { display: flex; justify-content: space-between; gap: 8px; margin: 7px 2px; font-size: 11.5px; color: #cbd5e1; }
+    .map-pop__info b { color: #fde68a; }
+    .map-pop__btns { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 6px; }
+    .map-btn { min-height: 44px; border-radius: 9px; font-weight: 800; font-size: 13px; border: 1px solid; color: #e2e8f0; line-height: 1.15; touch-action: manipulation; }
+    .map-btn small { display: block; font-size: 10px; font-weight: 600; opacity: .85; }
+    .map-btn--one { background: rgba(8, 145, 178, 0.25); border-color: rgba(34, 211, 238, 0.6); color: #a5f3fc; }
+    .map-btn--all { background: rgba(245, 158, 11, 0.22); border-color: rgba(251, 191, 36, 0.65); color: #fde68a; }
+    .map-btn--chg { background: rgba(16, 185, 129, 0.22); border-color: rgba(52, 211, 153, 0.65); color: #a7f3d0; }
+    .map-btn:disabled { background: #0f172a; border-color: #334155; color: #64748b; }
+    .map-pop__hint { margin: 6px 2px 0; font-size: 10.5px; color: #64748b; }
     /* 35: 선택 해제 버튼 — 보이는 상자는 작게, 터치 영역은 44px(음수 여백으로 칸 크기는 그대로) */
     #selection-info .sel-info__text { padding-right: 30px; }
     .sel-clear-btn { position: absolute; top: 6px; right: 6px; z-index: 1; width: 28px; height: 28px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(148, 163, 184, 0.5); color: #e2e8f0; touch-action: manipulation; }
@@ -648,6 +689,7 @@
       <button onclick="openGacha()" id="btn-gacha" class="icon-btn" title="뽑기 (카드 · 룬)" aria-label="뽑기"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="6" y="11" width="20" height="30" rx="3" transform="rotate(-12 16 26)" fill="#6d28d9" stroke="#e9d5ff" stroke-width="2.2"/><rect x="21" y="7" width="20" height="30" rx="3" transform="rotate(10 31 22)" fill="#db2777" stroke="#fbcfe8" stroke-width="2.2"/><path d="M31 15 L33.5 20.5 L39 21 L35 25 L36 30.5 L31 27.8 L26 30.5 L27 25 L23 21 L28.5 20.5 Z" transform="rotate(10 31 22)" fill="#fde047" stroke="#713f12" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
       <button onclick="openModal('inv')" id="btn-inv" class="icon-btn" title="인벤토리" aria-label="인벤토리"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M17 12 Q17 5 24 5 Q31 5 31 12" fill="none" stroke="#fde68a" stroke-width="2.6" stroke-linecap="round"/><path d="M10 20 Q10 12 18 12 H30 Q38 12 38 20 V39 Q38 43 34 43 H14 Q10 43 10 39 Z" fill="#92400e" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M10 24 H38" stroke="#fcd34d" stroke-width="2.2"/><rect x="17" y="27" width="14" height="9" rx="2" fill="#b45309" stroke="#fde68a" stroke-width="2"/><path d="M24 27 V31" stroke="#fde68a" stroke-width="2.2" stroke-linecap="round"/></svg><span id="btn-inv-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('pet')" id="btn-pet" class="icon-btn" title="펫" aria-label="펫"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5" fill="#f97316" stroke="#fde68a" stroke-width="2.2"/><circle cx="12" cy="20" r="4.6" fill="#22d3ee" stroke="#e0f2fe" stroke-width="2"/><circle cx="20" cy="12.5" r="4.6" fill="#facc15" stroke="#fef9c3" stroke-width="2"/><circle cx="28" cy="12.5" r="4.6" fill="#facc15" stroke="#fef9c3" stroke-width="2"/><circle cx="36" cy="20" r="4.6" fill="#22d3ee" stroke="#e0f2fe" stroke-width="2"/></svg><span id="btn-pet-dot" class="icon-reddot hidden"></span></button>
+      <button onclick="openModal('map')" id="btn-map" class="icon-btn" title="맵" aria-label="맵"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M5 11 L16 7 L31 11 L43 7 V37 L31 41 L16 37 L5 41 Z" fill="#0f766e" stroke="#99f6e4" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 7 V37 L31 41 V11 Z" fill="#14b8a6"/><path d="M16 7 V37 M31 11 V41" stroke="#99f6e4" stroke-width="2" fill="none"/><path d="M27 26 H31 A3 3 0 1 1 37 26 H42 V45 H27 V40 A3 3 0 1 0 27 34 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.2" stroke-linejoin="round"/></svg><span id="btn-map-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('stats')" class="icon-btn" title="스탯 분배 — 플레이어·단수·숙련도 (단축키 O)" aria-label="스탯 분배"><i data-ic="chart" data-ic-size="22" data-ic-color="#a5b4fc"></i><span id="hud-any-points" class="hidden icon-badge">!</span></button>
       <button onclick="openModal('codex')" class="icon-btn" title="110종 유닛 도감 (단축키 B)" aria-label="유닛 도감"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M24 12 Q15 7 6 9 V38 Q15 36 24 41 Z" fill="#1e3a8a" stroke="#93c5fd" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 Q33 7 42 9 V38 Q33 36 24 41 Z" fill="#1d4ed8" stroke="#93c5fd" stroke-width="2.2" stroke-linejoin="round"/><path d="M10 16 Q15 15 20 17 M10 22 Q15 21 20 23 M28 17 Q33 15 38 16 M28 23 Q33 21 38 22" stroke="#bfdbfe" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M24 12 V41" stroke="#e0f2fe" stroke-width="1.6"/></svg></button>
       <button onclick="openModal('mail')" class="icon-btn" title="우편함" aria-label="우편함"><i data-ic="mail" data-ic-size="22" data-ic-color="#fca5a5"></i><span id="hud-mail-badge" class="hidden icon-badge">0</span></button>
@@ -1884,7 +1926,7 @@
       "새내기", "꼬마 병사", "훈련병", "창잡이", "번개 창술사", "창기병", "총잡이", "정찰병", "저격수", "방패지기",
       "방패병", "방패 기사", "권총 소녀", "쌍권총 소녀", "쌍권총 명사수", "폭죽 소녀", "수류탄 소녀", "폭파병", "돌격병", "광검사",
       "분대장", "갑옷 소녀", "중갑병", "강철 기사", "초능력자", "염동 소녀", "천재 초능력자", "불씨 소녀", "불꽃 소녀", "화염술사",
-      "서리 사수", "얼음 사수", "빙결 저격수", "전기 소녀", "번개 소녀", "뇌전술사", "로봇 소녀", "안드로이드", "전투 안드로이드", "꼬마 조종사",
+      "서리 사수", "얼음 사수", "빙결 저격수", "전기 소녀", "번개 소녀", "뇌전술사", "로봇 소녀", "안드로이드", "기계 전사", "꼬마 조종사",
       "메카 소녀", "에이스 조종사", "드론 소녀", "드론 편대장", "드론 사령관", "기갑 소녀", "미사일 기병", "기갑 대장", "폭풍 소녀", "폭풍 술사",
       "운석 소녀", "별똥별 소녀", "은빛 검사", "나노 검객", "빛의 소녀", "빛무리 소녀", "그림자 소녀", "그림자 자객", "쌍검 소녀", "쌍검 달인",
       "룬 수호병", "포격수", "거미 소녀", "햇살 천사", "서리 기사", "번개 기사", "시간 마녀", "수정 기사", "용 소녀", "거포 소녀",
@@ -4527,6 +4569,9 @@
         runeSlots: [],
         pets: {},
         petCore: 0,
+        maps: { cur: 0, p: {} }, // 29
+        mapPiece: 0,
+        mapNew: false,
         crystals: { low: 0, mid: 0, high: 0 }, // 26-3
         crystalStats: { low: {}, mid: {}, high: {} },
         petNew: false,
@@ -4972,6 +5017,162 @@
       petCoreToastT = 0;
       if (petCoreToastN > 0) showToast(`펫 코어 +${petCoreToastN.toLocaleString()} (보유 ${petCoreCount().toLocaleString()})`, "success");
       petCoreToastN = 0;
+    }
+
+    // =========================================================================
+    // 지시서 29 맵 퍼즐 — 재료 「맵 퍼즐 조각」(sca.mapPiece) · 맵 1~20 각 256피스(sca.maps = { cur: 장착 번호, p: { "번호": 맞춘 피스 수 } })
+    //  드랍 = 허수아비 사냥 상자 판정과 같은 시점 독립 판정 · 확률 = 상자 p ÷ 3 × 1.3 · 1회 수량 = 3^(단계 − 1) · 상자 10분 상한과 무관
+    //  피스당 사용량 = 1 · 15 · 60, 4번부터 60 × 2.8^(n − 3)(유효 2자리) — 밸런스 보고 04 표 1
+    //  버프 = 해금한 최고 번호 맵 1개(장착 맵과 무관) — 표 3. 맵 타일 그리기는 UI Cli(getViewMapNo · onMapEquipChanged · mapPuzzleArt 훅)
+    // =========================================================================
+    const MAP_COUNT = 20;
+    const MAP_PIECES = 256;
+    const MAP_TUNING = { dropMult: 1.3, qtyBase: 3, costMult: 2.8 }; // 조정 상수 — 퍼널 로그의 허수아비 단계 진입 시각으로 재조정
+    const MAP_PIECE_COST = (() => {
+      const sig2 = (v) => { if (v < 100) return Math.round(v); const e = Math.pow(10, Math.floor(Math.log10(v)) - 1); return Math.round(v / e) * e; };
+      const a = [0, 1, 15, 60];
+      for (let n = 4; n <= MAP_COUNT; n++) a.push(sig2(60 * Math.pow(MAP_TUNING.costMult, n - 3)));
+      return a;
+    })();
+    // 이름 · 분위기 = UI 시안 P-2 ① · 색 2개 = 퍼즐 그림 대체용(UI Cli의 mapPuzzleArt가 없을 때)
+    const MAP_THEMES = [
+      { name: "기본 전장", mood: "지금의 전장", c: ["#0f172a", "#1e293b"] },
+      { name: "새벽 초원", mood: "이슬 맺힌 풀밭, 고요한 시작", c: ["#14532d", "#facc15"] },
+      { name: "이끼 숲", mood: "이끼 덮인 바위와 고사리 그늘", c: ["#365314", "#64748b"] },
+      { name: "발광 버섯 숲", mood: "어둠 속에 청보라 버섯이 깜빡인다", c: ["#312e81", "#2dd4bf"] },
+      { name: "숲의 옛 유적", mood: "덩굴에 감긴 돌판, 잊힌 문양", c: ["#3f4f3a", "#a3e635"] },
+      { name: "안개 호수", mood: "잔잔한 물웅덩이와 갈대숲", c: ["#115e59", "#a8a29e"] },
+      { name: "붉은 협곡", mood: "바람에 깎인 사암 협곡", c: ["#7c2d12", "#ea580c"] },
+      { name: "수정 동굴", mood: "결정이 빛을 머금은 동굴", c: ["#3b0764", "#c084fc"] },
+      { name: "빙하 평원", mood: "얼음판 아래로 금이 흐른다", c: ["#1e3a5f", "#e0f2fe"] },
+      { name: "오로라 설원", mood: "설원 위 빛의 커튼", c: ["#164e63", "#a78bfa"] },
+      { name: "화산 평원", mood: "대지 틈으로 용암이 숨 쉰다", c: ["#1c1917", "#f97316"] },
+      { name: "용암 강", mood: "끓는 용암 강이 대지를 가른다", c: ["#7c2d12", "#fde047"] },
+      { name: "천공의 섬", mood: "구름 위 금빛 돌섬", c: ["#1e1b4b", "#fbbf24"] },
+      { name: "마법 결계", mood: "룬 원진이 겹겹이 맴돈다", c: ["#4c1d95", "#f472b6"] },
+      { name: "폐허 도시", mood: "무너진 블록과 녹슨 철근", c: ["#374151", "#b45309"] },
+      { name: "네온 도시", mood: "비 젖은 옥상의 네온", c: ["#701a75", "#22d3ee"] },
+      { name: "궤도 정거장", mood: "갑판 너머로 별이 흐른다", c: ["#334155", "#facc15"] },
+      { name: "소행성 대", mood: "운석구 사이 별 먼지", c: ["#44403c", "#e7e5e4"] },
+      { name: "성운 회랑", mood: "성운이 흐르는 회랑", c: ["#1e1b4b", "#f9a8d4"] },
+      { name: "블랙홀 관측소", mood: "강착원반이 대지를 휘감는다", c: ["#2e1065", "#f59e0b"] },
+      { name: "창세의 성역", mood: "프리즘 빛과 별의 금문양", c: ["#0c4a6e", "#fef3c7"] }
+    ];
+    let mapVer = 0;
+    let mapSel = null; // 팝업에서 보고 있는 맵 번호
+    function mapPieceCount() {
+      return Math.max(0, Math.floor(Number(state.sca.mapPiece) || 0));
+    }
+    function mapPieceQty(stage) {
+      return Math.pow(MAP_TUNING.qtyBase, Math.max(0, (stage | 0) - 1));
+    }
+    function mapProg(n, sca = state.sca) {
+      return (sca.maps && sca.maps.p && sca.maps.p[n]) || 0;
+    }
+    function mapDone(n, sca = state.sca) {
+      return n === 0 || mapProg(n, sca) >= MAP_PIECES;
+    }
+    function normalizeMapFields(sca) {
+      const src = sca.maps && typeof sca.maps === "object" ? sca.maps : {};
+      const p = {};
+      if (src.p && typeof src.p === "object") for (let n = 1; n <= MAP_COUNT; n++) {
+        const v = Math.max(0, Math.min(MAP_PIECES, Math.floor(Number(src.p[n]) || 0)));
+        if (v > 0) p[n] = v;
+      }
+      let cur = Math.max(0, Math.min(MAP_COUNT, Math.floor(Number(src.cur) || 0)));
+      if (cur && (p[cur] || 0) < MAP_PIECES) cur = 0; // 완성한 맵 또는 기본(0)만 깔 수 있다
+      sca.maps = { cur, p };
+      sca.mapPiece = Math.max(0, Math.floor(Number(sca.mapPiece) || 0));
+      sca.mapNew = !!sca.mapNew;
+      mapVer++;
+    }
+    // 해금한 최고 번호(버프 기준) — 모의 봇이 state.sca를 바꿔 끼우므로 sca 객체 + 버전으로 캐시
+    let mapBestSca = null, mapBestVer = -1, mapBestVal = 0;
+    function mapBestDone() {
+      const sca = state.sca;
+      if (sca === mapBestSca && mapVer === mapBestVer) return mapBestVal;
+      let m = 0;
+      for (let n = MAP_COUNT; n >= 1; n--) if (mapProg(n, sca) >= MAP_PIECES) { m = n; break; }
+      mapBestSca = sca; mapBestVer = mapVer; mapBestVal = m;
+      return m;
+    }
+    // 표 3: 공격력 · 골드 = 1~3번 +1%씩, 4번부터 +3% · +5%/맵 · 상자 드랍 +2%/맵(4번~) · 강화 +0.25%p/맵(5번~, 상한 +4%p) · 경험치 3종 +5%/맵(10번~)
+    function mapBuffOf(n) {
+      if (!(n > 0)) return { atk: 0, gold: 0, box: 0, enh: 0, exp: 0 };
+      return {
+        atk: n <= 3 ? n : 3 * n - 6,
+        gold: n <= 3 ? n : 5 * n - 10,
+        box: n >= 4 ? 2 * n - 6 : 0,
+        enh: n >= 5 ? Math.min(4, 0.25 * (n - 4)) : 0,
+        exp: n >= 10 ? 5 * (n - 9) : 0
+      };
+    }
+    function mapEff(key) {
+      const m = mapBestDone();
+      return m ? mapBuffOf(m)[key] : 0;
+    }
+    function mapBuffText(n) {
+      const b = mapBuffOf(n), t = [`공격력 +${b.atk}%`, `골드 +${b.gold}%`];
+      if (b.box) t.push(`사냥 상자 드랍 +${b.box}%`);
+      if (b.enh) t.push(`강화 확률 +${b.enh}%p`);
+      if (b.exp) t.push(`경험치 3종 +${b.exp}%`);
+      return t.join(" · ");
+    }
+    // 피스 k개 맞추기(순수 — 게임 · 모의 공용). 반환 = { placed, done }
+    function mapPlace(sca, n, k) {
+      if (!(n >= 1 && n <= MAP_COUNT)) return { placed: 0, done: false };
+      const have = mapProg(n, sca), cost = MAP_PIECE_COST[n], own = Math.max(0, Math.floor(Number(sca.mapPiece) || 0));
+      k = Math.min(Math.floor(k), MAP_PIECES - have, Math.floor(own / cost));
+      if (!(k > 0)) return { placed: 0, done: false };
+      sca.mapPiece = own - k * cost;
+      sca.maps.p[n] = have + k;
+      const done = have + k >= MAP_PIECES;
+      if (done) mapVer++;
+      return { placed: k, done };
+    }
+    function getEquippedMapNo() {
+      return (state.sca.maps && state.sca.maps.cur) || 0;
+    }
+    // UI Cli용: 지금 화면에 그릴 맵 번호(관전 중이면 그 사람의 장착 맵 · 하트비트 map)
+    window.getViewMapNo = function () {
+      if (spectatingMemberKey && net.members[spectatingMemberKey]) return net.members[spectatingMemberKey].map || 0;
+      return getEquippedMapNo();
+    };
+    window.getEquippedMapNo = getEquippedMapNo;
+    function addMapPieces(n, src) {
+      if (!(n > 0)) return;
+      logGain("mapPiece", n, src);
+      if (mapPieceCount() === 0 && !Object.keys((state.sca.maps && state.sca.maps.p) || {}).length && !state.sca.mapNew) { state.sca.mapNew = true; syncMapUI(); } // 첫 조각 = 새 기능 알림(레드닷 · 팝업 강제 열기 없음)
+      state.sca.mapPiece = mapPieceCount() + n;
+      mapPieceToastN += n;
+      if (!mapPieceToastT) mapPieceToastT = setTimeout(flushMapPieceToast, 1000);
+      markJournalDirty();
+      if (activeModalType === "map" && !document.getElementById("game-modal").classList.contains("hidden")) mapPopRender(false);
+    }
+    let mapPieceToastN = 0;
+    let mapPieceToastT = 0;
+    function mapFmt(v) {
+      if (v >= 1e12) return (v / 1e12).toFixed(v >= 1e13 ? 0 : 1).replace(/\.0$/, "") + "조";
+      if (v >= 1e8) return (v / 1e8).toFixed(v >= 1e9 ? 0 : 1).replace(/\.0$/, "") + "억";
+      if (v >= 1e4) return (v / 1e4).toFixed(v >= 1e5 ? 0 : 1).replace(/\.0$/, "") + "만";
+      return Math.floor(v).toLocaleString();
+    }
+    function flushMapPieceToast() {
+      mapPieceToastT = 0;
+      if (mapPieceToastN > 0) showToast(`맵 퍼즐 조각 +${mapFmt(mapPieceToastN)} (보유 ${mapFmt(mapPieceCount())})`, "success");
+      mapPieceToastN = 0;
+    }
+    function mapPieceIconSvg(size = 22) {
+      return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path d="M5 8 H9 A2.6 2.6 0 1 1 14 8 H18 V12 A2.6 2.6 0 1 1 18 17 V20 H5 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+    }
+    let lastMapDotOn = null;
+    function syncMapUI() {
+      const on = !!state.sca.mapNew;
+      if (on !== lastMapDotOn) {
+        lastMapDotOn = on;
+        const el = document.getElementById("btn-map-dot");
+        if (el) toggleHidden(el, !on);
+      }
     }
     // 레벨 도달 증정(로드 시 소급 포함). 반환 = 새로 받은 펫 id 배열
     // =========================================================================
@@ -5638,7 +5839,7 @@
     }
 
     function getAtkMult() {
-      return getPartyBuffMult() * (1 + (getDanAtkBonusPct() + crEff("atk") + infStatPct("공격력 (무한)") + petEff("atk")) / 100) * (1 + crystalEff("finalDmg") / 100); // 21-B 카드·룬 · 22-6 무한 · 23 불 펫 · 26-4 최종 피해 증폭(별도 곱, 최대 ×1.3)
+      return getPartyBuffMult() * (1 + (getDanAtkBonusPct() + crEff("atk") + infStatPct("공격력 (무한)") + petEff("atk")) / 100) * (1 + crystalEff("finalDmg") / 100) * (1 + mapEff("atk") / 100); // 29 맵 공격력(별도 곱) · 21-B 카드·룬 · 22-6 무한 · 23 불 펫 · 26-4 최종 피해 증폭(별도 곱, 최대 ×1.3)
     }
 
     function getAspdBonusPct() {
@@ -5661,7 +5862,7 @@
     function getGoldMult(withBuff = true) {
       const player = 1 + poolLineTotal("player", "골드 획득량") / 100;
       const extra = 1 + (poolLineTotal("dan", "골드 획득량") + poolLineTotal("mastery", "골드 획득량") + crEff("gold") + infStatPct("골드 획득량 (무한)") + petEff("gold") + crystalEff("gold")) / 100; // 26-4 크리스탈 // 21-B 카드·룬 · 22-6 무한 · 23 번개 펫
-      return player * extra * getPartyBuffMult() * (withBuff && isBuffActive("gold") ? BUFF_MULT : 1);
+      return player * extra * getPartyBuffMult() * (withBuff && isBuffActive("gold") ? BUFF_MULT : 1) * (1 + mapEff("gold") / 100); // 29 맵 골드(별도 곱)
     }
 
     // 지시서 28-1 강화 확률 구성(%p)
@@ -5674,7 +5875,7 @@
       return tier <= 42 ? 0 : tier <= 59 ? 43 : tier <= 80 ? 60 : tier <= 90 ? 81 : tier <= 101 ? 91 : 102;
     }
     function mapEnhPct() {
-      return 0; // 지시서 29 맵 퍼즐 공통 가산 자리(+0.25%p/맵 · 20번 +4%p) — 29 배포 전 0
+      return mapEff("enh"); // 지시서 29: 해금 최고 맵 +0.25%p/맵(5번~ · 20번 +4%p) — 공통 가산(비고정 강만 · 관문 · 42강 제외)
     }
     function enhParts() {
       const o = poolLineTotal("player", ENH_LEGACY_LINE) + poolLineTotal("dan", ENH_LEGACY_LINE);
@@ -7310,8 +7511,8 @@
       let body;
       if (inventoryTab === "card" || inventoryTab === "rune") {
         body = crGridHtml(inventoryTab);
-      } else if (inventoryTab === "material" && (petCoreCount() > 0 || CRYSTAL_GRADES.some((g) => crystalCount(g.id) > 0))) {
-        body = `<div class="space-y-1.5">${petCoreCount() > 0 ? `<div class="rounded-xl px-2.5 py-2 border bg-slate-900/85 border-slate-700 flex items-center gap-2"><span class="shrink-0">${petCoreIconSvg(30)}</span><span class="min-w-0 flex-1"><span class="block text-sm font-bold text-slate-100">펫 코어</span><span class="block text-[11px] text-slate-400">보유 ${petCoreCount().toLocaleString()}개 · 펫 강화 재료</span></span><button type="button" onclick="openPetModal()" class="sc-btn sc-btn-emerald text-white px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">펫 강화</button></div>` : ""}${crystalInventoryRows()}</div>`;
+      } else if (inventoryTab === "material" && (petCoreCount() > 0 || mapPieceCount() > 0 || CRYSTAL_GRADES.some((g) => crystalCount(g.id) > 0))) {
+        body = `<div class="space-y-1.5">${mapPieceCount() > 0 ? `<div class="rounded-xl px-2.5 py-2 border bg-slate-900/85 border-slate-700 flex items-center gap-2"><span class="shrink-0">${mapPieceIconSvg(30)}</span><span class="min-w-0 flex-1"><span class="block text-sm font-bold text-slate-100">맵 퍼즐 조각</span><span class="block text-[11px] text-slate-400">보유 ${mapFmt(mapPieceCount())}개 · 맵 퍼즐 재료</span></span><button type="button" onclick="openModal('map')" class="sc-btn sc-btn-gold text-white px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">맵 열기</button></div>` : ""}${petCoreCount() > 0 ? `<div class="rounded-xl px-2.5 py-2 border bg-slate-900/85 border-slate-700 flex items-center gap-2"><span class="shrink-0">${petCoreIconSvg(30)}</span><span class="min-w-0 flex-1"><span class="block text-sm font-bold text-slate-100">펫 코어</span><span class="block text-[11px] text-slate-400">보유 ${petCoreCount().toLocaleString()}개 · 펫 강화 재료</span></span><button type="button" onclick="openPetModal()" class="sc-btn sc-btn-emerald text-white px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">펫 강화</button></div>` : ""}${crystalInventoryRows()}</div>`;
       } else if (inventoryTab !== "consume") {
         body = `<div class="flex items-center justify-center py-14" aria-label="잠김"><svg viewBox="0 0 48 48" width="56" height="56" aria-hidden="true"><path d="M15 21 V15 Q15 6 24 6 Q33 6 33 15 V21" fill="none" stroke="#64748b" stroke-width="3.4" stroke-linecap="round"/><rect x="10" y="21" width="28" height="21" rx="3.5" fill="#334155" stroke="#64748b" stroke-width="2.6"/><circle cx="24" cy="30" r="3" fill="#94a3b8"/><path d="M24 32 V36" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/></svg></div>`;
       } else {
@@ -7456,7 +7657,7 @@
       return rows ? rows.reduce((a, [n, w]) => a + n * w, 0) / rows.reduce((a, [, w]) => a + w, 0) : per;
     }
     function huntDropBonusMult() {
-      return 1 + (crEff("drop") + poolLineTotal("dan", "사냥 상자 드랍 확률") + petEff("drop")) / 100;
+      return 1 + (crEff("drop") + poolLineTotal("dan", "사냥 상자 드랍 확률") + petEff("drop") + mapEff("box")) / 100; // 29 맵 +2%/맵(4번~)
     }
     function huntDropStep(h, dt, hunters, now, stage, chance = null) {
       const out = [];
@@ -7469,6 +7670,7 @@
         const p = chance != null ? chance : Math.min(1, (cfg.p / 100) * pScale * Math.min(hunters, HUNT_DROP_FULL_UNITS) / HUNT_DROP_FULL_UNITS * huntDropBonusMult()); // 21-B 카드·룬 · 22-6 단수 · 23 번개 펫
         // 23-5 펫 코어: 상자 판정과 같은 시점에 독립 판정 · 확률 = 상자 p ÷ 3(사냥 유닛 수 · 드랍 효과 동일) · 상자 10분 상한과 무관
         if (rollPct(p * 100 / PET_CORE_DIV)) out.cores = (out.cores || 0) + 1;
+        if (rollPct(p * 100 / PET_CORE_DIV * MAP_TUNING.dropMult)) out.pieces = (out.pieces || 0) + mapPieceQty(stage); // 29 맵 퍼즐 조각(코어 확률 × 1.3 · 독립 · 수량 3^(단계−1))
         h.recent = h.recent.filter((x) => t - x[0] < HUNT_DROP_WINDOW_SEC);
         if (h.recent.length >= HUNT_DROP_MAX_DRAWS) continue;
         const boxes = h.recent.reduce((a, x) => a + x[1], 0);
@@ -7489,6 +7691,7 @@
       if (!state.sca.huntDrop) state.sca.huntDrop = { acc: 0, recent: [] };
       const got = huntDropStep(state.sca.huntDrop, dt, hunters, state.sca.playTimeSec, dummy.stage, dropBoostActive() ? DROP_BOOST_CHANCE : null);
       if (got.cores) addPetCore(got.cores, `hunt:${dummy.stage}`); // 23-5
+      if (got.pieces) addMapPieces(got.pieces, `hunt:${dummy.stage}`); // 29
       const tickets = ticketDropStep(ticketDropAcc, dt, dummy.stage, ticketDropMult()); // 21-D 뽑기 티켓(상자 상한과 별개)
       for (const id of tickets) addInventoryItem(id, 1, `hunt:${dummy.stage}`);
       const tkText = tickets.length ? ticketsText(tickets) : "";
@@ -7541,7 +7744,8 @@
         const sim = {
           level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5, enhSegStatVer: 2, enhSegCryVer: 1,
           masteryLevel: 1, masteryExp: 0, masteryPoints: 0, masteryStats: {}, buffs: { gold: 0, dan: 0, mastery: 0 }, achievements: {},
-          pets: {}, petCore: 0
+          pets: {}, petCore: 0,
+          maps: { cur: 0, p: {} }, mapPiece: 0 // 29 맵 퍼즐(표준 · 플레이어형 공통 — 조각은 받자마자 낮은 번호 맵부터 순서대로 사용 = 보고 04 경로 A)
         };
         const saved = { sca: state.sca, party: state.partyCount };
         const cnt = new Array(MAX_UNIT_TIER + 2).fill(0); // 강별 보유 수(사냥 + 본진)
@@ -7567,7 +7771,7 @@
         let simStatVer = 0, cKey = "";
         let cFec = [], cGs = [], cCf = new Map(), cBdm = 0;
         const syncCache = () => {
-          const key = `${simStatVer}|${sim.level}|${sim.masteryLevel}|${Object.keys(sim.achievements).length}|${petVer}|${crVer}`;
+          const key = `${simStatVer}|${sim.level}|${sim.masteryLevel}|${Object.keys(sim.achievements).length}|${petVer}|${crVer}|${mapVer}`;
           if (key === cKey) return;
           cKey = key; cFec = []; cGs = []; cCf = new Map(); cBdm = getBossDmgMult();
         };
@@ -7606,6 +7810,7 @@
         const LUCK = PL ? opts.luck !== false : !!opts.luck;
         const evMul = PL ? 1 / Math.max(0.05, PL.evRate) : 1; // 이벤트 참여율(1 = 쿨마다)
         let plOnline = 0, plDay = -1, plSessionOn = 0, plOffTot = 0, plQuestDays = 0, plPetUps = 0, plCores = 0;
+        let mapPcs = 0; const mapAt = {}; // 29: 받은 조각 누계 · 맵 n 해금 시각(h)
         const topReach = {}; // 계정 최고 보유 강을 처음 넘긴 시각(초) — progLog.tiers 와 같은 정의
         // 기획 12-10 퍼널: 실제 계정 sca.progLog 와 같은 형식(p = 봇 누적 시간 초, t = p × 1000 상대 시각, bot: true). 난수 소비 없음
         const BL = { bot: true, base: { tier: 1, p: 0, t: 0 }, top: 1, tiers: {}, c: {}, mail: [], mailFx: null, f: {}, gn: {}, s: {}, st: [], lt: 0, d: {} };
@@ -7828,6 +8033,15 @@
                 const got = huntDropStep(hd, dropDt, A.n, tDrop, dummy.stage);
                 for (const ids of got) dropIds.push(...ids);
                 if (PL && got.cores) { sim.petCore += got.cores; plCores += got.cores; } // 23-5 펫 코어(표준 봇은 펫 없음)
+                if (got.pieces) { // 29 맵 퍼즐: 받자마자 아직 안 연 가장 낮은 번호 맵에(실제 mapPlace)
+                  sim.mapPiece += got.pieces; mapPcs += got.pieces;
+                  for (let n = 1; n <= MAP_COUNT; n++) {
+                    if (mapDone(n, sim)) continue;
+                    const r = mapPlace(sim, n, MAP_PIECES);
+                    if (r.done) { mapAt[n] = +((PL ? plOnline : t) / 3600).toFixed(2); bf("mp" + n); invalidateDPSCache(); syncCache(); continue; }
+                    break;
+                  }
+                }
               }
               if (pend.length) { dropIds.push(...pend); pend.length = 0; }
               if (dropIds.length) { for (let k = MAX_UNIT_TIER; k > simBest; k--) if (cnt[k] > 0) { simBest = k; break; } } // 28-4 상자 하향 기준(시뮬 역대 최고 강)
@@ -8005,6 +8219,7 @@
             }
             return BL;
           })(),
+          maps: { pieces: mapPcs, left: sim.mapPiece, done: mapAt }, // 29
           player: PL ? { ...PL, onlineH: +(plOnline / 3600).toFixed(2), offH: +(plOffTot / 3600).toFixed(2), questDays: plQuestDays, cores: plCores, petUps: plPetUps, pets: JSON.parse(JSON.stringify(sim.pets)), kills } : null,
           summary: {
             to40Hours: to40 != null ? +to40.toFixed(2) : "미도달",
@@ -8287,7 +8502,7 @@
 
     function addExp(amount) {
       if (!(amount > 0)) return;
-      amount *= 1 + (crEff("pexp") + poolLineTotal("player", "플레이어 경험치 획득량") + petEff("pexp") + crystalEff("pexp")) / 100; // 21-B 카드·룬 · 22-6 · 23 번개 펫
+      amount *= 1 + (crEff("pexp") + poolLineTotal("player", "플레이어 경험치 획득량") + petEff("pexp") + crystalEff("pexp") + mapEff("exp")) / 100; // 29 맵 경험치(10번~) // 21-B 카드·룬 · 22-6 · 23 번개 펫
       if (state.sca.level >= MAX_LEVEL) {
         state.sca.level = MAX_LEVEL;
         state.sca.exp = 0;
@@ -8321,7 +8536,7 @@
         sca.danExp = 0;
         return;
       }
-      sca.danExp += amount * (!noBuff && isBuffActive("dan") ? BUFF_MULT : 1) * (1 + (crEff("dexp") + poolLineTotal("dan", "단수 경험치 획득량") + petEff("dexp")) / 100); // 21-B 카드·룬 · 22-6 · 23 번개 펫
+      sca.danExp += amount * (!noBuff && isBuffActive("dan") ? BUFF_MULT : 1) * (1 + (crEff("dexp") + poolLineTotal("dan", "단수 경험치 획득량") + petEff("dexp") + mapEff("exp")) / 100); // 29 // 21-B 카드·룬 · 22-6 · 23 번개 펫
       let gained = 0;
       while (sca.danLevel < DAN_MAX && sca.danExp >= getDanExpNeeded(sca.danLevel)) {
         sca.danExp -= getDanExpNeeded(sca.danLevel);
@@ -8339,7 +8554,7 @@
     }
 
     function masteryExpMult() {
-      return 1 + (crEff("mexp") + poolLineTotal("mastery", "숙련도 경험치 획득량") + petEff("mexp") + crystalEff("mexp")) / 100; // 23 물 펫 · 26-4
+      return 1 + (crEff("mexp") + poolLineTotal("mastery", "숙련도 경험치 획득량") + petEff("mexp") + crystalEff("mexp") + mapEff("exp")) / 100; // 29 // 23 물 펫 · 26-4
     }
     function addMasteryExp(amount, noBuff = false, raw = false) {
       if (!(amount > 0)) return 0;
@@ -8375,6 +8590,7 @@
       sca.level = Math.min(MAX_LEVEL, Math.max(1, Math.floor(num(sca.level, 1))));
       normalizeCardRuneFields(sca); // 21-B(대기 시간·상한 계산보다 먼저)
       normalizePetFields(sca); // 23
+      normalizeMapFields(sca); // 29
       sca.exp = sca.level >= MAX_LEVEL ? 0 : num(sca.exp);
       sca.statPoints = Math.floor(num(sca.statPoints));
       sca.danLevel = Math.min(DAN_MAX, Math.floor(num(sca.danLevel)));
@@ -9102,6 +9318,7 @@
         pet: Object.fromEntries(PET_DEFS.map((d) => [d.id, petLv(d.id)])), // 사용자 12-08: 관전 화면 펫 표시({ fire: 강, … } · −1 = 미보유)
         dan: state.sca.danLevel || 0,
         ml: state.sca.masteryLevel || 1,
+        map: getEquippedMapNo(), // 29 장착 맵(관전 · 파티에서 같은 맵으로 보이게)
         activeDummyIdx: state.activeDummyIdx,
         dummyLabel: `${activeDummy.stageLabel} · ${activeDummy.name}`,
         boss: bossSnapshot,
@@ -9246,6 +9463,7 @@
         pet: Object.fromEntries(PET_DEFS.map((pd) => [pd.id, d.pet && typeof d.pet === "object" && Number.isFinite(Number(d.pet[pd.id])) ? Math.max(-1, Math.min(PET_MAX_LV, Math.floor(Number(d.pet[pd.id])))) : -1])),
         dan: clampInt(d.dan, 0, 1e6),
         ml: clampInt(d.ml, 1, 1e6),
+        map: d.map != null ? clampInt(d.map, 0, MAP_COUNT) : (prevMember ? prevMember.map || 0 : 0), // 29
         activeDummyIdx: clampInt(d.activeDummyIdx, 0, DUMMIES.length - 1),
         // 표시 이름은 받은 글자가 아니라 내 이름표(DUMMIES)에서 만든다(구판 상대가 옛 이름을 보내도 새 이름으로)
         dummyLabel: (() => {
@@ -9815,6 +10033,9 @@
           runeSlots: [...(state.sca.runeSlots || [])],
           pets: JSON.parse(JSON.stringify(state.sca.pets || {})), // 23: { fire: { lv }, … }(중첩 배열 없음)
           petCore: Math.max(0, Math.floor(state.sca.petCore || 0)),
+          maps: { cur: getEquippedMapNo(), p: { ...((state.sca.maps && state.sca.maps.p) || {}) } }, // 29 { cur, p: { "번호": 맞춘 수 } }(중첩 배열 없음)
+          mapPiece: mapPieceCount(),
+          mapNew: !!state.sca.mapNew,
           gainLog: (state.sca.gainLog || []).slice(-GAIN_LOG_MAX).map((e) => ({ t: e.t, id: e.id, n: e.n, src: e.src })), // 27-2 객체 배열
           progLog: state.sca.progLog ? JSON.parse(JSON.stringify(state.sca.progLog)) : null, // 12-10 A 진행 기록(객체 · 객체 배열만)
           measure: !!state.sca.measure, // 퍼널 4) 측정 계정(관리자가 켠다)
@@ -9874,6 +10095,8 @@
       normalizeProgressFields();
       grantPetsByLevel(); // 23-1 소급 증정(이미 레벨이 넘은 계정)
       syncPetUI();
+      syncMapUI(); // 29
+      mapSel = null;
       invalidateDPSCache();
       // 지시서 14 §5: 개인 보스 전투는 저장하지 않는다. 로드 때 진행 중이던 전투는 쿨타임 없이 취소(단계 번호 체계가 바뀌었으므로)
       state.personalBoss = null;
@@ -10492,6 +10715,7 @@
     }
     // 24-5: 펫 코어 · 카드 · 룬(id별)도 우편·쿠폰으로 지급. 관리자 도구 지급 목록은 이 표에서 자동 생성한다(GRANT_CATALOG)
     REWARD_ITEM_DEFS.petCore = { label: "펫 코어", icon: petCoreIconSvg(26), unit: "개", inv: true, group: "재료" };
+    REWARD_ITEM_DEFS.mapPiece = { label: "맵 퍼즐 조각", icon: mapPieceIconSvg(26), unit: "개", inv: true, group: "재료" }; // 29
     for (const g of CRYSTAL_GRADES) REWARD_ITEM_DEFS[`crystal_${g.id}`] = { label: g.label, icon: crystalIconSvg(g.id, 26), unit: "개", inv: true, crystal: g.id, group: "재료" }; // 26-3
     for (const d of [...CARD_LIST, ...RUNE_LIST]) REWARD_ITEM_DEFS[d.id] = { label: `${d.name}`, icon: `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="${d.kind === "card" ? 2 : 7}" fill="#312e81" stroke="#fde68a" stroke-width="1.6"/><path d="M12 7 L14 11 L12 15 L10 11 Z" fill="#fde68a"/></svg>`, unit: "장", inv: true, cr: true, group: d.kind === "card" ? "카드" : "룬" };
     // 지시서 31: 유닛 우편 { type: "unit", tier, amount } — 관리자 「직접 지급 → 유닛」 탭 전용(아이템 목록에는 넣지 않는다)
@@ -10526,6 +10750,7 @@
         else if (it.type === "buffMastery") state.sca.buffs.mastery = (state.sca.buffs.mastery || 0) + a * 60;
         else if (INVENTORY_ITEMS[it.type]) addInventoryItem(it.type, Math.floor(a), src);
         else if (it.type === "petCore") addPetCore(Math.floor(a), src);
+        else if (it.type === "mapPiece") addMapPieces(Math.floor(a), src); // 29
         else if (REWARD_ITEM_DEFS[it.type] && REWARD_ITEM_DEFS[it.type].crystal) { addCrystals(REWARD_ITEM_DEFS[it.type].crystal, Math.floor(a), src); crystalChanged(); }
         else if (REWARD_ITEM_DEFS[it.type] && REWARD_ITEM_DEFS[it.type].cr) { grantCardRune(it.type, Math.floor(a)); afterCardRuneChange(); }
         else if (it.type === "unit") grantAdminUnits(it.tier, Math.floor(a));
@@ -13696,6 +13921,7 @@
       state.units.forEach((u) => { u.selected = false; });
       state.commander.selected = false;
       zoneSel = false;
+      syncZoneDeselBtn();
       updateSelectionUI();
     };
     function updateSelectionUI() {
@@ -17566,6 +17792,12 @@
         renderInventoryBody(contentEl);
         return;
       }
+      if (type === "map") {
+        setText(titleEl, "맵");
+        if (state.sca.mapNew) { state.sca.mapNew = false; syncMapUI(); }
+        renderMapBody(contentEl);
+        return;
+      }
       if (type === "pet") {
         setText(titleEl, "펫");
         state.sca.petNew = false;
@@ -17716,6 +17948,194 @@
       codexTab = Math.max(0, Math.min(Math.ceil(MAX_UNIT_TIER / 10) - 1, Math.floor(i)));
       renderModalBody("codex");
     };
+
+    // ---- 지시서 29 맵 팝업(UI 시안 P-2 ③ 이식) — 틀은 한 번만 만들고 갱신은 글자 · disabled만 바꾼다(주기 갱신이 버튼을 갈아 끼우지 않게) ----
+    //  피스 순서: 테두리 60개(시계 방향) → 안쪽 196개(줄 순서). 저장은 「맞춘 수」 하나
+    const MAP_ORDER = (() => { const o = []; for (let x = 0; x < 16; x++) o.push([x, 0]); for (let y = 1; y < 16; y++) o.push([15, y]); for (let x = 14; x >= 0; x--) o.push([x, 15]); for (let y = 14; y >= 1; y--) o.push([0, y]); for (let y = 1; y < 15; y++) for (let x = 1; x < 15; x++) o.push([x, y]); return o; })();
+    const MAP_EDGE = (() => { let a = 4242 >>> 0; const R = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; const h = [], v = []; for (let i = 0; i < 17 * 17; i++) { h.push(R() < 0.5 ? 1 : -1); v.push(R() < 0.5 ? 1 : -1); } return { h, v }; })();
+    const MAP_BOARD_PX = 680;
+    const mapArtCache = {};
+    // 퍼즐 그림: UI Cli가 window.mapPuzzleArt(n) → 정사각 캔버스를 주면 그것을 쓴다. 없으면 테마 두 색으로 만든 대체 그림
+    function mapArt(n) {
+      if (typeof window.mapPuzzleArt === "function") { try { const c = window.mapPuzzleArt(n); if (c) return c; } catch (e) {} }
+      if (mapArtCache[n]) return mapArtCache[n];
+      const c = document.createElement("canvas"); c.width = c.height = MAP_BOARD_PX;
+      const g = c.getContext("2d"), th = MAP_THEMES[n] || MAP_THEMES[0], W = MAP_BOARD_PX;
+      const gr = g.createLinearGradient(0, 0, W, W); gr.addColorStop(0, th.c[0]); gr.addColorStop(1, th.c[1]);
+      g.fillStyle = th.c[0]; g.fillRect(0, 0, W, W);
+      g.globalAlpha = 0.55; g.fillStyle = gr; g.fillRect(0, 0, W, W); g.globalAlpha = 1;
+      let a = (n * 7919 + 11) >>> 0; const R = () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
+      for (let i = 0; i < 14; i++) { const x = R() * W, y = R() * W, r = 40 + R() * 120; const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, i % 2 ? th.c[1] + "66" : "#ffffff22"); rg.addColorStop(1, "#00000000"); g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2); }
+      return (mapArtCache[n] = c);
+    }
+    function mapEdgeTo(g, x0, y0, x1, y1, d, s) {
+      if (!d) { g.lineTo(x1, y1); return; }
+      const dx = x1 - x0, dy = y1 - y0, nx = (dy / s) * d * -1, ny = (-dx / s) * d * -1;
+      const P = (t, k) => [x0 + dx * t + nx * s * k, y0 + dy * t + ny * s * k];
+      g.lineTo(...P(0.36, 0)); g.bezierCurveTo(...P(0.42, 0), ...P(0.3, 0.26), ...P(0.5, 0.26)); g.bezierCurveTo(...P(0.7, 0.26), ...P(0.58, 0), ...P(0.64, 0)); g.lineTo(x1, y1);
+    }
+    function mapPiecePath(g, x, y, s) {
+      const X = x * s, Y = y * s; g.beginPath(); g.moveTo(X, Y);
+      mapEdgeTo(g, X, Y, X + s, Y, y === 0 ? 0 : -MAP_EDGE.h[y * 17 + x], s);
+      mapEdgeTo(g, X + s, Y, X + s, Y + s, x === 15 ? 0 : MAP_EDGE.v[y * 17 + x + 1], s);
+      mapEdgeTo(g, X + s, Y + s, X, Y + s, y === 15 ? 0 : MAP_EDGE.h[(y + 1) * 17 + x], s);
+      mapEdgeTo(g, X, Y + s, X, Y, x === 0 ? 0 : -MAP_EDGE.v[y * 17 + x], s);
+      g.closePath();
+    }
+    function mapDrawBoard(n, cnt) {
+      const cv = document.getElementById("map-board"); if (!cv) return;
+      const g = cv.getContext("2d"), s = MAP_BOARD_PX / 16, A = mapArt(n);
+      g.clearRect(0, 0, MAP_BOARD_PX, MAP_BOARD_PX);
+      if (n === 0) { g.drawImage(A, 0, 0); return; }
+      g.save(); g.globalAlpha = 0.13; g.filter = "grayscale(1)"; g.drawImage(A, 0, 0); g.restore();
+      g.strokeStyle = "rgba(148,163,184,0.16)"; g.lineWidth = 1.2;
+      for (let i = cnt; i < MAP_PIECES; i++) { const [x, y] = MAP_ORDER[i]; mapPiecePath(g, x, y, s); g.stroke(); }
+      for (let i = 0; i < cnt; i++) { const [x, y] = MAP_ORDER[i]; g.save(); mapPiecePath(g, x, y, s); g.clip(); g.drawImage(A, 0, 0); g.restore(); mapPiecePath(g, x, y, s); g.strokeStyle = "rgba(2,6,23,0.55)"; g.lineWidth = 1.4; g.stroke(); }
+      if (cnt < MAP_PIECES) { const [x, y] = MAP_ORDER[cnt]; mapPiecePath(g, x, y, s); g.strokeStyle = "rgba(34,211,238,0.85)"; g.lineWidth = 2.4; g.setLineDash([5, 4]); g.stroke(); g.setLineDash([]); } // 다음 자리
+    }
+    // 끼움 연출: 아래에서 0.32초 떠올라 제자리 → 테두리 빛 + 불티 6개(입자 12개 이하 · 흔들림 없음). 일괄은 45ms 간격 · 화면에 날아오는 건 최대 24개
+    const mapFx = [];
+    let mapFxRaf = 0;
+    const mapShown = {};
+    function mapFxStart() { if (!mapFxRaf) mapFxRaf = requestAnimationFrame(mapFxLoop); }
+    function mapFxLoop(now) {
+      mapFxRaf = 0;
+      const cv = document.getElementById("map-fx");
+      if (!cv || !cv.isConnected) { mapFx.length = 0; return; }
+      const g = cv.getContext("2d"), W = MAP_BOARD_PX; g.clearRect(0, 0, W, W);
+      for (let i = mapFx.length - 1; i >= 0; i--) {
+        const f = mapFx[i], t = (now - f.t0) / f.dur;
+        if (t < 0) continue;
+        if (f.kind === "sweep") {
+          if (t >= 1) { mapFx.splice(i, 1); continue; }
+          const x = -200 + t * 1080, gr = g.createLinearGradient(x - 160, 0, x + 160, W);
+          gr.addColorStop(0, "rgba(253,224,71,0)"); gr.addColorStop(0.5, `rgba(253,224,71,${0.35 * (1 - t * 0.5)})`); gr.addColorStop(1, "rgba(253,224,71,0)");
+          g.fillStyle = gr; g.fillRect(0, 0, W, W); g.strokeStyle = `rgba(253,224,71,${0.9 * (1 - t)})`; g.lineWidth = 6; g.strokeRect(3, 3, W - 6, W - 6);
+          continue;
+        }
+        if (f.n !== mapSel) { mapFx.splice(i, 1); continue; }
+        const k = Math.min(1, t), e = 1 - Math.pow(1 - k, 3), X = f.x * f.s, Y = f.y * f.s;
+        if (k < 1) {
+          const oy = (1 - e) * 120, sc = 1.25 - 0.25 * e;
+          g.save(); g.globalAlpha = 0.35 + 0.65 * e; g.translate(X + f.s / 2, Y + f.s / 2 + oy); g.scale(sc, sc); g.translate(-X - f.s / 2, -Y - f.s / 2);
+          mapPiecePath(g, f.x, f.y, f.s); g.clip(); g.drawImage(mapArt(f.n), 0, 0); g.restore();
+        } else {
+          const q = (now - f.t0 - f.dur) / 300;
+          if (!f.placed) { f.placed = true; mapShown[f.n] = (mapShown[f.n] || 0) + 1; mapDrawBoard(f.n, mapShown[f.n]); }
+          if (q >= 1) { mapFx.splice(i, 1); continue; }
+          mapPiecePath(g, f.x, f.y, f.s); g.strokeStyle = `rgba(253,230,138,${1 - q})`; g.lineWidth = 3; g.stroke();
+          for (let j = 0; j < 6; j++) { const a = j * 1.047 + f.x, r = f.s * (0.5 + q * 0.6); g.fillStyle = `rgba(253,230,138,${0.9 * (1 - q)})`; g.fillRect(X + f.s / 2 + Math.cos(a) * r - 1.5, Y + f.s / 2 + Math.sin(a) * r - 1.5, 3, 3); }
+        }
+      }
+      if (mapFx.length) mapFxStart();
+    }
+    function renderMapBody(el) {
+      if (mapSel == null) {
+        const cur = getEquippedMapNo();
+        let pick = cur;
+        if (!pick) { for (let n = 1; n <= MAP_COUNT; n++) { const v = mapProg(n); if (v > 0 && v < MAP_PIECES) { pick = n; break; } } }
+        if (!pick) { pick = 1; for (let n = 1; n <= MAP_COUNT; n++) if (!mapDone(n)) { pick = n; break; } }
+        mapSel = pick;
+      }
+      if (!el.querySelector("#map-root")) {
+        el.__lastHtml = null;
+        const cards = MAP_THEMES.map((th, n) => `<button type="button" class="map-card" data-map="${n}" onclick="mapSelect(${n})"><canvas width="128" height="80"></canvas><span class="map-card__num">${n || "기본"}</span><span class="map-card__eq hidden">사용 중</span><span class="map-card__nm">${th.name}</span><span class="map-card__pg"><i></i></span><span class="map-card__st"></span></button>`).join("");
+        el.innerHTML = `<div id="map-root" class="map-pop">
+          <div class="map-pop__top"><span class="map-pop__own">${mapPieceIconSvg(16)}<span>보유 조각 <b id="map-own">0</b></span></span></div>
+          <div class="map-pop__buff" id="map-buff"></div>
+          <div class="map-pop__list" id="map-list">${cards}</div>
+          <div class="map-pop__dh"><span class="t" id="map-dt"></span><span class="m" id="map-dm"></span><span class="n" id="map-dn"></span></div>
+          <div class="map-pop__board"><canvas id="map-board" width="${MAP_BOARD_PX}" height="${MAP_BOARD_PX}"></canvas><canvas id="map-fx" width="${MAP_BOARD_PX}" height="${MAP_BOARD_PX}"></canvas><div class="map-pop__stamp" id="map-stamp">해금</div></div>
+          <div class="map-pop__foot"><div class="map-pop__info"><span>피스당 조각 <b id="map-cost"></b>개</span><span>지금 맞출 수 있는 피스 <b id="map-can"></b></span></div>
+          <div class="map-pop__btns">
+            <button type="button" class="map-btn map-btn--one" id="map-use1" onclick="mapUse(1)">1개 사용<small>피스 1개</small></button>
+            <button type="button" class="map-btn map-btn--all" id="map-useall" onclick="mapUse(${MAP_PIECES})">일괄 사용<small id="map-allsub"></small></button>
+            <button type="button" class="map-btn map-btn--chg" id="map-chg" onclick="mapEquip()">변경<small id="map-chgsub"></small></button>
+          </div>
+          <div class="map-pop__hint">버프는 해금한 맵 중 가장 높은 번호의 것이 적용됩니다. 깔아 둔 맵과는 무관합니다.</div></div>
+        </div>`;
+        for (const c of el.querySelectorAll(".map-card")) { const n = +c.dataset.map, cv = c.querySelector("canvas"), g = cv.getContext("2d"); const A = mapArt(n); g.drawImage(A, 0, (A.height - A.width * 80 / 128) / 2, A.width, A.width * 80 / 128, 0, 0, 128, 80); }
+        mapPopRender(true);
+        const selCard = el.querySelector(`.map-card[data-map="${mapSel}"]`);
+        if (selCard) selCard.scrollIntoView({ block: "nearest", inline: "center" });
+        return;
+      }
+      mapPopRender(false);
+    }
+    function mapPopRender(redrawBoard) {
+      const root = document.getElementById("map-root"); if (!root) return;
+      const watching = !!spectatingMemberKey;
+      setText(document.getElementById("map-own"), mapFmt(mapPieceCount()));
+      const m = mapBestDone();
+      setHtmlIfChanged(document.getElementById("map-buff"), m ? `<b>적용 중인 맵 버프 · ${m}번 「${MAP_THEMES[m].name}」</b><br>${mapBuffText(m)} <span class="s">(공격력은 허수아비 · 개인 · 파티 보스 공통 · 강화 확률은 비고정 강만)</span>` : `<b>맵 버프 없음</b> — 퍼즐을 완성한 맵이 생기면 가장 높은 번호의 버프가 적용됩니다.`);
+      const cur = getEquippedMapNo();
+      for (const c of root.querySelectorAll(".map-card")) {
+        const n = +c.dataset.map, pv = n ? mapProg(n) : MAP_PIECES;
+        c.classList.toggle("is-done", n > 0 && pv >= MAP_PIECES);
+        c.classList.toggle("is-zero", n > 0 && pv === 0);
+        c.classList.toggle("is-sel", n === mapSel);
+        toggleHidden(c.querySelector(".map-card__eq"), n !== cur);
+        c.querySelector(".map-card__pg").style.visibility = n ? "" : "hidden";
+        c.querySelector(".map-card__pg i").style.width = (pv / MAP_PIECES) * 100 + "%";
+        setText(c.querySelector(".map-card__st"), n === 0 ? "항상 사용 가능" : pv >= MAP_PIECES ? "해금" : pv ? `${pv}/${MAP_PIECES}` : "미시작");
+      }
+      const n = mapSel, pv = n ? mapProg(n) : MAP_PIECES;
+      setText(document.getElementById("map-dt"), n ? `${n}. ${MAP_THEMES[n].name}` : MAP_THEMES[0].name);
+      setText(document.getElementById("map-dm"), MAP_THEMES[n].mood);
+      setText(document.getElementById("map-dn"), n ? `${pv}/${MAP_PIECES}` : "");
+      if (redrawBoard) { mapShown[n] = pv; mapDrawBoard(n, pv); document.getElementById("map-stamp").classList.toggle("on", n > 0 && pv >= MAP_PIECES); }
+      const can = n ? Math.min(MAP_PIECES - pv, Math.floor(mapPieceCount() / MAP_PIECE_COST[n])) : 0;
+      setText(document.getElementById("map-cost"), n ? mapFmt(MAP_PIECE_COST[n]) : "—");
+      setText(document.getElementById("map-can"), n ? String(can) : "—");
+      document.getElementById("map-use1").disabled = watching || !n || can < 1;
+      document.getElementById("map-useall").disabled = watching || !n || can < 1;
+      setText(document.getElementById("map-allsub"), n ? (can ? `피스 ${can}개 · 이 맵에만` : pv >= MAP_PIECES ? "완성" : "조각 부족") : "—");
+      document.getElementById("map-chg").disabled = watching || !mapDone(n) || cur === n;
+      setText(document.getElementById("map-chgsub"), cur === n ? "사용 중" : mapDone(n) ? "이 맵 깔기" : "완성 후");
+    }
+    window.mapSelect = function (n) {
+      if (!(n >= 0 && n <= MAP_COUNT) || n === mapSel) return;
+      mapSel = n;
+      document.getElementById("map-stamp")?.classList.remove("on");
+      mapPopRender(true);
+    };
+    window.mapUse = function (k) {
+      if (spectatingMemberKey) return;
+      const n = mapSel, have = mapProg(n);
+      const r = mapPlace(state.sca, n, k);
+      if (!r.placed) return;
+      progFirst("u_mapPiece"); // 퍼널: 첫 사용
+      const vis = Math.min(r.placed, 24);
+      mapShown[n] = have + (r.placed - vis);
+      mapDrawBoard(n, mapShown[n]);
+      const s = MAP_BOARD_PX / 16, t0 = performance.now();
+      for (let i = 0; i < vis; i++) { const [x, y] = MAP_ORDER[have + (r.placed - vis) + i]; mapFx.push({ n, x, y, s, t0: t0 + i * 45, dur: 320 }); }
+      if (r.done) {
+        mapFx.push({ kind: "sweep", t0: t0 + (vis - 1) * 45 + 440, dur: 900 });
+        setTimeout(() => { if (mapSel === n) document.getElementById("map-stamp")?.classList.add("on"); }, (vis - 1) * 45 + 440);
+        const mc = document.getElementById("modal-content"); if (mc) mc.scrollTo({ top: mc.scrollHeight, behavior: "smooth" }); // 완성 순간 판 전체가 보이게(아래 고정 버튼 줄에 가리지 않게)
+        progFirst("mp" + n); // 퍼널: 맵 n 해금
+        invalidateDPSCache();
+        showToast(`${n}번 맵 「${MAP_THEMES[n].name}」 해금 — 「변경」으로 깔 수 있습니다`, "celebrate");
+      }
+      mapFxStart();
+      markJournalDirty();
+      scheduleBackgroundSave();
+      mapPopRender(false);
+      updateHUD();
+    };
+    window.mapEquip = function () {
+      if (spectatingMemberKey) return;
+      const n = mapSel;
+      if (!mapDone(n) || getEquippedMapNo() === n) return;
+      state.sca.maps.cur = n;
+      showToast(`본진 맵을 「${MAP_THEMES[n].name}」(으)로 바꿨습니다`, "success");
+      if (typeof window.onMapEquipChanged === "function") { try { window.onMapEquipChanged(n); } catch (e) {} } // UI Cli 타일 교체 훅
+      if (state.roomCode && net.client) netSendHeartbeat();
+      markJournalDirty();
+      scheduleBackgroundSave();
+      mapPopRender(false);
+    };
     window.openModal = function (type) {
       activeModalType = type;
       renderModalBody(type);
@@ -17851,7 +18271,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.122";
+    const BUILD_ID = "2026-12-10.123";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
