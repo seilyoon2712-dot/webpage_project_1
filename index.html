@@ -391,6 +391,13 @@
     #shell-stage .sh-table { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; }
     #shell-stage .sh-timer { position: absolute; left: 0; right: 0; top: 18px; text-align: center; pointer-events: none; }
     .shell-slot { position: absolute; bottom: 14px; width: 64px; height: 150px; }
+    .shell-slot .sh-in { position: absolute; left: 0; bottom: 0; width: 64px; height: 150px; transform-origin: 0 100%; }
+    #shell-stage.is-two .shell-cup { transition-duration: .9s; } /* 컵 2개 = 천천히 들어 긴장감 */
+    .shell-reward-chip.sh-chip-top { display: inline-flex; align-items: center; gap: 1px; border-color: #a5f3fc; color: #67e8f9;
+      background: linear-gradient(120deg, rgba(14,116,144,.55), rgba(126,34,206,.45), rgba(14,116,144,.55)); box-shadow: 0 0 10px rgba(103,232,249,.75), 0 0 18px rgba(232,121,249,.45); }
+    .shell-reward-chip.sh-chip-cr { display: inline-flex; align-items: center; border-color: #0e7490; }
+    .sh-ball.g-3 { background: radial-gradient(circle at 35% 30%, #fff 0 14%, #a5f3fc 34%, #c026d3 78%, #4a044e); box-shadow: 0 0 18px rgba(103,232,249,.95), 0 0 26px rgba(232,121,249,.6), 0 2px 3px rgba(0,0,0,.5); transform: scale(1.3); }
+    .sh-top-res { background: linear-gradient(120deg, rgba(14,116,144,.35), rgba(126,34,206,.35)); border-color: #a5f3fc !important; box-shadow: 0 0 16px rgba(103,232,249,.6), inset 0 0 12px rgba(232,121,249,.35); }
     .shell-cup { position: absolute; left: 0; bottom: 6px; width: 64px; height: 72px; transition: transform 0.42s cubic-bezier(.3,1.25,.5,1), filter .3s; z-index: 2; }
     .shell-cup svg { display: block; }
     .shell-cup.is-up { transform: translateY(-52px); }
@@ -412,7 +419,7 @@
     .sh-spark { position: absolute; width: 8px; height: 8px; opacity: 0; pointer-events: none; z-index: 3;
       background: radial-gradient(closest-side, #fff, rgba(253,224,71,0)); }
     .shell-slot.is-jp .sh-spark { animation: evPulse 1.4s ease-in-out infinite; }
-    .shell-label { position: absolute; left: -8px; bottom: 38px; width: 80px; z-index: 3; line-height: 20px; text-align: center; font-weight: 900; font-size: 15px; opacity: 0; transform: translateY(4px); transition: opacity 0.25s, transform .25s; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+    .shell-label { position: absolute; left: -4px; bottom: 38px; width: 72px; z-index: 3; line-height: 20px; text-align: center; font-weight: 900; font-size: 15px; opacity: 0; transform: translateY(4px); transition: opacity 0.25s, transform .25s; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
     .shell-label.is-shown { opacity: 1; transform: none; }
     .shell-slot.is-chosen .shell-label { font-size: 17px; }
     .shell-slot.is-chosen::after { content: ""; position: absolute; left: -3px; right: -3px; bottom: -6px; height: 8px; border-radius: 50%; border: 2px solid #fcd34d; opacity: .9; }
@@ -428,7 +435,7 @@
       50% { border-color: #fef08a; box-shadow: 0 0 16px rgba(253, 224, 71, 0.95), inset 0 0 12px rgba(253, 224, 71, 0.5); }
     }
     @media (prefers-reduced-motion: reduce) { .jackpot-glow { animation: none; box-shadow: 0 0 10px rgba(253, 224, 71, 0.8); } }
-    .shell-reward-chip { padding: 2px 8px; border-radius: 10px; border: 1px solid #475569; font-size: 12px; font-weight: 800; color: #cbd5e1; background: rgba(15, 23, 42, 0.7); }
+    .shell-reward-chip { padding: 2px 6px; border-radius: 10px; border: 1px solid #475569; font-size: 12px; font-weight: 800; color: #cbd5e1; background: rgba(15, 23, 42, 0.7); }
     /* 38 B1 「더보기」 */
     #hud-more-pop { position: fixed; z-index: 70; display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 10px; background: #0f172a; border: 1px solid rgba(103, 232, 249, 0.5); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
     #hud-more-pop.hidden { display: none; }
@@ -1332,7 +1339,7 @@
       </div>
       <div data-event-pane="shell" class="ev-plated hidden w-full flex-col items-center gap-2">
         <div id="shell-plate" class="w-full"></div>
-        <div id="shell-rewards" class="flex flex-wrap justify-center gap-1.5" aria-label="보상 목록"></div>
+        <div id="shell-rewards" class="flex flex-wrap justify-center gap-1" aria-label="보상 목록"></div>
         <div id="shell-stage" class="relative mx-auto" style="width:300px;height:176px"></div>
         <div id="shell-result" class="hidden w-full rounded-xl border py-2 px-3 text-center">
           <div id="shell-result-pct" class="font-black"></div>
@@ -12935,7 +12942,10 @@
       return Math.round(120 + (i - (n - 1) / 2) * gap);
     }
     // 보이는 등급(굴림 불변): 꽝 · +5 = 일반 / +20 · +50 = 좋음 / 200 = 대박
-    function shellGrade(v) { return v === SHELL_GOLD_REWARD || v === "cr2" ? 2 : v === "cr1" || v >= 20 ? 1 : 0; }
+    function shellGrade(v) {
+      if (shellIsCr(v)) return shellCrN(v) >= 2 ? 3 : 2;
+      return v === SHELL_GOLD_REWARD ? 2 : v >= 20 ? 1 : 0;
+    }
     // 이벤트 크레딧 기록(관리자 표 「이벤트 CR 오늘 / 누계」): sca.evCr = { day: 서버 날짜키, today, total } — 상한 판정에는 쓰지 않는다
     function evCrToday() {
       let e = state.sca.evCr;
@@ -12965,18 +12975,39 @@
       if (SHELL_CR_REWARD[v] != null) return `${SHELL_CR_REWARD[v]} CR`; // 12-10 크레딧 칸(2 CR 빛 연출은 UI Cli)
       return v === SHELL_GOLD_REWARD ? `${v}%` : v ? `+${v}%` : "꽝"; // 24-3: 「황금 200%」 → 「200%」
     }
-    function renderShellStage() {
+    // 41 추가: 크레딧 보상 칸("cr1" · "cr2" — 구현 Cli 보상 표). 2 CR = 최상위, 글자 없이 아이콘 2개 + 빛
+    function shellIsCr(v) { return typeof v === "string" && /^cr\d+$/.test(v); }
+    function shellCrN(v) { return shellIsCr(v) ? Number(v.slice(2)) : 0; }
+    function shellCrIcons(v, size) { return Array.from({ length: shellCrN(v) }, () => uiIcon("gem", size, "#67e8f9")).join(""); }
+    function shellRewardHtml(v, size = 14) {
+      return shellIsCr(v) ? `<span class="inline-flex items-center align-middle" aria-label="크레딧 ${shellCrN(v)}">${shellCrIcons(v, size)}</span>` : shellRewardText(v);
+    }
+    // 최상위 강조 1칸: 크레딧 공개 뒤 = 2 CR, 그 전 = 200%
+    function shellIsTop(v) { return SHELL_CR_ENABLED ? shellIsCr(v) && shellCrN(v) >= 2 : v === SHELL_GOLD_REWARD; }
+    function shellChipHtml(v) {
+      if (shellIsCr(v)) return SHELL_CR_ENABLED ? `<span class="shell-reward-chip ${shellIsTop(v) ? "sh-chip-top" : "sh-chip-cr"}">${shellRewardHtml(v, 14)}</span>` : "";
+      return `<span class="shell-reward-chip${shellIsTop(v) ? " jackpot-glow" : v === SHELL_GOLD_REWARD ? " text-amber-300 border-amber-400/70" : ""}">${shellRewardText(v)}</span>`;
+    }
+    // 컵 2~5개 배치: 5개는 컵을 0.82배로 줄여 300px 안에서 겹침 0
+    function shellLayout(n) {
+      const sc = n >= 5 ? 0.82 : 1, w = 64 * sc;
+      const gap = Math.min(76, (300 - 12 - w) / Math.max(1, n - 1));
+      const x0 = (300 - (w + gap * (n - 1))) / 2;
+      return { sc, w, xs: Array.from({ length: n }, (_, i) => Math.round(x0 + gap * i)) };
+    }
+    function renderShellStage(n = 4) {
       const stage = document.getElementById("shell-stage");
       if (!stage) return;
       // 24-3 보상 목록(어느 컵인지는 드러내지 않는다) — 잭팟 칸만 강조
-      setHtmlIfChanged(document.getElementById("shell-rewards"), SHELL_REWARD_ROWS.filter(([, w]) => w > 0).map(([v]) => `<span class="shell-reward-chip${v === SHELL_GOLD_REWARD ? " jackpot-glow" : ""}">${shellRewardText(v)}</span>`).join(""));
+      setHtmlIfChanged(document.getElementById("shell-rewards"), SHELL_REWARD_ROWS.filter(([, w]) => w > 0).map(([v]) => shellChipHtml(v)).join(""));
       const res = document.getElementById("shell-result");
       if (res) res.classList.remove("jackpot-glow");
       const plate = document.getElementById("shell-plate");
       if (plate && !plate.children.length) plate.innerHTML = eventPlateHtml("구슬 찾기", "shell-plate");
       stage.className = "relative mx-auto";
-      stage.innerHTML = SHELL_TABLE_SVG + `<div class="sh-timer" id="sh-timer"></div>` + Array.from({ length: shellCupN() }, (_, i) => i).map((i) => `
-        <div class="shell-slot" data-slot-of="${i}" style="left:${shellSlotX(i, shellCupN())}px">
+      const lay = shellLayout(n);
+      stage.innerHTML = SHELL_TABLE_SVG + `<div class="sh-timer" id="sh-timer"></div>` + lay.xs.map((x, i) => `
+        <div class="shell-slot" data-slot-of="${i}" style="left:${x}px;width:${lay.w}px"><div class="sh-in" style="transform:scale(${lay.sc})">
           <div class="sh-aura"></div>
           <div class="sh-shadow"></div>
           <div class="sh-ball"></div>
@@ -12984,7 +13015,7 @@
           <span class="sh-spark" style="left:14px;bottom:4px;animation-delay:.7s"></span><span class="sh-spark" style="left:44px;bottom:2px;animation-delay:1.05s"></span>
           <div class="shell-label" data-label-of="${i}"></div>
           <button type="button" class="shell-cup" data-cup="${i}" onclick="pickShellCup(${i})" disabled aria-label="컵 ${i + 1}">${SHELL_CUP_SVG}</button>
-        </div>`).join("");
+        </div></div>`).join("");
     }
 
     window.openShellGame = function () {
@@ -12996,10 +13027,12 @@
       shellRound = null;
       while (shellTimers.length) clearTimeout(shellTimers.pop());
       if (state.sca.shellReady && state.sca.level < MAX_LEVEL) shellNextN = SHELL_CUPS_VARIABLE ? rollWeighted(SHELL_CUP_COUNT_ROWS) : 4; // 12-10 이번 판 컵 수(2~5)
-      renderShellStage();
+      const ready = state.sca.shellReady && state.sca.level < MAX_LEVEL;
+      const n = ready ? shellNextN : 4;
+      renderShellStage(n);
       toggleHidden(document.getElementById("shell-result"), true);
       toggleHidden(document.getElementById("shell-claim-btn"), true);
-      if (state.sca.shellReady && state.sca.level < MAX_LEVEL) startShellShuffle();
+      if (ready) startShellShuffle(n);
       else { document.getElementById("shell-stage")?.classList.add("is-wait"); syncShellUI(); }
     };
 
@@ -13487,13 +13520,15 @@
 
     // 41-3 구슬 넣기 → 섞기(빨라졌다 느려짐 · 두 컵이 위/아래 호를 그리며 자리 바꿈) 약 2.8초 — 보이는 것만, 결과는 고르는 순간 정한다
     const SHELL_SWAP_MS = [400, 320, 260, 215, 190, 185, 205, 250, 320, 400];
+    const SHELL_SWAP_MS_TWO = [460, 380, 300, 250, 250, 300, 380, 470]; // 컵 2개: 느리게 · 긴장감
     let shellNextN = 4; // 다음 판 컵 수(판 시작 때 굴림)
     function shellCupN() { return shellRound && shellRound.n ? shellRound.n : shellNextN; }
     function startShellShuffle() {
-      const N = shellCupN();
-      const order = Array.from({ length: N }, (_, i) => i); // order[슬롯] = 컵 번호
+      const n = shellCupN();
+      const order = Array.from({ length: n }, (_, i) => i); // order[슬롯] = 컵 번호
       const reduced = hoverReduced();
-      shellRound = { phase: "intro", order, n: N };
+      const X = shellLayout(n).xs;
+      shellRound = { phase: "intro", order, n };
       const stage = document.getElementById("shell-stage");
       const status = document.getElementById("shell-status");
       const slotEl = (cup) => document.querySelector(`#shell-stage [data-slot-of="${cup}"]`);
@@ -13502,24 +13537,25 @@
       setText(status, "구슬을 컵 아래에 넣는 중…");
       cups().forEach((b) => b.classList.add("is-up"));
       order.forEach((i) => shellLater(() => slotEl(i)?.classList.add("is-ball"), reduced ? 0 : 120 + i * 130));
+      stage?.classList.toggle("is-two", n === 2);
       shellLater(() => cups().forEach((b) => b.classList.remove("is-up")), reduced ? 250 : 900);
       shellLater(() => order.forEach((i) => slotEl(i)?.classList.remove("is-ball")), reduced ? 400 : 1250);
-      const plan = reduced ? [260, 260, 260] : SHELL_SWAP_MS;
-      let n = 0;
+      const plan = reduced ? [260, 260, 260] : n === 2 ? SHELL_SWAP_MS_TWO : SHELL_SWAP_MS;
+      let si = 0;
       const step = () => {
         if (!shellRound || (shellRound.phase !== "shuffle" && shellRound.phase !== "intro")) return;
         shellRound.phase = "shuffle";
-        if (n === 0) setText(status, "컵을 섞는 중…");
-        if (n >= plan.length) {
+        if (si === 0) setText(status, "컵을 섞는 중…");
+        if (si >= plan.length) {
           shellRound.phase = "pick";
           cups().forEach((b) => { b.disabled = false; });
           stage?.classList.add("is-pick");
-          setText(status, "컵 하나를 고르세요");
+          setText(status, n === 2 ? "둘 중 하나!" : "컵 하나를 고르세요");
           return;
         }
-        const dur = plan[n];
-        const a = randIndex(N);
-        let b = randIndex(N - 1);
+        const dur = plan[si];
+        const a = randIndex(n);
+        let b = randIndex(n - 1);
         if (b >= a) b++;
         const ca = order[a], cb = order[b];
         [order[a], order[b]] = [order[b], order[a]];
@@ -13527,17 +13563,17 @@
         [[ca, a, b, -22, 0.92], [cb, b, a, 9, 1.05]].forEach(([cup, from, to, dy, sc]) => {
           const el = slotEl(cup);
           if (!el) return;
-          el.style.left = `${shellSlotX(to, N)}px`;
+          el.style.left = `${X[to]}px`;
           el.style.zIndex = dy < 0 ? "1" : "3";
           if (!reduced && el.animate) {
             el.animate([
-              { left: `${shellSlotX(from, N)}px`, transform: "translateY(0) scale(1)" },
+              { left: `${X[from]}px`, transform: "translateY(0) scale(1)" },
               { offset: 0.5, transform: `translateY(${dy}px) scale(${sc})` },
-              { left: `${shellSlotX(to, N)}px`, transform: "translateY(0) scale(1)" }
+              { left: `${X[to]}px`, transform: "translateY(0) scale(1)" }
             ], { duration: dur, easing: "ease-in-out" });
           }
         });
-        n++;
+        si++;
         shellLater(step, dur + 20);
       };
       shellLater(step, reduced ? 450 : 1450);
@@ -13585,33 +13621,37 @@
         if (b) { b.disabled = true; b.classList.add("is-lifted"); if (dim) b.classList.add("is-dim"); }
         if (ball) ball.className = "sh-ball " + (pcts[i] ? `g-${shellGrade(pcts[i])}` : "g-miss");
         slot?.classList.add("is-ball");
-        if (pcts[i] === SHELL_GOLD_REWARD && !dim) slot?.classList.add("is-jp");
+        if (shellGrade(pcts[i]) >= 2 && !dim) slot?.classList.add("is-jp");
         const lab = slot && slot.querySelector(".shell-label");
         if (lab) {
-          lab.textContent = shellRewardText(pcts[i]);
-          if (pcts[i] === SHELL_GOLD_REWARD) lab.classList.add("jackpot-glow"); // 24-3: 뽑았든 못 뽑았든 잭팟 컵은 공개 때 강조
-          lab.style.color = dim ? "#94a3b8" : pcts[i] ? SUPPLY_GRADE_COL[shellGrade(pcts[i])] : "#cbd5e1";
+          lab.innerHTML = shellRewardHtml(pcts[i], 16);
+          if (shellGrade(pcts[i]) >= 2) lab.classList.add("jackpot-glow"); // 24-3: 뽑았든 못 뽑았든 상위 칸은 공개 때 강조
+          lab.style.color = dim ? "#94a3b8" : pcts[i] ? (SUPPLY_GRADE_COL[shellGrade(pcts[i])] || "#67e8f9") : "#cbd5e1";
           shellLater(() => lab.classList.add("is-shown"), 220 * k);
         }
       };
       document.querySelectorAll("#shell-stage .shell-cup").forEach((b) => { b.disabled = true; });
       document.querySelector(`#shell-stage [data-slot-of="${cup}"]`)?.classList.add("is-chosen");
       openCup(cup, false);
-      shellLater(() => pcts.forEach((_, i) => { if (i !== cup) openCup(i, true); }), 650 * k);
+      const two = N === 2 && !reduced;
+      shellLater(() => pcts.forEach((_, i) => { if (i !== cup) openCup(i, true); }), (two ? 1250 : 650) * k);
       shellLater(() => {
         if (!shellRound) return;
         shellRound.phase = "done";
         const g = shellGrade(pct);
         const res = document.getElementById("shell-result");
-        res.className = "w-full rounded-xl border py-2 px-3 text-center " + (g === 2 ? "jackpot-glow border-amber-300 bg-amber-500/15" : pct && g === 1 ? "border-violet-400/70 bg-violet-500/10" : pct ? "border-sky-500/50 bg-sky-500/10" : "border-slate-600 bg-slate-800/40");
+        const top = shellIsTop(pct);
+        res.className = "w-full rounded-xl border py-2 px-3 text-center " + (top && shellIsCr(pct) ? "sh-top-res" : top ? "jackpot-glow border-amber-300 bg-amber-500/15" : g === 2 ? "border-amber-300 bg-amber-500/15" : pct && g === 1 ? "border-violet-400/70 bg-violet-500/10" : pct ? "border-sky-500/50 bg-sky-500/10" : "border-slate-600 bg-slate-800/40");
         const pctEl = document.getElementById("shell-result-pct");
-        pctEl.className = "font-black " + (g === 2 ? "text-2xl text-amber-300 tracking-wide" : "text-lg");
-        pctEl.style.color = g === 2 ? "" : pct ? SUPPLY_GRADE_COL[g] : "#cbd5e1";
-        setText(pctEl, g === 2 ? `대박! ${shellRewardText(pct)}` : pct ? `찾았다! ${shellRewardText(pct)}` : "빈 컵이에요");
-        setText(document.getElementById("shell-result-exp"), crN ? `크레딧 +${crN} 획득` : pct ? `경험치 +${formatNum(amount)} 획득` : "이번에는 경험치를 얻지 못했습니다");
+        pctEl.className = "font-black " + (top && shellIsCr(pct) ? "flex justify-center gap-1 py-0.5" : top ? "text-2xl text-amber-300 tracking-wide" : "text-lg");
+        pctEl.style.color = top ? "" : g === 2 ? "#fde047" : pct ? SUPPLY_GRADE_COL[g] : "#cbd5e1";
+        // 최상위(2 CR)는 글자 없이 아이콘 + 빛 · 나머지는 「찾았다!」 한 줄
+        if (top && shellIsCr(pct)) pctEl.innerHTML = shellCrIcons(pct, 34);
+        else setText(pctEl, top ? `대박! ${shellRewardText(pct)}` : pct ? `찾았다! ${shellRewardText(pct)}` : "빈 컵이에요");
+        setText(document.getElementById("shell-result-exp"), shellIsCr(pct) ? `크레딧 +${shellCrN(pct)} 획득` : pct ? `경험치 +${formatNum(amount)} 획득` : "이번에는 경험치를 얻지 못했습니다");
         toggleHidden(res, false);
         toggleHidden(document.getElementById("shell-claim-btn"), false);
-        if (pct === SHELL_GOLD_REWARD) luckyFlash(); // 41: 팝업 안 「대박!」이 결과를 보여 주므로 보상 팝업을 겹쳐 띄우지 않는다
+        if (top) luckyFlash(); // 41 추가: 빛 연출은 최상위 1칸만(크레딧 공개 전 200% · 공개 뒤 2 CR). 보상 팝업은 겹쳐 띄우지 않는다
       }, 1100 * k);
       writeJournal();
       saveCommanderRecord(null, true, true);
@@ -20560,7 +20600,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.157";
+    const BUILD_ID = "2026-12-10.158";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
