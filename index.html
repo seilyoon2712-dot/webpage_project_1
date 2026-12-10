@@ -559,6 +559,9 @@
     /* 37 튜토리얼 — 마스킹 · 말풍선(게임 패널과 같은 결 · 담백하게: 단색 · 얇은 테두리 · 움직임 없음) */
     #tut-layer .tut-hole { position: fixed; box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.55), 0 0 10px 1px rgba(103, 232, 249, 0.22), 0 0 0 200vmax rgba(0, 0, 0, 0.7); pointer-events: none; }
     #tut-layer .tut-block { position: fixed; pointer-events: auto; }
+    #tut-layer .tut-shield { position: fixed; inset: 0; pointer-events: auto; display: none; } /* hold · 구멍 이동 · 대상이 잠깐 사라진 동안 화면 전체 막이 */
+    #tut-layer .tut-hole.is-moving { transition: left .2s ease, top .2s ease, width .2s ease, height .2s ease, border-radius .2s ease; }
+    @media (prefers-reduced-motion: reduce) { #tut-layer .tut-hole.is-moving { transition: none; } }
     #tut-layer .tut-bubble { position: fixed; left: 0; top: 0; pointer-events: auto; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 10px 12px; border-radius: 10px; background: #2a3a52; border: 1px solid rgba(103, 232, 249, 0.7); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); color: #f8fafc; font-size: 14px; line-height: 1.5; font-weight: 600; word-break: keep-all; }
     #tut-layer .tut-bubble__focus { display: block; width: 132px; height: 84px; margin: 0 auto 8px; border-radius: 6px; border: 1px solid rgba(103, 232, 249, 0.7); background: #0b1424; image-rendering: pixelated; }
     #tut-layer .tut-bubble__next { display: block; margin: 6px 0 0 auto; min-width: 48px; min-height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12px; font-weight: 700; color: #fff; }
@@ -7406,7 +7409,18 @@
       return !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
     }
     // 지금 보는 화면: 내 전장 "self" · 파티 존 "zone" · 관전 "spec:키"
+    //  게임 화면을 다 덮는 전면 화면(로비 · 로그인 · 화면 전체를 어둡게 덮는 팝업 전부)이 떠 있으면 "cover"
+    //  — 「다른 화면 보는 중」과 같이 내 드랍 연출을 그리지 않고 대기열도 비운다(기획 12-10 이슈: 로비 위에 골드가 날던 문제)
+    //  연출 층(z 89)이 이 화면들(z 50~70)보다 위라서 그대로 두면 덮개 위로 날아간다
+    const DROPFX_COVER_IDS = ["auth-screen", "lobby-modal", "game-modal", "event-modal", "reward-modal", "sealed-enh-modal", "sell-confirm-modal", "pet-confirm-modal", "pet-result-modal", "cr-bulk-modal", "cry-modal", "stat-reset-modal", "gacha-modal", "gacha-odds", "gacha-confirm", "cr-reveal", "cr-ticket-fx", "cr-detail"];
+    let dropFxCoverEls = null;
+    function dropFxCovered() {
+      if (!dropFxCoverEls) dropFxCoverEls = DROPFX_COVER_IDS.map((id) => document.getElementById(id)).filter(Boolean);
+      for (const e of dropFxCoverEls) if (!e.classList.contains("hidden")) return true;
+      return false;
+    }
     function dropFxView() {
+      if (dropFxCovered()) return "cover";
       return spectatingMemberKey ? `spec:${spectatingMemberKey}` : state.zone.viewing ? "zone" : "self";
     }
 
@@ -7654,7 +7668,7 @@
     //   view 생략 = 내 전장. 관전 화면은 "spec"(상대 골드만), 다른 화면을 보는 중이면 내 골드는 그리지 않는다
     function dropFxGold(amount, wx, wy, wr, view = "self") {
       if (document.hidden || !(amount > 0)) return;
-      if (view === "spec") view = spectatingMemberKey ? `spec:${spectatingMemberKey}` : "";
+      if (view === "spec") view = spectatingMemberKey && !dropFxCovered() ? `spec:${spectatingMemberKey}` : "";
       if (!view || view !== dropFxView()) return;
       const acc = dropFxGoldAcc[view] || (dropFxGoldAcc[view] = { amt: 0, t0: 0, o: null });
       if (acc.amt <= 0) { acc.t0 = dropFxNow(); acc.o = dropFxOrigin(wx, wy, wr); }
@@ -13419,21 +13433,26 @@
     };
     // =========================================================================
     // 지시서 37 튜토리얼 UI 컴포넌트(UI/UX Cli) — 마스킹 + 말풍선. 흐름 · 저장 · 문구 표는 구현 Cli(TUTORIAL_MAIN · TUTORIAL_TIPS)
-    //  tutUI.show({ target, lines, next, onNext, action, pad })  — 「다음」 버튼은 모든 말풍선에 둔다(사용자 12-10: 읽고 버튼으로 넘긴다)
+    //  tutUI.show({ target, lines, next, onNext, action, pad })
+    //   next = null → 버튼 없음(행동 단계 — 대상을 직접 눌러야 넘어간다 · 사용자 12-10 실기 ③). 생략하면 「다음」
     //   target = 없음(null) → 「끝」처럼 마스킹 없이 화면 가운데 말풍선만(꼬리 없음 · 화면은 막지 않음) |
     //            CSS 선택자 | 요소 | () => 요소 | () => {x,y,w,h}(화면 좌표) | { world: () => ({x,y,r}) }(전장 좌표 — 화면 밖이면 카메라를 옮김)
     //   lines  = 말풍선 1~2줄(표 문구 그대로)
-    //   next   = 버튼 글자(기본 「다음」 · 상황별 안내는 「확인」)
+    //   next   = 버튼 글자(기본 「다음」 · 상황별 안내는 「확인」 · null = 버튼 없음)
     //   action = true면 행동 단계: 구멍 안 대상도 누를 수 있다(나머지는 막힘). false면 구멍까지 막고 버튼만 눌린다
     //   onNext = 버튼을 눌렀을 때
     //   focus  = { world: () => ({x,y,r}) } — 말풍선 맨 위에 그 유닛을 크게 비추는 작은 창(강화 성공처럼 꼭 봐야 하는 장면 · 사용자 12-10)
     //            게임 화면을 매 프레임 확대 복사한다(세로 화면에서 패널에 가려도 보인다)
-    //  tutUI.hide() · tutUI.resolve(target) → 화면 사각형 | null(자가 점검용 — 없음 · 숨김 · 크기 0이면 null)
+    //  tutUI.hold(ms) — 단계 사이(사용자 12-10 실기 ②): 덮개 · 구멍은 직전 자리 그대로 · 말풍선만 숨김 · 화면 전체 막이.
+    //     직전 대상이 사라져도 덮개를 내리지 않는다. 다음 show가 오면 구멍만 새 대상으로 0.2초 이동 → 도착한 뒤 말풍선.
+    //     show가 ms(기본 1.5초 · 최대 10초) 안에 안 오면 스스로 걷는다(입력이 영영 막히지 않게). show 중 → show(다른 대상)도 같은 0.2초 이동
+    //  tutUI.hide() — 바로 걷기 · tutUI.resolve(target) → 화면 사각형 | null(자가 점검용 — 없음 · 숨김 · 크기 0이면 null)
     //  대상 위치는 매 프레임 다시 잰다(카메라 이동 · 줌 · 화면 방향 · 스크롤). 흔들림 · 깜빡임 없음 · 이모지 없음
     // =========================================================================
     const tutUI = (function () {
-      const PAD = 6, Z = 9000;
+      const PAD = 6, Z = 9000, MOVE_MS = 200, HOLD_MS = 1500, HOLD_MAX_MS = 10000, MISS_MAX_MS = 10000;
       let cur = null, raf = 0, els = null;
+      let holding = false, holdTimer = 0, placed = false, moveUntil = 0, missSince = 0;
       function build() {
         if (els) return els;
         const root = document.createElement("div");
@@ -13462,8 +13481,13 @@
           if (f) f();
         });
         root.appendChild(bub);
+        const shield = document.createElement("div");
+        shield.className = "tut-shield";
+        shield.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); }, true);
+        shield.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); }, true);
+        root.appendChild(shield);
         document.documentElement.appendChild(root); // 몸체 변형(transform) 밖 — 화면 좌표 그대로
-        return (els = { root, hole, blk, bub, focus: bub.querySelector(".tut-bubble__focus"), text: bub.querySelector(".tut-bubble__text"), btn: bub.querySelector(".tut-bubble__next"), tail: bub.querySelector(".tut-bubble__tail") });
+        return (els = { root, hole, blk, bub, shield, focus: bub.querySelector(".tut-bubble__focus"), text: bub.querySelector(".tut-bubble__text"), btn: bub.querySelector(".tut-bubble__next"), tail: bub.querySelector(".tut-bubble__tail") });
       }
       function elRect(el) {
         if (!el || !el.isConnected) return null;
@@ -13542,12 +13566,18 @@
         bub.style.left = Math.round((innerWidth - bub.offsetWidth) / 2) + "px";
         bub.style.top = Math.round((innerHeight - bub.offsetHeight) / 2) + "px";
       }
+      const shieldOn = (on) => { els.shield.style.display = on ? "block" : "none"; };
       function loop() {
         raf = 0;
         if (!cur) return;
+        const now = performance.now(), moving = now < moveUntil;
+        if (!moving && moveUntil) { moveUntil = 0; els.hole.classList.remove("is-moving"); }
         if (cur.focus) drawFocus();
         if (cur.free) {
           placeFree();
+          placed = false;
+          shieldOn(false);
+          els.bub.style.visibility = "";
           els.root.style.visibility = "";
           els.root.style.opacity = "1";
           raf = requestAnimationFrame(loop);
@@ -13555,15 +13585,32 @@
         }
         const r = resolve(cur.target);
         if (r) {
+          missSince = 0;
           if (!cur.moved) { cur.moved = true; ensureVisible(r); }
           els.root.style.visibility = "";
           place(resolve(cur.target) || r);
+          placed = true;
+          els.bub.style.visibility = moving ? "hidden" : ""; // 구멍이 도착한 뒤 말풍선
+          shieldOn(moving);
           els.root.style.opacity = "1";
-        } else els.root.style.visibility = "hidden"; // 대상이 잠깐 사라진 동안은 감춘다(흐름은 구현 쪽 판단)
+        } else if (placed) {
+          // 대상이 잠깐 사라짐(서랍 여닫기 · 화면 전환) — 덮개 · 구멍은 직전 자리 그대로 · 말풍선만 숨김 · 전체 막이. 오래가면 걷는다(멈춤 방지)
+          if (!missSince) missSince = now;
+          if (now - missSince < MISS_MAX_MS) { els.bub.style.visibility = "hidden"; shieldOn(true); }
+          else { els.root.style.visibility = "hidden"; shieldOn(false); placed = false; }
+        } else els.root.style.visibility = "hidden"; // 처음부터 대상이 없으면 띄우지 않는다
         raf = requestAnimationFrame(loop);
       }
       function show(o) {
         build();
+        // 덮개가 이미 떠 있으면(hold 중 · show 중) 끊지 않고 구멍만 0.2초 이동
+        const glide = !!o.target && placed && (holding || !!(cur && !cur.free)) && els.root.style.visibility !== "hidden";
+        clearTimeout(holdTimer);
+        holdTimer = 0;
+        holding = false;
+        missSince = 0;
+        if (glide) { moveUntil = performance.now() + MOVE_MS; els.hole.classList.add("is-moving"); }
+        else { moveUntil = 0; els.hole.classList.remove("is-moving"); }
         cur = { target: o.target, onNext: o.onNext, action: !!o.action, pad: o.pad == null ? PAD : o.pad, moved: false, focus: o.focus || null, free: !o.target };
         els.hole.style.display = "";
         els.tail.style.display = "";
@@ -13573,6 +13620,7 @@
         els.text.textContent = "";
         lines.forEach((s, i) => { if (i) els.text.appendChild(document.createElement("br")); els.text.appendChild(document.createTextNode(s)); });
         els.btn.textContent = o.next || "다음";
+        els.btn.style.display = o.next === null ? "none" : ""; // null = 버튼 없음(행동 단계)
         els.root.classList.toggle("is-action", !!o.action);
         els.blk.forEach((b) => (b.style.pointerEvents = "auto"));
         if (!raf) raf = requestAnimationFrame(loop);
@@ -13580,11 +13628,27 @@
       }
       function hide() {
         cur = null;
+        holding = false;
+        clearTimeout(holdTimer);
+        holdTimer = 0;
+        placed = false;
+        moveUntil = 0;
         if (raf) cancelAnimationFrame(raf);
         raf = 0;
-        if (els) { els.root.style.opacity = "0"; els.root.style.visibility = "hidden"; }
+        if (els) { els.root.style.opacity = "0"; els.root.style.visibility = "hidden"; shieldOn(false); els.hole.classList.remove("is-moving"); }
       }
-      return { show, hide, resolve, get active() { return !!cur; } };
+      function hold(ms) {
+        if (!els || !placed || els.root.style.visibility === "hidden") { hide(); return; } // 덮개가 없던 상태(「끝」 · 처음)면 그냥 걷는다
+        cur = null;
+        holding = true;
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+        els.bub.style.visibility = "hidden";
+        shieldOn(true);
+        clearTimeout(holdTimer);
+        holdTimer = setTimeout(hide, Math.min(HOLD_MAX_MS, ms || HOLD_MS));
+      }
+      return { show, hide, hold, resolve, get active() { return !!cur; }, get holding() { return holding; } };
     })();
     window.tutUI = tutUI;
     function syncOrientationUI() {
@@ -19143,9 +19207,6 @@
       tutRt.lockUntil = performance.now() + (opt.lockMs || 250); // 구멍 이동(0.2초) · 서랍 여닫기 동안 입력 차단
       if (item.sel && item.sel[0] !== "@") { const el = document.querySelector(item.sel); if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest", inline: "nearest" }); }
       tutUI.show({ target: opt.target || tutTargetOf(item), lines: item.lines, next: opt.action ? null : opt.next || "다음", action: !!opt.action, focus: opt.focus || null, onNext: tutOnBtn });
-      // 임시: tutUI가 next:null(버튼 없음)을 지원하기 전까지 흐름 쪽에서 버튼만 감춘다(P14 요청 1 — 반영되면 이 줄 삭제)
-      const nb = document.querySelector("#tut-layer .tut-bubble__next");
-      if (nb) nb.style.display = opt.action ? "none" : "";
     }
     function tutGuardOn() {
       return !!tutData && (!!tutRt.shownKey || tutLocked());
@@ -19399,7 +19460,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.136";
+    const BUILD_ID = "2026-12-10.137";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
