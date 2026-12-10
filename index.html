@@ -4583,14 +4583,14 @@
         pl.lt = p;
       }
     }
-    const PROG_MAIL_FX = (type) => type === "gold" || type === "credits" || type.startsWith("box_");
+    const PROG_MAIL_FX = (type) => type === "gold" || type === "credits" || type === "unit" || type.startsWith("box_"); // 31: 유닛 직접 지급도 진행에 영향
     function progMail(items) {
       const pl = state.sca && state.sca.progLog;
       if (!pl || !items.length) return;
       const p = Math.round(Number(state.sca.playTimeSec) || 0);
       const fx = items.some((it) => PROG_MAIL_FX(it.type) && !(it.type === "credits" && state.sca.measure)); // 퍼널 4) 측정 계정: 크레딧 우편은 통계 제외로 치지 않는다
       const sumBy = {};
-      for (const it of items) sumBy[it.type] = (sumBy[it.type] || 0) + it.amount;
+      for (const it of items) { const k = it.type === "unit" ? `unit${it.tier}` : it.type; sumBy[k] = (sumBy[k] || 0) + it.amount; }
       const s = Object.keys(sumBy).map((k) => `${k}:${Math.round(sumBy[k])}`).join(",").slice(0, 200);
       pl.mail.push({ t: progNowT(), p, fx, s });
       if (pl.mail.length > PROG_MAIL_MAX) pl.mail.splice(0, pl.mail.length - PROG_MAIL_MAX);
@@ -4799,9 +4799,10 @@
     function isCodexOwned(tier) {
       return !!(state.sca.codex && state.sca.codex[tier]);
     }
+    let progAdminGrant = false; // 31-3: 관리자 직접 지급 유닛을 만드는 동안 true → tiers · 도달 퍼널에 넣지 않는다
     function markCodex(tier) {
       tier = Math.floor(tier);
-      if (tier >= 1 && tier <= MAX_UNIT_TIER) progTierReached(tier); // 12-10 A 진행 기록(최고 강 갱신)
+      if (tier >= 1 && tier <= MAX_UNIT_TIER && !progAdminGrant) progTierReached(tier); // 12-10 A 진행 기록(최고 강 갱신) · 31: 관리자 지급분은 제외
       if (!(tier >= 1 && tier <= MAX_UNIT_TIER) || isCodexOwned(tier)) return;
       if (!state.sca.codex || typeof state.sca.codex !== "object") state.sca.codex = {};
       state.sca.codex[tier] = true;
@@ -9485,6 +9486,7 @@
           gainLog: (state.sca.gainLog || []).slice(-GAIN_LOG_MAX).map((e) => ({ t: e.t, id: e.id, n: e.n, src: e.src })), // 27-2 객체 배열
           progLog: state.sca.progLog ? JSON.parse(JSON.stringify(state.sca.progLog)) : null, // 12-10 A 진행 기록(객체 · 객체 배열만)
           measure: !!state.sca.measure, // 퍼널 4) 측정 계정(관리자가 켠다)
+          adminUnit: !!state.sca.adminUnit, // 31-3 관리자 유닛 직접 지급을 받은 계정(측정 모집단에서 뺀다)
           zoneDaily: state.sca.zoneDaily ? { day: state.sca.zoneDaily.day || "", got: { ...(state.sca.zoneDaily.got || {}) } } : null, // 12-10 파티 보스 일일 수령 기록(객체)
           crystals: { ...(state.sca.crystals || {}) }, // 26-3 { low, mid, high }
           crystalStats: JSON.parse(JSON.stringify(state.sca.crystalStats || {})), // 26-4 { low: { key: k } }
@@ -9510,6 +9512,7 @@
         progLog: (payload.sca && payload.sca.progLog) || null, // 12-10 A: 이전 계정 기록이 섞이지 않게(없으면 아래에서 새로 만든다)
         zoneDaily: (payload.sca && payload.sca.zoneDaily) || null, // 12-10 파티 보스 일일 수령(이전 계정 기록이 섞이지 않게)
         measure: !!(payload.sca && payload.sca.measure), // 퍼널 4) 측정 계정
+        adminUnit: !!(payload.sca && payload.sca.adminUnit), // 31-3
         stats: {
           ...state.sca.stats,
           ...((payload.sca && payload.sca.stats) || {})
@@ -10151,10 +10154,13 @@
     REWARD_ITEM_DEFS.petCore = { label: "펫 코어", icon: petCoreIconSvg(26), unit: "개", inv: true, group: "재료" };
     for (const g of CRYSTAL_GRADES) REWARD_ITEM_DEFS[`crystal_${g.id}`] = { label: g.label, icon: crystalIconSvg(g.id, 26), unit: "개", inv: true, crystal: g.id, group: "재료" }; // 26-3
     for (const d of [...CARD_LIST, ...RUNE_LIST]) REWARD_ITEM_DEFS[d.id] = { label: `${d.name}`, icon: `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="${d.kind === "card" ? 2 : 7}" fill="#312e81" stroke="#fde68a" stroke-width="1.6"/><path d="M12 7 L14 11 L12 15 L10 11 Z" fill="#fde68a"/></svg>`, unit: "장", inv: true, cr: true, group: d.kind === "card" ? "카드" : "룬" };
-    const GRANT_CATALOG = Object.entries(REWARD_ITEM_DEFS).filter(([, v]) => !v.displayOnly).map(([id, v]) => ({ id, label: v.label, unit: v.unit, group: v.group || "기본" }));
+    // 지시서 31: 유닛 우편 { type: "unit", tier, amount } — 관리자 「직접 지급 → 유닛」 탭 전용(아이템 목록에는 넣지 않는다)
+    REWARD_ITEM_DEFS.unit = { label: "유닛", icon: `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2.5 L19 6 V12 C19 16.5 15.8 19.8 12 21.5 C8.2 19.8 5 16.5 5 12 V6 Z" fill="#0e7490" stroke="#a5f3fc" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.5 12 L11 14.5 L15.5 9.5" fill="none" stroke="#ecfeff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`, unit: "기", special: true };
+    const rewardLabel = (it) => (it.type === "unit" ? `${it.tier}강 유닛` : REWARD_ITEM_DEFS[it.type].label);
+    const GRANT_CATALOG = Object.entries(REWARD_ITEM_DEFS).filter(([, v]) => !v.displayOnly && !v.special).map(([id, v]) => ({ id, label: v.label, unit: v.unit, group: v.group || "기본" }));
     // 관리자 도구가 숨은 창(?itemCatalog)으로 이 페이지를 열면 목록만 넘기고 멈춘다(로그인 · 게임 시작 전)
     if (ITEM_CATALOG_MODE) {
-      try { parent.postMessage({ type: "ganghwa-item-catalog", items: GRANT_CATALOG }, location.origin); } catch (e) {}
+      try { parent.postMessage({ type: "ganghwa-item-catalog", items: GRANT_CATALOG, maxUnitTier: MAX_UNIT_TIER, maxUnits: MAX_TOTAL_UNITS }, location.origin); } catch (e) {}
       throw new Error("item catalog only");
     }
 
@@ -10162,8 +10168,10 @@
       if (!Array.isArray(items)) return [];
       return items
         .filter((it) => it && REWARD_ITEM_DEFS[it.type] && !REWARD_ITEM_DEFS[it.type].displayOnly && Number.isFinite(Number(it.amount)) && Number(it.amount) > 0)
-        .map((it) => ({ type: it.type, amount: Math.min(1e300, Number(it.amount)) }));
+        .filter((it) => it.type !== "unit" || (typeof it.tier === "number" && Number.isInteger(it.tier) && it.tier >= 1 && it.tier <= MAX_UNIT_TIER && Math.floor(Number(it.amount)) >= 1)) // 31-2: tier 정수 1~MAX_UNIT_TIER만(범위 밖 · 문자열은 버린다)
+        .map((it) => (it.type === "unit" ? { type: "unit", tier: it.tier, amount: Math.min(MAX_TOTAL_UNITS, Math.floor(Number(it.amount))) } : { type: it.type, amount: Math.min(1e300, Number(it.amount)) }));
     }
+    const rewardUnitCount = (items) => normalizeRewardItems(items).reduce((a, it) => a + (it.type === "unit" ? it.amount : 0), 0);
 
     function grantRewardItems(items, src) {
       for (const it of items) {
@@ -10180,15 +10188,36 @@
         else if (it.type === "petCore") addPetCore(Math.floor(a), src);
         else if (REWARD_ITEM_DEFS[it.type] && REWARD_ITEM_DEFS[it.type].crystal) { addCrystals(REWARD_ITEM_DEFS[it.type].crystal, Math.floor(a), src); crystalChanged(); }
         else if (REWARD_ITEM_DEFS[it.type] && REWARD_ITEM_DEFS[it.type].cr) { grantCardRune(it.type, Math.floor(a)); afterCardRuneChange(); }
+        else if (it.type === "unit") grantAdminUnits(it.tier, Math.floor(a));
       }
       invalidateDPSCache();
       updateHUD();
     }
 
+    // 31-3 관리자 유닛 지급: 본진에 n기(빈자리만큼) → 보급 투하와 같은 낙하 연출. 측정 오염 방지 = tiers 미기록 · f.adm_unit 누적 · sca.adminUnit
+    function grantAdminUnits(tier, n) {
+      const spawned = [];
+      progAdminGrant = true;
+      try { for (let i = 0; i < n; i++) { const u = spawnUnit(tier); if (!u) break; spawned.push(u); } } finally { progAdminGrant = false; }
+      if (!spawned.length) return 0;
+      logGain(`unit_${tier}`, spawned.length, "admin");
+      state.sca.adminUnit = true;
+      const pl = state.sca.progLog;
+      if (pl && pl.f) {
+        const prev = pl.f.adm_unit || {};
+        pl.f.adm_unit = { p: prev.p != null ? prev.p : progPNow(), t: prev.t != null ? prev.t : progNowT(), n: (prev.n || 0) + spawned.length, tierMax: Math.max(prev.tierMax || 0, tier) };
+      }
+      startMailUnitDropFx(spawned);
+      return spawned.length;
+    }
     function mergeRewardItems(items) {
-      const map = {};
-      for (const it of items) map[it.type] = (map[it.type] || 0) + it.amount;
-      return Object.keys(REWARD_ITEM_DEFS).filter((k) => map[k] > 0).map((k) => ({ type: k, amount: map[k] }));
+      const map = {}, units = {};
+      for (const it of items) {
+        if (it.type === "unit") units[it.tier] = (units[it.tier] || 0) + it.amount;
+        else map[it.type] = (map[it.type] || 0) + it.amount;
+      }
+      return Object.keys(REWARD_ITEM_DEFS).filter((k) => map[k] > 0).map((k) => ({ type: k, amount: map[k] }))
+        .concat(Object.keys(units).map(Number).sort((a, b) => b - a).map((t) => ({ type: "unit", tier: t, amount: units[t] })));
     }
 
     function formatRewardAmount(it) {
@@ -10198,7 +10227,7 @@
     }
 
     function rewardItemsInlineHtml(items) {
-      return normalizeRewardItems(items).map((it) => `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-[11px]">${REWARD_ITEM_DEFS[it.type].icon} ${REWARD_ITEM_DEFS[it.type].label} ${formatRewardAmount(it)}</span>`).join(" ");
+      return normalizeRewardItems(items).map((it) => `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-[11px]">${REWARD_ITEM_DEFS[it.type].icon} ${it.type === "unit" ? `${it.tier}강 유닛 × ${it.amount}` : `${REWARD_ITEM_DEFS[it.type].label} ${formatRewardAmount(it)}`}</span>`).join(" ");
     }
 
     function showRewardPopup(title, items, icon = "") {
@@ -10209,7 +10238,7 @@
       document.getElementById("reward-list").innerHTML = list.map((it) => `
         <div class="flex items-center gap-3 bg-slate-900/90 border border-amber-400/40 rounded-xl px-3 py-2">
           <div class="text-2xl">${REWARD_ITEM_DEFS[it.type].icon}</div>
-          <div class="flex-1 text-sm text-slate-200 font-semibold">${REWARD_ITEM_DEFS[it.type].label}</div>
+          <div class="flex-1 text-sm text-slate-200 font-semibold">${rewardLabel(it)}</div>
           <div class="font-sc font-bold text-amber-300">+${formatRewardAmount(it)}</div>
         </div>`).join("");
       modal.classList.remove("hidden");
@@ -10253,8 +10282,20 @@
 
     window.claimMail = async function (mailId) {
       if (!accountProfile || mailClaimBusy) return;
-      const targets = mailId === "all" ? unclaimedMail.slice() : unclaimedMail.filter((m) => m.id === mailId);
+      let targets = mailId === "all" ? unclaimedMail.slice() : unclaimedMail.filter((m) => m.id === mailId);
       if (!targets.length) return;
+      // 31-3: 유닛 우편은 본진 빈자리가 모자라면 받지 않는다(우편 유지 · 일부 수령 없음). 「모두 받기」는 들어가지 못하는 유닛 우편만 건너뛴다
+      {
+        let free = Math.max(0, MAX_TOTAL_UNITS - state.units.length), skipped = 0, short = 0;
+        targets = targets.filter((m) => {
+          const need = rewardUnitCount(m.items);
+          if (need <= free) { free -= need; return true; }
+          skipped++; short = Math.max(short, need - free);
+          return false;
+        });
+        if (skipped) showToast(`본진 빈자리 ${short}칸 부족${mailId === "all" ? ` — 유닛 우편 ${skipped}통은 남겨 둡니다` : " — 우편은 그대로 남습니다"}`, "warn");
+        if (!targets.length) return;
+      }
       mailClaimBusy = true;
       const gained = [];
       try {
@@ -11507,7 +11548,7 @@
     //  흔들림 없음 · shadowBlur 없음. 관전·파티 존 화면이면 생략(결과만). 탭을 가린 사이에 진행되면 복귀 시 처음부터 1회
     const SUPPLY_FX_MARK = 0.6, SUPPLY_FX_FALL = 1.0, SUPPLY_FX_BOOM = 0.4;
     let supplyFx = null;
-    function supplyImpactPoint() {
+    function supplyImpactPoint(extraOcc = []) {
       // 본진 빈자리: 후보 격자(가장자리 제외) 중 유닛·지휘관과 70 이상 떨어진 점 가운데 본진 중앙에 가장 가까운 점.
       //  그런 점이 없으면 가장 가까운 유닛이 가장 먼 점
       const pts = [];
@@ -11515,6 +11556,7 @@
       for (let gx = 0; gx < 7; gx++) for (let gy = 0; gy < 7; gy++) pts.push({ x: x0 + ((x1 - x0) * gx) / 6, y: y0 + ((y1 - y0) * gy) / 6 });
       const occ = state.units.filter((u) => !u.inHunt && !u.inZone).map((u) => [u.x, u.y]);
       if (state.commander.placed) occ.push([state.commander.x, state.commander.y]);
+      for (const p of extraOcc) occ.push(p); // 31: 같은 순간 여러 낙하가 한 점에 겹치지 않게
       const cx = dividerX / 2, cy = ch / 2;
       let best = null, bc = Infinity, far = pts[0], fd = -1;
       for (const p of pts) {
@@ -11544,8 +11586,43 @@
       for (const u of res.spawned) u.supplyHide = true;
       supplyFx = fx;
     }
+    // 31-3 관리자 유닛 우편 낙하: 기기마다 supplyImpactPoint 규칙 · 0.15초 순차 · 동시 12개(13기째부터는 연출 없이 마지막 낙하와 함께 나타난다)
+    const MAIL_DROP_MAX = 12, MAIL_DROP_GAP = 0.15;
+    let mailDropFx = [];
+    function startMailUnitDropFx(units) {
+      if (!units.length) return;
+      if (currentViewOwner() !== "self") return; // 관전 · 존 화면이면 결과만(유닛은 이미 본진에 있다)
+      const k = Math.min(MAIL_DROP_MAX, units.length);
+      while (mailDropFx.length && mailDropFx.length + k > MAIL_DROP_MAX) { const old = mailDropFx.shift(); for (const u of old.units) delete u.supplyHide; } // 동시 상한
+      const now = performance.now() / 1000;
+      const pts = [];
+      for (let i = 0; i < k; i++) pts.push(supplyImpactPoint(pts.map((p) => [p.x, p.y])));
+      for (let i = 0; i < k; i++) {
+        const us = i < k - 1 ? [units[i]] : units.slice(k - 1);
+        for (const u of us) u.supplyHide = true;
+        mailDropFx.push({ pt: pts[i], start: now + i * MAIL_DROP_GAP, units: us, seed: Math.random() * 1000, burst: false, paused: false });
+      }
+    }
+    function tickMailDropFx() {
+      if (!mailDropFx.length) return;
+      const now = performance.now() / 1000;
+      if (currentViewOwner() !== "self") { for (const f of mailDropFx) for (const u of f.units) delete u.supplyHide; mailDropFx = []; return; }
+      mailDropFx = mailDropFx.filter((fx) => {
+        const el = now - fx.start;
+        if (!fx.burst && el >= SUPPLY_FX_MARK + SUPPLY_FX_FALL) {
+          fx.burst = true;
+          const from = worldToClient(fx.pt.x, fx.pt.y);
+          launchBoxTrails([{ from, unit: fx.units[0] }]); // 트레일은 낙하당 1개(13기째 이후는 연출 없이 함께 나타난다)
+          const us = fx.units;
+          setTimeout(() => { for (const u of us) delete u.supplyHide; }, BOX_TRAIL_FLY * 1000);
+        }
+        if (el >= SUPPLY_FX_MARK + SUPPLY_FX_FALL + SUPPLY_FX_BOOM + 0.5) { for (const u of fx.units) delete u.supplyHide; return false; }
+        return true;
+      });
+    }
     // 매 프레임(게임 루프) — 그리기와 별개로 시간 진행 · 방출 시점 처리
     function tickSupplyFx() {
+      tickMailDropFx();
       const fx = supplyFx;
       if (!fx) return;
       const now = performance.now() / 1000;
@@ -11573,10 +11650,14 @@
     }
     // 월드 좌표 그리기(내 화면에서만)
     function drawSupplyFxWorld() {
-      const fx = supplyFx;
+      if (supplyFx) drawDropFx(supplyFx);
+      for (const f of mailDropFx) drawDropFx(f);
+    }
+    function drawDropFx(fx) {
       if (!fx || fx.paused) return;
       const now = performance.now() / 1000;
       const el = now - fx.start;
+      if (el < 0) return; // 31: 순차 낙하 대기
       const S = 34 * unitDrawScale();
       ctx.save();
       ctx.translate(fx.pt.x, fx.pt.y);
@@ -17315,7 +17396,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.110";
+    const BUILD_ID = "2026-12-10.111";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
