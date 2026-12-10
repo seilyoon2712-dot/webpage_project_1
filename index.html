@@ -10083,6 +10083,12 @@
     }
 
     async function enterAccount(user) {
+      // 지시서 32-1: 관리자 계정은 게임에 들어오지 않는다. 관리자 페이지는 이름 붙은 앱("admin")으로 저장소를 분리했으므로
+      //  여기 걸리는 것은 옛 공유 로그인뿐 → false를 돌려 호출부가 게임(기본 앱) 로그인만 정리한다(관리자 페이지 로그인은 그대로)
+      if (user && user.email === `km27712@${LOGIN_EMAIL_DOMAIN}`) {
+        setAuthStatus("관리자 계정은 게임에 로그인할 수 없습니다.", "err");
+        return false;
+      }
       let snap;
       try {
         snap = await getDoc(doc(db, "users", user.uid));
@@ -17579,7 +17585,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.113";
+    const BUILD_ID = "2026-12-10.114";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;

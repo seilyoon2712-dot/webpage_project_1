@@ -173,7 +173,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { initializeFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, increment, getCountFromServer } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, increment, getCountFromServer, deleteField } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // index.html 의 FIREBASE_CONFIG 와 같은 값
     const FIREBASE_CONFIG = {
@@ -555,17 +555,24 @@
       if (!list.length) return alert(selfOut ? "관리자 본인 계정은 대상에서 제외됩니다. 다른 계정을 체크하세요." : `${label}할 계정을 체크하세요.`);
       const top = list.slice(0, 5).map((a) => `<li>${esc(a.nickname)} <span class="text-slate-500">(${esc(a.loginId)})</span></li>`).join("");
       const desc = kind === "reset" ? "게임 진행 데이터를 처음 상태로 되돌립니다." : "게임 데이터와 닉네임 점유를 삭제합니다. 로그인 계정은 Firebase 콘솔에서 따로 지워야 합니다.";
-      const step1 = `<div>선택 계정 <b class="text-rose-300">${list.length}개</b>의 ${desc}</div>
+      const st = { hard: false };
+      const step1 = `<div id="reset-desc">선택 계정 <b class="text-rose-300">${list.length}개</b>의 ${desc}</div>
         <ul class="text-xs list-disc pl-5">${top}${list.length > 5 ? `<li class="text-slate-500">외 ${list.length - 5}개</li>` : ""}</ul>
         ${selfOut ? `<div class="text-xs text-amber-300">관리자 본인 계정 1개는 자동 제외했습니다.</div>` : ""}
-        <div class="text-xs text-rose-300 font-bold">되돌릴 수 없습니다.</div>`;
-      if (!(await dialog(`선택 계정 ${label} (1/2)`, step1, "다음", "bg-amber-600"))) return;
-      const step2 = `<div class="text-xs">실행하려면 대상 수 <b class="text-rose-300">${list.length}</b> 을(를) 입력하세요.</div><input id="bulk-confirm-n" class="inp w-full" inputmode="numeric" autocomplete="off" />`;
-      if (!(await dialog(`선택 계정 ${label} (2/2)`, step2, label, kind === "reset" ? "bg-amber-600" : "bg-rose-700"))) return;
+        <div class="text-xs text-rose-300 font-bold">되돌릴 수 없습니다.</div>${kind === "reset" ? hardToggleHtml() : ""}`;
+      const p1 = dialog(`선택 계정 ${label} (1/2)`, step1, "다음", "bg-amber-600");
+      if (kind === "reset") { wireHardToggle(st); $("dlg-ok").textContent = "다음"; $("hard-reset").addEventListener("change", () => { $("dlg-ok").textContent = "다음"; }); }
+      if (!(await p1)) return;
+      const label2 = st.hard ? "하드 초기화" : label;
+      const step2 = `<div class="text-xs ${st.hard ? "text-rose-300 font-bold" : ""}">${st.hard ? `하드 초기화 — ${HARD_RESET_ITEMS.join(" · ")}<br/>` : ""}실행하려면 대상 수 <b class="text-rose-300">${list.length}</b> 을(를) 입력하세요.</div><input id="bulk-confirm-n" class="inp w-full" inputmode="numeric" autocomplete="off" />`;
+      if (!(await dialog(`선택 계정 ${label2} (2/2)`, step2, label2, kind === "reset" && !st.hard ? "bg-amber-600" : "bg-rose-700"))) return;
       if ($("bulk-confirm-n").value.trim() !== String(list.length)) return alert("입력한 수가 대상 수와 다릅니다. 실행하지 않았습니다.");
-      const r = await runBulk(list, kind === "reset" ? resetAccountCore : deleteAccountCore);
+      const tally = { mail: 0, claims: 0 };
+      let codes = [];
+      if (st.hard) { try { codes = await loadCouponCodes(); } catch (e) { return alert(`쿠폰 목록을 읽지 못해 실행하지 않았습니다: ${e.message}`); } }
+      const r = await runBulk(list, kind === "reset" ? (st.hard ? (a) => hardResetAccountCore(a, codes, tally) : resetAccountCore) : deleteAccountCore);
       await loadAccounts().catch(() => {});
-      await dialog(`${label} 결과`, `성공 <b class="text-emerald-300">${r.ok}</b> · 실패 <b class="text-rose-300">${r.fail}</b>${r.err ? `<div class="text-[11px] text-rose-300">${esc(r.err)}</div>` : ""}`, "확인");
+      await dialog(`${label2} 결과`, `성공 <b class="text-emerald-300">${r.ok}</b> · 실패 <b class="text-rose-300">${r.fail}</b>${st.hard ? `<div>우편 <b class="text-rose-300">${tally.mail}통</b> · 쿠폰 기록 <b class="text-rose-300">${tally.claims}건</b> 삭제</div>` : ""}${r.err ? `<div class="text-[11px] text-rose-300">${esc(r.err)}</div>` : ""}`, "확인");
     }
     $("btn-bulk-reset").onclick = () => bulkDanger("reset");
     $("btn-bulk-delete").onclick = () => bulkDanger("delete");
@@ -663,6 +670,52 @@
     async function resetAccountCore(a) {
       await updateDoc(doc(db, "users", a.uid), resetFields());
     }
+    // 지시서 32-2 하드 초기화: 진행 초기화 + 우편 전부 · 쿠폰 수령 기록 · 관리자 부여 값 삭제(로그인 계정 · 닉네임 점유 유지)
+    //  쿠폰 기록은 collectionGroup 질의 금지(규칙) → coupons 목록을 읽고 coupons/{code}/claims/{uid}를 경로로 직접 지운다
+    const HARD_RESET_ITEMS = ["게임 진행 데이터(일반 초기화와 같음)", "우편 전부(받은 우편 · 안 받은 우편)", "쿠폰 수령 기록(같은 쿠폰을 다시 쓸 수 있게)", "관리자 부여 값(드랍 버프 dropBoostUntil)"];
+    async function hardResetAccountCore(a, couponCodes, tally) {
+      const mails = await getDocs(collection(db, "users", a.uid, "mail"));
+      for (let i = 0; i < mails.docs.length; i += 400) {
+        const batch = writeBatch(db);
+        for (const d of mails.docs.slice(i, i + 400)) batch.delete(d.ref);
+        await batch.commit();
+      }
+      const refs = couponCodes.map((code) => doc(db, "coupons", code, "claims", a.uid));
+      const snaps = await Promise.all(refs.map((r) => getDoc(r)));
+      const hit = refs.filter((r, i) => snaps[i].exists());
+      for (let i = 0; i < hit.length; i += 400) {
+        const batch = writeBatch(db);
+        for (const r of hit.slice(i, i + 400)) batch.delete(r);
+        await batch.commit();
+      }
+      // 진행 초기화는 마지막(adminRev +1 → 접속 중인 게임이 우편 · 쿠폰이 지워진 뒤 재로드)
+      await updateDoc(doc(db, "users", a.uid), { ...resetFields(), dropBoostUntil: deleteField() });
+      tally.mail += mails.docs.length;
+      tally.claims += hit.length;
+    }
+    async function loadCouponCodes() {
+      return (await getDocs(collection(db, "coupons"))).docs.map((d) => d.id);
+    }
+    // 확인 창 안의 하드 초기화 토글(기본 꺼짐). 켜면 문구가 빨간색이 되고 지울 항목을 나열한다
+    function hardToggleHtml() {
+      return `<label class="flex items-center gap-2 mt-2 text-xs font-bold text-slate-200"><input type="checkbox" id="hard-reset" /> 하드 초기화(모든 데이터)</label>
+        <div id="hard-reset-list" class="hidden text-xs text-rose-300 font-bold mt-1">아래를 모두 지웁니다(로그인 계정 · 닉네임은 남김 — 남기지 않으려면 「삭제」):<ul class="list-disc pl-5 font-normal">${HARD_RESET_ITEMS.map((t) => `<li>${t}</li>`).join("")}</ul></div>`;
+    }
+    function wireHardToggle(state) {
+      const cb = $("hard-reset");
+      if (!cb) return;
+      cb.checked = !!state.hard;
+      const sync = () => {
+        state.hard = cb.checked;
+        $("hard-reset-list").classList.toggle("hidden", !cb.checked);
+        const main = $("reset-desc");
+        if (main) main.className = cb.checked ? "text-rose-300 font-bold" : "";
+        $("dlg-ok").textContent = cb.checked ? "하드 초기화" : "초기화";
+        $("dlg-ok").className = `btn ${cb.checked ? "bg-rose-700" : "bg-amber-600"} text-white`;
+      };
+      cb.onchange = sync;
+      sync();
+    }
     async function deleteAccountCore(a) {
       const batch = writeBatch(db);
       batch.delete(doc(db, "users", a.uid));
@@ -670,10 +723,20 @@
       await batch.commit();
     }
     async function resetAccount(a) {
-      if (!(await dialog("계정 초기화", `<b class="text-amber-300">${esc(a.nickname)}</b> (${esc(a.loginId)}) 계정의 게임 진행 데이터를 처음 상태로 되돌립니다.<br/>되돌릴 수 없습니다.`, "초기화", "bg-amber-600"))) return;
+      const st = { hard: false };
+      const p = dialog("계정 초기화", `<div id="reset-desc"><b class="text-amber-300">${esc(a.nickname)}</b> (${esc(a.loginId)}) 계정의 게임 진행 데이터를 처음 상태로 되돌립니다.<br/>되돌릴 수 없습니다.</div>${hardToggleHtml()}`, "초기화", "bg-amber-600");
+      wireHardToggle(st);
+      if (!(await p)) return;
       try {
-        await resetAccountCore(a);
-        await loadAccounts();
+        if (st.hard) {
+          const tally = { mail: 0, claims: 0 };
+          await hardResetAccountCore(a, await loadCouponCodes(), tally);
+          await loadAccounts();
+          await dialog("하드 초기화 결과", `우편 <b class="text-rose-300">${tally.mail}통</b> · 쿠폰 기록 <b class="text-rose-300">${tally.claims}건</b> 삭제 · 진행 초기화 완료`, "확인");
+        } else {
+          await resetAccountCore(a);
+          await loadAccounts();
+        }
       } catch (e) {
         alert(`초기화 실패: ${e.message}`);
       }
@@ -919,7 +982,9 @@
     if (!FIREBASE_CONFIG) {
       say("login-msg", "Firebase 설정이 아직 없습니다.", false);
     } else {
-      const app = initializeApp(FIREBASE_CONFIG);
+      // 지시서 32-1: 게임(index.html)과 같은 주소에서 기본 앱을 같이 쓰면 로그인 저장소(IndexedDB 키)를 공유해 서로 덮어쓴다
+      //  → 이름 붙은 앱 "admin"으로 저장소를 분리한다. 이 페이지의 signOut은 관리자 앱 auth에만 걸린다
+      const app = initializeApp(FIREBASE_CONFIG, "admin");
       auth = getAuth(app);
       db = initializeFirestore(app, { ignoreUndefinedProperties: true });
       onAuthStateChanged(auth, async (user) => {
