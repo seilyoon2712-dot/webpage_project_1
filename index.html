@@ -576,6 +576,7 @@
     #roulette-spin-btn:disabled { background: linear-gradient(#1f6b3a, #14532d) !important; opacity: 1; color: #bbf7d0; }  /* 대기 중 1.7 → 7:1 */
     /* 37 튜토리얼 — 마스킹 · 말풍선(게임 패널과 같은 결 · 담백하게: 단색 · 얇은 테두리 · 움직임 없음) */
     #tut-layer .tut-hole { position: fixed; box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.55), 0 0 10px 1px rgba(103, 232, 249, 0.22), 0 0 0 200vmax rgba(0, 0, 0, 0.7); pointer-events: none; }
+    .is-tut-hidden { visibility: hidden !important; } /* 튜토리얼 구멍과 겹친 패널(선택 유닛 패널)을 그 말풍선 동안만 */
     #tut-layer .tut-block { position: fixed; pointer-events: auto; }
     #tut-layer .tut-shield { position: fixed; inset: 0; pointer-events: auto; display: none; } /* hold · 구멍 이동 · 대상이 잠깐 사라진 동안 화면 전체 막이 */
     #tut-layer .tut-hole.is-moving { transition: left .2s ease, top .2s ease, width .2s ease, height .2s ease, border-radius .2s ease; }
@@ -7458,7 +7459,7 @@
     //  지급은 건드리지 않는다 — 지급 함수 안의 한 줄 훅(dropFxGain · dropFxGold)이 지급 확정 뒤에 부른다
     // =========================================================================
     const DROPFX_MAX = 12;
-    const DROPFX_POP = 0.45, DROPFX_HOLD = 0.5, DROPFX_FLY = 0.55; // 튀어나오기 · 머묾 · 흡수(아이템)
+    const DROPFX_POP = 0.36, DROPFX_HOLD = 0.5, DROPFX_FLY = 0.55; // 튀어나오기 · 머묾 · 흡수(아이템)
     const DROPFX_GOLD_HOLD = 0.6, DROPFX_GOLD_FADE = 0.2; // 골드: 머묾 · 페이드
     const DROPFX_GOLD_BUNDLE = 0.25; // 골드 묶음 시간 — 초당 최대 4개(군단 20기가 동시에 때려도 1개)
     const DROPFX_ITEM_GAP = 0.15; // 상한에 걸린 아이템은 대기열에서 이 간격으로 발사
@@ -7684,13 +7685,17 @@
     // 월드 좌표(x, y) · 반경 r → 화면 좌표 · 화면 반경
     function dropFxOrigin(wx, wy, wr) {
       const a = worldToClient(wx, wy), b = worldToClient(wx + wr, wy);
-      return { x: a.x, y: a.y, r: Math.max(30, Math.hypot(b.x - a.x, b.y - a.y)) }; // 화면 반경 최소 30px(세로 375에서도 퍼짐이 보이게)
+      const rs = Math.hypot(b.x - a.x, b.y - a.y); // 실제 화면 반경
+      // 발끝 = 몸 중심에서 화면 아래로 0.92r(허수아비 · 보스 그림이 r × 0.92에 발을 둔다 · 세로 화면도 그림은 바로 선다)
+      return { x: a.x, y: a.y, r: Math.max(30, rs), rs: Math.max(12, rs), foot: a.y + rs * 0.92 }; // r = 퍼짐용(최소 30px)
     }
+    // 36-8 ①(사용자 12-10): 착지 = 대상 발밑 띠 — 세로 발끝 ~ 발끝 + 0.45r · 가로 중심 ± 1.3r. 몸 위 착지 · 머묾 금지. 출발은 머리 위
     function dropFxMake(o, view) {
-      const ang = Math.random() * Math.PI * 2;
-      const dist = o.r * (0.6 + Math.random() * 0.8);
-      const sx = o.x + (Math.random() - 0.5) * o.r * 0.3, sy = o.y - o.r * 0.25;
-      return { view, t0: dropFxNow(), sx, sy, lx: o.x + Math.cos(ang) * dist, ly: o.y + Math.sin(ang) * dist * 0.55 + o.r * 0.2, h: o.r * (0.5 + Math.random() * 0.5) };
+      const rs = o.rs || o.r, foot = o.foot != null ? o.foot : o.y + rs * 0.92;
+      const sx = o.x + (Math.random() - 0.5) * rs * 0.3, sy = o.y - o.r * 0.25;
+      const lx = Math.max(8, Math.min(innerWidth - 8, o.x + (Math.random() * 2 - 1) * rs * 1.3));
+      const ly = Math.min(innerHeight - 6, foot + Math.random() * rs * 0.45);
+      return { view, t0: dropFxNow(), sx, sy, lx, ly, h: o.r * (0.5 + Math.random() * 0.5) };
     }
     function dropFxEnsureLoop() {
       if (!dropFxRaf) dropFxRaf = requestAnimationFrame(drawDropFxLayer);
@@ -7788,15 +7793,22 @@
     });
 
     // ── 그리기
-    const dropEaseOut = (k) => 1 - (1 - k) * (1 - k);
-    function dropFxGround(f, el) { // 튀어나오기 위치(0.8 = 큰 포물선, 나머지 = 작게 한 번 튐)
-      const k = Math.min(1, el / DROPFX_POP);
-      if (k < 0.8) {
-        const p = dropEaseOut(k / 0.8);
-        return { x: f.sx + (f.lx - f.sx) * p, y: f.sy + (f.ly - f.sy) * p - f.h * 4 * p * (1 - p) };
+    // 36-8 ②: 튀어나오기 0.36초 = 포물선 0.30초(솟음 35% 강한 감속 → 꼭대기 20% 거의 정지 → 낙하 45% 강한 가속) + 작은 튐 0.06초
+    const DROPFX_BOUNCE = 0.06;
+    function dropFxGround(f, el) {
+      const arc = DROPFX_POP - DROPFX_BOUNCE;
+      if (el < arc) {
+        const k = Math.max(0, el / arc);
+        const top = Math.min(f.sy, f.ly) - f.h; // 꼭대기(화면 y)
+        const tx = 0.5; // 꼭대기에서 가로 진행 비율
+        let y, u;
+        if (k < 0.35) { const q = k / 0.35, e = 1 - Math.pow(1 - q, 3); y = f.sy + (top - f.sy) * e; u = tx * 0.86 * e; }
+        else if (k < 0.55) { const q = (k - 0.35) / 0.2; y = top + f.h * 0.03 * q * q; u = tx * (0.86 + 0.28 * q); }
+        else { const q = (k - 0.55) / 0.45, e = q * q * q, y0 = top + f.h * 0.03; y = y0 + (f.ly - y0) * e; u = tx * 1.14 + (1 - tx * 1.14) * (1 - Math.pow(1 - q, 1.6)); }
+        return { x: f.sx + (f.lx - f.sx) * u, y };
       }
-      const q = (k - 0.8) / 0.2;
-      return { x: f.lx, y: f.ly - f.h * 0.16 * 4 * q * (1 - q) };
+      const q = Math.min(1, (el - arc) / DROPFX_BOUNCE);
+      return { x: f.lx, y: f.ly - f.h * 0.1 * 4 * q * (1 - q) };
     }
     function drawDropFxLayer() {
       dropFxRaf = 0;
@@ -13583,13 +13595,54 @@
         return null;
       }
       // 전장 대상이 보이는 칸 밖이면 카메라를 그쪽으로(한 번 옮기고, 다시 벗어나면 또 옮긴다)
+      // 캔버스 위를 덮는 패널(선택 유닛 패널) — 구멍 · 말풍선이 이 위에 걸리지 않게(구현 Cli 보고 12-10: 375 세로 6단계 성공)
+      const COVER_IDS = ["selection-info"];
+      function coverRects() {
+        const out = [];
+        for (const id of COVER_IDS) {
+          const e = document.getElementById(id);
+          if (!e || e.classList.contains("hidden") || e.classList.contains("is-tut-hidden") || e.closest("#tut-layer")) continue;
+          const b = e.getBoundingClientRect();
+          if (b.width > 0 && b.height > 0) out.push(b);
+        }
+        return out;
+      }
+      const hitsRect = (r, b, m = 6) => r.x < b.right + m && r.x + r.w > b.left - m && r.y < b.bottom + m && r.y + r.h > b.top - m;
+      // 대상을 화면 점 (dx, dy)에 오게 카메라를 옮긴다(월드 → 화면 변환의 1차 근사로 역산 · 세로 회전도 그대로)
+      function cameraPutAt(wx, wy, dx, dy) {
+        const c = canvas.getBoundingClientRect(), p0 = worldToClient(wx, wy), px = worldToClient(wx + 1, wy), py = worldToClient(wx, wy + 1);
+        const a = px.x - p0.x, b = py.x - p0.x, cc = px.y - p0.y, d = py.y - p0.y, det = a * d - b * cc;
+        if (!det) return;
+        const ex = dx - (c.left + c.width / 2), ey = dy - (c.top + c.height / 2);
+        centerCameraOnWorld(wx - (d * ex - b * ey) / det, wy - (-cc * ex + a * ey) / det, camera.zoom);
+      }
       function ensureVisible(r) {
         if (!r || !r.world) return;
         const c = canvas.getBoundingClientRect(), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
-        if (cx < c.left + 8 || cx > c.right - 8 || cy < c.top + 8 || cy > c.bottom - 8) centerCameraOnWorld(r.world.x, r.world.y, camera.zoom);
+        if (cx < c.left + 8 || cx > c.right - 8 || cy < c.top + 8 || cy > c.bottom - 8) { centerCameraOnWorld(r.world.x, r.world.y, camera.zoom); return; }
+        // 패널에 가리면 패널 위 빈 칸의 가운데쯤으로(아래 패널이면 위로)
+        for (const b of coverRects()) {
+          if (!hitsRect(r, b, cur.pad + 4)) continue;
+          const top = c.top + 8, room = b.top - top;
+          if (room > r.h + 40) cameraPutAt(r.world.x, r.world.y, cx, top + room * 0.55);
+          else cameraPutAt(r.world.x, r.world.y, cx, top + (c.bottom - top) * 0.3);
+          return;
+        }
+      }
+      // 카메라로도 못 피하면(전체 보기 · 맵 끝) 구멍과 겹친 패널은 이 말풍선 동안만 숨긴다 — 다음 show · hide에서 되돌림
+      let coverHidden = [];
+      function restoreCovers() { for (const e of coverHidden) e.classList.remove("is-tut-hidden"); coverHidden = []; }
+      function hideCoversOver(rect) {
+        for (const id of COVER_IDS) {
+          const e = document.getElementById(id);
+          if (!e || e.classList.contains("hidden") || e.classList.contains("is-tut-hidden")) continue;
+          const b = e.getBoundingClientRect();
+          if (b.width > 0 && hitsRect(rect, b, 4)) { e.classList.add("is-tut-hidden"); coverHidden.push(e); }
+        }
       }
       function place(r) {
         const { hole, blk, bub, tail } = els, vw = innerWidth, vh = innerHeight;
+        if (r.world) hideCoversOver({ x: r.x - cur.pad, y: r.y - cur.pad, w: r.w + cur.pad * 2, h: r.h + cur.pad * 2 });
         const x = Math.round(r.x - cur.pad), y = Math.round(r.y - cur.pad), w = Math.round(r.w + cur.pad * 2), h = Math.round(r.h + cur.pad * 2);
         Object.assign(hole.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px", borderRadius: Math.min(14, h / 2) + "px" });
         const set = (b, L, T, W, H) => Object.assign(b.style, { left: L + "px", top: T + "px", width: Math.max(0, W) + "px", height: Math.max(0, H) + "px" });
@@ -13601,10 +13654,13 @@
         blk[4].style.display = cur.action ? "none" : "";
         // 말풍선: 아래 → 위 → 큰 쪽. 꼬리 끝은 구멍 가장자리 가운데를 가리킨다
         const bw = bub.offsetWidth, bh = bub.offsetHeight, gap = 14, m = 8;
-        const below = vh - (y + h), above = y;
+        // 구멍 아래쪽 패널이 있으면 그 위까지만 아래 칸으로 친다(말풍선이 패널을 덮지 않게)
+        let floor = vh;
+        for (const b of coverRects()) if (b.top >= y + h - 2 && b.left < x + w + bw / 2 && b.right > x - bw / 2) floor = Math.min(floor, b.top);
+        const below = floor - (y + h), above = y;
         const down = below >= bh + gap + m || below >= above;
         let by = down ? y + h + gap : y - gap - bh;
-        by = Math.max(m, Math.min(vh - bh - m, by));
+        by = Math.max(m, Math.min((down ? floor : vh) - bh - m, by));
         const tx = x + w / 2;
         let bx = Math.max(m, Math.min(vw - bw - m, tx - bw / 2));
         bub.style.left = bx + "px";
@@ -13674,6 +13730,7 @@
       }
       function show(o) {
         build();
+        restoreCovers();
         // 덮개가 이미 떠 있으면(hold 중 · show 중) 끊지 않고 구멍만 0.2초 이동
         const glide = !!o.target && placed && (holding || !!(cur && !cur.free)) && els.root.style.visibility !== "hidden";
         clearTimeout(holdTimer);
@@ -13698,6 +13755,7 @@
         loop();
       }
       function hide() {
+        restoreCovers();
         cur = null;
         holding = false;
         clearTimeout(holdTimer);
@@ -19657,7 +19715,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.140";
+    const BUILD_ID = "2026-12-10.141";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
