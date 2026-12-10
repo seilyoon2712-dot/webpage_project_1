@@ -1,0 +1,303 @@
+{
+ "1": {
+  "sets": {
+   "A": "lower",
+   "B": "upper",
+   "C": "lower"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png"
+  ]
+ },
+ "2": {
+  "sets": {
+   "A": "lower",
+   "B": "upper",
+   "C": "lower"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png"
+  ]
+ },
+ "3": {
+  "sets": {
+   "A": "lower",
+   "B": "upper",
+   "C": "lower"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png"
+  ]
+ },
+ "4": {
+  "sets": {
+   "A": "lower",
+   "B": "upper",
+   "C": "lower"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png"
+  ]
+ },
+ "5": {
+  "sets": {
+   "A": "lower",
+   "B": "lower",
+   "C": "lower"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png"
+  ]
+ },
+ "6": {
+  "sets": {
+   "A": "lower",
+   "B": "upper",
+   "C": "lower"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png"
+  ]
+ },
+ "7": {
+  "sets": {
+   "A": "lower",
+   "B": "upper",
+   "C": "lower"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png"
+  ]
+ },
+ "8": {
+  "sets": {
+   "A": "lower",
+   "B": "lower",
+   "C": "upper"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png",
+   "d6.png",
+   "d7.png",
+   "d8.png"
+  ]
+ },
+ "9": {
+  "sets": {
+   "A": "lower",
+   "B": "lower",
+   "C": "lower"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png",
+   "d6.png",
+   "d7.png",
+   "d8.png"
+  ]
+ },
+ "10": {
+  "sets": {
+   "A": "lower",
+   "B": "upper",
+   "C": "lower"
+  },
+  "decos": [
+   "d0.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png"
+  ]
+ },
+ "11": {
+  "sets": {
+   "A": "lower",
+   "B": "lower",
+   "C": "upper"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png"
+  ]
+ },
+ "12": {
+  "sets": {
+   "A": "lower",
+   "B": "lower",
+   "C": "upper"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d5.png"
+  ]
+ },
+ "13": {
+  "sets": {
+   "A": "lower",
+   "B": "upper",
+   "C": "lower"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d3.png",
+   "d4.png",
+   "d5.png"
+  ]
+ },
+ "14": {
+  "sets": {
+   "A": "lower",
+   "B": "upper",
+   "C": "lower"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png"
+  ]
+ },
+ "15": {
+  "sets": {
+   "A": "lower",
+   "B": "upper",
+   "C": "lower"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png"
+  ]
+ },
+ "16": {
+  "sets": {
+   "A": "lower",
+   "B": "upper",
+   "C": "lower"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png"
+  ]
+ },
+ "17": {
+  "sets": {
+   "A": "lower",
+   "B": "upper",
+   "C": "lower"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png"
+  ]
+ },
+ "18": {
+  "sets": {
+   "A": "lower",
+   "B": "upper",
+   "C": "lower"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png"
+  ]
+ },
+ "19": {
+  "sets": {
+   "A": "lower",
+   "B": "upper",
+   "C": "lower"
+  },
+  "decos": [
+   "d0.png",
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png"
+  ]
+ },
+ "20": {
+  "sets": {
+   "A": "lower",
+   "B": "upper",
+   "C": "lower"
+  },
+  "decos": [
+   "d1.png",
+   "d2.png",
+   "d3.png",
+   "d4.png",
+   "d5.png"
+  ]
+ }
+}

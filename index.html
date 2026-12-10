@@ -12807,6 +12807,7 @@
       const d = stageBgScale;
       if (isPortrait) bctx.setTransform(0, -d, d, 0, 0, MAP_W * d);
       else bctx.setTransform(d, 0, 0, d, 0, 0);
+      if (drawMapFloor(bctx)) return; // 29: 장착(관전 = 상대) 맵 지형
       const baseGrad = bctx.createLinearGradient(0, 0, dividerX, ch);
       baseGrad.addColorStop(0, "#081224");
       baseGrad.addColorStop(1, "#0b1930");
@@ -12844,6 +12845,120 @@
       bctx.setLineDash([]);
     }
 
+    // =========================================================================
+    // 지시서 29 본진 바닥 맵(UI) — 맵 1~20 = assets/maps(타일 3종 · 장식 · 배치 프로필)로 만든 지형 1장, 0 = 기존 전장
+    //  지금 보는 맵 = getViewMapNo()(관전 중이면 상대 장착 맵). 처음 쓸 때 스크립트 · 그림을 읽어 만든다(맵당 1회, 최근 2장만 보관)
+    //  글자 대비: 밝은 쪽 5% 지형도 흰 글자 4.5:1 이상이 되게 맵마다 밝기를 낮춘다(P4 기준 그대로)
+    // =========================================================================
+    const MAP_FLOOR_COLS = 40, MAP_FLOOR_ROWS = 23;
+    const MAP_DECO_W = [16, 22, 22, 26, 28, 30, 24, 26, 28]; // 장식 순서별 너비(앞쪽 = 작은 소품)
+    const mapFloorCache = new Map(); // 맵 번호 → 지형 캔버스(최근 2장)
+    const mapFloorPending = {};
+    let mapFloorScripts = null;
+    let mapFloorShown = -1; // 배경 캐시에 그려 둔 맵 번호
+    function mapFloorLoadImg(src) {
+      return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error(src)); im.src = src; });
+    }
+    function mapFloorLoadScripts() {
+      if (!mapFloorScripts) {
+        const js = (src) => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src)); document.head.appendChild(s); });
+        mapFloorScripts = Promise.all([js("assets/maps/terrain2.js"), js("assets/maps/profiles.js"), fetch("assets/maps/manifest.json").then((r) => r.json())]).then((a) => a[2]);
+        mapFloorScripts.catch(() => { mapFloorScripts = null; });
+      }
+      return mapFloorScripts;
+    }
+    // 밝기 낮춤: 상대 휘도 95번째 값이 0.183(흰 글자 4.5:1) 이하가 되게 곱한다
+    function mapFloorContrast(cv) {
+      const g = cv.getContext("2d"), d = g.getImageData(0, 0, cv.width, cv.height).data, L = [];
+      const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      for (let i = 0; i < d.length; i += 4 * 7) L.push(0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2]));
+      L.sort((a, b) => a - b);
+      const p95 = L[Math.floor(L.length * 0.95)] || 0, lim = 1.05 / 4.5 - 0.05;
+      if (p95 <= lim) return 1;
+      const k = Math.pow(lim / p95, 1 / 2.2); // sRGB 값 배율 ≈ 휘도^(1/2.2)
+      g.globalCompositeOperation = "multiply";
+      const c = Math.round(255 * k);
+      g.fillStyle = `rgb(${c},${c},${c})`;
+      g.fillRect(0, 0, cv.width, cv.height);
+      g.globalCompositeOperation = "source-over";
+      return k;
+    }
+    function mapFloorBuild(n) {
+      if (mapFloorPending[n]) return mapFloorPending[n];
+      const dir = `assets/maps/m${String(n).padStart(2, "0")}/`;
+      const p = mapFloorLoadScripts().then(async (man) => {
+        const m = man[String(n)], prof = window.MAP_PROFILES && window.MAP_PROFILES[n];
+        if (!m || !prof || typeof window.buildTerrain2 !== "function") throw new Error(`map ${n}`);
+        const sets = {};
+        for (const k of Object.keys(m.sets)) {
+          const [img, meta] = await Promise.all([mapFloorLoadImg(`${dir}${k}.png`), fetch(`${dir}${k}.json`).then((r) => r.json())]);
+          sets[k] = { img, meta, otherIs: m.sets[k] };
+        }
+        const drop = new Set((window.DECO_DROP && window.DECO_DROP[n]) || []);
+        const decos = [];
+        for (let i = 0; i < m.decos.length; i++) if (!drop.has(i)) decos.push({ img: await mapFloorLoadImg(dir + m.decos[i]), w: MAP_DECO_W[i] || 26 });
+        const cv = window.buildTerrain2({ cols: MAP_FLOOR_COLS, rows: MAP_FLOOR_ROWS, seed: n, divFrac: 0.44, sets, layers: prof.layers, decos, deco: prof.deco, shade: prof.shade, noRotate: prof.noRotate });
+        cv.__k = mapFloorContrast(cv);
+        mapFloorCache.set(n, cv);
+        while (mapFloorCache.size > 2) mapFloorCache.delete(mapFloorCache.keys().next().value);
+        return cv;
+      });
+      mapFloorPending[n] = p;
+      p.then(() => {
+        delete mapFloorPending[n];
+        if (window.getViewMapNo() === n) rebuildStageBackground();
+        if (mapSel === n && activeModalType === "map" && !document.getElementById("game-modal").classList.contains("hidden")) mapPopRender(true); // 퍼즐 판을 그 맵 그림으로
+      }, () => { delete mapFloorPending[n]; });
+      return p;
+    }
+    function getMapFloor(n) {
+      if (!(n >= 1 && n <= MAP_COUNT)) return null;
+      const cv = mapFloorCache.get(n);
+      if (cv) return cv;
+      mapFloorBuild(n);
+      return null;
+    }
+    // rebuildStageBackground 안에서: 맵이 준비됐으면 지형 + 경계선을 그리고 true
+    function drawMapFloor(bctx) {
+      const n = window.getViewMapNo();
+      const cv = getMapFloor(n);
+      mapFloorShown = cv ? n : 0;
+      if (!cv) return false;
+      bctx.imageSmoothingEnabled = false;
+      bctx.drawImage(cv, 0, 0, cw, ch);
+      bctx.strokeStyle = "rgba(226, 232, 240, 0.12)";
+      bctx.lineWidth = 2;
+      bctx.beginPath(); bctx.moveTo(dividerX, 0); bctx.lineTo(dividerX, ch); bctx.stroke();
+      return true;
+    }
+    // 매 프레임: 보는 맵이 바뀌었으면(장착 · 관전 시작/끝) 배경을 다시 그린다
+    function syncMapFloor() {
+      const n = window.getViewMapNo();
+      if (n === mapFloorShown) return;
+      if (n >= 1 && !mapFloorCache.has(n)) { getMapFloor(n); if (mapFloorShown === 0) return; } // 준비되면 mapFloorBuild가 다시 그린다
+      rebuildStageBackground();
+    }
+    window.onMapEquipChanged = function () {
+      syncMapFloor();
+    };
+    // 퍼즐 그림: 그 맵 지형에서 사냥터 쪽 정사각을 잘라 680px로(준비 전이면 null → 기본 대체 그림)
+    //  새로 만드는 것은 고른 맵 · 보고 있는 맵만(목록 썸네일 20장이 지형 20장을 한꺼번에 만들지 않게) · 보관은 최근 4장
+    const mapPuzzleCache = new Map();
+    window.mapPuzzleArt = function (n) {
+      if (mapPuzzleCache.has(n)) return mapPuzzleCache.get(n);
+      if (n !== mapSel && n !== window.getViewMapNo() && !mapFloorCache.has(n)) return null;
+      const src = getMapFloor(n);
+      if (!src) return null;
+      const S = 680, c = document.createElement("canvas");
+      c.width = c.height = S;
+      const g = c.getContext("2d");
+      g.imageSmoothingEnabled = false;
+      const side = src.height, sx = Math.round(Math.min(src.width - side, src.width * 0.62 - side / 2));
+      g.drawImage(src, sx, 0, side, side, 0, 0, S, S);
+      mapPuzzleCache.set(n, c);
+      while (mapPuzzleCache.size > 4) mapPuzzleCache.delete(mapPuzzleCache.keys().next().value);
+      return c;
+    };
     function syncOrientationUI() {
       document.body.classList.toggle("is-portrait", isPortrait);
       const on = "bg-cyan-600 text-white";
@@ -17018,6 +17133,7 @@
       applyWorldTransform();
 
       // 정적 배경(구역 그라데이션·격자·경계선)은 캐시 1장을 그대로 복사한다. 맵 밖(위쪽 빈 띠 · 좌우)은 비운다
+      syncMapFloor(); // 29: 보는 맵이 바뀌면 배경 다시 그림
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -18279,7 +18395,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.124";
+    const BUILD_ID = "2026-12-10.125";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
