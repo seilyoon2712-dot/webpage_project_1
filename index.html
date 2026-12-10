@@ -401,6 +401,12 @@
     }
     @media (prefers-reduced-motion: reduce) { .jackpot-glow { animation: none; box-shadow: 0 0 10px rgba(253, 224, 71, 0.8); } }
     .shell-reward-chip { padding: 2px 8px; border-radius: 10px; border: 1px solid #475569; font-size: 12px; font-weight: 800; color: #cbd5e1; background: rgba(15, 23, 42, 0.7); }
+    /* 38 B1 「더보기」 */
+    #hud-more-pop { position: fixed; z-index: 70; display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 10px; background: #0f172a; border: 1px solid rgba(103, 232, 249, 0.5); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
+    #hud-more-pop.hidden { display: none; }
+    #hud-more-pop > .more-item { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: auto !important; height: auto; min-height: 44px; padding: 0 12px 0 10px; flex: none !important; }
+    #hud-more-pop .more-label { font-size: 13px; color: #e2e8f0; white-space: nowrap; }
+    #hud-more-pop .icon-reddot, #hud-more-pop .icon-dot, #hud-more-pop .icon-badge { left: 26px; right: auto; }
     .icon-dot {
       position: absolute;
       top: 3px;
@@ -561,12 +567,13 @@
     body .bg-cyan-600 { background-color: #0e7490; }    /* 활성 버튼 흰 글자 3.7 → 5.4:1 */
     .text-\[8px\], .text-\[9px\], .text-\[10px\] { font-size: 11px !important; }  /* 본문 11px 이상(38-2) */
     .icon-sub { font-size: 10px !important; }  /* 아이콘 아래 타이머 배지(아이콘 폭 24.7px 안) */
-    .pb-hp, .pb-cr { font-size: 10px !important; white-space: nowrap; letter-spacing: -0.02em; } /* 개인 보스 5열 카드: 11px면 HP가 두 줄로 꺾여 10px · 한 줄 고정(38 전/후 비교) */
+    .pb-hp, .pb-cr { font-size: 11px !important; line-height: 1.15; letter-spacing: -0.02em; } /* 개인 보스 5열 카드: 11px 하한(기획 .138 수정 ①) — 좁으면 숫자 · HP, 「치명 저항」 · n%로 2줄 */
+    .pb-hp b, .pb-cr b { font-weight: inherit; white-space: nowrap; display: inline-block; }
     .map-card__num, .map-card__eq { font-size: 11px !important; }
     body .bg-amber-600\/90 { background-color: rgb(120 53 15 / 0.95); } /* 선택된 허수아비 카드: 밝은 주황 위 분홍 · 흰 글자 2.0~3.8 → 5:1 이상(테두리 · 링으로 선택 표시 유지) */
     body .bg-amber-600 { background-color: #b45309; }   /* 활성 탭(주황) 흰 글자 3.2 → 5.0:1 */
     #roulette-spin-btn { text-shadow: 0 1px 0 #14532d, 0 0 2px #14532d; }  /* 밝은 초록 위 흰 글자 외곽 */
-    #roulette-spin-btn:disabled { background: linear-gradient(#1f6b3a, #14532d) !important; opacity: 1; color: #bbf7d0; }  /* 대기 중 1.7 → 7:1 */           /* 아이콘 아래 타이머 배지(아이콘 폭 24.7px 안) */
+    #roulette-spin-btn:disabled { background: linear-gradient(#1f6b3a, #14532d) !important; opacity: 1; color: #bbf7d0; }  /* 대기 중 1.7 → 7:1 */
     /* 37 튜토리얼 — 마스킹 · 말풍선(게임 패널과 같은 결 · 담백하게: 단색 · 얇은 테두리 · 움직임 없음) */
     #tut-layer .tut-hole { position: fixed; box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.55), 0 0 10px 1px rgba(103, 232, 249, 0.22), 0 0 0 200vmax rgba(0, 0, 0, 0.7); pointer-events: none; }
     #tut-layer .tut-block { position: fixed; pointer-events: auto; }
@@ -580,6 +587,13 @@
     #tut-layer .tut-bubble__tail.is-up { top: -10px; border-right: 0; border-bottom: 0; }
     #tut-layer .tut-bubble__tail.is-down { bottom: -10px; border-left: 0; border-top: 0; }
     .is-drop-hit { box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.85), 0 0 12px 2px rgba(253, 224, 71, 0.55) !important; }
+    #auto-enhance-grid > button, #auto-sell-grid > button { min-height: 36px; } /* 38 B4(기획 승인): 표 칸 터치 높이 36px · 열 수 유지 */
+    .buff-info-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: 4px; border-radius: 9999px; border: 1px solid #64748b; color: #cbd5e1; font: italic 700 11px/1 Georgia, serif; vertical-align: middle; }
+    .buff-info-btn::after { content: ""; position: absolute; inset: -13px; }
+    .sel-detail-btn { position: relative; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; color: #94a3b8; background: rgba(30, 41, 59, 0.8); border: 1px solid #334155; }
+    .sel-detail-btn::after { content: ""; position: absolute; inset: -11px; }
+    .sel-detail-btn.is-open svg { transform: rotate(180deg); }
+    #selection-info.is-compact .sel-detail-btn { display: none; }
     .sel-clear-btn:hover { background: rgba(225, 29, 72, 0.85); color: #fff; }
     #selection-info.is-compact .sel-detail,
     #selection-info.is-compact .sel-long,
@@ -707,9 +721,7 @@
       <!-- 팝업 버튼: 아이콘 하나 -->
       <div id="hud-icons" class="flex items-center gap-1.5">
       <button id="btn-room-info" onclick="openLobbyModal()" class="icon-btn" title="멀티플레이어 방 / 로비" aria-label="멀티플레이어 방 / 로비"><i data-ic="globe" data-ic-size="22" data-ic-color="#67e8f9"></i><span class="icon-dot"></span><span id="hud-room-label" class="sr-only">솔로 모드</span></button>
-      <button onclick="openModal('buffs')" id="btn-status" class="icon-btn" title="종합 스테이터스 (단축키 P)" aria-label="종합 스테이터스"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="4" fill="#0f766e" stroke="#99f6e4" stroke-width="2.4"/><circle cx="17" cy="21" r="5" fill="#ccfbf1" stroke="#134e4a" stroke-width="1.6"/><path d="M9 34 Q9 27 17 27 Q25 27 25 34 Z" fill="#ccfbf1" stroke="#134e4a" stroke-width="1.6" stroke-linejoin="round"/><path d="M29 18 H38 M29 24 H38 M29 30 H35" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round"/></svg><span id="btn-status-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openEventModal()" id="btn-event" class="icon-btn" title="이벤트 (룰렛 · 야바위 · 보급 투하 · 현상수배)" aria-label="이벤트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="7" y="20" width="34" height="22" rx="3" fill="#be123c" stroke="#fecdd3" stroke-width="2.4"/><rect x="4" y="13" width="40" height="9" rx="2.5" fill="#e11d48" stroke="#fecdd3" stroke-width="2.4"/><path d="M24 13 V42" stroke="#fde68a" stroke-width="4.5"/><path d="M24 13 Q15 3 11 9 Q9 14 24 13 Q39 14 37 9 Q33 3 24 13 Z" fill="#fcd34d" stroke="#92400e" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="btn-event-sub" class="icon-sub hidden"></span><span id="btn-event-dot" class="icon-reddot hidden"></span></button>
-      <button onclick="openModal('ach')" id="btn-ach" class="icon-btn" title="업적 (달성마다 사냥터 배치 +1)" aria-label="업적"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M15 7 H33 V20 Q33 30 24 31 Q15 30 15 20 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 11 H8 Q8 21 16 22 M33 11 H40 Q40 21 32 22" fill="none" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round"/><path d="M24 31 V37 M16 41 H32 M18 37 H30 V41 H18 Z" stroke="#fde68a" stroke-width="2.4" fill="#b45309" stroke-linejoin="round"/><path d="M20 13 L22 18" stroke="#fff7d6" stroke-width="2" stroke-linecap="round" opacity=".8"/></svg><span id="btn-ach-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('daily')" id="btn-daily" class="icon-btn" title="일일 퀘스트 (매일 00:00 한국 시간 초기화)" aria-label="일일 퀘스트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="9" y="7" width="30" height="36" rx="4" fill="#0e7490" stroke="#a5f3fc" stroke-width="2.4"/><rect x="17" y="4" width="14" height="7" rx="2" fill="#155e75" stroke="#a5f3fc" stroke-width="2.2"/><path d="M14 19 L17 22 L22 16 M14 29 L17 32 L22 26" fill="none" stroke="#6ee7b7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 19 H34 M26 29 H34 M14 37 H34" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/></svg><span id="btn-daily-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openGacha()" id="btn-gacha" class="icon-btn" title="뽑기 (카드 · 룬)" aria-label="뽑기"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="6" y="11" width="20" height="30" rx="3" transform="rotate(-12 16 26)" fill="#6d28d9" stroke="#e9d5ff" stroke-width="2.2"/><rect x="21" y="7" width="20" height="30" rx="3" transform="rotate(10 31 22)" fill="#db2777" stroke="#fbcfe8" stroke-width="2.2"/><path d="M31 15 L33.5 20.5 L39 21 L35 25 L36 30.5 L31 27.8 L26 30.5 L27 25 L23 21 L28.5 20.5 Z" transform="rotate(10 31 22)" fill="#fde047" stroke="#713f12" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
       <button onclick="openModal('inv')" id="btn-inv" class="icon-btn" title="인벤토리" aria-label="인벤토리"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M17 12 Q17 5 24 5 Q31 5 31 12" fill="none" stroke="#fde68a" stroke-width="2.6" stroke-linecap="round"/><path d="M10 20 Q10 12 18 12 H30 Q38 12 38 20 V39 Q38 43 34 43 H14 Q10 43 10 39 Z" fill="#92400e" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M10 24 H38" stroke="#fcd34d" stroke-width="2.2"/><rect x="17" y="27" width="14" height="9" rx="2" fill="#b45309" stroke="#fde68a" stroke-width="2"/><path d="M24 27 V31" stroke="#fde68a" stroke-width="2.2" stroke-linecap="round"/></svg><span id="btn-inv-dot" class="icon-reddot hidden"></span></button>
@@ -717,9 +729,15 @@
       <button onclick="openModal('map')" id="btn-map" class="icon-btn" title="맵" aria-label="맵"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M5 11 L16 7 L31 11 L43 7 V37 L31 41 L16 37 L5 41 Z" fill="#0f766e" stroke="#99f6e4" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 7 V37 L31 41 V11 Z" fill="#14b8a6"/><path d="M16 7 V37 M31 11 V41" stroke="#99f6e4" stroke-width="2" fill="none"/><path d="M27 26 H31 A3 3 0 1 1 37 26 H42 V45 H27 V40 A3 3 0 1 0 27 34 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.2" stroke-linejoin="round"/></svg><span id="btn-map-dot" class="icon-reddot hidden"></span></button>
       <button id="btn-stats" onclick="openModal('stats')" class="icon-btn" title="스탯 분배 — 플레이어·단수·숙련도 (단축키 O)" aria-label="스탯 분배"><i data-ic="chart" data-ic-size="22" data-ic-color="#a5b4fc"></i><span id="hud-any-points" class="hidden icon-badge">!</span></button>
       <button onclick="openModal('codex')" class="icon-btn" title="유닛 도감 (단축키 B)" aria-label="유닛 도감"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M24 12 Q15 7 6 9 V38 Q15 36 24 41 Z" fill="#1e3a8a" stroke="#93c5fd" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 Q33 7 42 9 V38 Q33 36 24 41 Z" fill="#1d4ed8" stroke="#93c5fd" stroke-width="2.2" stroke-linejoin="round"/><path d="M10 16 Q15 15 20 17 M10 22 Q15 21 20 23 M28 17 Q33 15 38 16 M28 23 Q33 21 38 22" stroke="#bfdbfe" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M24 12 V41" stroke="#e0f2fe" stroke-width="1.6"/></svg></button>
-      <button onclick="openModal('mail')" class="icon-btn" title="우편함" aria-label="우편함"><i data-ic="mail" data-ic-size="22" data-ic-color="#fca5a5"></i><span id="hud-mail-badge" class="hidden icon-badge">0</span></button>
-      <button onclick="openModal('coupon')" class="icon-btn" title="쿠폰 입력" aria-label="쿠폰 입력"><i data-ic="ticket" data-ic-size="22" data-ic-color="#fcd34d"></i></button>
-      <button onclick="manualSaveSCA()" class="icon-btn" title="데이터 수동 저장 (단축키 F9)" aria-label="저장"><i data-ic="save" data-ic-size="22" data-ic-color="#93c5fd"></i></button>
+      <!-- 38 B1(기획 승인): 덜 쓰는 5개를 「더보기」로 — 묶인 것 중 알림이 있으면 더보기에 점 -->
+      <button id="btn-more" type="button" onclick="toggleHudMore()" class="icon-btn" title="더보기 (종합 스테이터스 · 업적 · 우편함 · 쿠폰 · 저장)" aria-label="더보기" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="2.2" fill="#cbd5e1"/><circle cx="12" cy="12" r="2.2" fill="#cbd5e1"/><circle cx="19" cy="12" r="2.2" fill="#cbd5e1"/></svg><span id="btn-more-dot" class="icon-reddot hidden"></span></button>
+      <div id="hud-more-pop" class="hidden" role="menu">
+        <button onclick="openModal('buffs')" id="btn-status" class="icon-btn more-item" title="종합 스테이터스 (단축키 P)" aria-label="종합 스테이터스"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="4" fill="#0f766e" stroke="#99f6e4" stroke-width="2.4"/><circle cx="17" cy="21" r="5" fill="#ccfbf1" stroke="#134e4a" stroke-width="1.6"/><path d="M9 34 Q9 27 17 27 Q25 27 25 34 Z" fill="#ccfbf1" stroke="#134e4a" stroke-width="1.6" stroke-linejoin="round"/><path d="M29 18 H38 M29 24 H38 M29 30 H35" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round"/></svg><span id="btn-status-dot" class="icon-reddot hidden"></span><span class="more-label">종합 스테이터스</span></button>
+        <button onclick="openModal('ach')" id="btn-ach" class="icon-btn more-item" title="업적 (달성마다 사냥터 배치 +1)" aria-label="업적"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M15 7 H33 V20 Q33 30 24 31 Q15 30 15 20 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 11 H8 Q8 21 16 22 M33 11 H40 Q40 21 32 22" fill="none" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round"/><path d="M24 31 V37 M16 41 H32 M18 37 H30 V41 H18 Z" stroke="#fde68a" stroke-width="2.4" fill="#b45309" stroke-linejoin="round"/><path d="M20 13 L22 18" stroke="#fff7d6" stroke-width="2" stroke-linecap="round" opacity=".8"/></svg><span id="btn-ach-dot" class="icon-reddot hidden"></span><span class="more-label">업적</span></button>
+        <button onclick="openModal('mail')" class="icon-btn more-item" title="우편함" aria-label="우편함"><i data-ic="mail" data-ic-size="22" data-ic-color="#fca5a5"></i><span id="hud-mail-badge" class="hidden icon-badge">0</span><span class="more-label">우편함</span></button>
+        <button onclick="openModal('coupon')" class="icon-btn more-item" title="쿠폰 입력" aria-label="쿠폰 입력"><i data-ic="ticket" data-ic-size="22" data-ic-color="#fcd34d"></i><span class="more-label">쿠폰 입력</span></button>
+        <button onclick="manualSaveSCA()" class="icon-btn more-item" title="데이터 수동 저장 (단축키 F9)" aria-label="저장"><i data-ic="save" data-ic-size="22" data-ic-color="#93c5fd"></i><span class="more-label">저장</span></button>
+      </div>
       </div>
     </div>
   </header>
@@ -805,14 +823,18 @@
         <div id="selection-info" class="hidden absolute bottom-3 left-3 z-10 sc-panel rounded-xl px-3 py-2 text-xs flex flex-wrap items-center gap-x-3 gap-y-2">
             <button id="btn-sel-clear" type="button" onclick="clearUnitSelection()" title="선택 해제 (Esc)" aria-label="선택 해제" class="sel-clear-btn"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
           <div class="sel-info__text min-w-0">
-            <div class="sel-info__label text-slate-400 text-[10px]">선택된 유닛</div>
-            <div id="sel-summary" class="font-bold text-emerald-300">0기</div>
+            <!-- 38 B2(기획 승인): 1줄 = 강 · 이름 · 확률 · 비용 / 나머지(공격력 · 공속 · DPS)는 접기 -->
+            <div class="sel-info__line1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span id="sel-summary" class="font-bold text-emerald-300 whitespace-nowrap">0기</span>
+              <button id="btn-sel-detail" type="button" onclick="toggleSelDetail()" class="sel-detail-btn" aria-label="능력치 보기" aria-expanded="false" title="능력치 보기"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 L6 8 L9.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <span id="sel-enh-rate" class="hidden text-[11px] font-sc font-bold text-amber-300 whitespace-nowrap"></span>
+            </div>
+            <div id="sel-detail" class="sel-detail hidden text-[11px] mt-0.5"></div>
           </div>
           <div class="sel-info__actions flex items-center gap-2 flex-wrap">
             <button id="btn-sel-enhance" onclick="enhanceSelectedUnits()" class="sc-btn sc-btn-gold px-3 py-1.5 rounded-lg font-bold text-white text-xs whitespace-nowrap">
               <i data-ic="bolt"></i> <span class="sel-long">선택 유닛 </span>강화 (E)
             </button>
-            <span id="sel-enh-rate" class="hidden text-[11px] font-sc font-bold text-amber-300 whitespace-nowrap"></span>
             <button id="btn-sell-selected" onclick="sellSelectedUnits()" class="hidden sc-btn sc-btn-crimson px-3 py-1.5 rounded-lg font-bold text-white text-xs whitespace-nowrap" title="선택한 유닛 중 판매 가능한 단계만 판매 → 숙련도 경험치">선택 유닛 판매</button>
           </div>
         </div>
@@ -2124,7 +2146,10 @@
     };
     const ENH_SEGS = [{ id: 60, from: 60, to: 80 }, { id: 81, from: 81, to: 90 }, { id: 91, from: 91, to: 101 }, { id: 102, from: 102, to: 109 }];
     const enhSegLine = (sg) => `강화 확률 (${sg.from}~${sg.to}강)`;
-    const enhGateLine = (gk) => `관문 강화 확률 (${ENH_SEG_TUNING.gates[gk].tiers.join("·")}강)`;
+    const enhGateLine = (gk) => `강화 확률 (${ENH_SEG_TUNING.gates[gk].tiers.join("·")}강)`; // 네이밍 기준 11: 「관문 · 구간」 표기 금지 — 전부 「강화 확률 (○~○강)」
+    // 강화 확률 줄 정렬 기준 = 시작 강(58·59 → 60~80 → 79·80 → 81~90 …) · 같은 강은 뎁스 순(안정 정렬)
+    const enhLineStart = (d) => (d.seg != null ? d.seg : d.enhSeg != null ? d.enhSeg : ENH_SEG_TUNING.gates[d.gate || d.enhGate].tiers[0]);
+    const sortEnhLines = (list) => list.map((d, i) => [d, i]).sort((a, b) => enhLineStart(a[0]) - enhLineStart(b[0]) || a[1] - b[1]).map((x) => x[0]);
     (function buildEnhSegStatDefs() {
       const T = ENH_SEG_TUNING;
       MASTERY_STAT_DEFS.find((d) => d.key === "gold6").cap = T.masteryGold6;
@@ -4699,7 +4724,7 @@
       const reqDef = STAT_POOLS[poolKey].defs.find((d) => d.key === def.req);
       const cur = poolStat(poolKey, def.req);
       if (reqDef && cur < reqDef.cap) {
-        return { unlocked: false, reason: `${reqDef.line} +${Number(reqDef.per.toPrecision(4))}${reqDef.unit} 만렙 필요 (${cur.toLocaleString()}/${reqDef.cap.toLocaleString()})`, short: `위 칸 ${cur.toLocaleString()}/${reqDef.cap.toLocaleString()}` };
+        return { unlocked: false, reason: `${reqDef.line} +${Number(reqDef.per.toPrecision(4))}${reqDef.unit} 만렙 필요 (${cur.toLocaleString()}/${reqDef.cap.toLocaleString()})`, short: `${reqDef.line === def.line ? "위 칸" : reqDef.line.replace("강화 확률 ", "")} ${cur.toLocaleString()}/${reqDef.cap.toLocaleString()}` }; // 강화 확률 묶음은 시작 강 순이라 바로 위 칸이 조건이 아닐 수 있다 → 다른 줄이면 그 줄의 강 범위
       }
       return { unlocked: true, reason: "" };
     }
@@ -5703,11 +5728,11 @@
             <button type="button" onclick="investCrystalStat('${gid}','${d.key}')" ${can ? "" : "disabled"} class="sc-btn sc-btn-gold shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">1회 분배</button>
           </div>`;
       };
-      // 28: 일반 스탯 / 구간 강화 확률 / 관문 강화 확률 묶음
+      // 28: 일반 스탯 / 강화 확률(시작 강 순 한 묶음 · 사용자 12-10 용어 통일)
       const defsG = CRYSTAL_STAT_DEFS[gid];
       const grp = (title, cls, list) => (list.length ? `<div class="text-xs font-bold ${cls} mt-1">${title}</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${list.map(rowOf).join("")}</div>` : "");
       const plain = defsG.filter((d) => !d.enhSeg && !d.enhGate);
-      const rows = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${plain.map(rowOf).join("")}</div>` + grp(`구간 강화 확률 <span class="text-[11px] font-normal text-slate-400">· 그 구간 비고정 강에만</span>`, "text-purple-200", defsG.filter((d) => d.enhSeg)) + grp(`관문 강화 확률 <span class="text-[11px] font-normal text-slate-400">· 그 고정 강에만(고정값 + 관문 줄)</span>`, "text-rose-200", defsG.filter((d) => d.enhGate));
+      const rows = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${plain.map(rowOf).join("")}</div>` + grp(`강화 확률 <span class="text-[11px] font-normal text-slate-400">· 적힌 강에만</span>`, "text-purple-200", sortEnhLines(defsG.filter((d) => d.enhSeg || d.enhGate)));
       const spent = CRYSTAL_STAT_DEFS[gid].reduce((a, d) => a + crystalSpent(d, Math.min(d.K, crystalStatK(gid, d.key))), 0);
       return `
         <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-cyan-500/30 rounded-xl px-3 py-2">
@@ -6254,6 +6279,36 @@
       scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
       syncAchievementUI();
     }
+    // 38 B1: 「더보기」 — 버튼 아래(화면 밖이면 위)에 펼침 · 바깥 누르면 닫힘 · 항목 누르면 닫힘. 묶인 알림(점 · 배지)이 보이면 더보기에 점
+    window.toggleHudMore = function (force) {
+      const pop = document.getElementById("hud-more-pop"), btn = document.getElementById("btn-more");
+      if (!pop || !btn) return;
+      const open = typeof force === "boolean" ? force : pop.classList.contains("hidden");
+      pop.classList.toggle("hidden", !open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (!open) return;
+      const r = btn.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+      pop.style.left = Math.max(4, Math.min(innerWidth - pw - 4, r.right - pw)) + "px";
+      pop.style.top = (r.bottom + 6 + ph > innerHeight - 4 ? Math.max(4, r.top - 6 - ph) : r.bottom + 6) + "px";
+    };
+    function syncHudMoreDot() {
+      const pop = document.getElementById("hud-more-pop"), dot = document.getElementById("btn-more-dot");
+      if (!pop || !dot) return;
+      const on = [...pop.querySelectorAll(".icon-reddot, .icon-dot, .icon-badge")].some((e) => !e.classList.contains("hidden") && getComputedStyle(e).display !== "none");
+      dot.classList.toggle("hidden", !on);
+    }
+    (function initHudMore() {
+      const pop = document.getElementById("hud-more-pop");
+      if (!pop) return;
+      pop.addEventListener("click", (e) => { if (e.target.closest(".more-item")) toggleHudMore(false); });
+      document.addEventListener("pointerdown", (e) => {
+        if (pop.classList.contains("hidden") || e.target.closest("#hud-more-pop, #btn-more")) return;
+        toggleHudMore(false);
+      }, true);
+      addEventListener("resize", () => toggleHudMore(false));
+      new MutationObserver(syncHudMoreDot).observe(pop, { subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+      syncHudMoreDot();
+    })();
     function syncAchievementUI() {
       const dot = document.getElementById("btn-ach-dot");
       if (dot) dot.classList.toggle("hidden", getAchievedCount() <= (state.sca.achSeen || 0));
@@ -9116,7 +9171,7 @@
           sca[sk] = {};
         }
         sca.enhSegStatVer = 2;
-        if (back.player + back.dan + back.mastery > 0) setTimeout(() => showToast(`강화 확률 스탯이 구간 · 관문 줄로 개편되어 투자한 포인트를 무료로 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 단수 +${back.dan.toLocaleString()} · 숙련 +${back.mastery.toLocaleString()})`, "info"), 1600);
+        if (back.player + back.dan + back.mastery > 0) setTimeout(() => showToast(`강화 확률 스탯이 강별 줄로 개편되어 투자한 포인트를 무료로 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 단수 +${back.dan.toLocaleString()} · 숙련 +${back.mastery.toLocaleString()})`, "info"), 1600);
       }
       normalizeCrystalFields(sca); // 26-3 · 26-4
       if (sca.enhSegCryVer !== 1) {
@@ -12354,7 +12409,7 @@
         const av = t.avail(), rd = t.ready();
         const mark = !av ? `<span class="text-[10px] text-slate-500">이용 불가</span>`
           : rd ? `<span class="inline-block w-2 h-2 rounded-full bg-rose-500 align-middle"></span>`
-          : t.remain() == null ? `<span class="text-[10px] font-normal opacity-80">의뢰 중</span>`
+          : t.remain() == null ? `<span class="text-[10px] font-normal opacity-80">${t.id === "bounty" ? "의뢰 중" : "진행 중"}</span>`
           : `<span class="text-[10px] font-normal opacity-80">${formatDuration(Math.max(0, t.remain()))}</span>`;
         return `<button type="button" onclick="setEventTab('${t.id}')" ${av ? "" : "disabled"} class="flex-1 min-w-0 px-1 py-1 rounded-lg text-xs font-bold border transition flex flex-col items-center justify-center gap-0.5 leading-tight whitespace-nowrap disabled:opacity-50 ${on ? "bg-amber-600 border-amber-300 text-white" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-500"}">${t.label} ${mark}</button>`;
       }).join(""));
@@ -14750,6 +14805,20 @@
       syncZoneDeselBtn();
       updateSelectionUI();
     };
+    // 38 B2: 선택 패널 능력치 줄 접기(기본 접힘 · 이번 접속 동안 기억)
+    let selDetailOpen = false;
+    window.toggleSelDetail = function () {
+      selDetailOpen = !selDetailOpen;
+      const d = document.getElementById("sel-detail"), b = document.getElementById("btn-sel-detail");
+      if (d) d.classList.toggle("hidden", !selDetailOpen);
+      if (b) { b.setAttribute("aria-expanded", selDetailOpen ? "true" : "false"); b.classList.toggle("is-open", selDetailOpen); }
+    };
+    let fixedRatesOpen = false;
+    window.toggleFixedRates = function () {
+      fixedRatesOpen = !fixedRatesOpen;
+      document.getElementById("fixed-rates-list")?.classList.toggle("hidden", !fixedRatesOpen);
+      document.querySelector(".buff-info-btn")?.setAttribute("aria-expanded", String(fixedRatesOpen));
+    };
     function updateSelectionUI() {
       const selected = state.units.filter((u) => u.selected);
       const box = document.getElementById("selection-info");
@@ -14765,11 +14834,15 @@
         const critMult = getCritMult();
         const unitDPS = effAtk * effAspd * (1 + critChance * (critMult - 1));
 
-        document.getElementById("sel-summary").innerHTML =
-          `${selected.length}기 · 최고 ${strongestUnit.tier}강 ${cfg.name} ` +
-          `<span class="sel-detail"><span class="text-amber-300 ml-1">공격력 ${formatNum(effAtk)}</span> ` +
-          `<span class="text-cyan-300 ml-1">공속 ${effAspd.toFixed(2)}/s</span> ` +
-          `<span class="text-rose-300 ml-1">DPS ${formatNum(unitDPS)}</span></span>`;
+        // 38 B2: 1줄 = 강 · 이름(같은 강만이면 ×n, 섞였으면 「n기 · 최고」) — 확률 · 비용은 #sel-enh-rate가 같은 줄에
+        const oneTier = selected.every((u) => u.tier === strongestUnit.tier);
+        setText(document.getElementById("sel-summary"), oneTier
+          ? `${strongestUnit.tier}강 ${cfg.name}${selected.length > 1 ? ` ×${selected.length}` : ""}`
+          : `${selected.length}기 · 최고 ${strongestUnit.tier}강 ${cfg.name}`);
+        setHtmlIfChanged(document.getElementById("sel-detail"),
+          `<span class="whitespace-nowrap text-amber-300">공격력 ${formatNum(effAtk)}</span> · ` +
+          `<span class="whitespace-nowrap text-cyan-300">공속 ${effAspd.toFixed(2)}/s</span> · ` +
+          `<span class="whitespace-nowrap text-rose-300">DPS ${formatNum(unitDPS)}</span>`);
       }
       // 강화 버튼 옆 최종 확률(지시서 08 §2): 단계 1종 = 「성공 n%」, 여러 단계 = 「n%~m%」
       const rateEl = document.getElementById("sel-enh-rate");
@@ -15329,8 +15402,8 @@
       pGrid.innerHTML = PERSONAL_BOSSES.map((b) => `
         <button data-stage="${b.stage}" onclick="summonPersonalBoss(${b.stage})" class="sc-btn sc-btn-crimson py-1.5 px-0.5 rounded-lg text-center flex flex-col items-center border-2" title="${b.name} (제한 ${personalBossTimeLimit()}s · ${personalBossInfoLine(b)})">
           <span class="font-sc font-bold text-white">${b.stage}단계</span>
-          <span class="pb-hp text-[9px] text-amber-200">${formatNum(b.hp)} HP</span>${bossCritResist(b) > 0 ? `
-          <span class="pb-cr leading-tight tracking-tighter whitespace-nowrap text-sky-300">치명 ${bossCritResist(b)}%</span>` : ""}
+          <span class="pb-hp text-amber-200"><b>${formatNum(b.hp)}</b> <b>HP</b></span>${bossCritResist(b) > 0 ? `
+          <span class="pb-cr text-sky-300"><b>치명 저항</b> <b>${bossCritResist(b)}%</b></span>` : ""}
         </button>
       `).join("");
       syncPersonalBossButtons();
@@ -15464,27 +15537,37 @@
     function flushUnitLabels() {
       const q = unitLabelQueue;
       unitLabelQueue = null;
-      // 사용자 12-10: 표지는 항상 자기 묶음 바로 위(밀어 올림 없음) — 겹침은 묶음 간격으로 해결한다(layoutBaseStacks · fanLayout)
-      if (q) for (const it of q) drawUnitLabel(it.x, it.y, it.r, it.tier, it.color, it.n);
-      if (cmdTagPending) {
-        const t = cmdTagPending;
-        cmdTagPending = null;
-        const rects = [];
-        if (q) {
-          const ds = unitDrawScale(), k = Math.max(0.05, canvasCssScale) * camera.zoom;
-          ctx.save();
-          ctx.font = "bold 11px Rajdhani, sans-serif";
-          for (const it of q) {
-            const [px, py] = worldToCssPx(it.x, it.y);
-            const label = it.n > 1 ? `${it.tier}강 ×${it.n}` : `${it.tier}강`;
-            const w = ctx.measureText(label).width + 11 * 0.5, h = 11 * 1.15;
-            const bottom = py - (it.r + 2) * ds * k;
-            rects.push([px - w / 2, bottom - h, px + w / 2, bottom]);
-          }
-          ctx.restore();
-        }
-        drawCommanderTag(t, rects);
+      const t = cmdTagPending;
+      cmdTagPending = null;
+      if (!q || !q.length) { if (t) drawCommanderTag(t, null); return; }
+      // 기획 .138 수정 ③: 표지끼리 · 지휘관 이름표와 겹침 0 — 화면(CSS px) 상자로 자리를 잡는다
+      //  지휘관 이름표가 먼저 자리를 차지(최상위) → 표지는 강 높은 순(선택 묶음 우선)으로 「n강 ×m」 → 맞닿으면 「n강」 → 그래도 겹치면 이번 프레임은 생략
+      const ds = unitDrawScale(), k = Math.max(0.05, canvasCssScale) * camera.zoom;
+      ctx.save();
+      ctx.font = "bold 11px Rajdhani, sans-serif";
+      const rectOf = (it, label) => {
+        const [px, py] = worldToCssPx(it.x, it.y);
+        const w = ctx.measureText(label).width + 11 * 0.5, h = 11 * 1.15;
+        const bottom = py - (it.r + 2) * ds * k;
+        return [px - w / 2, bottom - h, px + w / 2, bottom];
+      };
+      const full = q.map((it) => rectOf(it, it.n > 1 ? `${it.tier}강 ×${it.n}` : `${it.tier}강`));
+      const short = q.map((it) => (it.n > 1 ? rectOf(it, `${it.tier}강`) : null));
+      ctx.restore();
+      const GAP = 2;
+      const hits = (a, b) => a[0] < b[2] + GAP && b[0] < a[2] + GAP && a[1] < b[3] + 1 && b[1] < a[3] + 1;
+      const placed = [];
+      const cmd = t ? cmdTagLayout(t, full) : null;
+      if (cmd) placed.push(cmd.box);
+      const order = q.map((_, i) => i).sort((a, b) => (q[b].sel ? 1 : 0) - (q[a].sel ? 1 : 0) || q[b].tier - q[a].tier);
+      const mode = new Array(q.length).fill(0); // 0 생략 · 1 전체 · 2 축약
+      for (const i of order) {
+        if (!placed.some((p) => hits(p, full[i]))) { mode[i] = 1; placed.push(full[i]); }
+        else if (short[i] && !placed.some((p) => hits(p, short[i]))) { mode[i] = 2; placed.push(short[i]); }
+        else if (q[i].sel) { mode[i] = short[i] ? 2 : 1; placed.push(short[i] || full[i]); } // 선택한 묶음은 항상 보인다
       }
+      q.forEach((it, i) => { if (mode[i]) drawUnitLabel(it.x, it.y, it.r, it.tier, it.color, mode[i] === 1 ? it.n : 1); });
+      if (cmd) drawCommanderTag(t, null, cmd);
     }
     function drawUnitLabel(x, y, r, tier, color, n = 1) {
       // 기획 12-10: 강 표지 = 화면 기준 고정 11px(카메라 배율 무관 · 위치만 월드) · 묶음은 「n강 ×m」 · 강 색상
@@ -15538,7 +15621,7 @@
 
       ctx.restore();
 
-      if (unitLabelQueue) unitLabelQueue.push({ x: u.x, y: u.y, r, tier, color: cfg.color });
+      if (unitLabelQueue) unitLabelQueue.push({ x: u.x, y: u.y, r, tier, color: cfg.color, sel: !!u.selected });
       else drawUnitLabel(u.x, u.y, r, tier, cfg.color);
     }
 
@@ -15637,7 +15720,8 @@
       return [vx * k, vy * k];
     }
     // rects = 강 표지 상자(CSS px) — 위 · 아래 후보 중 겹침이 적은 쪽(같으면 위)
-    function drawCommanderTag(t, rects) {
+    // 위 · 아래 후보 중 강 표지와 덜 겹치는 쪽 → { best: 글자 기준선(CSS px), box: 이름표 상자(CSS px) }
+    function cmdTagLayout(t, rects) {
       const k = Math.max(0.05, canvasCssScale) * camera.zoom; // 월드 1 = CSS k px
       const [px, py] = worldToCssPx(t.x, t.y);
       ctx.save();
@@ -15645,13 +15729,19 @@
       const hw = ctx.measureText(t.text).width / 2 + 2;
       ctx.restore();
       const cands = [py - t.r * 1.95 * k, py + t.r * 1.2 * k + CMD_TAG_PX]; // 글자 기준선(CSS px)
-      let best = cands[0], bestHit = Infinity;
+      let best = cands[0], bestHit = Infinity, bestBox = null;
       for (const base of cands) {
         const box = [px - hw, base - CMD_TAG_PX, px + hw, base + 3];
         let hit = 0;
         if (rects) for (const q of rects) hit += Math.max(0, Math.min(box[2], q[2]) - Math.max(box[0], q[0])) * Math.max(0, Math.min(box[3], q[3]) - Math.max(box[1], q[1]));
-        if (hit < bestHit - 0.5) { best = base; bestHit = hit; }
+        if (hit < bestHit - 0.5) { best = base; bestHit = hit; bestBox = box; }
       }
+      return { best, box: bestBox };
+    }
+    function drawCommanderTag(t, rects, lay = null) {
+      const k = Math.max(0.05, canvasCssScale) * camera.zoom;
+      const [, py] = worldToCssPx(t.x, t.y);
+      const best = (lay || cmdTagLayout(t, rects)).best;
       const fpx = worldFontForScreenPx(CMD_TAG_PX);
       let dy = (best - py) / k;
       { // 화면 위쪽 끝에 붙어도 잘리지 않게
@@ -18511,14 +18601,13 @@
         ${infOpen ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${infDefs.map(rowOf).join("")}</div>` : ""}` : "";
       const segDefs = pool.defs.filter((d) => d.group === "구간");
       const gateDefs = pool.defs.filter((d) => d.group === "관문");
-      const segRowsHtml = (segDefs.length ? `
-        <div class="text-xs font-bold text-purple-200 mt-1">구간 강화 확률 <span class="text-[11px] font-normal text-slate-400">· 그 구간 비고정 강에만 · 다음 구간은 앞 구간 마지막 뎁스 만렙 시 해금</span></div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${segDefs.map(rowOf).join("")}</div>` : "") + (gateDefs.length ? `
-        <div class="text-xs font-bold text-rose-200 mt-1">관문 강화 확률 <span class="text-[11px] font-normal text-slate-400">· 그 고정 강에만(고정값 + 관문 줄)</span></div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${gateDefs.map(rowOf).join("")}</div>` : "");
+      const enhDefs = sortEnhLines(segDefs.concat(gateDefs)); // 사용자 12-10: 「강화 확률」 한 묶음 · 시작 강 순
+      const segRowsHtml = enhDefs.length ? `
+        <div class="text-xs font-bold text-purple-200 mt-1">강화 확률 <span class="text-[11px] font-normal text-slate-400">· 적힌 강에만</span></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${enhDefs.map(rowOf).join("")}</div>` : "";
       const gsDefs = pool.defs.filter((d) => d.group === "대성공");
       const gsRows = gsDefs.length ? `
-        <div class="text-xs font-bold text-amber-200 mt-1">대성공 <span class="text-[11px] font-normal text-slate-400">· 강화에 성공하면 이 확률로 +2강·+3강 (구간 = 강화 전 강)</span></div>
+        <div class="text-xs font-bold text-amber-200 mt-1">대성공 <span class="text-[11px] font-normal text-slate-400">· 강화에 성공하면 이 확률로 +2강·+3강 (기준 = 강화 전 강)</span></div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${gsDefs.map(rowOf).join("")}</div>` : "";
       const danExtra = poolKey === "dan"
         ? `<button type="button" onclick="toggleDanDummy()" class="sc-btn px-2.5 py-1 rounded-lg text-xs font-bold text-white ${onDan ? "bg-orange-600 border border-orange-300" : "bg-slate-800 border border-orange-500/60"}">${onDan ? "단수 수련 중 (해제)" : "단수 허수아비로 이동"}</button>`
@@ -18559,8 +18648,9 @@
       }).join("");
       const enhSrc = src(ENH_LEGACY_LINE);
       const EP = enhParts();
-      const segRows = ENH_SEGS.map((sg) => row(`구간 줄 ${sg.from}~${sg.to}강`, `+${f2(EP.s[sg.id])}%p`, "", EP.s[sg.id] > 0 ? "text-purple-300" : "text-slate-500")).join("");
-      const gateRows = Object.keys(ENH_SEG_TUNING.gates).map((gk) => { const gt = ENH_SEG_TUNING.gates[gk]; const v = EP.g[gt.tiers[0]] || 0; return row(`관문 줄 ${gt.tiers.join("·")}강`, `+${f2(v)}%p`, "", v > 0 ? "text-purple-300" : "text-slate-500"); }).join("");
+      const enhLineRows = ENH_SEGS.map((sg) => [sg.from, row(enhSegLine(sg), `+${f2(EP.s[sg.id])}%p`, "", EP.s[sg.id] > 0 ? "text-purple-300" : "text-slate-500")]);
+      Object.keys(ENH_SEG_TUNING.gates).forEach((gk) => { const gt = ENH_SEG_TUNING.gates[gk]; const v = EP.g[gt.tiers[0]] || 0; enhLineRows.push([gt.tiers[0], row(enhGateLine(gk), `+${f2(v)}%p`, "", v > 0 ? "text-purple-300" : "text-slate-500")]); });
+      const segRows = enhLineRows.sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(""), gateRows = "";
       const goldSrc = src("골드 획득량");
       const gsRanges = [["1~30강", 1], ["31~40강", 31], ["41~50강", 41], ["51~57강", 51], ["61~80강", 61]].map(([label, t]) => {
         const g = getGreatSuccessPcts(t);
@@ -18584,7 +18674,9 @@
             row("공통 가산 (60강 이상 비고정 강)", `+${f2(EP.c)}%p`, "카드·룬 · 물 펫", EP.c > 0 ? "text-purple-300" : "text-slate-500"),
             segRows, gateRows,
             gsRanges,
-            row("고정 확률 단계", fixed, "관문 줄만 더함 · 대성공 없음", "text-slate-300")
+            // 38 B3(기획 승인): 강별 고정 확률 목록(긴 한 줄)은 「i」를 눌러야 펼침
+            row("고정 확률 단계", `<span class="whitespace-nowrap">${Object.keys(FIXED_ENHANCE_RATES).length}단계<button type="button" onclick="toggleFixedRates()" class="buff-info-btn" aria-label="고정 확률 목록 보기" aria-expanded="${fixedRatesOpen}">i</button></span>`, "그 강 강화 확률만 더함 · 대성공 없음", "text-slate-300"),
+            `<div id="fixed-rates-list" class="${fixedRatesOpen ? "" : "hidden "}text-[11px] text-slate-300 leading-relaxed py-1 border-b border-slate-800/80">${fixed}</div>`
           ].join(""))}
           ${sec("전투", "border-rose-500/40 text-rose-200", [
             row("유닛 추가 데미지", `+${f2(getDanAtkBonusPct())}%`, "단수"),
@@ -19565,7 +19657,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.139";
+    const BUILD_ID = "2026-12-10.140";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
