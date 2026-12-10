@@ -8232,7 +8232,14 @@
     function huntDropBonusMult() {
       return 1 + (crEff("drop") + poolLineTotal("dan", "사냥 상자 드랍 확률") + petEff("drop") + mapEff("box")) / 100; // 29 맵 +2%/맵(4번~)
     }
-    function huntDropStep(h, dt, hunters, now, stage, chance = null) {
+    // 12-10 점검: 실계정 추첨 기록(메모리만 · 저장 안 함 · 최근 120회). 콘솔 ganghwaDropLog() — 추첨 시각 · 창 안 횟수 · 상자 수 · 결과(drop n / miss / window / cap)
+    const HUNT_DROP_LOG = [];
+    window.ganghwaDropLog = function () {
+      const rows = HUNT_DROP_LOG.map((e) => ({ 시각: e.t.toFixed(1), 창: e.w, 상자: e.b, 확률: e.p, 결과: e.r }));
+      console.table(rows);
+      return rows;
+    };
+    function huntDropStep(h, dt, hunters, now, stage, chance = null, log = null) {
       const out = [];
       const cfg = HUNT_DROP_STAGE[stage] || HUNT_DROP_STAGE[1];
       h.acc += dt;
@@ -8245,12 +8252,16 @@
         if (rollPct(p * 100 / PET_CORE_DIV)) out.cores = (out.cores || 0) + 1;
         if (rollPct(p * 100 / PET_CORE_DIV * MAP_TUNING.dropMult)) out.pieces = (out.pieces || 0) + mapPieceQty(stage); // 29 맵 퍼즐 조각(코어 확률 × 1.3 · 독립 · 수량 3^(단계−1))
         h.recent = h.recent.filter((x) => t - x[0] < HUNT_DROP_WINDOW_SEC);
-        if (h.recent.length >= HUNT_DROP_MAX_DRAWS) continue;
         const boxes = h.recent.reduce((a, x) => a + x[1], 0);
-        if (boxes >= cfg.cap) continue;
+        const lg = log ? { t, w: h.recent.length, b: boxes, p: +(p * 100).toFixed(2), r: "" } : null;
+        if (lg) { log.push(lg); if (log.length > 120) log.shift(); }
+        if (h.recent.length >= HUNT_DROP_MAX_DRAWS) { if (lg) lg.r = "window"; continue; }
+        if (boxes >= cfg.cap) { if (lg) lg.r = "cap"; continue; }
+        if (lg) lg.r = "miss";
         if (rollPct(p * 100)) {
           const rolled = HUNT_DROP_COUNT_ROWS[cfg.per] ? rollWeighted(HUNT_DROP_COUNT_ROWS[cfg.per]) : cfg.per;
           const n = Math.min(rolled, cfg.cap - boxes);
+          if (lg) lg.r = "drop " + n + (n < rolled ? "(cap)" : "");
           h.recent.push([t, n]);
           const ids = [];
           for (let i = 0; i < n; i++) ids.push(rollHuntDropBox(stage)); // 종류는 상자마다 따로 굴림
@@ -8262,7 +8273,7 @@
     function tickHuntDrop(dt, hunters, huntDPS, dummy) {
       if (state.personalBoss || !dummy || dummy.isDan || hunters <= 0 || !(huntDPS > dummyDefense(dummy))) return;
       if (!state.sca.huntDrop) state.sca.huntDrop = { acc: 0, recent: [] };
-      const got = huntDropStep(state.sca.huntDrop, dt, hunters, state.sca.playTimeSec, dummy.stage, dropBoostActive() ? DROP_BOOST_CHANCE : null);
+      const got = huntDropStep(state.sca.huntDrop, dt, hunters, state.sca.playTimeSec, dummy.stage, dropBoostActive() ? DROP_BOOST_CHANCE : null, HUNT_DROP_LOG);
       if (got.cores) addPetCore(got.cores, `hunt:${dummy.stage}`); // 23-5
       if (got.pieces) addMapPieces(got.pieces, `hunt:${dummy.stage}`); // 29
       const tickets = ticketDropStep(ticketDropAcc, dt, dummy.stage, ticketDropMult()); // 21-D 뽑기 티켓(상자 상한과 별개)
@@ -8313,11 +8324,12 @@
         const bossShare = opts.bossShare ?? 1 / 3;
         const ENH_PER_SEC = opts.enhPerSec || Math.floor(MAX_TOTAL_UNITS / AUTO_TICK_SEC); // 19-E: 0.13초마다 본진 유닛 전부(유닛 상한 400)
         const BUY_PER_SEC = Math.floor(128 / AUTO_TICK_SEC);
-        const enhPay = 1 - Math.min(CR_EFFECTS.enhCost.cap, opts.enhCut || 0) / 100; // 21 보정: 카드·룬 강화 비용 감소% 가정(시뮬 계정엔 카드가 없다)
+        let enhPay = 1 - Math.min(CR_EFFECTS.enhCost.cap, opts.enhCut || 0) / 100; // 21 보정: 카드·룬 강화 비용 감소% 가정(시뮬 계정엔 카드가 없다)
         const sim = {
           level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5, enhSegStatVer: 2, enhSegCryVer: 1,
           masteryLevel: 1, masteryExp: 0, masteryPoints: 0, masteryStats: {}, buffs: { gold: 0, dan: 0, mastery: 0 }, achievements: {},
           pets: {}, petCore: 0,
+          crystals: { low: 0, mid: 0, high: 0 }, crystalStats: { low: {}, mid: {}, high: {} }, cards: {}, runes: {}, runeSlots: [], // 12-10 ① 봇 크리스탈 · 카드
           maps: { cur: 0, p: {} }, mapPiece: 0 // 29 맵 퍼즐(표준 · 플레이어형 공통 — 조각은 받자마자 낮은 번호 맵부터 순서대로 사용 = 보고 04 경로 A)
         };
         const saved = { sca: state.sca, party: state.partyCount };
@@ -8367,6 +8379,49 @@
         const SEG_ORDER = ENH_SEGS.flatMap((sg) => [1, 2, 3, 4].map((i) => `enh${sg.id}_${i}`)); // 28: 구간 줄(기존 목록 뒤 — 1→40강 경로 불변)
         const P_ORDER = ["enhance05", "enhance025", "enhance01", "enhance005", "gold1", "gold2", "gold3", ...SEG_ORDER.slice(0, 9), "g99", ...SEG_ORDER.slice(9)];
         const M_ORDER = ["gs2a", "gold1", "gold2", "gold3", ...SEG_ORDER.slice(0, 9), "g101", ...SEG_ORDER.slice(9)]; // 지시서 15-D: 숙련도는 gs2a → (25: 강화 확률 줄 삭제) → 골드
+        // 12-10 ① 단수 포인트 순서(플레이어형 = 플레이어 순서와 같은 원칙): 1~59강 강화 확률 → 골드 1~3 → 구간 줄 앞 9뎁스 → 100강 관문 → 나머지 구간 → 공격 · 골드 4~6 · 단수 경험치 · 관통 · 드랍 → 무한
+        const D_ORDER = ["enh1", "enh2", "enh3", "gold1", "gold2", "gold3", ...SEG_ORDER.slice(0, 9), "g100", ...SEG_ORDER.slice(9), "atk1", "atk2", "gold4", "gold5", "gold6", "dexp1", "dexp2", "dexp3", "dexp4", "pierce1", "pierce2", "pierce3", "drop1", "drop2", "drop3", "infAtk", "infGold"].filter((k) => DAN_STAT_DEFS.some((d) => d.key === k));
+        // 12-10 ① 크리스탈 분배(등급별 · 받는 즉시): 구간 줄 → 관문 줄 → 나머지(정의 순서 = 골드 · 보스 …). 앞 줄을 다 채우기 전엔 뒤 줄에 쓰지 않는다(모은다)
+        const CY_ORDER = Object.fromEntries(CRYSTAL_GRADES.map((g) => { const L0 = CRYSTAL_STAT_DEFS[g.id]; return [g.id, [...L0.filter((d) => d.enhSeg != null), ...L0.filter((d) => d.enhGate), ...L0.filter((d) => d.enhSeg == null && !d.enhGate)]]; }));
+        let cyGot = false, cyUps = 0;
+        const spendCrystals = () => {
+          let up = false;
+          for (const g of CRYSTAL_GRADES) {
+            const bag = sim.crystalStats[g.id];
+            for (const d of CY_ORDER[g.id]) {
+              let k = bag[d.key] || 0;
+              while (k < d.K) { const c = crystalCost(d, k + 1); if (sim.crystals[g.id] < c) break; sim.crystals[g.id] -= c; k++; up = true; cyUps++; }
+              bag[d.key] = k;
+              if (k < d.K) break;
+            }
+          }
+          if (up) { cryVer++; petVer++; crInvalidate(); simStatVer++; }
+        };
+        // 12-10 ① 단수: 사냥(보스 제외) 시간의 DAN_SHARE를 단수 허수아비에(그동안 골드 · 상자 없음 = 실제 huntDropStep 규칙)
+        const DAN_D = DUMMIES.find((d) => d.isDan);
+        let danShare = 0, blDn = 0, simCardEff = null;
+        const danGain = (amount) => {
+          if (!(amount > 0) || sim.danLevel >= DAN_MAX) return;
+          sim.danExp += amount * (LUCK && isBuffActive("dan") ? BUFF_MULT : 1) * (1 + (crEff("dexp") + poolLineTotal("dan", "단수 경험치 획득량") + petEff("dexp") + mapEff("exp")) / 100); // = addDanExp
+          let got = 0;
+          while (sim.danLevel < DAN_MAX && sim.danExp >= getDanExpNeeded(sim.danLevel)) { sim.danExp -= getDanExpNeeded(sim.danLevel); sim.danLevel++; sim.danPoints++; got++; }
+          if (got) { spend("dan", D_ORDER); syncCache(); if (sim.danLevel !== blDn) { blDn = sim.danLevel; bLv("dn", blDn); } }
+        };
+        // 12-10 ① 카드: opts.cards = 카드 뽑기 횟수(M6 = 220). 장마다 보유 · 돌파 기대값을 고정 적용(돌파 L → L+1 = 중복 L+1장 · 최대 10)
+        //  카드 1종의 장수 X ~ 이항(draws, 등급 확률 ÷ 등급 안 종류 수). 효과 배율 기대값 E = Σ P(X = x) × (1 + 0.15 × 돌파(x)) → lb = (E − 1) ÷ 0.15
+        const buildCards = (draws) => {
+          const out = {};
+          const lbOf = (x) => { let L = 0; while (L < CR_LB_MAX && ((L + 1) * (L + 2)) / 2 <= x - 1) L++; return L; };
+          for (const [g, pct] of GACHA_GRADE_ROWS) {
+            const pool = CARD_LIST.filter((d) => d.grade === g);
+            if (!pool.length) continue;
+            const q = pct / 100 / pool.length;
+            let pr = Math.pow(1 - q, draws), E = 0; // P(X = 0)
+            for (let x = 1; x <= draws; x++) { pr *= ((draws - x + 1) / x) * (q / (1 - q)); E += pr * crLbMult(lbOf(x)); if (pr < 1e-12 && x > draws * q * 3) break; }
+            for (const d of pool) out[d.id] = { n: 1, lb: (E - 1) / CR_LB_STEP };
+          }
+          return out;
+        };
         const marks = Array.isArray(opts.marks) ? opts.marks.slice().sort((a, b) => a - b) : null;
         const snaps = [];
         const recTimes = [];
@@ -8379,7 +8434,7 @@
         //  접속 패턴: 하루 sessions회 × minutes분 접속(그 사이는 꺼 둠 = 진행 없음) + 세션마다 offH시간 오프라인 정산(탭 열린 채 잠자기 · 골드만 · 상한 12시간)
         //  시각 t = 누적 접속 시간(playTimeSec 기준, 오프라인 정산 초 포함) — 실제 progLog.tiers[강].p 와 같은 축
         //  boss = 개인 보스 연속 소환 비율(1 = 쿨마다 항상 · 0 = 안 함). 실측 카운터(pboss ÷ 접속 시간)로 맞춘다
-        const PL = opts.player ? { sessions: 3, minutes: 40, offH: 0, evRate: 1, boss: 1, ...opts.player } : null;
+        const PL = opts.player ? { sessions: 3, minutes: 40, offH: 0, evRate: 1, boss: 1, dan: 0.2, ...opts.player } : null; // 12-10 ① dan = 단수 수련 비율(기획 승인 기본 0.2)
         const LUCK = PL ? opts.luck !== false : !!opts.luck;
         const evMul = PL ? 1 / Math.max(0.05, PL.evRate) : 1; // 이벤트 참여율(1 = 쿨마다)
         let plOnline = 0, plDay = -1, plSessionOn = 0, plOffTot = 0, plQuestDays = 0, plPetUps = 0, plCores = 0;
@@ -8437,6 +8492,8 @@
           if (opts.g != null || opts.G != null) Object.assign(BUY_BASE_PRICES, computeBuyPrices());
           state.sca = sim;
           state.partyCount = 1;
+          danShare = PL ? Math.max(0, Math.min(1, PL.dan)) : 0;
+          if (opts.cards > 0) { sim.cards = buildCards(opts.cards); crInvalidate(); enhPay = 1 - Math.min(CR_EFFECTS.enhCost.cap, (opts.enhCut || 0) + crEff("enhCost")) / 100; }
           simLuckOff = !LUCK;
           simKnobB5 = opts.b5 != null ? opts.b5 : null; // 19-G 손잡이: B5 확률 · B1 지속 시간(분)
           checkAch();
@@ -8468,6 +8525,8 @@
               if (v > income) { income = v; dummy = d; }
             }
             income *= getGoldMult(LUCK); // 행운 모드는 골드 버프(룰렛·이용권) 반영
+            const danEx = danShare > 0 && DAN_D ? Math.max(0, dpsVs(dummyCritResist(DAN_D)) - dummyDefense(DAN_D)) : 0; // 12-10 ① 단수 허수아비 초과 DPS
+            income *= 1 - danShare;
             let pick = null;
             for (const b of PERSONAL_BOSSES) {
               const eff = dpsVs(bossCritResist(b)) * cBdm - b.defenseDPS;
@@ -8501,6 +8560,7 @@
             } else {
               gold += income * dt;
             }
+            if (danEx > 0) danGain(danEx * DAN_EXP_PER_DMG * danShare * (1 - bossFrac) * dt);
             while (sim.level < MAX_LEVEL && sim.exp >= getExpNeeded(sim.level)) { sim.exp -= getExpNeeded(sim.level); sim.level++; sim.statPoints += PLAYER_POINTS_PER_LEVEL; }
             spend("player", P_ORDER);
             syncCache();
@@ -8598,7 +8658,7 @@
             // 15-A 상자 드랍(보스 시간 제외 · 허수아비 처치 가능할 때) → 즉시 개봉
             //  판매(기획 결정 라): 상자 유닛 중 15강↑ · 사냥 최저 강 −4 이하만 판다. 나머지 상자 유닛은 생산에 쓴다
             {
-              const dropDt = pick ? dt * (1 - bossFrac) : dt;
+              const dropDt = (pick ? dt * (1 - bossFrac) : dt) * (1 - danShare); // 12-10 ① 단수 수련 중엔 상자 없음
               tDrop += dropDt;
               let exp = 0;
               const dropIds = [];
@@ -8624,12 +8684,18 @@
                 if (LUCK && rollPct(BOX_LUCKY_PCT)) { tier = Math.min(OBTAIN_MAX_TIER, tier + BOX_LUCKY_STEP); L.luckyBox++; } // B4
                 if (full && tier >= MASTERY_MIN_SELL_TIER && tier <= minT - 4) {
                   const sc = opts.sellFree ? 0 : Math.max(1, Math.round(UNITS_DB[tier - 1].enhanceCost * enhPay)); // 12-08 판매 비용 = 강화비(골드 부족이면 팔지 않고 보유) · opts.sellFree = 대조군
-                  if (gold >= sc) { gold -= sc; sellGold += sc; sold++; exp += UNITS_DB[tier - 1].masteryExp; continue; }
+                  if (gold >= sc) {
+                    gold -= sc; sellGold += sc; sold++; exp += UNITS_DB[tier - 1].masteryExp;
+                    const cg = crystalGradeOfTier(tier); // 12-10 ① = sellUnitsInternal 크리스탈 지급
+                    if (cg) { sim.crystals[cg.id] = Math.min(CRYSTAL_MAX_COUNT, sim.crystals[cg.id] + CRYSTAL_SELL[tier]); cyGot = true; }
+                    continue;
+                  }
                   sellShort++;
                 }
                 if (cnt.reduce((a, b) => a + b, 0) >= MAX_TOTAL_UNITS) continue;
                 cnt[tier]++; boxUnits++;
               }
+              if (cyGot) { cyGot = false; spendCrystals(); syncCache(); }
               if (LUCK && isBuffActive("mastery")) exp *= BUFF_MULT;
               exp += failExp;
               if (exp > 0) {
@@ -8756,7 +8822,9 @@
           simLuckOff = false;
           simKnobB5 = null;
           if (savedEarly != null) EARLY_EXP = savedEarly;
+          if (opts.cards > 0) simCardEff = Object.fromEntries(Object.entries(crTotals().total).filter(([, v]) => v > 0).map(([k, v]) => [k, +v.toFixed(3)])); // 복원 전(시뮬 계정 기준)
           state.sca = saved.sca;
+          crInvalidate(); cryVer++; // 실계정 카드 · 크리스탈 캐시 다시 계산
           state.partyCount = saved.party;
           if (opts.G != null) applyEnhanceCostG(ENH_COST_G);
           if (opts.g != null || opts.G != null) Object.assign(BUY_BASE_PRICES, savedPrices);
@@ -8793,7 +8861,7 @@
             return BL;
           })(),
           maps: { pieces: mapPcs, left: sim.mapPiece, done: mapAt }, // 29
-          player: PL ? { ...PL, onlineH: +(plOnline / 3600).toFixed(2), offH: +(plOffTot / 3600).toFixed(2), questDays: plQuestDays, cores: plCores, petUps: plPetUps, pets: JSON.parse(JSON.stringify(sim.pets)), kills } : null,
+          player: PL ? { ...PL, onlineH: +(plOnline / 3600).toFixed(2), offH: +(plOffTot / 3600).toFixed(2), questDays: plQuestDays, cores: plCores, petUps: plPetUps, pets: JSON.parse(JSON.stringify(sim.pets)), kills, danLevel: sim.danLevel, crystals: { ...sim.crystals }, crystalStats: JSON.parse(JSON.stringify(sim.crystalStats)), cyUps, cards: opts.cards || 0, cardEff: simCardEff } : null,
           summary: {
             to40Hours: to40 != null ? +to40.toFixed(2) : "미도달",
             pass1: to40 != null && to40 >= 7 && to40 <= 13,
@@ -19739,7 +19807,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.142";
+    const BUILD_ID = "2026-12-10.143";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
