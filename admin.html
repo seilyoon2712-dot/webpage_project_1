@@ -351,7 +351,7 @@
         <table><tr class="text-slate-400">${PROG_SUMMARY_TIERS.map((T) => `<th class="px-2">${T}강</th>`).join("")}</tr><tr>${cells}</tr></table></div>`;
     }
     // ---- 기획 12-10 퍼널 로그(progLog.f · s · st · d) — 계정 상세 표 · 전체 중앙값 · 내보내기 ----
-    const FUNNEL_USE = { roulette: "룰렛", shell: "야바위", supply: "보급", bounty: "현상수배", dailyAll: "일일 퀘스트 전부 클리어", gacha: "뽑기", crBreak: "카드·룬 돌파", mapPiece: "맵 퍼즐 조각" }; // mapPiece · mp<n> = 지시서 29 자리
+    const FUNNEL_USE = { roulette: "룰렛", shell: "구슬 찾기", supply: "보급", bounty: "현상수배", dailyAll: "일일 퀘스트 전부 클리어", gacha: "뽑기", crBreak: "카드·룬 돌파", mapPiece: "맵 퍼즐 조각" }; // mapPiece · mp<n> = 지시서 29 자리
     const FUNNEL_PET = { fire: "불", water: "물", bolt: "번개" };
     const FUNNEL_CY = { low: "하급", mid: "중급", high: "상급" };
     const FUNNEL_ST = { player: "플레이어", dan: "단수", mastery: "숙련", cy_low: "하급 크리스탈", cy_mid: "중급 크리스탈", cy_high: "상급 크리스탈" };
@@ -456,7 +456,7 @@
         await loadAccounts();
       } catch (e) { alert(`저장 실패: ${e.message}`); }
     }
-    const PROG_COUNTER_LABEL = { enhM: "강화 시도(수동)", enhA: "강화 시도(자동)", buy: "구매(기)", sell: "판매(기)", box: "상자 개봉", roulette: "룰렛", shell: "야바위", supply: "보급", bounty: "현상수배", pboss: "개인 보스 처치", zboss: "파티 보스 처치", buffSec: "버프 가동", offSec: "오프라인 정산" };
+    const PROG_COUNTER_LABEL = { enhM: "강화 시도(수동)", enhA: "강화 시도(자동)", buy: "구매(기)", sell: "판매(기)", box: "상자 개봉", roulette: "룰렛", shell: "구슬 찾기", supply: "보급", bounty: "현상수배", pboss: "개인 보스 처치", zboss: "파티 보스 처치", buffSec: "버프 가동", offSec: "오프라인 정산" };
     function progLogHtml(pl, name = "account") {
       progDetailExport = pl && typeof pl === "object" ? { pl, name } : null;
       if (!pl || typeof pl !== "object") return `<div class="mt-2 text-[11px] text-slate-500">진행 기록 없음(이 빌드 이후 접속 시 생성)</div>`;
@@ -604,7 +604,7 @@
     ];
 
     // 지시서 27-2: 최근 획득 50건(상자 · 티켓 · 펫 코어 · 크리스탈 1회 1만 개 이상) — 게임이 save.sca.gainLog 에 남긴다. 읽기 전용
-    const GAIN_SRC_LABEL = { hunt: "사냥(허수아비)", pboss: "개인 보스", zone: "파티 보스 존", supply: "보급 투하", bounty: "현상수배", roulette: "룰렛", shell: "야바위", quest: "일일 퀘스트", mail: "우편(관리자 지급 포함)", coupon: "쿠폰", admin: "관리자", gacha: "뽑기", sell: "유닛 판매" };
+    const GAIN_SRC_LABEL = { hunt: "사냥(허수아비)", pboss: "개인 보스", zone: "파티 보스 존", supply: "보급 투하", bounty: "현상수배", roulette: "룰렛", shell: "구슬 찾기", quest: "일일 퀘스트", mail: "우편(관리자 지급 포함)", coupon: "쿠폰", admin: "관리자", gacha: "뽑기", sell: "유닛 판매" };
     function gainSrcText(src) {
       const [k, v] = String(src || "").split(":");
       const unit = k === "zone" ? "Lv." : "";

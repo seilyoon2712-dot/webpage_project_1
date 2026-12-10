@@ -393,7 +393,7 @@
     .shell-cup:not(:disabled):hover { transform: translateY(-6px); }
     .shell-label { position: absolute; left: 0; bottom: 26px; width: 64px; text-align: center; font-weight: 900; font-size: 15px; opacity: 0; transition: opacity 0.25s; }
     .shell-label.is-shown { opacity: 1; }
-    /* 24-3 야바위 잭팟(200%) 강조: 금색 테두리 맥동 + 배경 광채 · 이동·흔들림 없음(그림자·색만 변함) */
+    /* 24-3 구슬 찾기 잭팟(200%) 강조: 금색 테두리 맥동 + 배경 광채 · 이동·흔들림 없음(그림자·색만 변함) */
     .jackpot-glow { border: 2px solid #facc15; border-radius: 10px; background: radial-gradient(circle at 50% 50%, rgba(253, 224, 71, 0.38), rgba(250, 204, 21, 0.08) 70%); color: #fef08a !important; animation: jackpotPulse 1.3s ease-in-out infinite; }
     @keyframes jackpotPulse {
       0%, 100% { border-color: #eab308; box-shadow: 0 0 4px rgba(250, 204, 21, 0.45), inset 0 0 5px rgba(250, 204, 21, 0.25); }
@@ -598,6 +598,48 @@
       100% { translate: 0 0; rotate: 0deg; }
     }
     .is-drop-shake { animation: drop-hit-shake 0.25s ease-out; }
+    /* 41 이벤트 팝업 공용 틀: 명판(제목 + 닫기)을 쓰는 탭은 기본 제목 줄을 숨긴다(룰렛과 같은 틀) */
+    #event-modal:has(.ev-plated:not(.hidden)) #event-title { visibility: hidden; }
+    #event-modal:has(.ev-plated:not(.hidden)) #event-title + button { display: none; }
+    #event-modal:has(.ev-plated:not(.hidden)) #event-title { height: 0; margin: 0; }
+    /* 41-3 보급 투하 */
+    #supply-stage svg { display: block; width: 100%; max-width: 330px; height: auto; margin: 0 auto; overflow: hidden; border-radius: 14px; }
+    #supply-stage .sp-fall { transform: translateY(0); }
+    #supply-stage.is-drop .sp-fall { animation: spDrop 1.15s cubic-bezier(.2,.75,.35,1) both; }
+    #supply-stage.is-drop .sp-chute { animation: spChute .55s ease-in both; }
+    #supply-stage.is-drop .sp-dust circle { animation: spDust .55s ease-out both; }
+    #supply-stage:not(.is-drop) .sp-chute, #supply-stage .sp-dust circle { opacity: 0; }
+    #supply-stage .sp-cap[data-i="1"] .sp-fall, #supply-stage .sp-cap[data-i="1"] .sp-chute, #supply-stage .sp-cap[data-i="1"] .sp-dust circle { animation-delay: .18s; }
+    #supply-stage .sp-cap[data-i="2"] .sp-fall, #supply-stage .sp-cap[data-i="2"] .sp-chute, #supply-stage .sp-cap[data-i="2"] .sp-dust circle { animation-delay: .36s; }
+    #supply-stage.is-drop .sp-chute { animation-delay: 1.1s; }
+    #supply-stage.is-drop .sp-cap[data-i="1"] .sp-chute { animation-delay: 1.28s; }
+    #supply-stage.is-drop .sp-cap[data-i="2"] .sp-chute { animation-delay: 1.46s; }
+    #supply-stage.is-drop .sp-dust circle { animation-delay: 1.05s; }
+    #supply-stage.is-drop .sp-cap[data-i="1"] .sp-dust circle { animation-delay: 1.23s; }
+    #supply-stage.is-drop .sp-cap[data-i="2"] .sp-dust circle { animation-delay: 1.41s; }
+    @keyframes spDrop { from { transform: translateY(-150px); } to { transform: translateY(0); } }
+    @keyframes spChute { 0% { opacity: 1; transform: translate(0,0) rotate(0deg); } 100% { opacity: 0; transform: translate(16px,18px) rotate(24deg); } }
+    @keyframes spDust { 0% { opacity: .7; transform: scale(.3); } 100% { opacity: 0; transform: scale(1.5); } }
+    #supply-stage .sp-dust circle { transform-box: fill-box; transform-origin: center; }
+    #supply-stage .sp-chute { transform-box: fill-box; transform-origin: 50% 100%; }
+    #supply-stage .sp-hit { cursor: default; }
+    #supply-stage .sp-cap.is-ready .sp-hit { cursor: pointer; }
+    #supply-stage .sp-body { transition: transform .15s ease-out; }
+    #supply-stage .sp-cap.is-ready:hover .sp-body { transform: translateY(-4px); }
+    #supply-stage .sp-aura { opacity: 0; }
+    #supply-stage .sp-cap.is-ready .sp-aura { animation: rlPulse 1.6s ease-in-out infinite; }
+    #supply-stage .sp-lid { transition: transform .35s cubic-bezier(.3,1.4,.5,1); transform-box: fill-box; transform-origin: 0% 100%; }
+    #supply-stage .sp-cap.is-open .sp-lid { transform: translate(-6px,-14px) rotate(-28deg); }
+    #supply-stage .sp-beam { opacity: 0; transition: opacity .35s ease-out .1s; }
+    #supply-stage .sp-cap.is-open .sp-beam { opacity: .9; }
+    #supply-stage .sp-cap.is-dim .sp-beam { opacity: .4; }
+    #supply-stage .sp-cap.is-dim .sp-body { filter: saturate(.55) brightness(.8); }
+    #supply-stage .sp-spark { opacity: 0; }
+    #supply-stage .sp-cap.is-open.is-jp:not(.is-dim) .sp-spark { opacity: 1; animation: rlPulse 1.4s ease-in-out infinite; }
+    #supply-stage.is-wait .sp-cap { display: none; }
+    .sp-label { min-height: 2.6rem; font-size: 11px; line-height: 1.25; text-align: center; font-weight: 700; opacity: 0; transform: translateY(4px); transition: opacity .3s, transform .3s; }
+    .sp-label.is-on { opacity: 1; transform: none; }
+    @media (prefers-reduced-motion: reduce) { #supply-stage.is-drop .sp-fall, #supply-stage.is-drop .sp-dust circle { animation: none; } #supply-stage.is-drop .sp-chute { animation: none; opacity: 0; } #supply-stage .sp-cap.is-ready .sp-aura, #supply-stage .sp-spark { animation: none !important; } #supply-stage .sp-lid { transition: none; } }
     @media (prefers-reduced-motion: reduce) { .is-drop-shake { animation: none; } }
     #auto-enhance-grid > button, #auto-sell-grid > button { min-height: 36px; } /* 38 B4(기획 승인): 표 칸 터치 높이 36px · 열 수 유지 */
     .buff-info-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: 4px; border-radius: 9999px; border: 1px solid #64748b; color: #cbd5e1; font: italic 700 11px/1 Georgia, serif; vertical-align: middle; }
@@ -733,7 +775,7 @@
       <!-- 팝업 버튼: 아이콘 하나 -->
       <div id="hud-icons" class="flex items-center gap-1.5">
       <button id="btn-room-info" onclick="openLobbyModal()" class="icon-btn" title="멀티플레이어 방 / 로비" aria-label="멀티플레이어 방 / 로비"><i data-ic="globe" data-ic-size="22" data-ic-color="#67e8f9"></i><span class="icon-dot"></span><span id="hud-room-label" class="sr-only">솔로 모드</span></button>
-      <button onclick="openEventModal()" id="btn-event" class="icon-btn" title="이벤트 (룰렛 · 야바위 · 보급 투하 · 현상수배)" aria-label="이벤트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="7" y="20" width="34" height="22" rx="3" fill="#be123c" stroke="#fecdd3" stroke-width="2.4"/><rect x="4" y="13" width="40" height="9" rx="2.5" fill="#e11d48" stroke="#fecdd3" stroke-width="2.4"/><path d="M24 13 V42" stroke="#fde68a" stroke-width="4.5"/><path d="M24 13 Q15 3 11 9 Q9 14 24 13 Q39 14 37 9 Q33 3 24 13 Z" fill="#fcd34d" stroke="#92400e" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="btn-event-sub" class="icon-sub hidden"></span><span id="btn-event-dot" class="icon-reddot hidden"></span></button>
+      <button onclick="openEventModal()" id="btn-event" class="icon-btn" title="이벤트 (룰렛 · 구슬 찾기 · 보급 투하 · 현상수배)" aria-label="이벤트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="7" y="20" width="34" height="22" rx="3" fill="#be123c" stroke="#fecdd3" stroke-width="2.4"/><rect x="4" y="13" width="40" height="9" rx="2.5" fill="#e11d48" stroke="#fecdd3" stroke-width="2.4"/><path d="M24 13 V42" stroke="#fde68a" stroke-width="4.5"/><path d="M24 13 Q15 3 11 9 Q9 14 24 13 Q39 14 37 9 Q33 3 24 13 Z" fill="#fcd34d" stroke="#92400e" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="btn-event-sub" class="icon-sub hidden"></span><span id="btn-event-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('daily')" id="btn-daily" class="icon-btn" title="일일 퀘스트 (매일 00:00 한국 시간 초기화)" aria-label="일일 퀘스트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="9" y="7" width="30" height="36" rx="4" fill="#0e7490" stroke="#a5f3fc" stroke-width="2.4"/><rect x="17" y="4" width="14" height="7" rx="2" fill="#155e75" stroke="#a5f3fc" stroke-width="2.2"/><path d="M14 19 L17 22 L22 16 M14 29 L17 32 L22 26" fill="none" stroke="#6ee7b7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 19 H34 M26 29 H34 M14 37 H34" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/></svg><span id="btn-daily-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openGacha()" id="btn-gacha" class="icon-btn" title="뽑기 (카드 · 룬)" aria-label="뽑기"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="6" y="11" width="20" height="30" rx="3" transform="rotate(-12 16 26)" fill="#6d28d9" stroke="#e9d5ff" stroke-width="2.2"/><rect x="21" y="7" width="20" height="30" rx="3" transform="rotate(10 31 22)" fill="#db2777" stroke="#fbcfe8" stroke-width="2.2"/><path d="M31 15 L33.5 20.5 L39 21 L35 25 L36 30.5 L31 27.8 L26 30.5 L27 25 L23 21 L28.5 20.5 Z" transform="rotate(10 31 22)" fill="#fde047" stroke="#713f12" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
       <button onclick="openModal('inv')" id="btn-inv" class="icon-btn" title="인벤토리" aria-label="인벤토리"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M17 12 Q17 5 24 5 Q31 5 31 12" fill="none" stroke="#fde68a" stroke-width="2.6" stroke-linecap="round"/><path d="M10 20 Q10 12 18 12 H30 Q38 12 38 20 V39 Q38 43 34 43 H14 Q10 43 10 39 Z" fill="#92400e" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M10 24 H38" stroke="#fcd34d" stroke-width="2.2"/><rect x="17" y="27" width="14" height="9" rx="2" fill="#b45309" stroke="#fde68a" stroke-width="2"/><path d="M24 27 V31" stroke="#fde68a" stroke-width="2.2" stroke-linecap="round"/></svg><span id="btn-inv-dot" class="icon-reddot hidden"></span></button>
@@ -1242,10 +1284,13 @@
         <button type="button" id="roulette-spin-btn" onclick="spinRoulette()" class="w-full py-2.5 rounded-full text-sm font-extrabold text-white border-2 border-emerald-200/70 shadow-[0_4px_0_#14532d] active:translate-y-0.5 active:shadow-[0_2px_0_#14532d] disabled:opacity-60 disabled:shadow-none" style="background:linear-gradient(#4ade80,#16a34a 55%,#15803d)">무료 돌리기</button>
         <div id="roulette-guide" class="text-[11px] text-slate-300 -mt-1"></div>
       </div>
-      <div data-event-pane="supply" class="hidden w-full flex-col items-center gap-3">
-        <div id="supply-stage" class="flex gap-3 justify-center w-full"></div>
+      <div data-event-pane="supply" class="ev-plated hidden w-full flex-col items-center gap-2">
+        <div id="supply-plate" class="w-full"></div>
+        <div id="supply-stage" class="w-full"></div>
+        <div id="supply-labels" class="grid grid-cols-3 gap-1 w-full -mt-1"></div>
+        <div id="supply-result" class="hidden w-full rounded-xl border py-2 px-3 text-center text-sm font-bold text-slate-100"></div>
         <div id="supply-status" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
-        <div id="supply-result" class="hidden w-full rounded-xl border border-amber-400/60 bg-amber-500/10 py-2 px-3 text-center text-sm font-bold text-slate-100"></div>
+        <button type="button" id="supply-claim-btn" onclick="closeEventModal()" class="hidden w-full py-2.5 rounded-full text-sm font-extrabold text-white border-2 border-amber-200/70 shadow-[0_4px_0_#78350f] active:translate-y-0.5 active:shadow-[0_2px_0_#78350f]" style="background:linear-gradient(#fcd34d,#f59e0b 55%,#d97706)">받기</button>
       </div>
       <div data-event-pane="bounty" class="hidden w-full flex-col items-center gap-3">
         <div class="w-full rounded-xl border border-rose-500/50 bg-rose-950/30 px-3 py-2.5 flex items-center gap-3">
@@ -1399,7 +1444,7 @@
         <path d="M14.6 13.9 L20 19.3 L25.4 13.9" fill="none" stroke="#ffe0bf" stroke-opacity=".6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>`;
     }
-    // 공용 닫기 버튼 마크업. 이벤트 탭(룰렛 · 야바위 · 보급 · 현상수배) 어디서든: uiCloseButton("closeEventModal()", "배치 클래스")
+    // 공용 닫기 버튼 마크업. 이벤트 탭(룰렛 · 구슬 찾기 · 보급 · 현상수배) 어디서든: uiCloseButton("closeEventModal()", "배치 클래스")
     function uiCloseButton(onclick, cls = "", size = 36) {
       return `<button type="button" onclick="${onclick}" class="ui-close-btn ${cls}" aria-label="닫기">${uiCloseIcon(size)}</button>`;
     }
@@ -1529,7 +1574,7 @@
       offCap: { label: "오프라인 정산 상한", unit: "분", cap: 720, fam: "moon" },
       dailyBuff: { label: "일일 퀘스트 버프 시간", unit: "%", fam: "hourglass" },
       rWait: { label: "룰렛 대기 시간", unit: "%", sign: -1, cap: 50, fam: "hourglass" },
-      sWait: { label: "야바위 대기 시간", unit: "%", sign: -1, cap: 50, fam: "hourglass" },
+      sWait: { label: "구슬 찾기 대기 시간", unit: "%", sign: -1, cap: 50, fam: "hourglass" },
       pWait: { label: "보급 투하 대기 시간", unit: "%", sign: -1, cap: 50, fam: "hourglass" },
       bWait: { label: "현상수배 대기 시간", unit: "%", sign: -1, cap: 50, fam: "hourglass" },
       luck: { label: "행운 개봉 확률", unit: "%p", cap: 3, fam: "clover" },
@@ -4514,7 +4559,7 @@
     function rouletteIntervalSec() {
       return Math.round(ROULETTE_INTERVAL_SEC * crCut("rWait")); // 21-B 카드·룬 대기 시간 감소(상한 −50%)
     }
-    // 야바위: 30분마다 1회, 컵 4개에 0·5·20·50%(현재 레벨 필요 경험치 대비)를 무작위 1개씩
+    // 구슬 찾기: 30분마다 1회, 컵 4개에 0·5·20·50%(현재 레벨 필요 경험치 대비)를 무작위 1개씩
     const SHELL_INTERVAL_SEC = 1800;
     function shellIntervalSec() {
       return Math.round(SHELL_INTERVAL_SEC * crCut("sWait")); // 21-B 카드·룬 대기 시간 감소(상한 −50%)
@@ -6350,7 +6395,7 @@
     }
 
     // =========================================================================
-    // 일일 퀘스트(기획 지시서 04-D) — 접속 30분 · 룰렛 1회 · 야바위 1회, 전부 받으면 골드×3 3분 + 2 CR
+    // 일일 퀘스트(기획 지시서 04-D) — 접속 30분 · 룰렛 1회 · 구슬 찾기 1회, 전부 받으면 골드×3 3분 + 2 CR
     //  받기 = 레드닷 → 사용자가 창에서 「받기」(자동 지급·창 자동 열기 없음), 결과는 결과 팝업
     //  날짜 = 서버 시각(로그인 때 Firestore serverTimestamp 1회 + 그 뒤 단조 경과 시간)의 한국 날짜.
     //  기기 시계를 바꿔도 날짜가 바뀌지 않는다(크레딧 반복 수령 방지)
@@ -6367,7 +6412,7 @@
     const DAILY_QUESTS = [
       { id: "login", label: "접속", cond: "오늘 플레이 시간 누적 30분", cur: (d) => Math.min(DAILY_PLAY_SEC, d.playSec), max: DAILY_PLAY_SEC, fmt: (v) => `${Math.floor(v / 60)} / ${DAILY_PLAY_SEC / 60}분` },
       { id: "roulette", label: "룰렛", cond: "오늘 룰렛 1회", cur: (d) => Math.min(1, d.roulette), max: 1, fmt: (v) => `${v} / 1회` },
-      { id: "shell", label: "야바위", cond: "오늘 야바위 1회", cur: (d) => Math.min(1, d.shell), max: 1, fmt: (v) => `${v} / 1회` },
+      { id: "shell", label: "구슬 찾기", cond: "오늘 구슬 찾기 1회", cur: (d) => Math.min(1, d.shell), max: 1, fmt: (v) => `${v} / 1회` },
       // 22-1-b: 긴급 현상수배 보상 수령 3회 → 카드 1~3등급 티켓 1장
       { id: "bounty", label: "긴급 현상수배", cond: `오늘 ${DAILY_BOUNTY_N}회 완료(보상 받기)`, cur: (d) => Math.min(DAILY_BOUNTY_N, d.bounty || 0), max: DAILY_BOUNTY_N, fmt: (v) => `${v} / ${DAILY_BOUNTY_N}회`, ticket: "crt_card_low" }
     ];
@@ -7828,8 +7873,8 @@
       dropFxLaunchGold(amount, dropFxOrigin(wx, wy, wr), view);
     }
     // 훅 ② 아이템(addInventoryItem · addPetCore · addCrystals): src = hunt:n · pboss:n · zone:n 만 연출(우편 · 상점 등은 제외)
-    // 36-10(사용자 12-10 크리티컬): 출처 통일 — 사냥 · 개인 보스 · 파티 보스 · 보급 투하 · 현상수배 · 룰렛(· 야바위)은 모두 같은 연출
-    //  제외: 우편(관리자 지급 포함) · 쿠폰 · 상점 · 뽑기 · 퀘스트 · 판매. 야바위는 경험치만 주므로 아이템 연출 대상이 없다
+    // 36-10(사용자 12-10 크리티컬): 출처 통일 — 사냥 · 개인 보스 · 파티 보스 · 보급 투하 · 현상수배 · 룰렛(· 구슬 찾기)은 모두 같은 연출
+    //  제외: 우편(관리자 지급 포함) · 쿠폰 · 상점 · 뽑기 · 퀘스트 · 판매. 구슬 찾기는 경험치만 주므로 아이템 연출 대상이 없다
     //  출발: 사냥 = 허수아비 / pboss = 개인 보스 / zone = 파티 보스 / supply = 캡슐 착지점(착지 순간 · dropFxSupplyBurst) /
     //        bounty = 처치 자리(개인 보스) / 창 안 보상(룰렛 · 창에서 받은 현상수배) = 창이 닫힌 직후 맵 화면 가운데 발밑 높이
     const DROPFX_SRC_RE = /^(hunt|pboss|zone|supply|bounty|roulette|shell)(?::(\d+))?$/;
@@ -8570,7 +8615,7 @@
         let recTop = 1, markI = 0;
         const hd = { acc: 0, recent: [] }; // 15-A 사냥 상자 드랍(실제 huntDropStep)
         let tDrop = 0, boxes = 0, boxUnits = 0, great2 = 0, great3 = 0;
-        // 17-D opts.luck: 이벤트(룰렛·야바위·보급 투하) 준비 즉시 사용 + 행운 요소 B1~B6. 끄면(기본) 15-D 정석 그대로
+        // 17-D opts.luck: 이벤트(룰렛·구슬 찾기·보급 투하) 준비 즉시 사용 + 행운 요소 B1~B6. 끄면(기본) 15-D 정석 그대로
         // 기획 12-10 C 「플레이어형」 프로필(opts.player = { sessions, minutes, offH, evRate, boss }) — 표준 봇은 그대로
         //  이벤트 쿨마다 참여(행운 요소 포함) · 상자 즉시 개봉 · 일일 퀘스트 수령 · 개인 보스 쿨마다 연속 처치 · 스탯 즉시 분배 · 펫 코어 즉시 사용 · 버프 포함
         //  접속 패턴: 하루 sessions회 × minutes분 접속(그 사이는 꺼 둠 = 진행 없음) + 세션마다 offH시간 오프라인 정산(탭 열린 채 잠자기 · 골드만 · 상한 12시간)
@@ -8920,7 +8965,7 @@
             if (PL) {
               plOnline += dt;
               plSessionOn += dt;
-              // 일일 퀘스트: 하루 접속분(sessions × minutes)을 채울 때마다 하루. 접속 30분 · 룰렛 · 야바위 = 무작위 버프 1분 × 3 · 전부 클리어 = 골드 버프 3분(현상수배 3회 카드 티켓 · 크레딧은 제외)
+              // 일일 퀘스트: 하루 접속분(sessions × minutes)을 채울 때마다 하루. 접속 30분 · 룰렛 · 구슬 찾기 = 무작위 버프 1분 × 3 · 전부 클리어 = 골드 버프 3분(현상수배 3회 카드 티켓 · 크레딧은 제외)
               const day = Math.floor(plOnline / (PL.sessions * PL.minutes * 60));
               if (day !== plDay) {
                 plDay = day; plQuestDays++;
@@ -9042,7 +9087,7 @@
         out.push(row("B1 룰렛 잭팟", (c / n) * 100, ROULETTE_JACKPOT_PCT));
         c = 0;
         for (let i = 0; i < n; i++) if (rollShellReward() === SHELL_GOLD_REWARD) c++;
-        out.push(row("B2 야바위 황금 컵", (c / n) * 100, SHELL_GOLD_PCT));
+        out.push(row("B2 구슬 찾기 황금 컵", (c / n) * 100, SHELL_GOLD_PCT));
         const sc = {};
         for (let i = 0; i < n; i++) { const k = rollSupply(); sc[k] = (sc[k] || 0) + 1; }
         for (const [k, w] of SUPPLY_ROWS) out.push(row(`B3 보급 투하 ${SUPPLY_LABEL[k]}`, ((sc[k] || 0) / n) * 100, w));
@@ -9132,10 +9177,10 @@
         const rc = new Array(ROULETTE_CELLS.length).fill(0);
         for (let i = 0; i < n; i++) rc[pickRouletteCellIndex()]++;
         lines.push({ roll: `룰렛 ${ROULETTE_CELLS.length}칸`, n, maxDiffPct: +Math.max(...rc.map((k, i) => Math.abs((k / n) * 100 - (rw[i] / rTot) * 100))).toFixed(3) });
-        // 야바위 4보상 균등
+        // 구슬 찾기 4보상 균등
         const sc = {};
         for (let i = 0; i < n; i++) { const v = rollShellReward(); sc[v] = (sc[v] || 0) + 1; }
-        lines.push({ roll: `야바위 ${SHELL_REWARD_ROWS.length}보상`, n, maxDiffPct: +Math.max(...SHELL_REWARD_ROWS.map(([v, w]) => Math.abs(((sc[v] || 0) / n) * 100 - w))).toFixed(3) });
+        lines.push({ roll: `구슬 찾기 ${SHELL_REWARD_ROWS.length}보상`, n, maxDiffPct: +Math.max(...SHELL_REWARD_ROWS.map(([v, w]) => Math.abs(((sc[v] || 0) / n) * 100 - w))).toFixed(3) });
         return lines;
       },
       // 지시서 10 §5-4: 개인 보스 처치 시간 — 사냥 hunters기 전원 「기준 강 − k」(소수는 반올림), 스탯·치명타 없는 유닛 기본 DPS
@@ -12269,7 +12314,7 @@
           state.sca.supplyReady = true;
         }
       }
-      // 야바위: 만렙이면 충전 정지
+      // 구슬 찾기: 만렙이면 충전 정지
       if (!state.sca.shellReady && state.sca.level < MAX_LEVEL) {
         state.sca.shellCharge += dt;
         if (state.sca.shellCharge >= shellIntervalSec()) {
@@ -12466,7 +12511,7 @@
     }
 
     // ── 17-C 이벤트 통합: 탭 정의는 이 배열 하나. 새 이벤트는 항목만 추가하면 버튼 레드닷·탭·열기 순서에 붙는다
-    //  ready = 지금 진행 가능 · avail = 이용 가능(만렙 야바위처럼 영구 불가면 false) · remain = 다음 준비까지 초 · busy = 연출 중(탭 전환·닫기 막음)
+    //  ready = 지금 진행 가능 · avail = 이용 가능(만렙 구슬 찾기처럼 영구 불가면 false) · remain = 다음 준비까지 초 · busy = 연출 중(탭 전환·닫기 막음)
     const EVENT_TABS = [
       {
         id: "roulette", label: "룰렛",
@@ -12477,7 +12522,7 @@
         show: () => { renderRouletteWheel(-1); syncRouletteUI(); }
       },
       {
-        id: "shell", label: "야바위",
+        id: "shell", label: "구슬 찾기",
         avail: () => state.sca.level < MAX_LEVEL,
         ready: () => state.sca.level < MAX_LEVEL && !!state.sca.shellReady,
         remain: () => shellIntervalSec() - state.sca.shellCharge,
@@ -12489,7 +12534,7 @@
         avail: () => true,
         ready: () => !!state.sca.supplyReady,
         remain: () => supplyIntervalSec() - (state.sca.supplyCharge || 0),
-        busy: () => false,
+        busy: () => !!(supplyRound && supplyRound.phase === "reveal"),
         show: () => showSupplyPane()
       }
     ];
@@ -12645,8 +12690,9 @@
       if (eventBusy()) return;
       document.getElementById("event-modal")?.classList.add("hidden");
       if (shellRound && shellRound.phase === "done") shellRound = null;
-      if (supplyRound && supplyRound.phase === "done") supplyRound = null;
+      if (supplyRound && supplyRound.phase !== "reveal") supplyRound = null;
       activeEventTab = null;
+      if (pendingSupply) { const p = pendingSupply; pendingSupply = null; startSupplyDropFx(p.c, p.res, p.got); } // 41: 받기 = 닫는 순간 맵 낙하
     };
     function renderEventTabs() {
       const box = document.getElementById("event-tabs");
@@ -12673,8 +12719,9 @@
       if (isEventModalOpen()) {
         renderEventTabs();
         // 보급 투하 대기 시간도 매 갱신(열 때 값으로 멈추지 않게) — 결과 화면·선택 단계는 건드리지 않음
-        if (activeEventTab === "supply" && !supplyRound && !state.sca.supplyReady) {
-          setText(document.getElementById("supply-status"), `다음 보급까지 ${formatDuration(supplyIntervalSec() - (state.sca.supplyCharge || 0))}`);
+        if (activeEventTab === "supply") {
+          if (!supplyRound && state.sca.supplyReady) showSupplyPane(); // 열어 둔 채 준비되면 바로 낙하
+          else syncSupplyPane();
         }
         if (activeEventTab === "bounty") syncBountyPane();
       }
@@ -12748,7 +12795,7 @@
       syncHudBuffChips(document.getElementById("hud-buffs"));
     }
 
-    // ── 야바위
+    // ── 구슬 찾기
     const SHELL_CUP_SVG = `<svg viewBox="0 0 48 48" width="64" height="64" aria-hidden="true"><path d="M9 40 L14 9 Q23 4 32 9 L37 40 Z" fill="#b45309" stroke="#fde68a" stroke-width="2.2" stroke-linejoin="round"/><path d="M6 40 H40" stroke="#fde68a" stroke-width="2.8" stroke-linecap="round"/><path d="M16 17 Q23 14 30 17" stroke="#fcd34d" stroke-width="1.8" fill="none" opacity=".75"/></svg>`;
     const SHELL_SLOT_X = [6, 82, 158, 234];
     let shellRound = null; // { phase: "shuffle" | "pick" | "done", order: [슬롯별 컵 번호] }
@@ -12758,7 +12805,7 @@
       const ready = !maxed && state.sca.shellReady;
       const status = document.getElementById("shell-status");
       if (status && isEventModalOpen() && activeEventTab === "shell" && !shellRound) {
-        setText(status, ready ? "" : `다음 야바위까지 ${formatDuration(shellIntervalSec() - state.sca.shellCharge)}`);
+        setText(status, ready ? "" : `다음 구슬 찾기까지 ${formatDuration(shellIntervalSec() - state.sca.shellCharge)}`);
       }
     }
 
@@ -12796,8 +12843,128 @@
 
     // ── 17-B3 보급 투하: 캡슐 3개 중 1개 선택 → 3개 모두 공개(고른 것만 지급)
     const SUPPLY_LABEL = { unit: "유닛 보급", box: "상자 보급", buff: "버프 보급", mix: "혼합 보급", elite: "정예 보급", special: "특급 보급", jackpot: "잭팟" };
-    const SUPPLY_CAPSULE_SVG = `<svg viewBox="0 0 48 48" width="56" height="56" aria-hidden="true"><path d="M24 4 L12 12 V30 Q12 40 24 44 Q36 40 36 30 V12 Z" fill="#334155" stroke="#7dd3fc" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 20 H36" stroke="#7dd3fc" stroke-width="2"/><circle cx="24" cy="30" r="5" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.6"/><path d="M18 4 Q24 0 30 4" stroke="#e2e8f0" stroke-width="2" fill="none"/></svg>`;
-    let supplyRound = null; // { phase: "pick" }
+    let supplyRound = null; // { phase: "pick" | "reveal" | "done" }
+    let pendingSupply = null; // 41: 팝업에서 열어 본 뒤 「받기」(닫기)를 누르면 맵 낙하 연출 { c, res, got }
+    // 41-3 등급(보이는 강조만 — 굴림 · 지급 불변): 일반 · 좋음 · 대박
+    const SUPPLY_GRADE = { unit: 0, box: 0, buff: 0, mix: 1, elite: 1, special: 2, jackpot: 2 };
+    const SUPPLY_GRADE_COL = ["#38bdf8", "#c084fc", "#fde047"];
+    const SUPPLY_KIND_ICON = { unit: "swords", box: "gift", buff: "ticket", mix: "sparkle", elite: "star", special: "trophy", jackpot: "burst" };
+    // 보급 캡슐 그림(팝업 · 맵 낙하 공용) — 원점 = 캡슐 바닥 가운데, 높이 62 · 폭 34
+    function supplyPodSvg(id) {
+      return `<g class="sp-body">
+          <ellipse cx="0" cy="1" rx="19" ry="4.5" fill="#000" opacity=".35"/>
+          <path d="M-14 -6 L-20 2 H-11 Z M14 -6 L20 2 H11 Z" fill="#475569" stroke="#0f172a" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M-15 -34 V-8 Q-15 0 0 0 Q15 0 15 -8 V-34 Z" fill="url(#${id}-metal)" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+          <rect x="-15" y="-22" width="30" height="7" fill="url(#${id}-hz)" stroke="#0f172a" stroke-width="1"/>
+          <path d="M-10 -8 V-30 M10 -8 V-30" stroke="#e2e8f0" stroke-opacity=".25" stroke-width="1.2"/>
+          <circle cx="0" cy="-8" r="2.2" fill="#0f172a" opacity=".6"/>
+          <g class="sp-lid"><path d="M-15 -34 Q-15 -58 0 -61 Q15 -58 15 -34 Z" fill="url(#${id}-metal)" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+            <circle cx="0" cy="-45" r="6.5" fill="url(#${id}-glass)" stroke="#0f172a" stroke-width="1.4"/>
+            <ellipse cx="-2" cy="-47" rx="2.4" ry="1.5" fill="#fff" opacity=".7"/>
+            <path d="M-9 -54 Q0 -59 9 -54" stroke="#fff" stroke-opacity=".35" stroke-width="1.4" fill="none"/></g>
+        </g>`;
+    }
+    function supplyPodDefs(id) {
+      return `<linearGradient id="${id}-metal" x1="0" x2="1"><stop offset="0" stop-color="#334155"/><stop offset=".35" stop-color="#cbd5e1"/><stop offset=".55" stop-color="#94a3b8"/><stop offset="1" stop-color="#1e293b"/></linearGradient>
+        <pattern id="${id}-hz" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#f59e0b"/><rect width="4" height="8" fill="#1c1917"/></pattern>
+        <radialGradient id="${id}-glass" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#e0f2fe"/><stop offset=".5" stop-color="#38bdf8"/><stop offset="1" stop-color="#0c4a6e"/></radialGradient>`;
+    }
+    // 맵 낙하용 같은 그림(캔버스 drawImage)
+    let supplyPodImg = null;
+    function getSupplyPodImage() {
+      if (supplyPodImg) return supplyPodImg.ok ? supplyPodImg.img : null;
+      supplyPodImg = { img: new Image(), ok: false };
+      supplyPodImg.img.onload = () => { supplyPodImg.ok = true; };
+      supplyPodImg.img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -66 48 70" width="96" height="140"><defs>${supplyPodDefs("mp")}</defs>${supplyPodSvg("mp")}</svg>`);
+      return null;
+    }
+    // 41 공용 명판(룰렛과 같은 틀): 제목 + 닫기
+    function eventPlateHtml(title, id) {
+      return `<div class="relative w-full flex items-center justify-center mb-1" style="height:52px">
+          <svg viewBox="0 0 216 52" width="216" height="52" aria-hidden="true">
+            <defs><linearGradient id="${id}-plate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101c30"/><stop offset="1" stop-color="#070d1a"/></linearGradient>
+              <linearGradient id="${id}-title" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbeb"/><stop offset=".5" stop-color="#fde047"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs>
+            <rect x="3" y="5" width="210" height="44" rx="14" fill="#020617" opacity=".6"/>
+            <rect x="3" y="3" width="210" height="44" rx="14" fill="url(#${id}-plate)" stroke="#2b5568" stroke-width="1.6"/>
+            <rect x="6.5" y="6.5" width="203" height="37" rx="11" fill="none" stroke="#67e8f9" stroke-opacity=".12" stroke-width="1"/>
+            <text x="108" y="33.5" text-anchor="middle" font-size="22" font-weight="900" fill="url(#${id}-title)" stroke="#1c0a00" stroke-width="4" stroke-linejoin="round" style="paint-order:stroke;letter-spacing:2px">${title}</text>
+          </svg>
+          ${uiCloseButton("closeEventModal()", "rl-plate-x")}
+        </div>`;
+    }
+    const SUPPLY_PAD_X = [-98, 0, 98];
+    function buildSupplyStage() {
+      const plate = document.getElementById("supply-plate");
+      if (plate && !plate.firstChild) plate.innerHTML = eventPlateHtml("보급 투하", "sp");
+      const stage = document.getElementById("supply-stage");
+      if (!stage || stage.querySelector("svg")) return stage;
+      const caps = SUPPLY_PAD_X.map((x, i) => `
+          <g class="sp-cap" data-i="${i}" transform="translate(${x} 34)">
+            <ellipse class="sp-aura" cx="0" cy="-26" rx="30" ry="38" fill="url(#sp-aura${i})"/>
+            <path class="sp-beam" d="M-12 -36 L-40 -150 H40 L12 -36 Z" fill="url(#sp-beam${i})"/>
+            <g class="sp-fall">
+              <g class="sp-chute">
+                <path d="M-16 -60 L-30 -104 M-6 -61 L-11 -108 M6 -61 L11 -108 M16 -60 L30 -104" stroke="#e2e8f0" stroke-opacity=".8" stroke-width="1"/>
+                <path d="M-36 -102 Q0 -142 36 -102 Q27 -108 18 -102 Q9 -109 0 -103 Q-9 -109 -18 -102 Q-27 -108 -36 -102 Z" fill="url(#sp-chute)" stroke="#7f1d1d" stroke-width="1.4" stroke-linejoin="round"/>
+                <path d="M-18 -102 Q-14 -126 0 -130 M18 -102 Q14 -126 0 -130" stroke="#fff" stroke-opacity=".55" stroke-width="1.2" fill="none"/>
+              </g>
+              ${supplyPodSvg("sp")}
+              <g class="sp-spark" fill="#fffbeb">${[[-24, -70, 1], [22, -80, .8], [-14, -96, .6], [28, -52, .7]].map(([sx, sy, k]) => `<path transform="translate(${sx} ${sy}) scale(${k})" d="M0 -7 L1.6 -1.6 L7 0 L1.6 1.6 L0 7 L-1.6 1.6 L-7 0 L-1.6 -1.6 Z"/>`).join("")}</g>
+            </g>
+            <g class="sp-dust" fill="#cbd5e1"><circle cx="-18" cy="-2" r="7"/><circle cx="18" cy="-2" r="7"/><circle cx="0" cy="2" r="6"/></g>
+            <rect class="sp-hit" x="-38" y="-70" width="76" height="80" fill="transparent" onclick="pickSupplyCapsule(${i})"/>
+          </g>`).join("");
+      const grads = [0, 1, 2].map((i) => `<radialGradient id="sp-aura${i}"><stop offset="0" stop-color="#7dd3fc" stop-opacity=".55"/><stop offset="1" stop-color="#7dd3fc" stop-opacity="0"/></radialGradient>
+          <linearGradient id="sp-beam${i}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".25" class="sp-beam-c" stop-color="#38bdf8" stop-opacity=".7"/><stop offset="1" class="sp-beam-c" stop-color="#38bdf8" stop-opacity="0"/></linearGradient>`).join("");
+      stage.innerHTML = `<svg viewBox="-150 -126 300 176" aria-label="보급 캡슐 3개">
+        <defs>${supplyPodDefs("sp")}${grads}
+          <linearGradient id="sp-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1a33"/><stop offset=".7" stop-color="#1e3a5f"/><stop offset="1" stop-color="#3b5578"/></linearGradient>
+          <linearGradient id="sp-ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f4d36"/><stop offset="1" stop-color="#1f2a1b"/></linearGradient>
+          <linearGradient id="sp-chute" x1="0" x2="1"><stop offset="0" stop-color="#b91c1c"/><stop offset=".25" stop-color="#f8fafc"/><stop offset=".5" stop-color="#ef4444"/><stop offset=".75" stop-color="#f8fafc"/><stop offset="1" stop-color="#b91c1c"/></linearGradient>
+          <radialGradient id="sp-pad" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#64748b"/><stop offset="1" stop-color="#1e293b"/></radialGradient>
+        </defs>
+        <rect x="-150" y="-126" width="300" height="176" rx="14" fill="url(#sp-sky)" stroke="#2b5568" stroke-width="1.6"/>
+        <g fill="#fff" opacity=".5"><circle cx="-120" cy="-104" r="1"/><circle cx="-60" cy="-114" r=".8"/><circle cx="40" cy="-108" r="1.1"/><circle cx="110" cy="-96" r=".8"/><circle cx="-20" cy="-92" r=".7"/><circle cx="76" cy="-118" r=".9"/></g>
+        <path d="M-150 8 Q-110 -12 -70 4 Q-30 -14 10 2 Q60 -16 100 2 Q130 -8 150 4 V50 H-150 Z" fill="#243b2a" opacity=".8"/>
+        <path d="M-150 22 H150 V36 Q150 50 136 50 H-136 Q-150 50 -150 36 Z" fill="url(#sp-ground)"/>
+        ${SUPPLY_PAD_X.map((x) => `<g transform="translate(${x} 34)"><ellipse rx="34" ry="8" fill="#0f172a" opacity=".6" cy="2"/><ellipse rx="32" ry="7" fill="url(#sp-pad)" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5 4"/><path d="M-6 0 H6 M0 -3 V3" stroke="#fbbf24" stroke-width="1.6" stroke-linecap="round"/></g>`).join("")}
+        <text id="sp-timer" x="0" y="-40" text-anchor="middle" font-size="30" font-weight="900" fill="#e2e8f0" stroke="#0b1a33" stroke-width="5" stroke-linejoin="round" style="paint-order:stroke"></text>
+        <text id="sp-timer-sub" x="0" y="-70" text-anchor="middle" font-size="12" font-weight="700" fill="#94a3b8"></text>
+        ${caps}
+      </svg>`;
+      return stage;
+    }
+    function supplySetGrade(i, g) {
+      const cap = document.querySelector(`#supply-stage .sp-cap[data-i="${i}"]`);
+      if (!cap) return;
+      cap.querySelectorAll(".sp-beam-c").forEach((st) => st.setAttribute("stop-color", SUPPLY_GRADE_COL[g]));
+      cap.classList.toggle("is-jp", g === 2);
+    }
+    function supplyLabelHtml(kind, desc, picked) {
+      const g = SUPPLY_GRADE[kind], col = picked ? SUPPLY_GRADE_COL[g] : "#64748b";
+      return `<div style="color:${col}">${uiIcon(SUPPLY_KIND_ICON[kind], 12, col)} ${SUPPLY_LABEL[kind]}</div><div class="${picked ? "text-slate-100" : "text-slate-500"} font-normal">${desc}</div>`;
+    }
+    function supplyShowLabels(rv, which) {
+      const box = document.getElementById("supply-labels");
+      if (!box) return;
+      if (!box.children.length) box.innerHTML = [0, 1, 2].map((i) => `<div class="sp-label" data-supply-label="${i}"></div>`).join("");
+      for (let i = 0; i < 3; i++) {
+        const el = box.children[i];
+        const on = rv && which.includes(i);
+        if (on) el.innerHTML = supplyLabelHtml(rv.kinds[i], rv.descs[i], rv.picked === i);
+        el.classList.toggle("is-on", !!on);
+      }
+    }
+    function supplyShowResult(rv) {
+      const res = document.getElementById("supply-result");
+      if (!res) return;
+      if (!rv) { toggleHidden(res, true); return; }
+      const k = rv.kinds[rv.picked], g = SUPPLY_GRADE[k];
+      res.className = "w-full rounded-xl border py-2 px-3 text-center font-bold text-slate-100 " + (g === 2 ? "jackpot-glow border-amber-300 bg-amber-500/15" : g === 1 ? "border-violet-400/70 bg-violet-500/10" : "border-sky-500/50 bg-sky-500/10");
+      res.innerHTML = g === 2
+        ? `<div class="text-2xl font-black text-amber-300 tracking-wide">대박! ${SUPPLY_LABEL[k]}</div><div class="text-sm mt-0.5">${rv.got}</div>`
+        : `<div class="text-sm"><span style="color:${SUPPLY_GRADE_COL[g]}">${SUPPLY_LABEL[k]}</span> — ${rv.got}</div>`;
+    }
     let lastSupplyReveal = null; // { picked, kinds, descs, got } — 고른 뒤에만 이벤트 탭에 「다른 캡슐」 표시
     function rollSupply() {
       return rollWeighted(SUPPLY_ROWS);
@@ -12872,21 +13039,42 @@
       return supplyContentsText(c) + (res.replaced ? ` (유닛 가득 → 상자 ${res.replaced}개로 대체)` : "");
     }
     function showSupplyPane() {
-      const stage = document.getElementById("supply-stage");
+      const stage = buildSupplyStage();
       if (!stage) return;
+      if (supplyRound && supplyRound.phase === "reveal") return; // 여는 중
+      if (supplyRound && supplyRound.phase === "done") { syncSupplyPane(); return; } // 결과 · 받기 화면 유지
       supplyRound = state.sca.supplyReady ? { phase: "pick" } : null;
       const rv = !supplyRound ? lastSupplyReveal : null;
-      stage.innerHTML = [0, 1, 2].map((i) => `
-        <div class="flex flex-col items-center gap-1 w-1/3 min-w-0">
-          <div class="${rv ? "h-[3.4rem]" : "h-0"} w-full flex items-end justify-center text-[10px] font-bold text-center leading-tight overflow-hidden" data-supply-label="${i}" style="color:${rv ? (rv.picked === i ? "#fcd34d" : "#64748b") : "inherit"}"><div>${rv ? `${SUPPLY_LABEL[rv.kinds[i]]}<br>${rv.descs[i]}` : ""}</div></div>
-          <button type="button" class="supply-capsule rounded-xl border-2 ${rv && rv.picked === i ? "border-amber-300" : "border-sky-500/60"} bg-slate-900 px-2 py-1 disabled:opacity-60 transition" data-capsule="${i}" onclick="pickSupplyCapsule(${i})" ${supplyRound ? "" : "disabled"} aria-label="캡슐 ${i + 1}">${SUPPLY_CAPSULE_SVG}</button>
-        </div>`).join("");
-      const res = document.getElementById("supply-result");
-      if (rv) {
-        res.innerHTML = `<div>${SUPPLY_LABEL[rv.kinds[rv.picked]]} — ${rv.got}</div><div class="text-[11px] text-slate-400 font-normal mt-0.5">다른 캡슐: ${[0, 1, 2].filter((k) => k !== rv.picked).map((k) => `${SUPPLY_LABEL[rv.kinds[k]]}(${rv.descs[k]})`).join(" · ")}</div>`;
-      }
-      toggleHidden(res, !rv);
-      setText(document.getElementById("supply-status"), supplyRound ? `캡슐 하나를 고르세요 · 기준 강 ${Math.min(SUPPLY_MAX_TIER, supplyBaseTier())}강` : `다음 보급까지 ${formatDuration(supplyIntervalSec() - (state.sca.supplyCharge || 0))}`);
+      const caps = stage.querySelectorAll(".sp-cap");
+      stage.classList.toggle("is-wait", !supplyRound && !rv);
+      stage.classList.remove("is-drop");
+      caps.forEach((c, i) => {
+        c.classList.toggle("is-ready", !!supplyRound);
+        c.classList.toggle("is-open", !!rv);
+        c.classList.toggle("is-dim", !!rv && rv.picked !== i);
+        if (rv) supplySetGrade(i, SUPPLY_GRADE[rv.kinds[i]]); else supplySetGrade(i, 0);
+      });
+      if (supplyRound && !dropFxReduced()) { void stage.offsetWidth; stage.classList.add("is-drop"); } // 열 때마다 낙하산 착지 1회
+      supplyShowLabels(rv, [0, 1, 2]);
+      supplyShowResult(rv);
+      syncSupplyPane();
+    }
+    // 대기 시간 · 안내 · 받기 버튼(주기 갱신 — 글자만 바꾼다)
+    function syncSupplyPane() {
+      const stage = document.getElementById("supply-stage");
+      if (!stage) return;
+      const waiting = !supplyRound && !state.sca.supplyReady;
+      const left = formatDuration(Math.max(0, supplyIntervalSec() - (state.sca.supplyCharge || 0)));
+      const showTimer = waiting && !lastSupplyReveal;
+      setText(document.getElementById("sp-timer"), showTimer ? left : "");
+      setText(document.getElementById("sp-timer-sub"), showTimer ? "다음 보급까지" : "");
+      const ph = supplyRound && supplyRound.phase;
+      setText(document.getElementById("supply-status"),
+        ph === "pick" ? `캡슐 하나를 고르세요 · 기준 강 ${Math.min(SUPPLY_MAX_TIER, supplyBaseTier())}강`
+        : ph === "reveal" ? "여는 중…"
+        : ph === "done" ? "받기를 누르면 맵에 떨어집니다"
+        : showTimer ? "" : `다음 보급까지 ${left}`); // 대기 화면은 하늘에 큰 시계
+      toggleHidden(document.getElementById("supply-claim-btn"), !(ph === "done" && pendingSupply));
     }
     // 고르는 순간 세 캡슐을 모두 굴린다(§0: 결과는 이때 정해지고, 공개는 고른 뒤). 팝업을 닫고 맵에서 낙하 → 폭발 → 방출
     window.pickSupplyCapsule = function (i) {
@@ -12904,8 +13092,29 @@
       lastSupplyReveal = { picked: i, kinds: all.map((x) => x.kind), descs: all.map((x) => supplyContentsText(x)), got };
       writeJournal();
       saveCommanderRecord(null, true, true);
-      closeEventModal();
-      startSupplyDropFx(c, res, got);
+      // 41-3: 팝업 안에서 고른 캡슐 열림 → 나머지 2개 공개 → 「받기」(닫기) = 맵 낙하. 지급 시점은 종전 그대로(고르는 순간)
+      for (const u of res.spawned) u.supplyHide = true; // 맵 착지 전까지 숨김
+      pendingSupply = { c, res, got };
+      const rv = lastSupplyReveal;
+      supplyRound = { phase: "reveal" };
+      const caps = document.querySelectorAll("#supply-stage .sp-cap");
+      const fast = dropFxReduced() ? 0.3 : 1;
+      document.getElementById("supply-stage")?.classList.remove("is-drop");
+      caps.forEach((cp, k) => { cp.classList.remove("is-ready"); supplySetGrade(k, SUPPLY_GRADE[rv.kinds[k]]); });
+      caps[i]?.classList.add("is-open");
+      syncSupplyPane();
+      setTimeout(() => supplyShowLabels(rv, [i]), 350 * fast);
+      setTimeout(() => {
+        caps.forEach((cp, k) => { if (k !== i) cp.classList.add("is-open", "is-dim"); });
+        supplyShowLabels(rv, [0, 1, 2]);
+      }, 900 * fast);
+      setTimeout(() => {
+        supplyRound = { phase: "done" };
+        supplyShowResult(rv);
+        if (SUPPLY_GRADE[c.kind] === 2) luckyFlash();
+        syncSupplyPane();
+        syncEventUI();
+      }, 1300 * fast);
       syncEventUI();
       updateHUD();
     };
@@ -13052,7 +13261,10 @@
         }
         ctx.globalCompositeOperation = "source-over";
         ctx.globalAlpha = 1;
-        // 포드 본체
+        // 포드 본체 — 41: 팝업과 같은 캡슐 그림(불러오기 전이면 종전 도형)
+        const podImg = getSupplyPodImage();
+        if (podImg) { const ph = S * 1.5, pw = ph * 48 / 70; ctx.imageSmoothingEnabled = true; ctx.drawImage(podImg, -pw / 2, y + S * 0.5 - ph * 66 / 70, pw, ph); }
+        else {
         ctx.fillStyle = "#334155";
         ctx.strokeStyle = "#7dd3fc";
         ctx.lineWidth = 2.2;
@@ -13066,6 +13278,7 @@
         ctx.fill(); ctx.stroke();
         ctx.fillStyle = "#38bdf8";
         ctx.beginPath(); ctx.arc(0, y + S * 0.05, S * 0.15, 0, Math.PI * 2); ctx.fill();
+        }
       }
       if (el >= landEnd && el < landEnd + SUPPLY_FX_BOOM + 0.3) {
         const k = Math.min(1, (el - landEnd) / SUPPLY_FX_BOOM);
@@ -20108,7 +20321,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.153";
+    const BUILD_ID = "2026-12-10.154";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
