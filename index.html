@@ -18907,7 +18907,7 @@
     const TUTORIAL_MAIN = [
       { n: 1, at: "lobby", sel: "#btn-solo-start", go: "next", lines: ["혼자서 플레이하려면 여기예요."] },
       { n: 2, at: "lobby", sel: "#lobby-room-area", go: "next", lines: ["친구랑 하고 싶다면 방을 만들거나 들어가요.", "같이 하면 더 강해져요."] },
-      { n: 3, at: "lobby", sel: "#btn-solo-start", also: "#lobby-room-area", go: "act", act: () => window.startSoloMode(), lines: ["오늘은 혼자 시작해 볼까요?"], done: () => !tutLobbyOpen() },
+      { n: 3, at: "lobby", sel: "#btn-solo-start", go: "act", act: () => window.startSoloMode(), lines: ["오늘은 혼자 시작해 볼까요?"], done: () => !tutLobbyOpen() },
       { n: 4, at: "game", sel: '#tier-buy-grid [data-tier="1"]', prep: () => tutOpenConsoleTab("buy"), go: "act", lines: ["먼저 유닛을 사 볼게요.", "1강 유닛을 눌러 보세요."], act: () => window.handleTierButtonClick(1), done: () => !!tutBoughtUnit() },
       { n: 5, at: "game", sel: "@unit", prep: () => { if (isPortrait && !state.consoleCollapsed) setConsoleCollapsed(true); }, go: "act", lines: ["방금 산 유닛을 눌러 보세요."], done: () => { const u = tutStepUnit(); return !!(u && u.selected); } },
       { n: 6, at: "game", sel: "#btn-sel-enhance", go: "act", act: () => window.enhanceSelectedUnits(), lines: ["누르면 한 단계 강해져요.", "실패하면 사라지니 조심하세요!"], done: () => tutRt.forced },
@@ -18938,7 +18938,7 @@
 
     let tutNewSignupUid = "";
     let tutData = null; // null = 튜토리얼 없음(기존 계정 · 로그인 전)
-    const tutRt = { step: null, tip: null, shownKey: "", startMaxId: 0, boughtId: 0, forced: false, clicked: false, missSince: 0, queue: [], lastTipAt: -1e9, partySession: false, lastWriteAt: 0, chk: null, okPending: false, endPending: false };
+    const tutRt = { step: null, tip: null, shownKey: "", startMaxId: 0, boughtId: 0, forced: false, clicked: false, missSince: 0, queue: [], lastTipAt: -1e9, partySession: false, lastWriteAt: 0, chk: null, okPending: false, endPending: false, holdAt: 0, lockUntil: 0 };
     function tutNormalize(t) {
       if (!t || typeof t !== "object") return null;
       const done = {};
@@ -19090,14 +19090,7 @@
       return u ? { x: u.x, y: u.y, r: (UNITS_DB[u.tier - 1].radius || 16) * unitDrawScale() * 1.25 } : null;
     }
     function tutTargetOf(item) {
-      if (item.sel === "@unit") return { world: tutUnitWorld };
-      if (!item.also) return item.sel;
-      return () => {
-        const rs = [item.sel, item.also].map((q) => tutUI.resolve(q)).filter(Boolean);
-        if (!rs.length) return null;
-        const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));
-        return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
-      };
+      return item.sel === "@unit" ? { world: tutUnitWorld } : item.sel;
     }
     // 행동 단계의 버튼(모든 말풍선에 버튼 — 사용자 피드백 12-10) = 강조된 곳을 대신 눌러 준다
     function tutDoAct(item) {
@@ -19121,19 +19114,68 @@
       else if (tutRt.endPending && tutData && tutData.main >= TUTORIAL_MAIN.length) tutRt.endPending = false;
       else if (tutRt.okPending) tutRt.okPending = false;
       else if (tutRt.step && tutRt.step.go === "next") tutFinishMain(tutRt.step.n);
-      else if (tutRt.step) { tutDoAct(tutRt.step); }
-      tutHide();
+      else if (tutRt.step) { tutDoAct(tutRt.step); } // 행동 단계엔 버튼이 없다(내부 · 시험용 경로)
+      const closing = !tutRt.tip && !tutRt.okPending && tutData && tutData.main >= TUTORIAL_MAIN.length && !tutRt.endPending;
+      if (tutRt.tip || closing) tutHide(); else tutHold();
       tutTick();
     }
+    const TUT_HOLD_MAX_MS = 1500; // 다음 단계가 이만큼 안 뜨면(화면이 바뀐 채 등) 덮개를 푼다 — 입력이 영영 막히지 않게
     function tutHide() {
       tutRt.shownKey = "";
+      tutRt.holdAt = 0;
       tutUI.hide();
+    }
+    // 단계 사이: 덮개는 그대로 · 말풍선만 내림 · 모든 입력 차단(37-2). tutUI.hold가 없으면 숨기되 입력 차단은 아래 가드가 한다
+    function tutHold() {
+      tutRt.shownKey = "";
+      tutRt.holdAt = performance.now();
+      if (typeof tutUI.hold === "function") tutUI.hold();
+      else tutUI.hide();
+    }
+    function tutLocked() {
+      const now = performance.now();
+      return (tutRt.holdAt > 0 && now - tutRt.holdAt < TUT_HOLD_MAX_MS) || now < tutRt.lockUntil;
     }
     function tutShow(item, key, opt) {
       if (tutRt.shownKey === key && tutUI.active) return;
       tutRt.shownKey = key;
+      tutRt.holdAt = 0;
+      tutRt.lockUntil = performance.now() + (opt.lockMs || 250); // 구멍 이동(0.2초) · 서랍 여닫기 동안 입력 차단
       if (item.sel && item.sel[0] !== "@") { const el = document.querySelector(item.sel); if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest", inline: "nearest" }); }
-      tutUI.show({ target: opt.target || tutTargetOf(item), lines: item.lines, next: opt.next || "다음", action: !!opt.action, focus: opt.focus || null, onNext: tutOnBtn });
+      tutUI.show({ target: opt.target || tutTargetOf(item), lines: item.lines, next: opt.action ? null : opt.next || "다음", action: !!opt.action, focus: opt.focus || null, onNext: tutOnBtn });
+      // 임시: tutUI가 next:null(버튼 없음)을 지원하기 전까지 흐름 쪽에서 버튼만 감춘다(P14 요청 1 — 반영되면 이 줄 삭제)
+      const nb = document.querySelector("#tut-layer .tut-bubble__next");
+      if (nb) nb.style.display = opt.action ? "none" : "";
+    }
+    function tutGuardOn() {
+      return !!tutData && (!!tutRt.shownKey || tutLocked());
+    }
+    function tutEat(e) {
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      if (e.cancelable) e.preventDefault();
+    }
+    function tutInBubble(e) {
+      const b = document.querySelector("#tut-layer .tut-bubble");
+      return !!b && e.target instanceof Node && b.contains(e.target);
+    }
+    for (const ty of ["keydown", "keyup", "keypress"]) window.addEventListener(ty, (e) => { if (tutGuardOn()) tutEat(e); }, true);
+    for (const ty of ["wheel", "contextmenu", "auxclick", "dragstart", "gesturestart"]) window.addEventListener(ty, (e) => { if (tutGuardOn()) tutEat(e); }, { capture: true, passive: false });
+    for (const ty of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick", "touchstart", "touchend"]) {
+      window.addEventListener(ty, (e) => {
+        if (!tutGuardOn()) return;
+        if (tutLocked()) { tutEat(e); return; } // 전환 · 등장 전 · 서랍 여닫기 = 전부 차단
+        if (typeof e.button === "number" && e.button !== 0) { tutEat(e); return; } // 우클릭 · 가운데 버튼
+        if (e.touches && e.touches.length > 1) { tutEat(e); return; } // 두 손가락(핀치 줌)
+        if (ty === "dblclick" && !tutInBubble(e)) tutEat(e); // 동급 전체 선택
+      }, { capture: true, passive: false });
+    }
+    for (const ty of ["pointermove", "mousemove", "touchmove"]) {
+      window.addEventListener(ty, (e) => {
+        if (!tutGuardOn()) return;
+        const pressed = e.touches ? e.touches.length > 0 : (e.buttons || 0) !== 0;
+        if (pressed) tutEat(e); // 끌어서 이동 · 끌기 선택
+      }, { capture: true, passive: false });
     }
     // 직접 누름 감지(사냥 배치처럼 결과가 바로 상태에 안 남는 단계)
     window.addEventListener("click", (e) => {
@@ -19145,7 +19187,8 @@
 
     // ── 흐름(0.3초마다)
     function tutTick() {
-      if (!tutData) { if (tutRt.shownKey) tutHide(); return; }
+      if (!tutData) { if (tutRt.shownKey || tutRt.holdAt) tutHide(); return; }
+      if (tutRt.holdAt && performance.now() - tutRt.holdAt >= TUT_HOLD_MAX_MS) tutHide();
       const ctx = tutCtx();
       // 상황별 트리거 → 대기열(한 번 넣으면 조건이 사라져도 남는다)
       for (const k of TUT_TIP_KEYS) {
@@ -19175,7 +19218,7 @@
         if (st.done && st.done()) {
           if (st.n === tutData.main + 1) tutFinishMain(st.n);
           else tutRt.step = null; // 화면만 앞 단계였다 → 저장된 다음 단계로 돌아간다
-          tutHide();
+          tutHold();
           return;
         }
         if (st.at !== ctx) { if (tutRt.shownKey) tutHide(); return; }
@@ -19184,7 +19227,7 @@
           else if (performance.now() - tutRt.missSince > 2000) { console.warn(`[튜토리얼] ${st.n}단계 대상 없음(${st.sel}) — 건너뜀`); tutFinishMain(st.n); }
           return;
         }
-        tutShow(st, "m" + st.n, { action: st.go === "act" });
+        tutShow(st, "m" + st.n, { action: st.go === "act", lockMs: st.prep ? 450 : 250 });
         return;
       }
       if (tutRt.endPending) {
@@ -19356,7 +19399,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.135";
+    const BUILD_ID = "2026-12-10.136";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
