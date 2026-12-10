@@ -588,6 +588,17 @@
     #tut-layer .tut-bubble__tail.is-up { top: -10px; border-right: 0; border-bottom: 0; }
     #tut-layer .tut-bubble__tail.is-down { bottom: -10px; border-left: 0; border-top: 0; }
     .is-drop-hit { box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.85), 0 0 12px 2px rgba(253, 224, 71, 0.55) !important; }
+    /* 아이템이 획득처 버튼에 들어간 순간 그 버튼만 0.25초 흔들림(사용자 12-10 · 햅틱 느낌 · 화면 진동 아님)
+       translate · rotate 개별 속성 — 버튼의 기존 transform(hover 등)을 덮지 않는다 */
+    @keyframes drop-hit-shake {
+      0% { translate: 0 0; rotate: 0deg; }
+      20% { translate: -2px 0; rotate: -4deg; }
+      45% { translate: 2px 0; rotate: 4deg; }
+      70% { translate: -1px 0; rotate: -2deg; }
+      100% { translate: 0 0; rotate: 0deg; }
+    }
+    .is-drop-shake { animation: drop-hit-shake 0.25s ease-out; }
+    @media (prefers-reduced-motion: reduce) { .is-drop-shake { animation: none; } }
     #auto-enhance-grid > button, #auto-sell-grid > button { min-height: 36px; } /* 38 B4(기획 승인): 표 칸 터치 높이 36px · 열 수 유지 */
     .buff-info-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: 4px; border-radius: 9999px; border: 1px solid #64748b; color: #cbd5e1; font: italic 700 11px/1 Georgia, serif; vertical-align: middle; }
     .buff-info-btn::after { content: ""; position: absolute; inset: -13px; }
@@ -7715,10 +7726,13 @@
       const now = dropFxNow();
       if (now - (dropFxHitAt.get(dest) || 0) < 0.4) return; // 깜빡임 초당 3회 미만
       dropFxHitAt.set(dest, now);
-      el.classList.remove("is-drop-hit");
+      const shake = !dropFxReduced(); // 동작 줄이기 설정이면 흔들림 · 진동 끔(반짝임만)
+      el.classList.remove("is-drop-hit", "is-drop-shake");
       void el.offsetWidth;
       el.classList.add("is-drop-hit");
-      setTimeout(() => el.classList.remove("is-drop-hit"), 360);
+      if (shake) el.classList.add("is-drop-shake");
+      setTimeout(() => el.classList.remove("is-drop-hit", "is-drop-shake"), 360);
+      if (shake && navigator.vibrate) try { navigator.vibrate(8); } catch (e) {} // 지원 기기만(iOS Safari 미지원 → 시각 효과만)
     }
 
     // ── 발사
@@ -19839,7 +19853,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.144";
+    const BUILD_ID = "2026-12-10.145";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
