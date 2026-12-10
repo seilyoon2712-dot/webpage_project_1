@@ -8279,8 +8279,9 @@
     function huntDropBonusMult() {
       return 1 + (crEff("drop") + poolLineTotal("dan", "사냥 상자 드랍 확률") + petEff("drop") + mapEff("box")) / 100; // 29 맵 +2%/맵(4번~)
     }
-    // 12-10 점검: 실계정 추첨 기록(메모리만 · 저장 안 함 · 최근 120회). 콘솔 ganghwaDropLog() — 추첨 시각 · 창 안 횟수 · 상자 수 · 결과(drop n / miss / window / cap)
+    // 12-10 점검: 실계정 추첨 기록(메모리만 · 저장 안 함 · 최근 120회). 콘솔 ganghwaDropLog() — 추첨 시각 · 창 안 횟수 · 상자 수 · 결과(drop n / miss / gap = 당첨 보관 중 / window / cap)
     const HUNT_DROP_LOG = [];
+    const HUNT_DROP_PEND_MAX = 3;
     window.ganghwaDropLog = function () {
       const rows = HUNT_DROP_LOG.map((e) => ({ 시각: e.t.toFixed(1), 창: e.w, 상자: e.b, 확률: e.p, 결과: e.r }));
       console.table(rows);
@@ -8304,10 +8305,22 @@
         if (lg) { log.push(lg); if (log.length > 120) log.shift(); }
         if (h.recent.length >= HUNT_DROP_MAX_DRAWS) { if (lg) lg.r = "window"; continue; }
         if (boxes >= cfg.cap) { if (lg) lg.r = "cap"; continue; }
-        if (lg) lg.r = "miss";
-        if (rollPct(p * 100)) {
+        // 12-10 사용자 승인: 최소 간격 — 드랍 사이 ≥ 600 ÷ min(10, cap ÷ 평균 개수)초. 시간에 비례해 쌓이는 1회분(최대 1 · 몰아 쓰기 없음)을
+        //  드랍할 때만 쓴다(20초 판정 단위로 반올림되지 않아 10분 최대 상자 수 불변). 메모리 값(cr · crT) — 재로드 시 마지막 드랍 시각에서 다시 계산
+        const gap = HUNT_DROP_WINDOW_SEC / Math.min(HUNT_DROP_MAX_DRAWS, cfg.cap / huntDropCountMean(cfg.per));
+        const crMax = 1 + HUNT_DROP_INTERVAL_SEC / gap; // 판정 1회분 넘침까지 이월(20초 단위 반올림 손실 방지 · 몰아 쓰기는 안 됨)
+        if (!(h.cr >= 0) || !(h.crT <= t)) { const last = h.recent.length ? h.recent[h.recent.length - 1][0] : -Infinity; h.cr = Math.min(crMax, Math.max(0, (t - last) / gap)); }
+        else h.cr = Math.min(crMax, h.cr + (t - h.crT) / gap);
+        h.crT = t;
+        // 간격 안에서 당첨되면 버리지 않고 보관했다가 간격이 차는 판정에서 하나씩 내보낸다(평균 드랍 수 유지 · 보관은 메모리 · 최대 HUNT_DROP_PEND_MAX)
+        if (rollPct(p * 100)) h.pend = Math.min(HUNT_DROP_PEND_MAX, (h.pend || 0) + 1);
+        if (!h.pend) { if (lg) lg.r = "miss"; continue; }
+        if (h.cr < 1 - 1e-9) { if (lg) lg.r = "gap"; continue; }
+        h.pend--;
+        {
           const rolled = HUNT_DROP_COUNT_ROWS[cfg.per] ? rollWeighted(HUNT_DROP_COUNT_ROWS[cfg.per]) : cfg.per;
           const n = Math.min(rolled, cfg.cap - boxes);
+          h.cr -= 1;
           if (lg) lg.r = "drop " + n + (n < rolled ? "(cap)" : "");
           h.recent.push([t, n]);
           const ids = [];
@@ -8435,6 +8448,15 @@
           let up = false;
           for (const g of CRYSTAL_GRADES) {
             const bag = sim.crystalStats[g.id];
+            if (opts.cyMode === "afford") { // v3b: 지금 살 수 있는 줄 중 우선순위가 가장 높은 줄에 1회씩(못 사는 앞 줄은 건너뛴다)
+              for (let guard = 0; guard < 100000; guard++) {
+                const d = CY_ORDER[g.id].find((x) => (bag[x.key] || 0) < x.K && crystalCost(x, (bag[x.key] || 0) + 1) <= sim.crystals[g.id]);
+                if (!d) break;
+                sim.crystals[g.id] -= crystalCost(d, (bag[d.key] || 0) + 1);
+                bag[d.key] = (bag[d.key] || 0) + 1; up = true; cyUps++;
+              }
+              continue;
+            }
             for (const d of CY_ORDER[g.id]) {
               let k = bag[d.key] || 0;
               while (k < d.K) { const c = crystalCost(d, k + 1); if (sim.crystals[g.id] < c) break; sim.crystals[g.id] -= c; k++; up = true; cyUps++; }
@@ -19854,7 +19876,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.146";
+    const BUILD_ID = "2026-12-10.147";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
