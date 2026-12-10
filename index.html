@@ -556,6 +556,14 @@
     .sel-clear-btn { position: absolute; top: 6px; right: 6px; z-index: 1; width: 28px; height: 28px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(148, 163, 184, 0.5); color: #e2e8f0; touch-action: manipulation; }
     .sel-clear-btn::after { content: ""; position: absolute; inset: -8px; }
     /* 36 드랍 이펙트: 아이템이 닿은 획득처 버튼이 한 번 반짝 */
+    /* 37 튜토리얼 — 마스킹 · 말풍선(게임 패널과 같은 결 · 담백하게: 단색 · 얇은 테두리 · 움직임 없음) */
+    #tut-layer .tut-hole { position: fixed; box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.55), 0 0 10px 1px rgba(103, 232, 249, 0.22), 0 0 0 200vmax rgba(0, 0, 0, 0.7); pointer-events: none; }
+    #tut-layer .tut-block { position: fixed; pointer-events: auto; }
+    #tut-layer .tut-bubble { position: fixed; left: 0; top: 0; pointer-events: auto; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 10px 12px; border-radius: 10px; background: #2a3a52; border: 1px solid rgba(103, 232, 249, 0.7); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); color: #f8fafc; font-size: 14px; line-height: 1.5; font-weight: 600; word-break: keep-all; }
+    #tut-layer .tut-bubble__next { display: block; margin: 6px 0 0 auto; min-width: 48px; min-height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12px; font-weight: 700; color: #fff; }
+    #tut-layer .tut-bubble__tail { position: absolute; width: 18px; height: 18px; background: #2a3a52; border: 1px solid rgba(103, 232, 249, 0.7); transform: rotate(45deg); }
+    #tut-layer .tut-bubble__tail.is-up { top: -10px; border-right: 0; border-bottom: 0; }
+    #tut-layer .tut-bubble__tail.is-down { bottom: -10px; border-left: 0; border-top: 0; }
     .is-drop-hit { box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.85), 0 0 12px 2px rgba(253, 224, 71, 0.55) !important; }
     .sel-clear-btn:hover { background: rgba(225, 29, 72, 0.85); color: #fff; }
     #selection-info.is-compact .sel-detail,
@@ -13403,6 +13411,137 @@
       while (mapPuzzleCache.size > 4) mapPuzzleCache.delete(mapPuzzleCache.keys().next().value);
       return c;
     };
+    // =========================================================================
+    // 지시서 37 튜토리얼 UI 컴포넌트(UI/UX Cli) — 마스킹 + 말풍선. 흐름 · 저장 · 문구 표는 구현 Cli(TUTORIAL_MAIN · TUTORIAL_TIPS)
+    //  tutUI.show({ target, lines, next, onNext, action, pad })  — 「다음」 버튼은 모든 말풍선에 둔다(사용자 12-10: 읽고 버튼으로 넘긴다)
+    //   target = CSS 선택자 | 요소 | () => 요소 | () => {x,y,w,h}(화면 좌표) | { world: () => ({x,y,r}) }(전장 좌표 — 화면 밖이면 카메라를 옮김)
+    //   lines  = 말풍선 1~2줄(표 문구 그대로)
+    //   next   = 버튼 글자(기본 「다음」 · 상황별 안내는 「확인」)
+    //   action = true면 행동 단계: 구멍 안 대상도 누를 수 있다(나머지는 막힘). false면 구멍까지 막고 버튼만 눌린다
+    //   onNext = 버튼을 눌렀을 때
+    //  tutUI.hide() · tutUI.resolve(target) → 화면 사각형 | null(자가 점검용 — 없음 · 숨김 · 크기 0이면 null)
+    //  대상 위치는 매 프레임 다시 잰다(카메라 이동 · 줌 · 화면 방향 · 스크롤). 흔들림 · 깜빡임 없음 · 이모지 없음
+    // =========================================================================
+    const tutUI = (function () {
+      const PAD = 6, Z = 9000;
+      let cur = null, raf = 0, els = null;
+      function build() {
+        if (els) return els;
+        const root = document.createElement("div");
+        root.id = "tut-layer";
+        root.style.cssText = `position:fixed;inset:0;z-index:${Z};pointer-events:none;opacity:0`;
+        // 구멍 = 둥근 사각 하나 + 바깥 그림자(검정 70%) · 가장자리 은은한 빛 1겹
+        const hole = document.createElement("div");
+        hole.className = "tut-hole";
+        root.appendChild(hole);
+        // 막이 4장(구멍 위 · 아래 · 왼쪽 · 오른쪽) — 행동 단계는 구멍만 열고, 설명 단계는 구멍까지 막는다
+        const blk = [0, 1, 2, 3, 4].map(() => {
+          const b = document.createElement("div");
+          b.className = "tut-block";
+          b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); }, true);
+          b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); }, true);
+          root.appendChild(b);
+          return b;
+        });
+        const bub = document.createElement("div");
+        bub.className = "tut-bubble";
+        bub.setAttribute("role", "dialog");
+        bub.innerHTML = `<div class="tut-bubble__text"></div><button type="button" class="tut-bubble__next sc-btn sc-btn-cyan"></button><i class="tut-bubble__tail" aria-hidden="true"></i>`;
+        bub.querySelector(".tut-bubble__next").addEventListener("click", (e) => {
+          e.stopPropagation();
+          const f = cur && cur.onNext;
+          if (f) f();
+        });
+        root.appendChild(bub);
+        document.documentElement.appendChild(root); // 몸체 변형(transform) 밖 — 화면 좌표 그대로
+        return (els = { root, hole, blk, bub, text: bub.querySelector(".tut-bubble__text"), btn: bub.querySelector(".tut-bubble__next"), tail: bub.querySelector(".tut-bubble__tail") });
+      }
+      function elRect(el) {
+        if (!el || !el.isConnected) return null;
+        const r = el.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1) return null;
+        const cs = getComputedStyle(el);
+        if (cs.visibility === "hidden" || cs.display === "none") return null;
+        return { x: r.left, y: r.top, w: r.width, h: r.height };
+      }
+      function resolve(t) {
+        if (!t) return null;
+        if (typeof t === "string") return elRect(document.querySelector(t));
+        if (t instanceof Element) return elRect(t);
+        if (typeof t === "function") { const v = t(); return v instanceof Element ? elRect(v) : v && v.w > 0 ? v : null; }
+        if (t.world) {
+          const o = t.world();
+          if (!o) return null;
+          const p = worldToClient(o.x, o.y), q = worldToClient(o.x + (o.r || 20), o.y);
+          const rr = Math.max(14, Math.hypot(q.x - p.x, q.y - p.y));
+          return { x: p.x - rr, y: p.y - rr, w: rr * 2, h: rr * 2, world: o };
+        }
+        return null;
+      }
+      // 전장 대상이 보이는 칸 밖이면 카메라를 그쪽으로(한 번 옮기고, 다시 벗어나면 또 옮긴다)
+      function ensureVisible(r) {
+        if (!r || !r.world) return;
+        const c = canvas.getBoundingClientRect(), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+        if (cx < c.left + 8 || cx > c.right - 8 || cy < c.top + 8 || cy > c.bottom - 8) centerCameraOnWorld(r.world.x, r.world.y, camera.zoom);
+      }
+      function place(r) {
+        const { hole, blk, bub, tail } = els, vw = innerWidth, vh = innerHeight;
+        const x = Math.round(r.x - cur.pad), y = Math.round(r.y - cur.pad), w = Math.round(r.w + cur.pad * 2), h = Math.round(r.h + cur.pad * 2);
+        Object.assign(hole.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px", borderRadius: Math.min(14, h / 2) + "px" });
+        const set = (b, L, T, W, H) => Object.assign(b.style, { left: L + "px", top: T + "px", width: Math.max(0, W) + "px", height: Math.max(0, H) + "px" });
+        set(blk[0], 0, 0, vw, y);
+        set(blk[1], 0, y + h, vw, vh - y - h);
+        set(blk[2], 0, y, x, h);
+        set(blk[3], x + w, y, vw - x - w, h);
+        set(blk[4], x, y, w, h);
+        blk[4].style.display = cur.action ? "none" : "";
+        // 말풍선: 아래 → 위 → 큰 쪽. 꼬리 끝은 구멍 가장자리 가운데를 가리킨다
+        const bw = bub.offsetWidth, bh = bub.offsetHeight, gap = 14, m = 8;
+        const below = vh - (y + h), above = y;
+        const down = below >= bh + gap + m || below >= above;
+        let by = down ? y + h + gap : y - gap - bh;
+        by = Math.max(m, Math.min(vh - bh - m, by));
+        const tx = x + w / 2;
+        let bx = Math.max(m, Math.min(vw - bw - m, tx - bw / 2));
+        bub.style.left = bx + "px";
+        bub.style.top = by + "px";
+        const tl = Math.max(16, Math.min(bw - 16, tx - bx));
+        tail.style.left = tl - 9 + "px";
+        tail.className = "tut-bubble__tail " + (down ? "is-up" : "is-down");
+      }
+      function loop() {
+        raf = 0;
+        if (!cur) return;
+        const r = resolve(cur.target);
+        if (r) {
+          if (!cur.moved) { cur.moved = true; ensureVisible(r); }
+          els.root.style.visibility = "";
+          place(resolve(cur.target) || r);
+          els.root.style.opacity = "1";
+        } else els.root.style.visibility = "hidden"; // 대상이 잠깐 사라진 동안은 감춘다(흐름은 구현 쪽 판단)
+        raf = requestAnimationFrame(loop);
+      }
+      function show(o) {
+        build();
+        cur = { target: o.target, onNext: o.onNext, action: !!o.action, pad: o.pad == null ? PAD : o.pad, moved: false };
+        const lines = (o.lines || []).slice(0, 2);
+        els.text.textContent = "";
+        lines.forEach((s, i) => { if (i) els.text.appendChild(document.createElement("br")); els.text.appendChild(document.createTextNode(s)); });
+        els.btn.textContent = o.next || "다음";
+        els.root.classList.toggle("is-action", !!o.action);
+        els.blk.forEach((b) => (b.style.pointerEvents = "auto"));
+        if (!raf) raf = requestAnimationFrame(loop);
+        loop();
+      }
+      function hide() {
+        cur = null;
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+        if (els) { els.root.style.opacity = "0"; els.root.style.visibility = "hidden"; }
+      }
+      return { show, hide, resolve, get active() { return !!cur; } };
+    })();
+    window.tutUI = tutUI;
     function syncOrientationUI() {
       document.body.classList.toggle("is-portrait", isPortrait);
       const on = "bg-cyan-600 text-white";
@@ -18842,7 +18981,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.130";
+    const BUILD_ID = "2026-12-10.131";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
