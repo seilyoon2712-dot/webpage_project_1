@@ -1863,6 +1863,8 @@
     // 스탯 정의 — 플레이어 레벨 · 단수 · 숙련도 세 갈래. 같은 선(line)의 다음 뎁스는 앞 뎁스를 만렙해야 열린다
     //  per: 포인트당 효과 · unit: 표시 단위 · cap: 최대 포인트 · req: 선행 스탯 키
     // =========================================================================
+    // 지시서 28-1: 기존 플레이어 · 단수 「강화 확률」 줄은 수치 그대로 · 적용 범위만 1~59강
+    const ENH_LEGACY_LINE = "강화 확률 (1~59강)";
     const PLAYER_STAT_DEFS = [
       // 19-D: 골드 획득량 3단(5%·40 → 2.5%·100 → 1%·500, 앞 단 만렙이어야 다음 단)
       { key: "gold1", line: "골드 획득량", per: 5, unit: "%", cap: 40 },
@@ -1880,10 +1882,10 @@
       { key: "critDmg2", line: "치명타 피해", per: 2, unit: "%", cap: 400, req: "critDmg" },
       { key: "critDmg3", line: "치명타 피해", per: 0.4, unit: "%", cap: 2000, req: "critDmg2" },
       { key: "critDmg4", line: "치명타 피해", per: 0.08, unit: "%", cap: 10000, req: "critDmg3" },
-      { key: "enhance05", line: "강화 확률", per: 0.5, unit: "%p", cap: 20 },
-      { key: "enhance025", line: "강화 확률", per: 0.25, unit: "%p", cap: 50, req: "enhance05" },
-      { key: "enhance01", line: "강화 확률", per: 0.1, unit: "%p", cap: 200, req: "enhance025" },
-      { key: "enhance005", line: "강화 확률", per: 0.05, unit: "%p", cap: 1000, req: "enhance01" },
+      { key: "enhance05", line: ENH_LEGACY_LINE, per: 0.5, unit: "%p", cap: 20 },
+      { key: "enhance025", line: ENH_LEGACY_LINE, per: 0.25, unit: "%p", cap: 50, req: "enhance05" },
+      { key: "enhance01", line: ENH_LEGACY_LINE, per: 0.1, unit: "%p", cap: 200, req: "enhance025" },
+      { key: "enhance005", line: ENH_LEGACY_LINE, per: 0.05, unit: "%p", cap: 1000, req: "enhance01" },
       { key: "aspd4", line: "공격속도", per: 4, unit: "%", cap: 25 },
       { key: "aspd2", line: "공격속도", per: 2, unit: "%", cap: 25, req: "aspd4" },
       { key: "aspd1", line: "공격속도", per: 1, unit: "%", cap: 25, req: "aspd2" },
@@ -1921,9 +1923,9 @@
       { key: "gold4", line: "골드 획득량", per: 0.1, unit: "%", cap: 2000, req: "gold3" },
       { key: "gold5", line: "골드 획득량", per: 0.02, unit: "%", cap: 10000, req: "gold4" },
       { key: "gold6", line: "골드 획득량", per: 0.005, unit: "%", cap: 23590, req: "gold5" },
-      { key: "enh1", line: "강화 확률", per: 0.5, unit: "%p", cap: 40 },
-      { key: "enh2", line: "강화 확률", per: 0.25, unit: "%p", cap: 80, req: "enh1" },
-      { key: "enh3", line: "강화 확률", per: 0.1, unit: "%p", cap: 300, req: "enh2" },
+      { key: "enh1", line: ENH_LEGACY_LINE, per: 0.5, unit: "%p", cap: 40 },
+      { key: "enh2", line: ENH_LEGACY_LINE, per: 0.25, unit: "%p", cap: 80, req: "enh1" },
+      { key: "enh3", line: ENH_LEGACY_LINE, per: 0.1, unit: "%p", cap: 300, req: "enh2" },
       // 22-6 신규 줄 — 방어 관통은 카드 dIgn·bIgn과 합산(합산 상한 DEF_PIERCE_CAP)
       { key: "pierce1", line: "방어 관통", per: 0.5, unit: "%", cap: 20 },
       { key: "pierce2", line: "방어 관통", per: 0.1, unit: "%", cap: 50, req: "pierce1" },
@@ -1952,7 +1954,7 @@
       { key: "gold3", line: "골드 획득량", per: 0.5, unit: "%", cap: 500, req: "gold2" },
       { key: "gold4", line: "골드 획득량", per: 0.05, unit: "%", cap: 5000, req: "gold3" },
       { key: "gold5", line: "골드 획득량", per: 0.01, unit: "%", cap: 25000, req: "gold4" },
-      { key: "gold6", line: "골드 획득량", per: 0.0025, unit: "%", cap: 75222, req: "gold5" }, // 기획 12-10: 유한 합 399,999 → 160,000(상한 ×0.4 · 효과 ÷0.4 · 줄별 총효과 불변) — gold6가 잔여 흡수
+      { key: "gold6", line: "골드 획득량", per: 0.0025, unit: "%", cap: 5222, req: "gold5" }, // 지시서 28-2: 75,222 → 5,222(−70,000 = 구간 줄 50,000 + 관문 101강 20,000 · 유한 합 160,000 유지) // 기획 12-10: 유한 합 399,999 → 160,000(상한 ×0.4 · 효과 ÷0.4 · 줄별 총효과 불변) — gold6가 잔여 흡수
       { key: "bossDmg", line: "보스 피해량", per: 12.5, unit: "%", cap: 16 },
       { key: "bossDmg2", line: "보스 피해량", per: 0.625, unit: "%", cap: 320, req: "bossDmg" },
       { key: "bossDmg3", line: "보스 피해량", per: 0.1, unit: "%", cap: 2000, req: "bossDmg2" },
@@ -1986,6 +1988,58 @@
       { key: "infAtk", line: "공격력 (무한)", per: 0.002, unit: "%", cap: Infinity, inf: true },
       { key: "infGold", line: "골드 획득량 (무한)", per: 0.002, unit: "%", cap: Infinity, inf: true }
     ];
+    // =========================================================================
+    // 지시서 28 구간 · 관문 강화 확률 — 포인트 수 · 상한 · 크리스탈 b · r은 전부 이 한 곳(ENH_SEG_TUNING)
+    //  구간 줄: 뎁스 4개(포인트 1 : 3 : 9 : 27) · 뎁스마다 상한의 1/4 · 해금 = 같은 갈래 앞 구간 4뎁스 만렙(60~80강 줄은 조건 없음)
+    //  mult[구간] = 측정(M1~M6) 뒤 구간별 배수 1개 — 포인트 수(크리스탈은 b)에 곱한다. 상한(%p)은 그대로
+    // =========================================================================
+    const ENH_SEG_TUNING = {
+      mult: { 60: 1, 81: 1, 91: 1, 102: 1 },
+      depthPt: [1, 3, 9, 27],
+      // [상한 %p, 포인트 합]
+      player: { 60: [70, 4000], 81: [75, 8000], 91: [80, 14000], 102: [85, 20000] },
+      dan: { 60: [60, 5000], 81: [65, 15000], 91: [67, 40000], 102: [70, 100000] },
+      mastery: { 60: [53, 2000], 81: [58, 6000], 91: [58, 14000], 102: [58, 28000] },
+      // 크리스탈 구간 줄(28-8: 상한 −4%p · b · r 불변) — 1회 0.5%p
+      crystal: { 60: { g: "mid", K: 98, b: 0.017, r: 1.298 }, 81: { g: "high", K: 108, b: 23, r: 1.027 }, 91: { g: "high", K: 118, b: 660, r: 1.0185 }, 102: { g: "high", K: 128, b: 9900, r: 1.021 } },
+      crystalPer: 0.5,
+      // 관문 줄(뎁스 없음) — 고정 강에 「고정값 + 관문 줄」. 크리스탈 = 회 · b · r / 포인트 = pts · per · 해금
+      gates: {
+        g5859: { tiers: [58, 59], g: "low", K: 145, per: 0.1, b: 3.5e8, r: 1.0135 },
+        g7980: { tiers: [79, 80], g: "mid", K: 145, per: 0.1, b: 3.5e8, r: 1.0065 },
+        g8990: { tiers: [89, 90], g: "high", K: 145, per: 0.1, b: 390, r: 1.0055 },
+        g99: { tiers: [99], pool: "player", pts: 11500, per: 0.001, req: "enh91_1" },
+        g100: { tiers: [100], pool: "dan", pts: 58500, per: 0.0002, req: "enh91_1" },
+        g101: { tiers: [101], pool: "mastery", pts: 20000, per: 0.00059, req: "enh91_1" }
+      },
+      // 28-3 기존 크리스탈 스탯 비용 배수(b에 곱한다 · r 불변)
+      crystalOldMult: { low: 588, mid: 282, high: 0.06 }
+    };
+    const ENH_SEGS = [{ id: 60, from: 60, to: 80 }, { id: 81, from: 81, to: 90 }, { id: 91, from: 91, to: 101 }, { id: 102, from: 102, to: 109 }];
+    const enhSegLine = (sg) => `강화 확률 (${sg.from}~${sg.to}강)`;
+    const enhGateLine = (gk) => `관문 강화 확률 (${ENH_SEG_TUNING.gates[gk].tiers.join("·")}강)`;
+    (function buildEnhSegStatDefs() {
+      const T = ENH_SEG_TUNING;
+      for (const [pk, defs] of [["player", PLAYER_STAT_DEFS], ["dan", DAN_STAT_DEFS], ["mastery", MASTERY_STAT_DEFS]]) {
+        const add = [];
+        let prevLast = null;
+        for (const sg of ENH_SEGS) {
+          const [capPct, ptSum] = T[pk][sg.id];
+          const unit = ptSum * (T.mult[sg.id] || 1) / T.depthPt.reduce((a, b) => a + b, 0);
+          T.depthPt.forEach((w, i) => {
+            const cap = Math.max(1, Math.round(unit * w));
+            add.push({ key: `enh${sg.id}_${i + 1}`, group: "구간", seg: sg.id, line: enhSegLine(sg), per: capPct / 4 / cap, unit: "%p", cap, req: i ? `enh${sg.id}_${i}` : prevLast || undefined });
+          });
+          prevLast = `enh${sg.id}_4`;
+        }
+        for (const gk of Object.keys(T.gates)) {
+          const gt = T.gates[gk];
+          if (gt.pool === pk) add.push({ key: gk, group: "관문", gate: gk, line: enhGateLine(gk), per: gt.per, unit: "%p", cap: gt.pts, req: gt.req });
+        }
+        const at = defs.findIndex((d) => d.inf);
+        defs.splice(at < 0 ? defs.length : at, 0, ...add);
+      }
+    })();
     const GREAT_SUCCESS_BASE_P2 = 2; // 1~30강 +2 기본 확률(%)
     const CRIT_CHANCE_BASE = 10; // 기본 치명타 확률(%) — 스탯 합에 더한다
 
@@ -4329,6 +4383,7 @@
         danStatVer: 2,
         goldStatVer: 2,
         masteryStatVer: 5,
+        enhSegStatVer: 1,
         danStats: {},
         masteryLevel: 1,
         masteryExp: 0,
@@ -4418,7 +4473,7 @@
     //  제외: 강화 확률 줄(보너스 최대 192.5%p 유지) · 무한 스탯 · 대성공 줄. 합산 상한(방어 관통 50% 등)은 쓰는 쪽에서 그대로 건다
     //  저장값이 아니라 찍은 포인트에서 매번 계산 → 로드 시 소급 · 초기화하면 사라지고 다시 찍으면 돌아온다
     const DEPTH_DONE_MULT = 1.01;
-    const DEPTH_BONUS_EXCLUDE_LINES = new Set(["강화 확률"]);
+    const DEPTH_BONUS_EXCLUDE_LINES = new Set([ENH_LEGACY_LINE]); // 28: 구간 · 관문 줄은 group이라 이미 제외
     function depthBonusEligible(d) {
       return !d.inf && !d.group && !DEPTH_BONUS_EXCLUDE_LINES.has(d.line);
     }
@@ -4447,7 +4502,7 @@
       const reqDef = STAT_POOLS[poolKey].defs.find((d) => d.key === def.req);
       const cur = poolStat(poolKey, def.req);
       if (reqDef && cur < reqDef.cap) {
-        return { unlocked: false, reason: `${reqDef.line} +${reqDef.per}${reqDef.unit} 만렙 필요 (${cur.toLocaleString()}/${reqDef.cap.toLocaleString()})` };
+        return { unlocked: false, reason: `${reqDef.line} +${Number(reqDef.per.toPrecision(4))}${reqDef.unit} 만렙 필요 (${cur.toLocaleString()}/${reqDef.cap.toLocaleString()})` };
       }
       return { unlocked: true, reason: "" };
     }
@@ -4570,7 +4625,7 @@
       const prevTop = pl.top;
       pl.top = tier;
       const p = Math.round(Number(state.sca.playTimeSec) || 0);
-      pl.tiers[tier] = { p, t: progNowT(), b: progBonusMix() };
+      pl.tiers[tier] = { p, t: progNowT(), b: progBonusMix(tier - 1) };
       // 퍼널 정체: 직전 최고 강이 유지된 구간(상위 3개)
       if (pl.st) {
         const from = pl.lt != null ? pl.lt : (pl.base ? Number(pl.base.p) || 0 : 0);
@@ -4643,9 +4698,11 @@
       if (pl && pl.gn) progFirst("g" + tier, { n: pl.gn[tier] || 0 });
     }
     // 강화 보너스 구성(%p) — 지시서 28 배포 때 구간 줄(s) · 관문 줄(g)을 채운다
-    function progBonusMix() {
+    function progBonusMix(tier) { // tier = 강화 전 강(k−1 → k강 첫 도달에 붙은 구성)
       const r2 = (x) => Math.round((Number(x) || 0) * 100) / 100;
-      return { o: r2(poolLineTotal("player", "강화 확률") + poolLineTotal("dan", "강화 확률") + poolLineTotal("mastery", "강화 확률")), s: 0, g: 0, c: r2(crEff("enh")), pt: r2(petEff("enh")), mp: 0 }; // mp = 맵 퍼즐 공통 가산(지시서 29 전 0)
+      const P = enhParts();
+      const seg = enhSegOf(tier);
+      return { o: r2(tier <= 59 ? P.o : 0), s: r2(seg >= 60 ? P.s[seg] : 0), g: r2(P.g[tier] || 0), c: r2(crEff("enh")), pt: r2(petEff("enh")), mp: r2(mapEnhPct()) }; // 지시서 28: 그 강에 실제로 붙는 줄만(o = 1~59강 · s = 구간 · g = 관문)
     }
     // 갈래별 투자율(분배 ÷ 유한 합, %) · 크리스탈은 등급별 분배 단계 ÷ 최대 단계
     function progInvestRates() {
@@ -5108,6 +5165,18 @@
         { key: "petAmp", eff: "petAmp", label: "펫 효과 증폭 (강화 확률 제외)", per: 0.5, unit: "%", K: 40, b: 10000, r: 1.2602 }
       ]
     };
+    // 지시서 28-2: 크리스탈 구간 줄(중급 60~80강 · 상급 81~109강) · 관문 줄(58·59 하급 · 79·80 중급 · 89·90 상급) — 수치는 ENH_SEG_TUNING
+    (function buildEnhSegCrystalDefs() {
+      const T = ENH_SEG_TUNING;
+      for (const gk of Object.keys(T.gates)) {
+        const gt = T.gates[gk];
+        if (gt.g) CRYSTAL_STAT_DEFS[gt.g].push({ key: gk, eff: gk, enhGate: gk, label: enhGateLine(gk), per: gt.per, unit: "%p", K: gt.K, b: gt.b, r: gt.r });
+      }
+      for (const sg of ENH_SEGS) {
+        const c = T.crystal[sg.id];
+        CRYSTAL_STAT_DEFS[c.g].push({ key: "enh" + sg.id, eff: "enh" + sg.id, enhSeg: sg.id, label: enhSegLine(sg), per: T.crystalPer, unit: "%p", K: c.K, b: c.b * (T.mult[sg.id] || 1), r: c.r });
+      }
+    })();
     const CRYSTAL_EXCHANGE = { low: { to: "mid", rate: 100000000 }, mid: { to: "high", rate: 1000000000 } };
     function crystalGradeOfTier(tier) {
       return CRYSTAL_GRADES.find((g) => tier >= g.from && tier <= g.to) || null;
@@ -5463,17 +5532,76 @@
       return player * extra * getPartyBuffMult() * (withBuff && isBuffActive("gold") ? BUFF_MULT : 1);
     }
 
-    function getEnhanceBonusPct() {
-      const total = poolLineTotal("player", "강화 확률") + poolLineTotal("dan", "강화 확률") + poolLineTotal("mastery", "강화 확률") + crEff("enh") + petEff("enh"); // 21-B 카드·룬 · 23 물 펫 · 25 숙련 강화 확률 삭제(보너스 최대 192.5%p)
-      return Number(total.toFixed(2));
+    // 지시서 28-1 강화 확률 구성(%p)
+    //  공통(c) = 카드·룬 + 물 펫 + 맵 퍼즐(지시서 29 전 0) — 비고정 강 전부
+    //  기존 줄(o) = 플레이어 · 단수 「강화 확률 (1~59강)」 — 1~59강 비고정 강만
+    //  구간 줄(s[60|81|91|102]) = 세 갈래 포인트 줄 + 크리스탈 줄 — 그 구간 비고정 강만
+    //  관문 줄(g[강]) = 고정 강에만(고정값 + 관문 줄). 42강은 관문 줄 없음
+    const ENH_SEG_PREV_LAST = { 43: 41, 60: 57, 81: 78, 91: 88, 102: 98 }; // 구간 시작 → 앞 구간 마지막 비고정 강(이 확률을 넘지 않게 자른다)
+    function enhSegOf(tier) {
+      return tier <= 42 ? 0 : tier <= 59 ? 43 : tier <= 80 ? 60 : tier <= 90 ? 81 : tier <= 101 ? 91 : 102;
     }
-
+    function mapEnhPct() {
+      return 0; // 지시서 29 맵 퍼즐 공통 가산 자리(+0.25%p/맵 · 20번 +4%p) — 29 배포 전 0
+    }
+    function enhParts() {
+      const o = poolLineTotal("player", ENH_LEGACY_LINE) + poolLineTotal("dan", ENH_LEGACY_LINE);
+      const s = { 60: 0, 81: 0, 91: 0, 102: 0 };
+      const g = {};
+      for (const pk of ["player", "dan", "mastery"]) for (const d of STAT_POOLS[pk].defs) {
+        if (!d.seg && !d.gate) continue;
+        const v = poolStat(pk, d.key);
+        if (!(v > 0)) continue;
+        if (d.seg) s[d.seg] += Math.min(d.cap, v) * d.per;
+        else for (const t of ENH_SEG_TUNING.gates[d.gate].tiers) g[t] = (g[t] || 0) + Math.min(d.cap, v) * d.per;
+      }
+      for (const sg of ENH_SEGS) s[sg.id] += crystalEff("enh" + sg.id);
+      for (const gk of Object.keys(ENH_SEG_TUNING.gates)) {
+        const gt = ENH_SEG_TUNING.gates[gk];
+        if (!gt.g) continue;
+        const v = crystalEff(gk);
+        if (v > 0) for (const t of gt.tiers) g[t] = (g[t] || 0) + v;
+      }
+      return { c: crEff("enh") + petEff("enh") + mapEnhPct(), o, s, g };
+    }
+    // 1~59강 보너스(종전 「강화 확률 보너스」와 같은 뜻: 기존 줄 + 공통)
+    function getEnhanceBonusPct() {
+      const P = enhParts();
+      return Number((P.o + P.c).toFixed(2));
+    }
+    // 강화 확률 보너스 전체 서명(HUD 갱신 판정용)
+    function enhBonusSig() {
+      const P = enhParts();
+      let a = P.o * 7 + P.c;
+      for (const k in P.s) a += P.s[k] * (k | 0);
+      for (const k in P.g) a += P.g[k] * (k | 0) * 13;
+      return Number(a.toFixed(4));
+    }
+    function enhRawOf(tier, P) {
+      if (FIXED_ENHANCE_RATES[tier] != null) return tier === 42 ? FIXED_ENHANCE_RATES[42] : FIXED_ENHANCE_RATES[tier] + (P.g[tier] || 0);
+      const seg = enhSegOf(tier);
+      return (BASE_ENHANCE_RATES[tier] ?? 0) + P.c + (tier <= 59 ? P.o : 0) + (seg >= 60 ? P.s[seg] : 0);
+    }
+    function enhChanceWith(tier, P) {
+      if (tier >= MAX_UNIT_TIER || tier < 1) return 0;
+      const fixed = FIXED_ENHANCE_RATES[tier] != null;
+      let p = Math.max(0, Math.min(100, Number(enhRawOf(tier, P).toFixed(2))));
+      if (!fixed) {
+        const seg = enhSegOf(tier);
+        const prev = ENH_SEG_PREV_LAST[seg];
+        if (prev != null) p = Math.min(p, enhChanceWith(prev, P)); // 앞 구간 마지막 비고정 강을 넘지 않게(경계 역전 금지)
+      }
+      return p;
+    }
     function getFinalEnhanceChance(tier) {
-      if (tier >= MAX_UNIT_TIER) return 0;
-      if (FIXED_ENHANCE_RATES[tier] != null) return FIXED_ENHANCE_RATES[tier];
-      const base = BASE_ENHANCE_RATES[tier] ?? 0;
-      const raw = base + getEnhanceBonusPct();
-      return Math.max(0, Math.min(100, Number(raw.toFixed(2)))); // 26-2: 81강 이상 하한 0.5% 삭제 — 0 이하는 0%
+      return enhChanceWith(tier, enhParts());
+    }
+    // 1~(MAX−1)강 확률 표(한 번 계산으로 전부) — 도감 · 검증용
+    function getEnhanceChanceTable() {
+      const P = enhParts();
+      const out = {};
+      for (let t = 1; t < MAX_UNIT_TIER; t++) out[t] = enhChanceWith(t, P);
+      return out;
     }
 
     // ── 지시서 08 §1 판정 함수: 게임 결과 판정은 전부 이 둘을 거친다(연출용 난수는 제외) ──
@@ -7242,7 +7370,7 @@
         const BUY_PER_SEC = Math.floor(128 / AUTO_TICK_SEC);
         const enhPay = 1 - Math.min(CR_EFFECTS.enhCost.cap, opts.enhCut || 0) / 100; // 21 보정: 카드·룬 강화 비용 감소% 가정(시뮬 계정엔 카드가 없다)
         const sim = {
-          level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5,
+          level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5, enhSegStatVer: 1,
           masteryLevel: 1, masteryExp: 0, masteryPoints: 0, masteryStats: {}, buffs: { gold: 0, dan: 0, mastery: 0 }, achievements: {},
           pets: {}, petCore: 0
         };
@@ -7290,8 +7418,9 @@
           for (let f = k + 1; f < to; f++) if (FIXED_ENHANCE_RATES[f] != null) { to = f; break; }
           return to - k;
         };
-        const P_ORDER = ["enhance05", "enhance025", "enhance01", "enhance005", "gold1", "gold2", "gold3"];
-        const M_ORDER = ["gs2a", "gold1", "gold2", "gold3"]; // 지시서 15-D: 숙련도는 gs2a → (25: 강화 확률 줄 삭제) → 골드
+        const SEG_ORDER = ENH_SEGS.flatMap((sg) => [1, 2, 3, 4].map((i) => `enh${sg.id}_${i}`)); // 28: 구간 줄(기존 목록 뒤 — 1→40강 경로 불변)
+        const P_ORDER = ["enhance05", "enhance025", "enhance01", "enhance005", "gold1", "gold2", "gold3", ...SEG_ORDER.slice(0, 9), "g99", ...SEG_ORDER.slice(9)];
+        const M_ORDER = ["gs2a", "gold1", "gold2", "gold3", ...SEG_ORDER.slice(0, 9), "g101", ...SEG_ORDER.slice(9)]; // 지시서 15-D: 숙련도는 gs2a → (25: 강화 확률 줄 삭제) → 골드
         const marks = Array.isArray(opts.marks) ? opts.marks.slice().sort((a, b) => a - b) : null;
         const snaps = [];
         const recTimes = [];
@@ -7318,7 +7447,7 @@
         const blTop = (tp) => {
           if (tp <= BL.top) return;
           const p = Math.round(t);
-          for (let k = BL.top + 1; k <= tp; k++) if (!BL.tiers[k]) BL.tiers[k] = { p, t: p * 1000, b: progBonusMix() };
+          for (let k = BL.top + 1; k <= tp; k++) if (!BL.tiers[k]) BL.tiers[k] = { p, t: p * 1000, b: progBonusMix(k - 1) };
           const len = p - BL.lt;
           if (len > 0 && (BL.st.length < 3 || len > BL.st[BL.st.length - 1].l)) { BL.st.push({ k: BL.top, p: BL.lt, l: len }); BL.st.sort((a, b) => b.l - a.l); if (BL.st.length > 3) BL.st.length = 3; }
           BL.lt = p; BL.top = tp;
@@ -7363,7 +7492,7 @@
           simLuckOff = !LUCK;
           simKnobB5 = opts.b5 != null ? opts.b5 : null; // 19-G 손잡이: B5 확률 · B1 지속 시간(분)
           checkAch();
-          BL.tiers[1] = { p: 0, t: 0, b: progBonusMix() };
+          BL.tiers[1] = { p: 0, t: 0, b: progBonusMix(1) };
           while (t < maxSec) {
             syncCache();
             const A = army();
@@ -8105,6 +8234,19 @@
         sca.masteryStats = {};
         sca.masteryStatVer = 5;
         if (back > 0) setTimeout(() => showToast(`숙련도 스탯이 재조정되어 투자한 숙련 포인트를 무료로 돌려드렸습니다 (숙련 포인트 +${back.toLocaleString()})`, "info"), 1500);
+      }
+      if (sca.enhSegStatVer !== 1) {
+        // 지시서 28-2: 구간 · 관문 줄 추가 · 숙련 gold6 상한 75,222 → 5,222 · 유한 합 변경 → 플레이어 · 단수 · 숙련 스탯 1회 무료 반환(레벨 · 경험치 그대로)
+        //  버전 값이 1이 되므로 중복 반환 없음(무한 스탯 투자분도 포함 — 유한 합이 늘어 다시 잠기기 때문)
+        const back = {};
+        for (const [pk, sk, ptk] of [["player", "stats", "statPoints"], ["dan", "danStats", "danPoints"], ["mastery", "masteryStats", "masteryPoints"]]) {
+          const bag = sca[sk] && typeof sca[sk] === "object" ? sca[sk] : {};
+          back[pk] = Object.values(bag).reduce((a, v) => a + Math.floor(num(v)), 0);
+          sca[ptk] = Math.floor(num(sca[ptk])) + back[pk];
+          sca[sk] = {};
+        }
+        sca.enhSegStatVer = 1;
+        if (back.player + back.dan + back.mastery > 0) setTimeout(() => showToast(`강화 확률 스탯이 구간 · 관문 줄로 개편되어 투자한 포인트를 무료로 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 단수 +${back.dan.toLocaleString()} · 숙련 +${back.mastery.toLocaleString()})`, "info"), 1600);
       }
       normalizeCrystalFields(sca); // 26-3 · 26-4
       normalizeGainLog(sca); // 27-2
@@ -9529,6 +9671,7 @@
       if (!("masteryLevel" in ps)) Object.assign(state.sca, { masteryLevel: 1, masteryExp: 0, masteryPoints: 0, masteryStats: {} });
       if (!("goldStatVer" in ps)) state.sca.goldStatVer = 0; // 19-D 개편 전 기록 → 골드 줄 포인트 반환 대상
       if (!("masteryStatVer" in ps)) state.sca.masteryStatVer = 0; // 24-1 숙련 재조정 전 기록 → 숙련 스탯 무료 1회 초기화 대상
+      state.sca.enhSegStatVer = Number(ps.enhSegStatVer) || 0; // 28-2 개편 전 기록 → 세 갈래 스탯 무료 1회 반환 대상
       if (!("buffs" in ps)) state.sca.buffs = { gold: 0, dan: 0, mastery: 0 };
       if (!("rouletteCharge" in ps)) Object.assign(state.sca, { rouletteCharge: 0, rouletteReady: false });
       if (!("shellCharge" in ps)) Object.assign(state.sca, { shellCharge: 0, shellReady: false });
@@ -16766,7 +16909,7 @@
     let lastEnhanceBonusShown = null;
     function updateHUD() {
       checkAchievements();
-      const enhBonus = getEnhanceBonusPct();
+      const enhBonus = enhBonusSig(); // 28: 구간 · 관문 줄이 바뀌어도 갱신
       if (enhBonus !== lastEnhanceBonusShown) {
         lastEnhanceBonusShown = enhBonus;
         updateSelectionUI();
@@ -17004,7 +17147,7 @@
         return `
           <div class="flex items-center justify-between gap-2 bg-slate-900/90 border ${maxed ? "border-emerald-500/50" : gate.unlocked ? "border-slate-700/80" : "border-slate-800 opacity-70"} rounded-xl px-3 py-2">
             <div class="min-w-0">
-              <div class="font-bold text-xs text-slate-100">${d.line}${depthStarsHtml(poolKey, d)} (+${d.per}${d.unit}/포인트)${d.line === "치명타 확률" && !d.req ? ` <span class="text-[10px] text-rose-300">· 기본 ${CRIT_CHANCE_BASE}% · 합계 ${Number(getPlayerCritChance().toFixed(2))}% · 대상 저항만큼 깎임</span>` : ""}${d.key === "gs2a" ? ` <span class="text-[10px] text-amber-300">· 기본 ${GREAT_SUCCESS_BASE_P2}%</span>` : d.key === "gs2b" ? ` <span class="text-[10px] text-amber-300">· 31~39강 기본 ${GREAT_SUCCESS_BASE_P2_31_39}%</span>` : ""}</div>
+              <div class="font-bold text-xs text-slate-100">${d.line}${depthStarsHtml(poolKey, d)} (+${Number(d.per.toPrecision(4))}${d.unit}/포인트)${d.line === "치명타 확률" && !d.req ? ` <span class="text-[10px] text-rose-300">· 기본 ${CRIT_CHANCE_BASE}% · 합계 ${Number(getPlayerCritChance().toFixed(2))}% · 대상 저항만큼 깎임</span>` : ""}${d.key === "gs2a" ? ` <span class="text-[10px] text-amber-300">· 기본 ${GREAT_SUCCESS_BASE_P2}%</span>` : d.key === "gs2b" ? ` <span class="text-[10px] text-amber-300">· 31~39강 기본 ${GREAT_SUCCESS_BASE_P2_31_39}%</span>` : ""}</div>
               <div class="text-[11px] ${gate.unlocked ? "text-cyan-300" : "text-amber-300"}">${cur.toLocaleString()} / ${d.inf ? "∞" : d.cap.toLocaleString()} · 현재 +${Number(total.toFixed(2)).toLocaleString()}${d.unit}${maxed ? " · MAX" : ""}${gate.unlocked ? "" : ` · 잠금: ${gate.reason}`}</div>
             </div>
             <div class="flex gap-1 shrink-0">${btn(1, "+1")}${btn(10, "+10")}${btn(-1, "MAX")}</div>
@@ -17017,6 +17160,10 @@
       const infRows = infDefs.length ? `
         <div class="text-xs font-bold text-fuchsia-200 mt-1">무한 스탯 <span class="text-[11px] font-normal text-slate-400">· ${infOpen ? "상한 없음" : "유한 스탯 전부 만렙 시 해금"}</span></div>
         ${infOpen ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${infDefs.map(rowOf).join("")}</div>` : ""}` : "";
+      const segDefs = pool.defs.filter((d) => d.group === "구간" || d.group === "관문");
+      const segRowsHtml = segDefs.length ? `
+        <div class="text-xs font-bold text-purple-200 mt-1">구간 · 관문 강화 확률 <span class="text-[11px] font-normal text-slate-400">· 구간 줄 = 그 구간 비고정 강만 · 관문 줄 = 그 고정 강에만 · 다음 구간은 앞 구간 4뎁스 만렙 시 해금</span></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${segDefs.map(rowOf).join("")}</div>` : "";
       const gsDefs = pool.defs.filter((d) => d.group === "대성공");
       const gsRows = gsDefs.length ? `
         <div class="text-xs font-bold text-amber-200 mt-1">대성공 <span class="text-[11px] font-normal text-slate-400">· 강화에 성공하면 이 확률로 +2강·+3강 (구간 = 강화 전 강)</span></div>
@@ -17038,7 +17185,7 @@
           <div class="flex flex-wrap gap-1.5">${danExtra}${resetBtn}</div>
         </div>
         <div class="text-[11px] text-slate-400">같은 능력치는 위 칸을 최대치까지 찍어야 다음 칸이 열립니다.</div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${rows}</div>${gsRows}${infRows}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${rows}</div>${segRowsHtml}${gsRows}${infRows}
       `);
       setText(document.getElementById("modal-pool-exp"), head.exp);
     }
@@ -17050,7 +17197,7 @@
       const row = (label, value, sub = "", cls = "text-slate-100") => `<div class="flex items-baseline justify-between gap-2 py-1 border-b border-slate-800/80 last:border-0"><span class="text-slate-400">${label}${sub ? ` <span class="text-[10px] text-slate-500">${sub}</span>` : ""}</span><span class="font-sc font-bold ${cls} text-right">${value}</span></div>`;
       const sec = (title, color, body) => `<div class="bg-slate-900/90 border ${color} rounded-xl px-3 py-2"><div class="text-xs font-bold mb-1">${title}</div>${body}</div>`;
       const CT = crTotals();
-      const LINE_CR = { "강화 확률": "enh", "골드 획득량": "gold", "공격속도": "aspd" }; // 21-B 출처 표기
+      const LINE_CR = { [ENH_LEGACY_LINE]: "enh", "골드 획득량": "gold", "공격속도": "aspd" }; // 21-B 출처 표기
       const src = (line) => ["player", "mastery", "dan"].map((k) => [STAT_POOLS[k].title, poolLineTotal(k, line)])
         .concat(LINE_CR[line] ? [["카드", CT.card[LINE_CR[line]] || 0], ["룬", CT.rune[LINE_CR[line]] || 0]] : [])
         .filter((x) => x[1] > 0).map((x) => `${x[0]} ${f2(x[1])}`).join(" · ");
@@ -17058,7 +17205,10 @@
         const parts = [CT.card[k] ? `카드 ${f2(CT.card[k])}` : "", CT.rune[k] ? `룬 ${f2(CT.rune[k])}` : ""].filter(Boolean).join(" · ");
         return row(CR_EFFECTS[k].label, `${crFmtVal(k, CT.total[k])}${CT.capped[k] ? ` <span class="text-rose-300 text-[10px]">(상한)</span>` : ""}`, parts, "text-fuchsia-200");
       }).join("");
-      const enhSrc = src("강화 확률");
+      const enhSrc = src(ENH_LEGACY_LINE);
+      const EP = enhParts();
+      const segRows = ENH_SEGS.map((sg) => row(`구간 줄 ${sg.from}~${sg.to}강`, `+${f2(EP.s[sg.id])}%p`, "", EP.s[sg.id] > 0 ? "text-purple-300" : "text-slate-500")).join("");
+      const gateRows = Object.keys(ENH_SEG_TUNING.gates).map((gk) => { const gt = ENH_SEG_TUNING.gates[gk]; const v = EP.g[gt.tiers[0]] || 0; return row(`관문 줄 ${gt.tiers.join("·")}강`, `+${f2(v)}%p`, "", v > 0 ? "text-purple-300" : "text-slate-500"); }).join("");
       const goldSrc = src("골드 획득량");
       const gsRanges = [["1~30강", 1], ["31~40강", 31], ["41~50강", 41], ["51~57강", 51], ["61~80강", 61]].map(([label, t]) => {
         const g = getGreatSuccessPcts(t);
@@ -17078,9 +17228,11 @@
             row("총 DPS", formatNum(getArmyDPS()), `강화 ${formatNum(getTotalDPS())} · 지휘관 ${formatNum(getCommanderDPS())}`, "text-rose-300")
           ].join(""))}
           ${sec("강화", "border-purple-500/40 text-purple-200", [
-            row("강화 확률 보너스", `+${f2(getEnhanceBonusPct())}%p`, enhSrc, "text-purple-300"),
+            row("강화 확률 보너스 (1~59강)", `+${f2(getEnhanceBonusPct())}%p`, enhSrc, "text-purple-300"),
+            row("공통 가산 (60강 이상 비고정 강)", `+${f2(EP.c)}%p`, "카드·룬 · 물 펫", EP.c > 0 ? "text-purple-300" : "text-slate-500"),
+            segRows, gateRows,
             gsRanges,
-            row("고정 확률 단계", fixed, "보너스·대성공 없음", "text-slate-300")
+            row("고정 확률 단계", fixed, "관문 줄만 더함 · 대성공 없음", "text-slate-300")
           ].join(""))}
           ${sec("전투", "border-rose-500/40 text-rose-200", [
             row("유닛 추가 데미지", `+${f2(getDanAtkBonusPct())}%`, "단수"),
@@ -17396,7 +17548,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.111";
+    const BUILD_ID = "2026-12-10.112";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
