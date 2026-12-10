@@ -5905,9 +5905,11 @@
         ctx.save();
         ctx.translate(p.x, p.y);
         uprightRotate();
-        ctx.fillStyle = "rgba(0,0,0,0.45)";
-        ctx.beginPath(); ctx.ellipse(0, R * 0.95, R * 0.7, R * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+        const hv = hoverOf(p, p.x, p.y, timeSec); // 40: 펫 배회도 부유 이동
+        hoverShadow(ctx, hv, R * 0.95, R * 0.7, R * 0.25);
+        const tilt = hoverBody(ctx, hv, R, R * 0.95, timeSec, 0, true, false);
         ctx.scale(R * p.face, R);
+        hoverTilt(ctx, tilt, 0.95);
         drawPetModel(ctx, d.id, L, timeSec);
         ctx.restore();
       }
@@ -15869,23 +15871,68 @@
       ctx.restore();
     }
 
+    // ── 지시서 40 부유 이동(그리기만 · 이동 판정 · 위치 · 클릭 그대로): 움직이면 살짝 떠서 앞으로 기운다
+    //  떠오름 반경 12% · 기울기 7°(거의 수직 이동 3° · 112강 0° · 공격 중 절반) · 출렁임 반경 2.5% / 1.6초 · 출발 0.15초 / 정지 0.2초
+    //  움직임은 그린 위치의 변화로 안다(시뮬 · 관전 보간 · 펫 배회 모두 같은 규칙). 상태는 WeakMap — 저장 객체에 필드를 늘리지 않는다
+    const HOVER_LIFT = 0.12, HOVER_TILT = (7 * Math.PI) / 180, HOVER_TILT_V = (3 * Math.PI) / 180, HOVER_BOB = 0.025, HOVER_PERIOD = 1.6;
+    const HOVER_IN = 0.15, HOVER_OUT = 0.2, HOVER_MIN_SPEED = 8; // 월드 px/초 — 이보다 느리면 선 것으로 본다
+    const hoverMap = new WeakMap();
+    function hoverOf(o, x, y, t) {
+      let h = hoverMap.get(o);
+      if (!h) { h = { x, y, t, p: 0, mv: false, ph: Math.random() * Math.PI * 2, vx: 0, vy: 0 }; hoverMap.set(o, h); }
+      if (t < h.t) h.t = t;
+      const dt = Math.min(0.1, t - h.t);
+      if (dt > 0) {
+        const vx = (x - h.x) / dt, vy = (y - h.y) / dt;
+        h.mv = Math.hypot(vx, vy) > HOVER_MIN_SPEED && Math.hypot(x - h.x, y - h.y) < 200; // 순간 이동(배치 · 복귀 텔레포트)은 이동으로 치지 않는다
+        if (h.mv) { h.vx = vx; h.vy = vy; }
+        h.p = Math.max(0, Math.min(1, h.p + (h.mv ? dt / HOVER_IN : -dt / HOVER_OUT)));
+        h.x = x; h.y = y; h.t = t;
+      }
+      // a = 1 − (1 − p)²: 떠오를 때는 감속, 내려앉을 때는(1 → 0) 가속 — 넘침 · 반동 없음
+      h.a = 1 - (1 - h.p) * (1 - h.p);
+      return h;
+    }
+    // 몸(그림)만 띄우고 기울인다 — 호출 전 원점 = 발 기준 땅(그림자 · 선택 원은 이미 그린 뒤), 이 뒤에 scale(facing)
+    function hoverBody(g, h, r, footY, t, idleBob, tiltOk, half) {
+      const a = h.a;
+      const bob = a > 0 ? Math.sin((t / HOVER_PERIOD) * Math.PI * 2 + h.ph) * r * HOVER_BOB * a : 0;
+      g.translate(0, -r * HOVER_LIFT * a + bob + idleBob * (1 - a)); // 기존 걷기 흔들림은 떠 있는 동안 출렁임으로 대체
+      if (!tiltOk || a <= 0) return;
+      // 화면 기준 이동 방향(세로 화면은 월드가 −90° 돌아 보인다) — 거의 수직이면 3°
+      const sx = isPortrait ? h.vy : h.vx, sy = isPortrait ? -h.vx : h.vy;
+      const tilt = (Math.abs(sy) > Math.abs(sx) * 2.5 ? HOVER_TILT_V : HOVER_TILT) * a * (half ? 0.5 : 1);
+      return tilt; // 회전은 facing 뒤집기 다음에(앞 = facing 쪽) 발끝 기준으로
+    }
+    function hoverTilt(g, tilt, footY) {
+      if (!tilt) return;
+      g.translate(0, footY);
+      g.rotate(tilt);
+      g.translate(0, -footY);
+    }
+    function hoverShadow(g, h, y, rx, ry) {
+      const a = h.a;
+      g.fillStyle = `rgba(0, 0, 0, ${(0.45 * (1 - 0.25 * a)).toFixed(3)})`; // 떠 있으면 진하기 75% · 크기 90%
+      g.beginPath();
+      g.ellipse(0, y, rx * (1 - 0.1 * a), ry * (1 - 0.1 * a), 0, 0, Math.PI * 2);
+      g.fill();
+    }
+
     function drawUnitSprite(ctx, u, cfg, time) {
       const r = cfg.radius;
       const tier = cfg.tier;
       const bob = Math.sin(u.walkPhase) * 1.4;
       const recoilOff = -u.recoil * 5 * u.facing;
+      const hv = hoverOf(u, u.x, u.y, time);
 
       ctx.save();
       ctx.translate(u.x, u.y);
       uprightRotate();
       const drawScale = unitDrawScale();
       if (drawScale !== 1) ctx.scale(drawScale, drawScale);
-      ctx.translate(recoilOff, bob);
+      ctx.translate(recoilOff, 0); // 공격 반동은 그대로(그림자 포함) · 출렁임은 몸만
 
-      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-      ctx.beginPath();
-      ctx.ellipse(0, r * 0.72, r * 0.78, r * 0.34, 0, 0, Math.PI * 2);
-      ctx.fill();
+      hoverShadow(ctx, hv, r * 0.72, r * 0.78, r * 0.34);
 
       if (u.selected) {
         ctx.strokeStyle = "#34d399";
@@ -15895,7 +15942,9 @@
         ctx.stroke();
       }
 
+      const tilt = hoverBody(ctx, hv, r, r * 0.72, time, bob, tier < 112, u.recoil > 0); // 112강(빛의 구체)은 떠오름만
       ctx.scale(u.facing, 1);
+      hoverTilt(ctx, tilt, r * 0.72);
       drawUnitModel(ctx, tier, r, r * canvasDpr * canvasCssScale * camera.zoom * drawScale, time, u.recoil || 0);
 
       ctx.restore();
@@ -15913,17 +15962,17 @@
       uprightRotate();
       const s = unitDrawScale();
       if (s !== 1) ctx.scale(s, s);
-      ctx.translate(-c.recoil * 5 * c.facing, Math.sin(c.walkPhase) * 1.4);
-      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-      ctx.beginPath();
-      ctx.ellipse(0, r * 0.78, r * 0.9, r * 0.36, 0, 0, Math.PI * 2);
-      ctx.fill();
+      const hv = hoverOf(c, c.x, c.y, time);
+      ctx.translate(-c.recoil * 5 * c.facing, 0);
+      hoverShadow(ctx, hv, r * 0.78, r * 0.9, r * 0.36);
       ctx.strokeStyle = c.selected ? "#34d399" : "rgba(253, 224, 71, 0.55)";
       ctx.lineWidth = c.selected ? 2.4 : 1.6;
       ctx.beginPath();
       ctx.ellipse(0, r * 0.72, r * 1.05, r * 0.42, 0, 0, Math.PI * 2);
       ctx.stroke();
+      const tilt = hoverBody(ctx, hv, r, r * 0.78, time, Math.sin(c.walkPhase) * 1.4, true, c.recoil > 0);
       ctx.scale(c.facing, 1);
+      hoverTilt(ctx, tilt, r * 0.78);
       const s2 = unitDrawScale();
       if (!drawCommanderSpriteModel(ctx, look, r, r * canvasDpr * canvasCssScale * camera.zoom * s2, time, c.recoil || 0)) {
         const wave = Math.sin(time * 4) * 0.12;
@@ -19936,7 +19985,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.150";
+    const BUILD_ID = "2026-12-10.151";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
