@@ -5096,12 +5096,14 @@
       mapBestSca = sca; mapBestVer = mapVer; mapBestVal = m;
       return m;
     }
-    // 표 3: 공격력 · 골드 = 1~3번 +1%씩, 4번부터 +3% · +5%/맵 · 상자 드랍 +2%/맵(4번~) · 강화 +0.25%p/맵(5번~, 상한 +4%p) · 경험치 3종 +5%/맵(10번~)
+    // 표 3: 공격력 · 골드 = 1~3번 MAP_EARLY_BUFF, 4번부터 +3% · +5%/맵 · 상자 드랍 +2%/맵(4번~) · 강화 +0.25%p/맵(5번~, 상한 +4%p) · 경험치 3종 +5%/맵(10번~)
+    // 1~3번 보정(기획 12-10 · 밸런스 map2): 권장안(공격력 +0.5 · 0.5 · 1%) 봇 중앙 25.5h < 26.0h → 대안 공격력 +0.1 · 0.2 · 0.5% / 골드 +0.5 · 1 · 2%. 4번 이후 불변
+    const MAP_EARLY_BUFF = { atk: [0, 0.1, 0.2, 0.5], gold: [0, 0.5, 1, 2] };
     function mapBuffOf(n) {
       if (!(n > 0)) return { atk: 0, gold: 0, box: 0, enh: 0, exp: 0 };
       return {
-        atk: n <= 3 ? n : 3 * n - 6,
-        gold: n <= 3 ? n : 5 * n - 10,
+        atk: n <= 3 ? MAP_EARLY_BUFF.atk[n] : 3 * n - 6,
+        gold: n <= 3 ? MAP_EARLY_BUFF.gold[n] : 5 * n - 10,
         box: n >= 4 ? 2 * n - 6 : 0,
         enh: n >= 5 ? Math.min(4, 0.25 * (n - 4)) : 0,
         exp: n >= 10 ? 5 * (n - 9) : 0
@@ -18395,7 +18397,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.125";
+    const BUILD_ID = "2026-12-10.126";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
