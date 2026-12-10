@@ -13241,6 +13241,7 @@
 
     const projectiles = [];
     const floatingTexts = [];
+    let specTextTg = null; // 관전 화면 글자 대상(허수아비 · 보스)
     const moveMarkers = [];
     const hitEffects = [];
 
@@ -14559,7 +14560,7 @@
         c.facing = bp.x >= c.x ? 1 : -1;
         spawnCommanderShot(c.x, c.y, bp.x, bp.y, pass <= 0);
         pushCommanderLog(v.huntDPS, C, dmg, "boss");
-        if (pass > 0) addFloatingText(bp.x + (Math.random() - 0.5) * 30, bp.y - 34, `-${formatNum(dmg)}`, "#fde68a");
+        if (pass > 0) addTargetText(bossTextTarget("pb", bp.x, bp.y, getPersonalBossRadius(b.stage)), "dmg", dmg, "#fde68a", false);
         if (b.hp <= 0) handleBossDefeated(b);
         return;
       }
@@ -14578,7 +14579,7 @@
         state.gold += g;
         progGoldAcc += g;
         dropFxGold(g, dp.x, dp.y, getDummyRadius(state.activeDummyIdx)); // 36 드랍 이펙트(UI)
-        addFloatingText(dp.x + (Math.random() - 0.5) * 24, dp.y - 40, `+${formatNum(g)} G`, "#fde68a");
+        addTargetText(dummyTextTarget(dp, state.activeDummyIdx), "gold", g, "#fde68a", false);
       }
     }
     function pushCommanderLog(H, C, dmg, target) {
@@ -17649,6 +17650,60 @@
       while (lane < 3 && (used >> lane) & 1) lane++;
       floatingTexts.push({ owner: fxOwner, x, y, text, color, life: FLOAT_LIFE, rise: 0, lane });
     }
+    // 사용자 12-10: 허수아비 골드 · 보스 피해 글자 = 대상 머리 꼭대기 위에서만(몸 가림 0) · 묶어서 덜 자주
+    //  출발 = 그림 윗끝(도트 키 2.15r → 윗끝 1.23r · 허수아비는 이름표 위) + 6px · 위로만 · 좌우 ±0.3r
+    //  같은 대상: 골드 · 단수EXP 0.5초 합계 1줄 · 피해 0.3초 합계 1줄(그 안에 치명이 있으면 치명 색) · 방어됨 0.5초 1줄
+    //  같은 대상 위 동시 6줄 상한 — 넘으면 가장 오래된 줄부터 빨리 페이드
+    const TT_WIN = { gold: 0.5, dan: 0.5, dmg: 0.3, block: 0.5 }, TT_MAX = 6, TT_GAP_PX = 6;
+    const ttAcc = new Map();
+    const ttStats = { made: 0, peakLive: 0, peakPerTgt: 0, faded: 0 };
+    // tg = { key, x, y, r, w(월드 윗끝) , px(화면 px 추가 — 이름표 높이 등) }
+    function dummyTextTarget(dp, idx) {
+      const r = getDummyRadius(idx);
+      const spr = !!(spriteManifest && spriteManifest.dummies && spriteManifest.dummies[idx]);
+      // 이름표 기준선 = (spr ? 1.24r : r) + 14 + 0.3 × 13px → 글자 윗끝 ≈ 기준선 + 13px
+      return { key: "d" + idx, x: dp.x, y: dp.y, r, w: (spr ? r * 1.24 : r) + 14, px: 13 * 1.3 };
+    }
+    function bossTextTarget(key, x, y, r) {
+      return { key, x, y, r, w: r * 1.35, px: 0 }; // 도트 윗끝 1.23r · 오오라 고리(개인 1.35r) 바깥
+    }
+    function addTargetText(tg, kind, val, color, crit) {
+      if (ownFxSuppressed && fxOwner === "self") return;
+      const k = fxOwner + "|" + tg.key + "|" + kind;
+      let a = ttAcc.get(k);
+      if (!a) { a = { owner: fxOwner, tg, kind, sum: 0, crit: false, color, t0: performance.now() / 1000 }; ttAcc.set(k, a); }
+      a.tg = tg;
+      a.sum += Number(val) || 0;
+      if (crit) a.crit = true;
+      if (!a.crit) a.color = color;
+    }
+    function ttText(a) {
+      if (a.kind === "gold") return `+${formatNum(a.sum)} G`;
+      if (a.kind === "dan") return `+${formatNum(a.sum)} 단수EXP`;
+      if (a.kind === "dmg") return `-${formatNum(a.sum)}`;
+      return "방어됨 (0)";
+    }
+    function flushTargetTexts() {
+      const now = performance.now() / 1000;
+      for (const [k, a] of ttAcc) {
+        if (now - a.t0 < TT_WIN[a.kind]) continue;
+        ttAcc.delete(k);
+        const tg = a.tg;
+        const mine = floatingTexts.filter((o) => o.tgt === tg.key && o.owner === a.owner && o.life > 0.15);
+        if (mine.length >= TT_MAX) { // 오래된 것부터 빨리 페이드
+          mine.sort((p, q) => p.life - q.life);
+          for (let i = 0; i <= mine.length - TT_MAX; i++) { mine[i].life = Math.min(mine[i].life, 0.15); ttStats.faded++; }
+        }
+        let lane = 0;
+        for (const o of mine) if (o.life > FLOAT_LIFE - 0.45) lane++;
+        floatingTexts.push({ owner: a.owner, x: tg.x, y: tg.y, text: ttText(a), color: a.crit ? "#fde047" : a.color, life: FLOAT_LIFE, rise: 0, lane: Math.min(3, lane), tgt: tg.key, bw: tg.w, bpx: tg.px + TT_GAP_PX, dx: (Math.random() - 0.5) * 0.6 * tg.r });
+        ttStats.made++;
+        const live = floatingTexts.filter((o) => o.tgt === tg.key && o.owner === a.owner && o.life > 0.15).length;
+        if (live > ttStats.peakPerTgt) ttStats.peakPerTgt = live;
+      }
+      const all = floatingTexts.length;
+      if (all > ttStats.peakLive) ttStats.peakLive = all;
+    }
 
     let lastFrameTime = performance.now();
     let hudSyncAccum = 0;
@@ -17739,21 +17794,9 @@
               const dummyCfg = DUMMIES[wDummyIdx] || DUMMIES[0];
               const approxGold = Math.max(1, Math.round((cfg.atk * 0.12) * dummyCfg.goldPerDmg * 10));
               if (!dummyCfg.isDan) dropFxGold(dropFxSpecGoldPerHit(cfg.tier), hitX, hitY, getDummyRadius(wDummyIdx), "spec"); // 36: 관전 = 상대 골드만
-              if (Math.random() < 0.35) {
-                addFloatingText(
-                  hitX + (Math.random() - 0.5) * 32,
-                  hitY - 26,
-                  isCrit ? `CRIT -${formatNum(dmg)}` : dummyCfg.isDan ? "단수 수련" : `+${formatNum(approxGold)} G`,
-                  isCrit ? "#fde047" : dummyCfg.isDan ? "#fb923c" : "#34d399"
-                );
-              }
-            } else if (Math.random() < 0.35) {
-              addFloatingText(
-                hitX + (Math.random() - 0.5) * 32,
-                hitY - 26,
-                `-${formatNum(dmg)}`,
-                isCrit ? "#fde047" : cfg.color
-              );
+              if (!dummyCfg.isDan && specTextTg) addTargetText(specTextTg, "gold", approxGold, "#34d399", isCrit); // 관전 단수 수련은 글자 없음(값을 모름)
+            } else if (specTextTg) {
+              addTargetText(specTextTg, "dmg", dmg, cfg.color, isCrit);
             }
           }
         }
@@ -17814,6 +17857,7 @@
 
       let hitX = wDummyPos.x;
       let hitY = wDummyPos.y;
+      specTextTg = dummyTextTarget(wDummyPos, wDummyIdx);
 
       if (watched.boss) {
         const bx = getPersonalBossPos().x;
@@ -17822,6 +17866,7 @@
         hitY = by;
         const isPartyB = watched.boss.type === "party";
         const baseR = isPartyB ? getZoneBossRadius(watched.boss.level) : getPersonalBossRadius(watched.boss.stage);
+        specTextTg = bossTextTarget("wb", bx, by, baseR * 1.06); // 원 그림(맥동 +9.5% · 바깥 고리) 윗끝까지 덮음
         const wk = isPartyB ? bossSpriteKey("z", watched.boss.level) : bossSpriteKey("p", watched.boss.stage);
         if (drawBossSpriteModel(ctx, wk, bx, by, baseR, timeSec, 1, watched.boss.name || "보스 전투 중", isPartyB ? "#e9d5ff" : "#fecaca")) {
           // 도트 보스(관전)
@@ -18006,11 +18051,9 @@
               state.personalBoss.hp -= dmg;
               u.facing = bx >= u.x ? 1 : -1;
               spawnAttackFX(u, bx, by, cfg, isCrit, pbBlocked);
-              if (pbBlocked) {
-                if (Math.random() < 0.18) addFloatingText(bx, by - 28, "방어됨 (0)", "#94a3b8");
-              } else if (Math.random() < 0.25) {
-                addFloatingText(bx + (Math.random() - 0.5) * 30, by - 20, `-${formatNum(dmg)}`, isCrit ? "#fde047" : "#fb7185");
-              }
+              const pbTg = bossTextTarget("pb", bx, by, getPersonalBossRadius(state.personalBoss.stage));
+              if (pbBlocked) addTargetText(pbTg, "block", 0, "#94a3b8", false);
+              else addTargetText(pbTg, "dmg", dmg, "#fb7185", isCrit);
               if (state.personalBoss.hp <= 0) {
                 handleBossDefeated(state.personalBoss);
               }
@@ -18024,27 +18067,21 @@
               spawnAttackFX(u, targetDp.x, targetDp.y, cfg, isCrit, blocked);
 
               if (blocked) {
-                if (Math.random() < 0.18) {
-                  addFloatingText(targetDp.x, targetDp.y - 28, "방어됨 (0)", "#94a3b8");
-                }
+                addTargetText(dummyTextTarget(targetDp, targetDp.idx), "block", 0, "#94a3b8", false);
               } else {
                 const effAspd = Math.max(0.2, cfg.aspd * aspdMult);
                 const excessPerHit = ((excessDPS * (armyDPS > 0 ? currentHuntDPS / armyDPS : 1)) / safeHunterDivisor) / effAspd; // 지휘관 몫은 지휘관 공격에서
                 if (d.isDan) {
                   const earnedDan = excessPerHit * DAN_EXP_PER_DMG;
                   addDanExp(earnedDan);
-                  if (Math.random() < 0.22) {
-                    addFloatingText(targetDp.x + (Math.random() - 0.5) * 24, targetDp.y - 28, `+${formatNum(earnedDan * (isBuffActive("dan") ? BUFF_MULT : 1))} 단수EXP`, "#fb923c");
-                  }
+                  addTargetText(dummyTextTarget(targetDp, targetDp.idx), "dan", earnedDan * (isBuffActive("dan") ? BUFF_MULT : 1), "#fb923c", false);
                 } else {
                   const earnedGold = excessPerHit * d.goldPerDmg * goldMult;
                   state.gold += earnedGold;
                   progGoldAcc += earnedGold;
                   dropFxGold(earnedGold, targetDp.x, targetDp.y, getDummyRadius(targetDp.idx)); // 36 드랍 이펙트(UI)
                   if (!(state.sca.progLog && state.sca.progLog.f && state.sca.progLog.f["d" + d.stage])) progFirst("d" + d.stage); // 퍼널: 허수아비 단계 첫 처치
-                  if (Math.random() < 0.22) {
-                    addFloatingText(targetDp.x + (Math.random() - 0.5) * 24, targetDp.y - 28, `+${formatNum(earnedGold)} G`, isCrit ? "#fde047" : "#34d399");
-                  }
+                  addTargetText(dummyTextTarget(targetDp, targetDp.idx), "gold", earnedGold, "#34d399", isCrit);
                 }
               }
             }
@@ -18329,7 +18366,7 @@
           const prev = fxOwner;
           fxOwner = "zone";
           spawnAttackFX(sim, bx, by, cfg, false, dps <= 0);
-          if (Math.random() < 0.4) addFloatingText(bx + (Math.random() - 0.5) * 40, by - 30, dps > 0 ? `-${formatNum(dps / Math.max(0.55, cfg.aspd * 0.9))}` : "방어됨 (0)", dps > 0 ? cfg.color : "#94a3b8");
+          addTargetText(bossTextTarget("zb", bx, by, bossR), dps > 0 ? "dmg" : "block", dps > 0 ? dps / Math.max(0.55, cfg.aspd * 0.9) : 0, dps > 0 ? cfg.color : "#94a3b8", false);
           fxOwner = prev;
         }
         drawUnitSprite(ctx, { ...sim, selected: isMe && zoneSel, hk: sim }, cfg, timeSec); // 사용자 12-09: 내 존 유닛 선택 표시
@@ -18470,6 +18507,7 @@
         ctx.restore();
       }
 
+      flushTargetTexts();
       for (let i = floatingTexts.length - 1; i >= 0; i--) {
         const ft = floatingTexts[i];
         ft.life -= dt;
@@ -18484,7 +18522,8 @@
         ctx.font = `bold ${(FLOAT_TEXT_PX * fpx1).toFixed(1)}px Rajdhani, 'Noto Sans KR', sans-serif`;
         ctx.textAlign = "center";
         ctx.fillStyle = ft.color;
-        fillTextUpright(ft.text, ft.x, ft.y, 0, -(ft.rise + (ft.lane || 0) * FLOAT_TEXT_PX * 1.1) * fpx1);
+        if (ft.tgt) fillTextUpright(ft.text, ft.x, ft.y, ft.dx, -ft.bw - (ft.bpx + ft.rise + (ft.lane || 0) * FLOAT_TEXT_PX * 1.1) * fpx1); // 머리 위 기준 · 위로만
+        else fillTextUpright(ft.text, ft.x, ft.y, 0, -(ft.rise + (ft.lane || 0) * FLOAT_TEXT_PX * 1.1) * fpx1);
         ctx.restore();
       }
 
@@ -20069,7 +20108,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.152";
+    const BUILD_ID = "2026-12-10.153";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
