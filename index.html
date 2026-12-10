@@ -8380,7 +8380,7 @@
             if (PL) {
               // 펫: 레벨 도달 즉시 지급 · 코어는 받자마자 가장 낮은 펫부터 강화(+49까지, 실제 petEnhanceOnce)
               let pg = false;
-              for (const d of PET_DEFS) if (sim.level >= d.unlock && !sim.pets[d.id]) { sim.pets[d.id] = { lv: 0 }; pg = true; }
+              for (const d of PET_DEFS) if (!opts.noPet && sim.level >= d.unlock && !sim.pets[d.id]) { sim.pets[d.id] = { lv: 0 }; pg = true; } // 측정안 v2 M3: opts.noPet = 펫 없음(코어 드랍 판정은 그대로 · 난수 동일)
               if (pg) { petVer++; invalidateDPSCache(); for (const d of PET_DEFS) if (sim.pets[d.id]) bf("pet_" + d.id); }
               for (let guard = 0; guard < 200; guard++) {
                 const own = PET_DEFS.filter((d) => sim.pets[d.id] && sim.pets[d.id].lv < 49).sort((a, b) => sim.pets[a.id].lv - sim.pets[b.id].lv);
@@ -18842,7 +18842,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.129";
+    const BUILD_ID = "2026-12-10.130";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
