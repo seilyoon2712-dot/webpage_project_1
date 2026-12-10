@@ -221,6 +221,7 @@
     /* 세로: 정보 2줄(전체 폭) 위 · 버튼 2개 아래(반반) — 좁은 폭에서 정보가 말줄임으로 사라지지 않게 */
     body.is-portrait #zone-panel > div, #zone-panel.is-stacked > div { flex-direction: column; align-items: stretch; gap: 6px; }
     body.is-portrait #zone-panel > div > div:last-child > button, #zone-panel.is-stacked > div > div:last-child > button { flex: 1 1 0; }
+    #zone-panel #zone-desel-btn { flex: 0 0 44px; } /* 선택 해제 X: 44px 고정, 나머지 버튼이 폭을 나눈다 */
     #cmd-card { font-size: 13px; line-height: 18px; }
     /* 파티 창은 접든 펴든 전장 우측 상단 고정(접으면 그 자리에서 작아지기만). 가로에서 보스 체력 창과 겹치면 체력 창 쪽을 좁히거나 왼쪽으로 민다
        그래도 모자라면(is-tight) 접힌 창을 인원 수 · 펴기 버튼만 남겨 줄인다 — 위치는 그대로 */
@@ -539,6 +540,10 @@
       flex-wrap: wrap;
       gap: 6px;
     }
+    /* 세로: 버튼 줄은 패널 폭 안에서 줄바꿈(「선택 유닛 판매 (n기 · 숙련 · 판매 비용)」이 패널 밖으로 넘치던 문제) */
+    body.is-portrait #selection-info .sel-info__actions { flex: 1 1 100%; min-width: 0; }
+    body.is-portrait #selection-info .sel-info__actions > * { white-space: normal; max-width: 100%; min-width: 0; }
+    body.is-portrait #selection-info #btn-sell-selected { text-align: left; }
 
     /* 토스트: 같은 출발점에서 위로 약 48px 떠오르며 2.0초 안에 사라진다(줄 세우기 없음, 처음 0.6초 불투명) */
     @keyframes toastFloat {
@@ -687,6 +692,7 @@
           <div class="flex items-center justify-between gap-2">
             <div id="zone-panel-info" class="text-slate-200 flex-1"></div>
             <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="zone-desel-btn" onclick="clearZoneSelection()" title="선택 해제 (Esc)" aria-label="선택 해제" class="hidden sc-btn h-11 shrink-0 rounded-lg bg-slate-800 border border-slate-500 text-slate-200 inline-flex items-center justify-center" style="width:44px;padding:0"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4 L12 12 M12 4 L4 12"/></svg></button>
               <button type="button" id="zone-send-btn" onclick="sendUnitToZone()" class="sc-btn sc-btn-emerald px-3 h-11 rounded-lg text-[13px] font-bold text-white whitespace-nowrap">유닛 보내기</button>
               <button type="button" id="zone-recall-btn" onclick="recallZoneUnit()" class="sc-btn px-3 h-11 rounded-lg text-[13px] font-bold bg-slate-800 border border-slate-600 text-slate-200 whitespace-nowrap">돌아오기</button>
               <button type="button" onclick="toggleZoneView(false)" class="sc-btn px-3 h-11 rounded-lg text-[13px] font-bold bg-amber-500/25 border border-amber-400/60 text-amber-200 whitespace-nowrap">내 전장으로</button>
@@ -3459,7 +3465,8 @@
       const g = cv.getContext("2d");
       g.translate(size / 2, size / 2);
       g.scale(qr, qr);
-      MODEL_DRAW[getModelBucket(tier)](g, modelPalette(tier));
+      // 111강↑(버킷 72~)은 코드 그림이 없다 — 스프라이트 로딩 전 대체 그림으로 마지막 버킷을 쓴다(없으면 게임 루프가 멈춤)
+      (MODEL_DRAW[getModelBucket(tier)] || MODEL_DRAW[MODEL_DRAW.length - 1])(g, modelPalette(tier));
       modelCache.set(key, cv);
       return cv;
     }
@@ -13840,7 +13847,16 @@
     }
     function zoneSelectAt(pt) {
       zoneSel = !spectatingMemberKey && zoneHitMine(pt);
+      syncZoneDeselBtn();
     }
+    // 파티 존 모바일: 내 유닛 선택 해제 수단(존 패널 X 버튼 · 44px). 선택 중일 때만 보인다
+    function syncZoneDeselBtn() {
+      toggleHidden(document.getElementById("zone-desel-btn"), !(zoneSel && state.zone.viewing && !spectatingMemberKey));
+    }
+    window.clearZoneSelection = function () {
+      zoneSel = false;
+      syncZoneDeselBtn();
+    };
     function issueZoneMove(pt) {
       const zu = getZoneUnit();
       if (!zu || !zoneSel || spectatingMemberKey) return;
@@ -14189,7 +14205,7 @@
         const b = state.zoneTapEnd;
         state.zoneTapStart = null;
         if (a && b && Math.hypot(a.x - b.x, a.y - b.y) < 12 / camera.zoom) {
-          if (zoneHitMine(b)) zoneSel = !spectatingMemberKey;
+          if (zoneHitMine(b)) { zoneSel = !spectatingMemberKey; syncZoneDeselBtn(); }
           else if (zoneSel) issueZoneMove(b); // 35: 이동 후 선택 유지
         }
         return;
@@ -17288,6 +17304,7 @@
       if (el.clientWidth < Math.min(el.scrollWidth, 72)) el.style.visibility = "hidden";
     }
     function updateZoneUI(zoneBoss) {
+      syncZoneDeselBtn();
       const zu = getZoneUnit();
       const myDps = zu ? getZoneUnitDPS(zu) : 0;
       const inRoom = !!state.roomCode;
@@ -17834,7 +17851,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.121";
+    const BUILD_ID = "2026-12-10.122";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
