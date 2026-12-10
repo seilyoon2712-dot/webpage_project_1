@@ -673,6 +673,7 @@
             </button>
           </div>
           <div id="party-members-list" class="space-y-1.5"></div>
+          <div id="party-zone-daily" class="mt-1.5 text-[10px] text-purple-200/90 font-semibold">오늘 보상 수령: 없음</div>
           <button type="button" id="btn-zone-view" onclick="toggleZoneView()" class="mt-2 w-full px-2 py-1 rounded border border-purple-400/60 bg-purple-950/70 hover:bg-purple-900 text-purple-200 text-[11px] font-bold transition"><i data-ic="shield"></i> 파티 보스 존 보기</button>
         </div>
 
@@ -7869,6 +7870,7 @@
       }
       normalizeCrystalFields(sca); // 26-3 · 26-4
       normalizeGainLog(sca); // 27-2
+      normalizeZoneDaily(sca); // 12-10 파티 보스 일일 수령
       normalizeCodexFields(sca); // [A]
       normalizeCmdLookFields(sca); // [B]
       delete sca.pouches; // 돈주머니 제거(사용자 결정 12-09): 남은 주머니는 보상 · 골드 환산 없이 삭제
@@ -9017,6 +9019,7 @@
           </button>
         `;
       }).join("");
+      syncZoneDailyLabel(); // 12-10(텍스트만 바꾼다 — 버튼 영역 교체 없음)
       if (force || html !== net.partyHtml) {
         net.partyHtml = html;
         const pl = document.getElementById("party-members-list");
@@ -9243,6 +9246,7 @@
           petCore: Math.max(0, Math.floor(state.sca.petCore || 0)),
           gainLog: (state.sca.gainLog || []).slice(-GAIN_LOG_MAX).map((e) => ({ t: e.t, id: e.id, n: e.n, src: e.src })), // 27-2 객체 배열
           progLog: state.sca.progLog ? JSON.parse(JSON.stringify(state.sca.progLog)) : null, // 12-10 A 진행 기록(객체 · 객체 배열만)
+          zoneDaily: state.sca.zoneDaily ? { day: state.sca.zoneDaily.day || "", got: { ...(state.sca.zoneDaily.got || {}) } } : null, // 12-10 파티 보스 일일 수령 기록(객체)
           crystals: { ...(state.sca.crystals || {}) }, // 26-3 { low, mid, high }
           crystalStats: JSON.parse(JSON.stringify(state.sca.crystalStats || {})), // 26-4 { low: { key: k } }
           petNew: !!state.sca.petNew,
@@ -9265,6 +9269,7 @@
         ...(payload.sca || {}),
         nickname: nick,
         progLog: (payload.sca && payload.sca.progLog) || null, // 12-10 A: 이전 계정 기록이 섞이지 않게(없으면 아래에서 새로 만든다)
+        zoneDaily: (payload.sca && payload.sca.zoneDaily) || null, // 12-10 파티 보스 일일 수령(이전 계정 기록이 섞이지 않게)
         stats: {
           ...state.sca.stats,
           ...((payload.sca && payload.sca.stats) || {})
@@ -10303,6 +10308,40 @@
       if (!state.roomCode) state.zone.viewing = false;
     }
 
+    // ---- 기획 12-10 파티 보스 보상 반복 수령 차단: 계정당 레벨별 하루 1회(방을 새로 만들어도 계정 기록으로 판정) ----
+    //  sca.zoneDaily = { day: 서버 날짜키(kstDayKey · 일일 퀘스트와 같은 리셋), got: { "레벨": true } }
+    //  서버 시각을 아직 못 받았으면 날짜를 넘기지 않는다(기록 유지 = 보수적으로 막는 쪽)
+    function zoneDailyToday() {
+      const sca = state.sca;
+      let zd = sca.zoneDaily;
+      if (!zd || typeof zd !== "object" || !zd.got || typeof zd.got !== "object") zd = sca.zoneDaily = { day: "", got: {} };
+      const now = serverNowMs();
+      if (now != null) {
+        const key = kstDayKey(now);
+        if (zd.day === "") zd.day = key;
+        else if (zd.day !== key) { zd.day = key; zd.got = {}; markJournalDirty(); }
+      }
+      return zd;
+    }
+    function zoneDailyMaxLevel() {
+      const got = zoneDailyToday().got;
+      return Object.keys(got).reduce((m, k) => (got[k] ? Math.max(m, Number(k) || 0) : m), 0);
+    }
+    function normalizeZoneDaily(sca) {
+      const src = sca.zoneDaily && typeof sca.zoneDaily === "object" ? sca.zoneDaily : {};
+      const got = {};
+      if (src.got && typeof src.got === "object") for (const [k, v] of Object.entries(src.got)) if (v === true && Number(k) >= 1 && Number(k) <= ZONE_MAX_LEVEL) got[Math.floor(Number(k))] = true;
+      sca.zoneDaily = { day: typeof src.day === "string" ? src.day.slice(0, 10) : "", got };
+    }
+    let zoneDailyLabelText = "";
+    function syncZoneDailyLabel() {
+      const el = document.getElementById("party-zone-daily");
+      if (!el) return;
+      const n = zoneDailyMaxLevel();
+      const t = n > 0 ? `오늘 보상 수령: Lv.${n}까지` : "오늘 보상 수령: 없음";
+      if (t !== zoneDailyLabelText) { zoneDailyLabelText = t; el.textContent = t; }
+    }
+    let zoneDailyToastAt = 0;
     function grantZoneReward(boss) {
       progCount("zboss"); // 12-10 A 파티 보스 처치(보상을 받은 처치만)
       const gold = boss.rewardGold * getGoldBuffFactor();
@@ -10322,8 +10361,16 @@
       const contributed = state.zone.dmg > 0 && state.zone.rewardedKills < k;
       state.zone.kills = k + 1;
       state.zone.dmg = 0;
-      if (contributed) {
+      if (contributed && zoneDailyToday().got[boss.level]) {
+        // 기획 12-10: 오늘 이미 받은 레벨 — 처치는 되고 보상 0(골드 · 경험치 · 단수 · 티켓 · 펫 코어 전부) · 토스트는 60초에 1번
         state.zone.rewardedKills = k;
+        const nowMs = Date.now();
+        if (nowMs - zoneDailyToastAt >= 60000) { zoneDailyToastAt = nowMs; showToast(`오늘 이미 받은 보상(Lv.${boss.level})`, "info", "shield"); }
+      } else if (contributed) {
+        state.zone.rewardedKills = k;
+        zoneDailyToday().got[boss.level] = true; // 지급 전에 기록
+        markJournalDirty();
+        syncZoneDailyLabel();
         const gold = grantZoneReward(boss);
         showToast(`${boss.name} 처치! (+${formatNum(gold)} G · +${boss.rewardExp.toLocaleString()} EXP · 단수 경험치 +${formatNum(boss.rewardDanExp * (isBuffActive("dan") ? BUFF_MULT : 1))})`, "celebrate", "trophy");
       } else if (!silent) {
@@ -16912,7 +16959,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-09.107";
+    const BUILD_ID = "2026-12-10.108";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
