@@ -5160,7 +5160,7 @@
     // 지시서 29 맵 퍼즐 — 재료 「맵 퍼즐 조각」(sca.mapPiece) · 맵 1~20 각 256피스(sca.maps = { cur: 장착 번호, p: { "번호": 맞춘 피스 수 } })
     //  드랍 = 허수아비 사냥 상자 판정과 같은 시점 독립 판정 · 확률 = 상자 p ÷ 3 × 1.3 · 1회 수량 = 3^(단계 − 1) · 상자 10분 상한과 무관
     //  피스당 사용량 = 1 · 15 · 60, 4번부터 60 × 2.8^(n − 3)(유효 2자리) — 밸런스 보고 04 표 1
-    //  버프 = 해금한 최고 번호 맵 1개(장착 맵과 무관) — 표 3. 맵 타일 그리기는 UI Cli(getViewMapNo · onMapEquipChanged · mapPuzzleArt 훅)
+    //  버프 = 해금한 맵 전부 합(29-추가 · 장착 맵과 무관) — MAP_BUFF_TABLE. 맵 타일 그리기는 UI Cli(getViewMapNo · onMapEquipChanged · mapPuzzleArt 훅)
     // =========================================================================
     const MAP_COUNT = 20;
     const MAP_PIECES = 256;
@@ -5233,30 +5233,52 @@
       mapBestSca = sca; mapBestVer = mapVer; mapBestVal = m;
       return m;
     }
-    // 표 3: 공격력 · 골드 = 1~3번 MAP_EARLY_BUFF, 4번부터 +3% · +5%/맵 · 상자 드랍 +2%/맵(4번~) · 강화 +0.25%p/맵(5번~, 상한 +4%p) · 경험치 3종 +5%/맵(10번~)
-    // 1~3번 보정(기획 12-10 · 밸런스 map2): 권장안(공격력 +0.5 · 0.5 · 1%) 봇 중앙 25.5h < 26.0h → 대안 공격력 +0.1 · 0.2 · 0.5% / 골드 +0.5 · 1 · 2%. 4번 이후 불변
-    const MAP_EARLY_BUFF = { atk: [0, 0.1, 0.2, 0.5], gold: [0, 0.5, 1, 2] };
+    // 지시서 29-추가(12-10 · 밸런스 MAP_BUFF_TABLE 확정): 해금한 맵 버프를 전부 더한다(맵별 값 = 그 맵이 더하는 몫). 차례로 해금하면 종전 「최고 번호 1개」 값과 같다
+    //  공격 % 1:0.1 · 2:0.1 · 3:0.3 · 4:5.5 · 5~20:3 / 골드 % 1:0.5 · 2:0.5 · 3:1 · 4:8 · 5~20:5 / 상자 % 4~20:2 / 강화 %p 5~20:0.25(합 상한 4) / 경험치 3종 % 10~20:5
+    //  공격 · 골드는 다른 % 출처와 합(종전 별도 곱) · 강화는 비고정 강만(고정 강 · 관문 · 42강 제외 그대로)
+    const MAP_ENH_SUM_CAP = 4;
+    const MAP_BUFF_TABLE = Array.from({ length: MAP_COUNT + 1 }, (_, n) => n === 0 ? { atk: 0, gold: 0, box: 0, enh: 0, exp: 0 } : {
+      atk: n <= 4 ? [0, 0.1, 0.1, 0.3, 5.5][n] : 3,
+      gold: n <= 4 ? [0, 0.5, 0.5, 1, 8][n] : 5,
+      box: n >= 4 ? 2 : 0,
+      enh: n >= 5 ? 0.25 : 0,
+      exp: n >= 10 ? 5 : 0
+    });
     function mapBuffOf(n) {
-      if (!(n > 0)) return { atk: 0, gold: 0, box: 0, enh: 0, exp: 0 };
-      return {
-        atk: n <= 3 ? MAP_EARLY_BUFF.atk[n] : 3 * n - 6,
-        gold: n <= 3 ? MAP_EARLY_BUFF.gold[n] : 5 * n - 10,
-        box: n >= 4 ? 2 * n - 6 : 0,
-        enh: n >= 5 ? Math.min(4, 0.25 * (n - 4)) : 0,
-        exp: n >= 10 ? 5 * (n - 9) : 0
-      };
+      return MAP_BUFF_TABLE[n > 0 && n <= MAP_COUNT ? n : 0];
+    }
+    // 해금한 맵 전부의 합(모의 봇이 state.sca를 바꿔 끼우므로 sca 객체 + 버전으로 캐시)
+    let mapSumSca = null, mapSumVer = -1, mapSumVal = null;
+    function mapBuffSum() {
+      const sca = state.sca;
+      if (sca === mapSumSca && mapVer === mapSumVer) return mapSumVal;
+      const o = { atk: 0, gold: 0, box: 0, enh: 0, exp: 0, n: 0 };
+      for (let n = 1; n <= MAP_COUNT; n++) if (mapProg(n, sca) >= MAP_PIECES) { const b = MAP_BUFF_TABLE[n]; o.atk += b.atk; o.gold += b.gold; o.box += b.box; o.enh += b.enh; o.exp += b.exp; o.n++; }
+      for (const key of ["atk", "gold", "box", "enh", "exp"]) o[key] = Math.round(o[key] * 1000) / 1000;
+      o.enh = Math.min(MAP_ENH_SUM_CAP, o.enh);
+      mapSumSca = sca; mapSumVer = mapVer; mapSumVal = o;
+      return o;
     }
     function mapEff(key) {
-      const m = mapBestDone();
-      return m ? mapBuffOf(m)[key] : 0;
+      return mapBuffSum()[key] || 0;
     }
-    function mapBuffText(n) {
-      const b = mapBuffOf(n), t = [`공격력 +${b.atk}%`, `골드 +${b.gold}%`];
+    function mapBuffText(b) {
+      if (typeof b === "number") b = mapBuffOf(b);
+      const t = [];
+      if (b.atk) t.push(`공격력 +${b.atk}%`);
+      if (b.gold) t.push(`골드 +${b.gold}%`);
       if (b.box) t.push(`사냥 상자 드랍 +${b.box}%`);
       if (b.enh) t.push(`강화 확률 +${b.enh}%p`);
       if (b.exp) t.push(`경험치 3종 +${b.exp}%`);
       return t.join(" · ");
     }
+    // UI Cli용: 맵별 + 합계(완성한 맵만) — { rows: [{ n, name, buff, text }], total, text }
+    window.mapBuffBreakdown = function () {
+      const rows = [];
+      for (let n = 1; n <= MAP_COUNT; n++) if (mapDone(n)) rows.push({ n, name: MAP_THEMES[n].name, buff: mapBuffOf(n), text: mapBuffText(n) });
+      const total = mapBuffSum();
+      return { rows, total, text: mapBuffText(total) };
+    };
     // 피스 k개 맞추기(순수 — 게임 · 모의 공용). 반환 = { placed, done }
     function mapPlace(sca, n, k) {
       if (!(n >= 1 && n <= MAP_COUNT)) return { placed: 0, done: false };
@@ -5986,7 +6008,7 @@
     }
 
     function getAtkMult() {
-      return getPartyBuffMult() * (1 + (getDanAtkBonusPct() + crEff("atk") + infStatPct("공격력 (무한)") + petEff("atk")) / 100) * (1 + crystalEff("finalDmg") / 100) * (1 + mapEff("atk") / 100); // 29 맵 공격력(별도 곱) · 21-B 카드·룬 · 22-6 무한 · 23 불 펫 · 26-4 최종 피해 증폭(별도 곱, 최대 ×1.3)
+      return getPartyBuffMult() * (1 + (getDanAtkBonusPct() + crEff("atk") + infStatPct("공격력 (무한)") + petEff("atk") + mapEff("atk")) / 100) * (1 + crystalEff("finalDmg") / 100); // 29-추가 맵 공격력(합 · 종전 별도 곱) · 21-B 카드·룬 · 22-6 무한 · 23 불 펫 · 26-4 최종 피해 증폭(별도 곱, 최대 ×1.3)
     }
 
     function getAspdBonusPct() {
@@ -6008,8 +6030,8 @@
     // 골드 배율 = 플레이어 골드 스탯 × (1 + 단수·숙련도 골드%) × 파티 × 룰렛 버프
     function getGoldMult(withBuff = true) {
       const player = 1 + poolLineTotal("player", "골드 획득량") / 100;
-      const extra = 1 + (poolLineTotal("dan", "골드 획득량") + poolLineTotal("mastery", "골드 획득량") + crEff("gold") + infStatPct("골드 획득량 (무한)") + petEff("gold") + crystalEff("gold")) / 100; // 26-4 크리스탈 // 21-B 카드·룬 · 22-6 무한 · 23 번개 펫
-      return player * extra * getPartyBuffMult() * (withBuff && isBuffActive("gold") ? BUFF_MULT : 1) * (1 + mapEff("gold") / 100); // 29 맵 골드(별도 곱)
+      const extra = 1 + (poolLineTotal("dan", "골드 획득량") + poolLineTotal("mastery", "골드 획득량") + crEff("gold") + infStatPct("골드 획득량 (무한)") + petEff("gold") + crystalEff("gold") + mapEff("gold")) / 100; // 29-추가 맵 골드(합) // 26-4 크리스탈 // 21-B 카드·룬 · 22-6 무한 · 23 번개 펫
+      return player * extra * getPartyBuffMult() * (withBuff && isBuffActive("gold") ? BUFF_MULT : 1);
     }
 
     // 지시서 28-1 강화 확률 구성(%p)
@@ -6022,7 +6044,7 @@
       return tier <= 42 ? 0 : tier <= 59 ? 43 : tier <= 80 ? 60 : tier <= 90 ? 81 : tier <= 101 ? 91 : 102;
     }
     function mapEnhPct() {
-      return mapEff("enh"); // 지시서 29: 해금 최고 맵 +0.25%p/맵(5번~ · 20번 +4%p) — 공통 가산(비고정 강만 · 관문 · 42강 제외)
+      return mapEff("enh"); // 지시서 29-추가: 해금 맵 합 +0.25%p/맵(5번~ · 합 상한 +4%p) — 공통 가산(비고정 강만 · 관문 · 42강 제외)
     }
     function enhParts() {
       const o = poolLineTotal("player", ENH_LEGACY_LINE) + poolLineTotal("dan", ENH_LEGACY_LINE);
@@ -8547,9 +8569,30 @@
         const dumFirst = {};
         let gold = 0, t = 0, maxEnh = 1, bestBoss = 0, sold = 0, soldExp = 0, sellGold = 0, sellShort = 0, kills = 0, bossExpAcc = 0;
         const reach = {};
-        const spend = (poolKey, order) => {
+        // 12-10 v5b: 최고 강이 속한 구간의 강화 확률 줄(+ 그 줄 해금에 필요한 앞 구간 줄)이 만렙이 아니면 플레이어 · 단수 포인트를 거기에 최우선.
+        //  최고 강이 99(플레이어 g99) · 100(단수 g100)에 닿았으면 그 관문 줄도 같다(관문 강 자체면 관문 줄이 맨 앞). opts.topFirst === false면 끈다
+        const topFirstKeys = (poolKey) => {
+          if (opts.topFirst === false || (poolKey !== "player" && poolKey !== "dan")) return [];
+          const top = BL.top;
+          const sg = ENH_SEGS.find((x) => top >= x.from && top <= x.to);
+          const keys = [];
+          if (sg) for (const x of ENH_SEGS) { if (x.id > sg.id) break; for (let i = 1; i <= 4; i++) keys.push(`enh${x.id}_${i}`); }
+          const gks = [];
+          for (const gk of Object.keys(ENH_SEG_TUNING.gates)) {
+            const gt = ENH_SEG_TUNING.gates[gk];
+            if (gt.pool !== poolKey || top < gt.tiers[0]) continue;
+            const ks = [gk]; (gt.depths || []).slice(1).forEach((_, i) => ks.push(`${gk}_${i + 2}`));
+            if (gt.tiers.includes(top)) gks.unshift(...ks); else gks.push(...ks);
+          }
+          const atGate = gks.length && Object.values(ENH_SEG_TUNING.gates).some((gt) => gt.pool === poolKey && gt.tiers.includes(top));
+          const all = atGate ? [...gks, ...keys] : [...keys, ...gks];
+          return all.filter((k) => STAT_POOLS[poolKey].defs.some((d) => d.key === k));
+        };
+        const spend = (poolKey, order0) => {
           const pool = STAT_POOLS[poolKey];
           const bag = sim[pool.statsKey];
+          const tf = topFirstKeys(poolKey);
+          const order = tf.length ? [...tf, ...order0] : order0;
           while (sim[pool.pointsKey] > 0) {
             const d = order.map((k) => pool.defs.find((x) => x.key === k)).find((x) => (bag[x.key] || 0) < x.cap && getStatGate(poolKey, x).unlocked);
             if (!d) break;
@@ -8663,10 +8706,12 @@
         const bf = (key, extra) => { if (BL.f[key] || blN() >= PROG_EVENT_MAX) return; const p = Math.round(t); BL.f[key] = { p, t: p * 1000, ...(extra || {}) }; };
         const bLv = (kind, lv) => { for (const m of PROG_LV_MARKS) { if (m > lv) break; bf(kind + m); } };
         let blPb = 0, blLv = 1, blMs = 1, blSnapI = 0, blGph = 0;
+        const srcAt = {}; // 강 → 그 강 유닛이 마지막으로 들어온 출처
         const blTop = (tp) => {
           if (tp <= BL.top) return;
           const p = Math.round(t);
-          for (let k = BL.top + 1; k <= tp; k++) if (!BL.tiers[k]) BL.tiers[k] = { p, t: p * 1000, b: progBonusMix(k - 1) };
+          const src = srcAt[tp] || "enh"; // 12-10 v5b: 새 최고 강을 만든 유닛의 출처(enh 강화 · buy 구매 · box 상자 · supply 보급 유닛 · supplyUp 보급 잭팟 +1강)
+          for (let k = BL.top + 1; k <= tp; k++) if (!BL.tiers[k]) BL.tiers[k] = { p, t: p * 1000, b: progBonusMix(k - 1), src };
           const len = p - BL.lt;
           if (len > 0 && (BL.st.length < 3 || len > BL.st[BL.st.length - 1].l)) { BL.st.push({ k: BL.top, p: BL.lt, l: len }); BL.st.sort((a, b) => b.l - a.l); if (BL.st.length > 3) BL.st.length = 3; }
           BL.lt = p; BL.top = tp;
@@ -8820,7 +8865,7 @@
                   const k2 = k + greatUp(k); // 15-B 대성공(= rollGreatSuccess(k, false))
                   if (k2 === k + 2) great2++; else if (k2 === k + 3) great3++;
                   if (k2 > k + 1 && k >= 31 && k <= 39) L.great31to39++;
-                  base[k2]++; cnt[k2]++; touched[k2]++;
+                  base[k2]++; cnt[k2]++; touched[k2]++; srcAt[k2] = "enh";
                   if (k2 > maxEnh) maxEnh = k2;
                 } else if (k >= MASTERY_MIN_SELL_TIER) {
                   failExp += Math.floor(UNITS_DB[k - 1].masteryExp * (LUCK && isBuffActive("mastery") ? BUFF_MULT : 1) / FAIL_MASTERY_DIV);
@@ -8857,7 +8902,7 @@
               if (richTier > 0) {
                 const pr = BUY_BASE_PRICES[richTier] * (1 + 0.5 * Math.log2(richMult));
                 const n = Math.min(Math.floor(gold / pr), Math.floor((richMult * dt) / AUTO_TICK_SEC), MAX_TOTAL_UNITS - total0);
-                if (n > 0) { gold -= n * pr; cnt[richTier] += n; base[richTier] += n; }
+                if (n > 0) { gold -= n * pr; cnt[richTier] += n; base[richTier] += n; srcAt[richTier] = "buy"; }
               }
             }
             // 구매: 강화할 본진 유닛이 없으면 1강(유리한 고단계가 있으면 그 단계)
@@ -8870,7 +8915,7 @@
               const pBulk = BUY_BASE_PRICES[1] * (1 + 0.5 * Math.log2(128));
               const n = gold >= room * pBulk ? room : Math.min(room, Math.floor(gold / BUY_BASE_PRICES[1]), Math.floor(dt / AUTO_TICK_SEC));
               const unit = n === room && gold >= room * pBulk ? pBulk : BUY_BASE_PRICES[1];
-              if (n > 0) { gold -= n * unit; cnt[1] += n; }
+              if (n > 0) { gold -= n * unit; cnt[1] += n; srcAt[1] = "buy"; }
             }
             // 15-A 상자 드랍(보스 시간 제외 · 허수아비 처치 가능할 때) → 즉시 개봉
             //  판매(기획 결정 라): 상자 유닛 중 15강↑ · 사냥 최저 강 −4 이하만 판다. 나머지 상자 유닛은 생산에 쓴다
@@ -8910,7 +8955,7 @@
                   sellShort++;
                 }
                 if (cnt.reduce((a, b) => a + b, 0) >= MAX_TOTAL_UNITS) continue;
-                cnt[tier]++; boxUnits++;
+                cnt[tier]++; boxUnits++; srcAt[tier] = "box";
               }
               if (cyGot) { cyGot = false; spendCrystals(); syncCache(); }
               if (LUCK && isBuffActive("mastery")) exp *= BUFF_MULT;
@@ -8962,12 +9007,12 @@
                   for (let k = SUPPLY_MAX_TIER - 1; k >= 1; k--) {
                     const n = A.h[k] || 0;
                     if (!n) continue;
-                    cnt[k] -= n; cnt[k + 1] += n; L.huntUp = (L.huntUp || 0) + n;
+                    cnt[k] -= n; cnt[k + 1] += n; L.huntUp = (L.huntUp || 0) + n; srcAt[k + 1] = "supplyUp";
                     if (k + 1 > maxEnh) maxEnh = k + 1;
                   }
                 } else {
                   for (const tr of sc.units) {
-                    if (cnt.reduce((a, b) => a + b, 0) < MAX_TOTAL_UNITS) { cnt[tr]++; if (tr > maxEnh) maxEnh = tr; }
+                    if (cnt.reduce((a, b) => a + b, 0) < MAX_TOTAL_UNITS) { cnt[tr]++; srcAt[tr] = "supply"; if (tr > maxEnh) maxEnh = tr; }
                     else pend.push(rollHuntDropBox(stageNow));
                   }
                 }
@@ -13967,6 +14012,13 @@
     const mapFloorPending = {};
     let mapFloorScripts = null;
     let mapFloorShown = -1; // 배경 캐시에 그려 둔 맵 번호
+    // 12-10 맵 바닥 실패 대비: 만들기 실패 시 콘솔 경고 · 마지막 오류 기록 · 다시 시도는 간격을 두고(2 → 4 → … 최대 30초 · 매 프레임 재요청 폭주 방지)
+    const mapFloorFail = {}; // 번호 → { n: 연속 실패 수, at: 다음 시도 가능 시각(ms) }
+    let mapFloorLastErr = "";
+    // 12-10 맵 바닥 기록(메모리 · 최근 40줄): 장착 · 보는 맵 · 그린 맵이 바뀔 때 / 만들기 시작 · 완료 · 실패 — 콘솔 ganghwaMapLog()
+    const MAP_FLOOR_LOG = [];
+    const mapFloorLog = (msg) => { MAP_FLOOR_LOG.push(`${(performance.now() / 1000).toFixed(1)}s ${msg}`); if (MAP_FLOOR_LOG.length > 40) MAP_FLOOR_LOG.shift(); };
+    window.ganghwaMapLog = () => { console.log(MAP_FLOOR_LOG.join("\n")); return MAP_FLOOR_LOG.slice(); };
     function mapFloorLoadImg(src) {
       return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error(src)); im.src = src; });
     }
@@ -13996,6 +14048,7 @@
     }
     function mapFloorBuild(n) {
       if (mapFloorPending[n]) return mapFloorPending[n];
+      mapFloorLog(`build ${n} 시작`);
       const dir = `assets/maps/m${String(n).padStart(2, "0")}/`;
       const p = mapFloorLoadScripts().then(async (man) => {
         const m = man[String(n)], prof = window.MAP_PROFILES && window.MAP_PROFILES[n];
@@ -14019,21 +14072,33 @@
         delete mapFloorPending[n];
         if (window.getViewMapNo() === n) rebuildStageBackground();
         if (mapSel === n && activeModalType === "map" && !document.getElementById("game-modal").classList.contains("hidden")) mapPopRender(true); // 퍼즐 판을 그 맵 그림으로
-      }, () => { delete mapFloorPending[n]; });
+        delete mapFloorFail[n];
+        mapFloorLog(`build ${n} 완료 · view ${window.getViewMapNo()}`);
+      }, (e) => {
+        delete mapFloorPending[n];
+        const f = mapFloorFail[n] || (mapFloorFail[n] = { n: 0, at: 0 });
+        f.n++; f.at = Date.now() + Math.min(30000, 2000 * Math.pow(2, f.n - 1));
+        mapFloorLastErr = `${n}: ${e && e.message ? e.message : e} (x${f.n})`;
+        console.warn("[mapFloor] 바닥 맵 만들기 실패 · 다시 시도 예정 — " + mapFloorLastErr);
+        mapFloorLog(`build 실패 ${mapFloorLastErr}`);
+      });
       return p;
     }
     function getMapFloor(n) {
       if (!(n >= 1 && n <= MAP_COUNT)) return null;
       const cv = mapFloorCache.get(n);
       if (cv) return cv;
-      mapFloorBuild(n);
+      const f = mapFloorFail[n];
+      if (!f || Date.now() >= f.at) mapFloorBuild(n);
       return null;
     }
     // rebuildStageBackground 안에서: 맵이 준비됐으면 지형 + 경계선을 그리고 true
     function drawMapFloor(bctx) {
       const n = window.getViewMapNo();
       const cv = getMapFloor(n);
+      const was = mapFloorShown;
       mapFloorShown = cv ? n : 0;
+      if (was !== mapFloorShown || (!cv && n >= 1)) mapFloorLog(`draw view ${n} → shown ${mapFloorShown}${cv ? "" : " (준비 전 · 기본 바닥)"} · cur ${getEquippedMapNo()}`);
       if (!cv) return false;
       bctx.imageSmoothingEnabled = false;
       bctx.drawImage(cv, 0, 0, cw, ch);
@@ -14051,6 +14116,10 @@
     }
     window.onMapEquipChanged = function () {
       syncMapFloor();
+    };
+    // 진단(콘솔 · fxdebug 줄용): 장착 · 보는 맵 · 그려 둔 맵 · 만드는 중 · 마지막 오류
+    window.mapFloorDebug = function () {
+      return { cur: getEquippedMapNo(), view: window.getViewMapNo(), shown: mapFloorShown, pending: Object.keys(mapFloorPending).join(",") || "-", cached: [...mapFloorCache.keys()].join(",") || "-", lastErr: mapFloorLastErr || "-" };
     };
     // 퍼즐 그림: 그 맵 지형에서 사냥터 쪽 정사각을 잘라 680px로(준비 전이면 null → 기본 대체 그림)
     //  새로 만드는 것은 고른 맵 · 보고 있는 맵만(목록 썸네일 20장이 지형 20장을 한꺼번에 만들지 않게) · 보관은 최근 4장
@@ -19759,7 +19828,7 @@
             <button type="button" class="map-btn map-btn--all" id="map-useall" onclick="mapUse(${MAP_PIECES})">일괄 사용<small id="map-allsub"></small></button>
             <button type="button" class="map-btn map-btn--chg" id="map-chg" onclick="mapEquip()">변경<small id="map-chgsub"></small></button>
           </div>
-          <div class="map-pop__hint">버프는 완성한 맵 중 가장 높은 번호 하나 · 깔린 맵과 무관</div></div>
+          <div class="map-pop__hint">버프는 완성한 맵 전부 합산 · 깔린 맵과 무관</div></div>
         </div>`;
         for (const c of el.querySelectorAll(".map-card")) { const n = +c.dataset.map, cv = c.querySelector("canvas"), g = cv.getContext("2d"); const A = mapArt(n); g.drawImage(A, 0, (A.height - A.width * 80 / 128) / 2, A.width, A.width * 80 / 128, 0, 0, 128, 80); }
         mapPopRender(true);
@@ -19773,8 +19842,9 @@
       const root = document.getElementById("map-root"); if (!root) return;
       const watching = !!spectatingMemberKey;
       setText(document.getElementById("map-own"), mapFmt(mapPieceCount()));
-      const m = mapBestDone();
-      setHtmlIfChanged(document.getElementById("map-buff"), m ? `<b>적용 중인 맵 버프 · ${m}번 「${MAP_THEMES[m].name}」</b><br>${mapBuffText(m)} <span class="s">(공격력은 허수아비 · 개인 · 파티 보스 공통 · 강화 확률은 비고정 강만)</span>` : `<b>맵 버프 없음</b> · 퍼즐을 완성하면 생겨요`);
+      const MB = window.mapBuffBreakdown(); // 29-추가: 합계 + 맵별(디자인은 UI Cli)
+      setHtmlIfChanged(document.getElementById("map-buff"), MB.rows.length ? `<b>적용 중인 맵 버프 · 합계 (완성 ${MB.rows.length}개)</b><br>${MB.text} <span class="s">(공격력은 허수아비 · 개인 · 파티 보스 공통 · 강화 확률은 비고정 강만 · 합 최대 +${MAP_ENH_SUM_CAP}%p)</span>
+        <div class="map-buff__rows">${MB.rows.map((r) => `<div class="map-buff__row"><span>${r.n}번 「${r.name}」</span> ${r.text}</div>`).join("")}</div>` : `<b>맵 버프 없음</b> · 퍼즐을 완성하면 생겨요`);
       const cur = getEquippedMapNo();
       for (const c of root.querySelectorAll(".map-card")) {
         const n = +c.dataset.map, pv = n ? mapProg(n) : MAP_PIECES;
@@ -20435,7 +20505,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.155";
+    const BUILD_ID = "2026-12-10.156";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
