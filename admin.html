@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>무작정 강화하기 — 관리자</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #020617; color: #e2e8f0; font-family: "Noto Sans KR", system-ui, sans-serif; }
+    .panel { background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(34, 211, 238, 0.3); border-radius: 14px; }
+    .btn { padding: 6px 12px; border-radius: 10px; font-weight: 700; font-size: 12px; transition: filter .15s; }
+    .btn:hover { filter: brightness(1.15); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .inp { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 6px 10px; font-size: 13px; color: #fff; }
+    .inp:focus { outline: none; border-color: #22d3ee; }
+    th, td { padding: 6px 8px; text-align: left; white-space: nowrap; }
+    tbody tr:nth-child(odd) { background: rgba(30, 41, 59, 0.45); }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- 로그인 -->
+  <div id="login-view" class="min-h-screen flex items-center justify-center p-4">
+    <form id="login-form" class="panel w-full max-w-sm p-6 space-y-3">
+      <h1 class="text-xl font-extrabold text-cyan-300 text-center">무작정 강화하기 · 관리자</h1>
+      <input id="admin-id" class="inp w-full" placeholder="관리자 아이디" autocomplete="username" />
+      <input id="admin-pw" class="inp w-full" type="password" placeholder="비밀번호" autocomplete="current-password" />
+      <button type="submit" class="btn w-full bg-cyan-600 text-white py-2.5 text-sm">로그인</button>
+      <div id="login-msg" class="text-xs text-rose-400 min-h-[1rem]"></div>
+    </form>
+  </div>
+
+  <!-- 관리 화면 -->
+  <div id="admin-view" class="hidden max-w-7xl mx-auto p-4 space-y-4">
+    <header class="flex flex-wrap items-center justify-between gap-2">
+      <h1 class="text-lg font-extrabold text-cyan-300">무작정 강화하기 · 관리자 페이지</h1>
+      <div class="flex items-center gap-2 text-xs">
+        <span id="admin-who" class="text-slate-400"></span>
+        <button id="btn-logout" class="btn bg-slate-700 text-slate-200">로그아웃</button>
+      </div>
+    </header>
+
+    <nav class="flex gap-2">
+      <button data-tab="accounts" class="tab-btn btn bg-cyan-600 text-white">👤 계정 DB</button>
+      <button data-tab="mail" class="tab-btn btn bg-slate-800 text-slate-300">📮 우편 발송</button>
+      <button data-tab="coupons" class="tab-btn btn bg-slate-800 text-slate-300">🎟️ 쿠폰 관리</button>
+      <button data-tab="danger" class="tab-btn btn bg-slate-800 text-rose-300">⚠️ 일괄 초기화</button>
+    </nav>
+
+    <!-- 계정 DB -->
+    <section id="tab-accounts" class="panel p-4 space-y-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <input id="acc-search" class="inp w-56" placeholder="아이디·닉네임 검색" />
+        <button id="btn-acc-reload" class="btn bg-slate-700 text-slate-200">새로고침</button>
+        <span id="acc-count" class="text-xs text-slate-400"></span>
+      </div>
+      <!-- 26-5: 선택 계정 일괄 작업 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-acc-select-all" class="btn bg-slate-700 text-slate-200">전체 선택</button>
+        <span id="acc-sel-count" class="text-xs text-slate-400">선택 0개</span>
+        <button id="btn-bulk-mail" class="btn bg-cyan-700 text-white">우편</button>
+        <button id="btn-bulk-boost" class="btn bg-emerald-800 text-white">드랍 버프</button>
+        <button id="btn-bulk-reset" class="btn bg-amber-700 text-white">초기화</button>
+        <button id="btn-bulk-delete" class="btn bg-rose-800 text-white">삭제</button>
+        <span id="bulk-msg" class="text-xs text-slate-300"></span>
+      </div>
+      <div id="prog-summary" class="text-xs"></div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs">
+          <thead class="text-slate-400 border-b border-slate-700">
+            <tr><th><input type="checkbox" id="acc-check-all" /></th><th>아이디</th><th>닉네임</th><th>Lv</th><th>단</th><th>숙련</th><th>최고</th><th>골드</th><th>크레딧</th><th>플레이</th><th>마지막 저장</th><th>가입일</th><th></th></tr>
+          </thead>
+          <tbody id="acc-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 우편 발송 -->
+    <section id="tab-mail" class="hidden panel p-4 space-y-3">
+      <div class="text-xs text-slate-400">받는 사람: <b id="mail-target-label" class="text-cyan-300">전체 계정</b>
+        <button id="btn-mail-target-all" class="btn bg-slate-700 text-slate-200 ml-2">전체 계정으로</button>
+      </div>
+      <input id="mail-title" class="inp w-full" maxlength="60" placeholder="우편 제목" />
+      <textarea id="mail-body" class="inp w-full h-24" maxlength="500" placeholder="우편 내용 (선택)"></textarea>
+      <div>
+        <div class="text-xs font-bold text-amber-300 mb-1">첨부 아이템</div>
+        <div id="mail-items" class="space-y-1.5"></div>
+        <button id="btn-mail-add-item" class="btn bg-slate-700 text-slate-200 mt-1.5">+ 아이템 추가</button>
+      </div>
+      <button id="btn-mail-send" class="btn bg-emerald-600 text-white py-2 px-5 text-sm">우편 보내기</button>
+      <div id="mail-msg" class="text-xs min-h-[1rem]"></div>
+    </section>
+
+    <!-- 쿠폰 관리 -->
+    <section id="tab-coupons" class="hidden panel p-4 space-y-4">
+      <div class="space-y-2">
+        <div class="text-sm font-bold text-amber-300">새 쿠폰 만들기</div>
+        <div class="flex flex-wrap gap-2">
+          <input id="cp-code" class="inp w-48 uppercase" maxlength="24" placeholder="쿠폰 번호 (영문·숫자 4~24)" />
+          <button id="btn-cp-random" class="btn bg-slate-700 text-slate-200">무작위 번호</button>
+          <input id="cp-title" class="inp w-64" maxlength="40" placeholder="쿠폰 이름 (보상 팝업에 표시)" />
+          <label class="text-xs text-slate-400 flex items-center gap-1">만료 <input id="cp-expire" type="datetime-local" class="inp" /></label>
+        </div>
+        <div id="cp-items" class="space-y-1.5"></div>
+        <div class="flex gap-2">
+          <button id="btn-cp-add-item" class="btn bg-slate-700 text-slate-200">+ 아이템 추가</button>
+          <button id="btn-cp-create" class="btn bg-amber-600 text-white">쿠폰 생성</button>
+        </div>
+        <div id="cp-msg" class="text-xs min-h-[1rem]"></div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs">
+          <thead class="text-slate-400 border-b border-slate-700">
+            <tr><th>쿠폰 번호</th><th>이름</th><th>아이템</th><th>사용 수</th><th>만료</th><th>상태</th><th></th></tr>
+          </thead>
+          <tbody id="cp-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 일괄 초기화 -->
+    <section id="tab-danger" class="hidden panel p-4 space-y-3 border-rose-500/50">
+      <div class="text-sm font-bold text-rose-300">⚠️ 전체 계정 DB 일괄 초기화</div>
+      <ul class="text-xs text-slate-300 list-disc pl-5 space-y-1">
+        <li>모든 계정의 게임 진행 데이터(골드·유닛·레벨·단수·숙련도·스탯·크레딧 등)를 <b>처음 가입한 상태</b>로 되돌립니다.</li>
+        <li>아이디·비밀번호·닉네임은 유지됩니다. 받지 않은 우편과 쿠폰 사용 기록도 유지됩니다.</li>
+        <li>접속 중인 플레이어는 즉시 초기화된 데이터로 다시 불러옵니다.</li>
+        <li><b class="text-rose-300">되돌릴 수 없습니다.</b></li>
+      </ul>
+      <button id="btn-reset-all" class="btn bg-rose-700 text-white py-2 px-5 text-sm">전체 계정 초기화…</button>
+      <div id="reset-msg" class="text-xs min-h-[1rem]"></div>
+    </section>
+  </div>
+
+  <!-- 공용 팝업 -->
+  <div id="dlg" class="hidden fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
+    <div class="panel w-full max-w-md p-5 space-y-3">
+      <h2 id="dlg-title" class="text-base font-bold text-cyan-300"></h2>
+      <div id="dlg-body" class="text-sm space-y-2"></div>
+      <div class="flex justify-end gap-2">
+        <button id="dlg-cancel" class="btn bg-slate-700 text-slate-200">취소</button>
+        <button id="dlg-ok" class="btn bg-cyan-600 text-white">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { initializeFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, increment, getCountFromServer } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // index.html 의 FIREBASE_CONFIG 와 같은 값
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyC6QMsZs43--bPoM9cZPltDbySxY5N5dWw",
+      authDomain: "mujakjeong-ganghwa.firebaseapp.com",
+      projectId: "mujakjeong-ganghwa",
+      storageBucket: "mujakjeong-ganghwa.firebasestorage.app",
+      messagingSenderId: "413167925340",
+      appId: "1:413167925340:web:f88facda23aff0509b4e99"
+    };
+    const LOGIN_EMAIL_DOMAIN = "mujakjeong.game";
+    const ADMIN_EMAIL = `km27712@${LOGIN_EMAIL_DOMAIN}`;
+
+    const REWARD_ITEM_DEFS = {
+      gold: "💰 골드",
+      credits: "💎 크레딧",
+      exp: "⭐ 플레이어 경험치",
+      danExp: "🥋 단수 경험치",
+      masteryExp: "🛠️ 숙련도 경험치",
+      buffGold: "🟡 골드 3배 버프(분)",
+      buffDan: "🟠 단수 경험치 3배 버프(분)",
+      buffMastery: "🟣 숙련도 경험치 3배 버프(분)",
+      // 24-5: 인벤토리 아이템(상자 · 티켓 · 펫 코어 · 돈주머니 · 카드 · 룬)은 하드코딩하지 않는다
+      //  게임 index.html 을 숨은 창(?itemCatalog)으로 열어 GRANT_CATALOG 를 받아 아래 itemCatalogReady 에서 채운다
+    };
+
+    // 24-5: 게임 아이템 정의에서 지급 목록 자동 생성(숨은 iframe → postMessage). 실패하면 기본 8종만
+    const BASE_ITEM_KEYS = new Set(Object.keys(REWARD_ITEM_DEFS));
+    let itemCatalog = []; // [{ id, label, unit, group }]
+    const itemCatalogReady = new Promise((resolve) => {
+      const fr = document.createElement("iframe");
+      fr.style.display = "none";
+      fr.src = "./index.html?itemCatalog=1";
+      const timer = setTimeout(() => { window.removeEventListener("message", onMsg); fr.remove(); resolve(false); }, 20000);
+      function onMsg(ev) {
+        if (ev.origin !== location.origin || !ev.data || ev.data.type !== "ganghwa-item-catalog" || !Array.isArray(ev.data.items)) return;
+        clearTimeout(timer);
+        window.removeEventListener("message", onMsg); // 숨은 창은 그대로 둔다(떼어 내면 게임 쪽 문서 이벤트가 헛돈다)
+        itemCatalog = ev.data.items.filter((it) => it && typeof it.id === "string" && !BASE_ITEM_KEYS.has(it.id));
+        for (const it of itemCatalog) REWARD_ITEM_DEFS[it.id] = `[${it.group}] ${it.label}${it.unit ? `(${it.unit})` : ""}`;
+        document.querySelectorAll("select.item-type").forEach((sel) => { const v = sel.value; sel.innerHTML = itemTypeOptions(v); });
+        resolve(true);
+      }
+      window.addEventListener("message", onMsg);
+      document.body.appendChild(fr);
+    });
+    // 판정: 게임 아이템 id 집합 − 관리자 목록 = 0
+    window.itemCatalogCheck = () => ({ game: itemCatalog.length, missing: itemCatalog.filter((it) => !REWARD_ITEM_DEFS[it.id]).map((it) => it.id) });
+    function itemTypeOptions(type) {
+      return Object.entries(REWARD_ITEM_DEFS).map(([k, v]) => `<option value="${k}" ${k === type ? "selected" : ""}>${esc(v)}</option>`).join("");
+    }
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const fmt = (n) => {
+      if (n == null || !Number.isFinite(Number(n))) return n == null ? "-" : "∞";
+      n = Number(n);
+      const u = [["e30", 1e30], ["e27", 1e27], ["e24", 1e24], ["e21", 1e21], ["e18", 1e18], ["e15", 1e15], ["T", 1e12], ["B", 1e9], ["M", 1e6], ["K", 1e3]];
+      for (const [s, v] of u) if (Math.abs(n) >= v) return s.startsWith("e") ? n.toExponential(2) : (n / v).toFixed(2) + s;
+      return Math.round(n).toLocaleString();
+    };
+    const fmtTime = (ms) => (ms ? new Date(ms).toLocaleString() : "-");
+    const fmtPlay = (sec) => { sec = Math.floor(sec || 0); return `${Math.floor(sec / 3600)}시간 ${Math.floor((sec % 3600) / 60)}분`; };
+
+    let auth = null;
+    let db = null;
+    let accounts = [];
+    let mailTargets = null; // null = 전체
+
+    // ---------------------------------------------------------------- 팝업
+    function dialog(title, bodyHtml, okLabel = "확인", okClass = "bg-cyan-600") {
+      return new Promise((resolve) => {
+        $("dlg-title").textContent = title;
+        $("dlg-body").innerHTML = bodyHtml;
+        $("dlg-ok").textContent = okLabel;
+        $("dlg-ok").className = `btn ${okClass} text-white`;
+        $("dlg").classList.remove("hidden");
+        const done = (v) => { $("dlg").classList.add("hidden"); $("dlg-ok").onclick = null; $("dlg-cancel").onclick = null; resolve(v); };
+        $("dlg-ok").onclick = () => done(true);
+        $("dlg-cancel").onclick = () => done(false);
+      });
+    }
+
+    function say(id, text, ok = true) {
+      const el = $(id);
+      el.textContent = text;
+      el.className = `text-xs min-h-[1rem] ${ok ? "text-emerald-300" : "text-rose-400"}`;
+    }
+
+    // ---------------------------------------------------------------- 아이템 편집기
+    function addItemRow(containerId, type = "gold", amount = "") {
+      const row = document.createElement("div");
+      row.className = "flex gap-2 items-center item-row";
+      row.innerHTML = `
+        <select class="inp item-type">${itemTypeOptions(type)}</select>
+        <input class="inp item-amount w-48" placeholder="수량 (예: 1e12, 5000)" value="${esc(amount)}" />
+        <button class="btn bg-slate-700 text-rose-300 item-del">삭제</button>`;
+      row.querySelector(".item-del").onclick = () => row.remove();
+      $(containerId).appendChild(row);
+    }
+
+    function readItems(containerId) {
+      const items = [];
+      for (const row of $(containerId).querySelectorAll(".item-row")) {
+        const type = row.querySelector(".item-type").value;
+        const amount = Number(row.querySelector(".item-amount").value.trim());
+        if (!REWARD_ITEM_DEFS[type]) continue;
+        if (!Number.isFinite(amount) || amount <= 0) throw new Error(`수량이 올바르지 않습니다: ${REWARD_ITEM_DEFS[type]}`);
+        items.push({ type, amount });
+      }
+      if (!items.length) throw new Error("아이템을 1개 이상 넣으세요.");
+      return items;
+    }
+
+    const itemsText = (items) => (items || []).map((it) => `${REWARD_ITEM_DEFS[it.type] || it.type} ${fmt(it.amount)}`).join(", ");
+
+    // ---------------------------------------------------------------- 탭
+    document.querySelectorAll(".tab-btn").forEach((b) => {
+      b.onclick = () => {
+        document.querySelectorAll(".tab-btn").forEach((x) => { x.className = `tab-btn btn ${x === b ? "bg-cyan-600 text-white" : "bg-slate-800 text-slate-300"}`; });
+        for (const t of ["accounts", "mail", "coupons", "danger"]) $(`tab-${t}`).classList.toggle("hidden", t !== b.dataset.tab);
+        if (b.dataset.tab === "coupons") loadCoupons();
+      };
+    });
+    function openTab(name) { document.querySelector(`.tab-btn[data-tab="${name}"]`).click(); }
+
+    // ---------------------------------------------------------------- 계정 DB
+    async function loadAccounts() {
+      const snap = await getDocs(collection(db, "users"));
+      accounts = snap.docs.map((d) => ({ uid: d.id, ...d.data() })).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      renderAccounts();
+    }
+
+    // ---- 기획 12-10 B: 진행 기록(save.sca.progLog) — 계정 상세 표 + 전체 요약. 읽기 전용 ----
+    //  유효 표본 = 기록이 생긴 뒤(base 강 초과) 처음 도달했고, 진행에 영향 준 첫 우편(mailFx)보다 앞선 도달
+    const PROG_SUMMARY_TIERS = [10, 20, 30, 40, 42];
+    function progEntry(pl, tier) {
+      if (!pl || typeof pl !== "object" || !pl.tiers) return null;
+      const e = pl.tiers[tier];
+      if (!e || typeof e !== "object") return null;
+      const base = pl.base && Number(pl.base.tier) || 0;
+      const mailHit = pl.mailFx != null && Number(e.p) >= Number(pl.mailFx);
+      return { p: Number(e.p) || 0, t: Number(e.t) || 0, preLog: tier <= base, mailHit };
+    }
+    function medianOf(a) {
+      if (!a.length) return null;
+      const b = a.slice().sort((x, y) => x - y);
+      const n = b.length;
+      return n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2;
+    }
+    function fmtHours(sec) {
+      if (sec == null) return "-";
+      return sec < 3600 ? `${Math.round(sec / 60)}분` : `${(sec / 3600).toFixed(sec < 36000 ? 1 : 0)}시간`;
+    }
+    function progSummaryHtml(list) {
+      const logs = list.map((a) => a.save && a.save.sca && a.save.sca.progLog).filter((pl) => pl && typeof pl === "object");
+      const cells = PROG_SUMMARY_TIERS.map((T) => {
+        const v = [];
+        for (const pl of logs) { const e = progEntry(pl, T); if (e && !e.preLog && !e.mailHit) v.push(e.p); }
+        return `<td class="px-2 text-center"><b class="text-cyan-200">${fmtHours(medianOf(v))}</b><div class="text-[10px] text-slate-500">표본 ${v.length}</div></td>`;
+      }).join("");
+      return `<div class="border border-slate-800 rounded-lg p-2 inline-block">
+        <div class="font-bold text-slate-200 mb-1">강 도달 접속 시간 — 전체 계정 중앙값 <span class="font-normal text-slate-500">(진행 기록이 있는 ${logs.length}개 계정 · 우편 영향 전 · 기록 시작 전 도달 강 제외)</span></div>
+        <table><tr class="text-slate-400">${PROG_SUMMARY_TIERS.map((T) => `<th class="px-2">${T}강</th>`).join("")}</tr><tr>${cells}</tr></table></div>`;
+    }
+    const PROG_COUNTER_LABEL = { enhM: "강화 시도(수동)", enhA: "강화 시도(자동)", buy: "구매(기)", sell: "판매(기)", box: "상자 개봉", roulette: "룰렛", shell: "야바위", supply: "보급", bounty: "현상수배", pboss: "개인 보스 처치", zboss: "파티 보스 처치", buffSec: "버프 가동", offSec: "오프라인 정산" };
+    function progLogHtml(pl) {
+      if (!pl || typeof pl !== "object") return `<div class="mt-2 text-[11px] text-slate-500">진행 기록 없음(이 빌드 이후 접속 시 생성)</div>`;
+      const tiers = Object.keys(pl.tiers || {}).map(Number).filter((n) => n >= 1).sort((a, b) => a - b);
+      const rows = tiers.map((T) => {
+        const e = progEntry(pl, T);
+        const mark = e.mailHit ? `<span class="text-amber-300">우편 영향 후</span>` : e.preLog ? `<span class="text-slate-500">기록 전</span>` : "";
+        return `<tr class="border-t border-slate-800"><td class="pr-2">${T}강</td><td class="pr-2">${fmtHours(e.p)}</td><td class="pr-2 text-slate-400 whitespace-nowrap">${esc(fmtTime(e.t))}</td><td>${mark}</td></tr>`;
+      }).join("");
+      const c = pl.c || {};
+      const cnt = Object.keys(PROG_COUNTER_LABEL).map((k) => `<span class="mr-2 whitespace-nowrap">${PROG_COUNTER_LABEL[k]} <b class="text-slate-200">${k.endsWith("Sec") ? fmtHours(c[k] || 0) : Math.round(c[k] || 0).toLocaleString()}</b></span>`).join("");
+      const mails = (Array.isArray(pl.mail) ? pl.mail : []).slice().reverse().map((m) => `<div class="${m.fx ? "text-amber-300" : "text-slate-400"}">${esc(fmtTime(m.t))} · 접속 ${fmtHours(m.p)} · ${esc(m.s)}${m.fx ? " · 진행 영향" : ""}</div>`).join("");
+      const b = pl.base || {};
+      return `<div class="mt-2 text-xs font-bold text-slate-200">진행 기록 <span class="font-normal text-slate-500">(기록 시작: ${b.tier || 1}강 · 접속 ${fmtHours(b.p || 0)}${pl.mailFx != null ? ` · 우편 영향 시작 접속 ${fmtHours(pl.mailFx)}` : ""})</span></div>
+        <div id="prog-log" class="max-h-48 overflow-auto border border-slate-800 rounded-lg p-1.5"><table class="w-full text-[11px]"><thead><tr class="text-left text-slate-500"><th class="pr-2">강</th><th class="pr-2">도달 접속 시간</th><th class="pr-2">시각</th><th>표시</th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="text-slate-500">아직 새로 도달한 강 없음</td></tr>`}</tbody></table></div>
+        <div class="mt-1 text-[11px] text-slate-400 leading-5">${cnt}</div>
+        ${mails ? `<div class="mt-1 text-[11px] max-h-24 overflow-auto">${mails}</div>` : ""}`;
+    }
+
+    function renderAccounts() {
+      const q = $("acc-search").value.trim().toLowerCase();
+      const list = accounts.filter((a) => !q || (a.loginId || "").includes(q) || (a.nicknameLower || "").includes(q));
+      $("acc-count").textContent = `${list.length} / 전체 ${accounts.length}개 계정`;
+      $("prog-summary").innerHTML = progSummaryHtml(accounts); // 12-10 B(검색과 무관하게 전체 계정)
+      $("acc-tbody").innerHTML = list.map((a) => `
+        <tr>
+          <td><input type="checkbox" class="acc-check" value="${a.uid}" /></td>
+          <td class="font-bold text-cyan-200">${esc(a.loginId)}</td>
+          <td>${esc(a.nickname)}</td>
+          <td>${a.level || 1}</td>
+          <td>${(a.danLevel || 0).toLocaleString()}</td>
+          <td>${(a.masteryLevel || 1).toLocaleString()}</td>
+          <td>${a.topTier ? a.topTier + "강" : "-"}</td>
+          <td>${fmt(a.gold)}</td>
+          <td>${(a.credits || 0).toLocaleString()}</td>
+          <td>${fmtPlay(a.playTimeSec)}</td>
+          <td>${fmtTime(a.updatedAt)}</td>
+          <td>${fmtTime(a.createdAt)}</td>
+          <td class="space-x-1">
+            <button class="btn bg-slate-700 text-slate-100" data-act="edit" data-uid="${a.uid}">편집</button>
+            <button class="btn bg-cyan-700 text-white" data-act="mail" data-uid="${a.uid}">우편</button>
+            <button class="btn ${a.dropBoostUntil > Date.now() ? "bg-emerald-600" : "bg-emerald-900"} text-white" data-act="boost" data-uid="${a.uid}" title="상자 드랍 테스트 버프">드랍 버프${a.dropBoostUntil > Date.now() ? ` ${Math.ceil((a.dropBoostUntil - Date.now()) / 60000)}분` : ""}</button>
+            <button class="btn bg-amber-700 text-white" data-act="reset" data-uid="${a.uid}">초기화</button>
+            <button class="btn bg-rose-800 text-white" data-act="delete" data-uid="${a.uid}">삭제</button>
+          </td>
+        </tr>`).join("") || `<tr><td colspan="13" class="text-center text-slate-500 py-6">계정이 없습니다.</td></tr>`;
+      syncSelCount();
+    }
+
+    $("acc-search").oninput = renderAccounts;
+    $("btn-acc-reload").onclick = () => loadAccounts().catch((e) => alert(e.message));
+    // ---------------------------------------------------------------- 26-5 선택 계정 일괄 작업
+    const selectedUids = () => [...document.querySelectorAll(".acc-check:checked")].map((c) => c.value);
+    function syncSelCount() {
+      const all = [...document.querySelectorAll(".acc-check")];
+      const n = all.filter((c) => c.checked).length;
+      $("acc-sel-count").textContent = `선택 ${n}개`;
+      const allOn = all.length > 0 && n === all.length;
+      $("acc-check-all").checked = allOn;
+      $("btn-acc-select-all").textContent = allOn ? "전체 해제" : "전체 선택";
+    }
+    function setAllChecks(on) {
+      document.querySelectorAll(".acc-check").forEach((c) => { c.checked = on; });
+      syncSelCount();
+    }
+    $("acc-check-all").onchange = (e) => setAllChecks(e.target.checked);
+    $("btn-acc-select-all").onclick = () => {
+      const all = [...document.querySelectorAll(".acc-check")];
+      setAllChecks(!(all.length && all.every((c) => c.checked)));
+    };
+    $("acc-tbody").addEventListener("change", (e) => { if (e.target.classList.contains("acc-check")) syncSelCount(); });
+    $("btn-bulk-mail").onclick = () => {
+      const uids = selectedUids();
+      if (!uids.length) return alert("우편을 보낼 계정을 체크하세요.");
+      setMailTargets(uids);
+      openTab("mail");
+    };
+    $("btn-bulk-boost").onclick = async () => {
+      const uids = selectedUids();
+      if (!uids.length) return alert("드랍 버프를 줄 계정을 체크하세요.");
+      const html = `
+        <div class="text-xs text-slate-400">선택한 <b class="text-emerald-300">${uids.length}개</b> 계정 — 유효한 동안 사냥 상자 추첨 확률 90%(60초 간격 · 10분 2개 상한 · 피해 조건은 그대로)</div>
+        <label class="flex items-center justify-between gap-2 text-xs"><span>부여할 시간(분, 1~1440) — 지금부터</span><input id="boost-min" class="inp w-28" value="10" /></label>`;
+      if (!(await dialog("드랍 버프 (선택 계정)", html, "부여", "bg-emerald-600"))) return;
+      const min = Math.floor(Number($("boost-min").value));
+      if (!Number.isFinite(min) || min < 1 || min > 1440) return alert("1~1440분 사이로 입력하세요.");
+      const until = Date.now() + min * 60000;
+      const r = await runBulk(uids.map((u) => accounts.find((a) => a.uid === u)).filter(Boolean), (a) => updateDoc(doc(db, "users", a.uid), { dropBoostUntil: until }));
+      await loadAccounts().catch(() => {});
+      await dialog("드랍 버프 결과", `성공 <b class="text-emerald-300">${r.ok}</b> · 실패 <b class="text-rose-300">${r.fail}</b>${r.err ? `<div class="text-[11px] text-rose-300">${esc(r.err)}</div>` : ""}`, "확인");
+    };
+    // 기존 단건 함수를 순차 호출 · 50건 단위 진행률
+    async function runBulk(list, fn) {
+      let ok = 0, fail = 0, err = "";
+      for (let i = 0; i < list.length; i++) {
+        try { await fn(list[i]); ok++; } catch (e) { fail++; if (!err) err = e.message; }
+        if ((i + 1) % 50 === 0 || i + 1 === list.length) $("bulk-msg").textContent = `진행 ${i + 1} / ${list.length}`;
+      }
+      return { ok, fail, err };
+    }
+    // 초기화 · 삭제: 본인 제외 → 1단계(대상 수 · 닉네임 상위 5) → 2단계(대상 수 직접 입력) → 실행 → 결과
+    async function bulkDanger(kind) {
+      const label = kind === "reset" ? "초기화" : "삭제";
+      const me = auth && auth.currentUser ? auth.currentUser.uid : null;
+      const picked = selectedUids();
+      const list = picked.filter((u) => u !== me).map((u) => accounts.find((a) => a.uid === u)).filter(Boolean);
+      const selfOut = picked.length - picked.filter((u) => u !== me).length;
+      if (!list.length) return alert(selfOut ? "관리자 본인 계정은 대상에서 제외됩니다. 다른 계정을 체크하세요." : `${label}할 계정을 체크하세요.`);
+      const top = list.slice(0, 5).map((a) => `<li>${esc(a.nickname)} <span class="text-slate-500">(${esc(a.loginId)})</span></li>`).join("");
+      const desc = kind === "reset" ? "게임 진행 데이터를 처음 상태로 되돌립니다." : "게임 데이터와 닉네임 점유를 삭제합니다. 로그인 계정은 Firebase 콘솔에서 따로 지워야 합니다.";
+      const step1 = `<div>선택 계정 <b class="text-rose-300">${list.length}개</b>의 ${desc}</div>
+        <ul class="text-xs list-disc pl-5">${top}${list.length > 5 ? `<li class="text-slate-500">외 ${list.length - 5}개</li>` : ""}</ul>
+        ${selfOut ? `<div class="text-xs text-amber-300">관리자 본인 계정 1개는 자동 제외했습니다.</div>` : ""}
+        <div class="text-xs text-rose-300 font-bold">되돌릴 수 없습니다.</div>`;
+      if (!(await dialog(`선택 계정 ${label} (1/2)`, step1, "다음", "bg-amber-600"))) return;
+      const step2 = `<div class="text-xs">실행하려면 대상 수 <b class="text-rose-300">${list.length}</b> 을(를) 입력하세요.</div><input id="bulk-confirm-n" class="inp w-full" inputmode="numeric" autocomplete="off" />`;
+      if (!(await dialog(`선택 계정 ${label} (2/2)`, step2, label, kind === "reset" ? "bg-amber-600" : "bg-rose-700"))) return;
+      if ($("bulk-confirm-n").value.trim() !== String(list.length)) return alert("입력한 수가 대상 수와 다릅니다. 실행하지 않았습니다.");
+      const r = await runBulk(list, kind === "reset" ? resetAccountCore : deleteAccountCore);
+      await loadAccounts().catch(() => {});
+      await dialog(`${label} 결과`, `성공 <b class="text-emerald-300">${r.ok}</b> · 실패 <b class="text-rose-300">${r.fail}</b>${r.err ? `<div class="text-[11px] text-rose-300">${esc(r.err)}</div>` : ""}`, "확인");
+    }
+    $("btn-bulk-reset").onclick = () => bulkDanger("reset");
+    $("btn-bulk-delete").onclick = () => bulkDanger("delete");
+
+    $("acc-tbody").onclick = async (e) => {
+      const btn = e.target.closest("button[data-act]");
+      if (!btn) return;
+      const a = accounts.find((x) => x.uid === btn.dataset.uid);
+      if (!a) return;
+      if (btn.dataset.act === "mail") { setMailTargets([a.uid]); openTab("mail"); }
+      else if (btn.dataset.act === "edit") editAccount(a);
+      else if (btn.dataset.act === "boost") dropBoostAccount(a);
+      else if (btn.dataset.act === "reset") resetAccount(a);
+      else if (btn.dataset.act === "delete") deleteAccount(a);
+    };
+
+    const EDIT_FIELDS = [
+      ["gold", "골드", (s) => s.gold, (s, v) => { s.gold = v; }],
+      ["credits", "크레딧", (s) => s.sca.credits, (s, v) => { s.sca.credits = Math.floor(v); }],
+      ["level", "플레이어 레벨", (s) => s.sca.level, (s, v) => { s.sca.level = Math.max(1, Math.floor(v)); s.sca.exp = 0; }],
+      ["statPoints", "플레이어 스탯 포인트(미사용)", (s) => s.sca.statPoints, (s, v) => { s.sca.statPoints = Math.max(0, Math.floor(v)); }],
+      ["danLevel", "단수", (s) => s.sca.danLevel, (s, v) => { s.sca.danLevel = Math.max(0, Math.floor(v)); s.sca.danExp = 0; }],
+      ["danPoints", "단수 포인트(미사용)", (s) => s.sca.danPoints, (s, v) => { s.sca.danPoints = Math.max(0, Math.floor(v)); }],
+      ["masteryLevel", "숙련도 레벨", (s) => s.sca.masteryLevel, (s, v) => { s.sca.masteryLevel = Math.max(1, Math.floor(v)); s.sca.masteryExp = 0; }],
+      ["masteryPoints", "숙련 포인트(미사용)", (s) => s.sca.masteryPoints, (s, v) => { s.sca.masteryPoints = Math.max(0, Math.floor(v)); }]
+    ];
+
+    // 지시서 27-2: 최근 획득 50건(상자 · 티켓 · 펫 코어 · 크리스탈 1회 1만 개 이상) — 게임이 save.sca.gainLog 에 남긴다. 읽기 전용
+    const GAIN_SRC_LABEL = { hunt: "사냥(허수아비)", pboss: "개인 보스", zone: "파티 보스 존", supply: "보급 투하", bounty: "현상수배", roulette: "룰렛", shell: "야바위", quest: "일일 퀘스트", mail: "우편(관리자 지급 포함)", coupon: "쿠폰", admin: "관리자", gacha: "뽑기", sell: "유닛 판매" };
+    function gainSrcText(src) {
+      const [k, v] = String(src || "").split(":");
+      const unit = k === "zone" ? "Lv." : "";
+      return `${GAIN_SRC_LABEL[k] || k || "-"}${v ? ` ${unit}${v}${unit ? "" : "단계"}` : ""}`;
+    }
+    function gainLogHtml(log) {
+      const rows = (Array.isArray(log) ? log : []).filter((e) => e && typeof e === "object").slice(-50).reverse();
+      const body = rows.map((e) => `<tr class="border-t border-slate-800"><td class="py-0.5 pr-2 whitespace-nowrap text-slate-400">${esc(fmtTime(e.t))}</td><td class="pr-2">${esc(REWARD_ITEM_DEFS[e.id] || e.id)}</td><td class="pr-2 text-right">${esc(Math.floor(Number(e.n) || 0).toLocaleString())}</td><td class="whitespace-nowrap">${esc(gainSrcText(e.src))}</td></tr>`).join("");
+      return `<div class="mt-2 text-xs font-bold text-slate-200">최근 획득 ${rows.length}건 <span class="font-normal text-slate-500">(최대 50 · 상자 · 티켓 · 펫 코어 · 크리스탈 1회 1만 개 이상)</span></div>
+        <div id="gain-log" class="max-h-56 overflow-auto border border-slate-800 rounded-lg p-1.5"><table class="w-full text-[11px]"><thead><tr class="text-left text-slate-500"><th class="pr-2">시각</th><th class="pr-2">아이템</th><th class="pr-2 text-right">수량</th><th>출처</th></tr></thead><tbody>${body || `<tr><td colspan="4" class="py-2 text-center text-slate-500">기록 없음</td></tr>`}</tbody></table></div>`;
+    }
+
+    async function editAccount(a) {
+      const fresh = await getDoc(doc(db, "users", a.uid));
+      if (!fresh.exists()) return alert("계정이 없습니다.");
+      const d = fresh.data();
+      const save = d.save ? JSON.parse(JSON.stringify(d.save)) : { sca: {}, gold: 0 };
+      save.sca = save.sca || {};
+      const html = `
+        <div class="text-xs text-slate-400">${esc(a.loginId)} · ${esc(a.nickname)} — 저장하면 접속 중인 게임이 즉시 다시 불러옵니다.</div>
+        ${EDIT_FIELDS.map(([k, label, get]) => `<label class="flex items-center justify-between gap-2 text-xs"><span>${label}</span><input id="ed-${k}" class="inp w-44" value="${esc(get(save) ?? "")}" /></label>`).join("")}`;
+      if (!(await dialog("계정 편집", html + progLogHtml(save.sca.progLog) + gainLogHtml(save.sca.gainLog), "저장"))) return;
+      try {
+        const changed = [];
+        for (const [k, label, get, set] of EDIT_FIELDS) {
+          const raw = $(`ed-${k}`).value.trim();
+          if (raw === "") continue;
+          const v = Number(raw);
+          if (!Number.isFinite(v) || v < 0) throw new Error(`${label} 값이 올바르지 않습니다.`);
+          if (Number(get(save)) !== v) changed.push(`${k}:${v}`);
+          set(save, v);
+        }
+        // 12-10 B: 관리자 직접 편집도 진행에 영향 → 우편과 같이 표시하고 그 뒤 도달 강은 통계에서 뺀다
+        const pl = save.sca.progLog;
+        if (changed.length && pl && typeof pl === "object") {
+          const p = Math.round(Number(save.sca.playTimeSec) || 0);
+          if (!Array.isArray(pl.mail)) pl.mail = [];
+          pl.mail.push({ t: Date.now(), p, fx: true, s: `관리자 편집 ${changed.join(",")}`.slice(0, 200) });
+          if (pl.mail.length > 30) pl.mail.splice(0, pl.mail.length - 30);
+          if (pl.mailFx == null) pl.mailFx = p;
+        }
+        save.savedAt = Date.now();
+        await updateDoc(doc(db, "users", a.uid), {
+          save,
+          adminRev: increment(1),
+          updatedAt: Date.now(),
+          gold: save.gold || 0,
+          credits: save.sca.credits || 0,
+          level: save.sca.level || 1,
+          danLevel: save.sca.danLevel || 0,
+          masteryLevel: save.sca.masteryLevel || 1
+        });
+        await loadAccounts();
+      } catch (e) {
+        alert(`저장 실패: ${e.message}`);
+      }
+    }
+
+    // 상자 드랍 테스트 버프(지시서 07-B): users/{uid}.dropBoostUntil(밀리초) 만 쓴다. adminRev 는 올리지 않는다
+    //  → 접속 중 게임은 재로드 없이 계정 문서 구독으로 반영. 유효한 동안 사냥 드랍 추첨 1회 확률 90%
+    async function dropBoostAccount(a) {
+      const fresh = await getDoc(doc(db, "users", a.uid));
+      if (!fresh.exists()) return alert("계정이 없습니다.");
+      const until = Number(fresh.data().dropBoostUntil) || 0;
+      const left = until - Date.now();
+      const html = `
+        <div class="text-xs text-slate-400">${esc(a.loginId)} · ${esc(a.nickname)} — 유효한 동안 사냥 상자 추첨 확률 90%(60초 간격 · 10분 2개 상한 · 피해 조건은 그대로)</div>
+        <div class="text-xs">남은 시간: <b class="text-emerald-300">${left > 0 ? `${Math.floor(left / 60000)}분 ${Math.floor((left % 60000) / 1000)}초 (${fmtTime(until)}까지)` : "없음"}</b></div>
+        <label class="flex items-center justify-between gap-2 text-xs"><span>부여할 시간(분, 1~1440) — 지금부터</span><input id="boost-min" class="inp w-28" value="10" /></label>
+        <button id="boost-clear" class="btn bg-rose-800 text-white w-full" ${left > 0 ? "" : "disabled"}>버프 해제</button>`;
+      const pending = dialog("상자 드랍 테스트 버프", html, "부여", "bg-emerald-600");
+      $("boost-clear").onclick = async () => {
+        try {
+          await updateDoc(doc(db, "users", a.uid), { dropBoostUntil: 0 });
+          $("dlg-cancel").click();
+          await loadAccounts();
+        } catch (e) {
+          alert(`해제 실패: ${e.message}`);
+        }
+      };
+      if (!(await pending)) return;
+      const min = Math.floor(Number($("boost-min").value));
+      if (!Number.isFinite(min) || min < 1 || min > 1440) return alert("1~1440분 사이로 입력하세요.");
+      try {
+        await updateDoc(doc(db, "users", a.uid), { dropBoostUntil: Date.now() + min * 60000 });
+        await loadAccounts();
+      } catch (e) {
+        alert(`부여 실패: ${e.message}`);
+      }
+    }
+
+    function resetFields() {
+      return { save: null, adminRev: increment(1), updatedAt: Date.now(), level: 1, danLevel: 0, masteryLevel: 1, gold: 0, credits: 0, topTier: 0, playTimeSec: 0 };
+    }
+
+    async function resetAccountCore(a) {
+      await updateDoc(doc(db, "users", a.uid), resetFields());
+    }
+    async function deleteAccountCore(a) {
+      const batch = writeBatch(db);
+      batch.delete(doc(db, "users", a.uid));
+      if (a.nicknameLower) batch.delete(doc(db, "nicknames", a.nicknameLower));
+      await batch.commit();
+    }
+    async function resetAccount(a) {
+      if (!(await dialog("계정 초기화", `<b class="text-amber-300">${esc(a.nickname)}</b> (${esc(a.loginId)}) 계정의 게임 진행 데이터를 처음 상태로 되돌립니다.<br/>되돌릴 수 없습니다.`, "초기화", "bg-amber-600"))) return;
+      try {
+        await resetAccountCore(a);
+        await loadAccounts();
+      } catch (e) {
+        alert(`초기화 실패: ${e.message}`);
+      }
+    }
+
+    async function deleteAccount(a) {
+      if (!(await dialog("계정 데이터 삭제", `<b class="text-rose-300">${esc(a.nickname)}</b> (${esc(a.loginId)}) 의 게임 데이터와 닉네임 점유를 삭제합니다.<br/>로그인 계정(아이디·비밀번호)은 Firebase 콘솔 → Authentication에서 따로 지워야 합니다.<br/>되돌릴 수 없습니다.`, "삭제", "bg-rose-700"))) return;
+      try {
+        await deleteAccountCore(a);
+        await loadAccounts();
+      } catch (e) {
+        alert(`삭제 실패: ${e.message}`);
+      }
+    }
+
+    // ---------------------------------------------------------------- 우편
+    function setMailTargets(uids) {
+      mailTargets = uids;
+      $("mail-target-label").textContent = uids ? uids.map((u) => (accounts.find((a) => a.uid === u) || {}).nickname || u).join(", ") : "전체 계정";
+    }
+    $("btn-mail-target-all").onclick = () => setMailTargets(null);
+    $("btn-mail-add-item").onclick = () => addItemRow("mail-items");
+
+    $("btn-mail-send").onclick = async () => {
+      try {
+        const title = $("mail-title").value.trim();
+        if (!title) throw new Error("우편 제목을 입력하세요.");
+        const items = readItems("mail-items");
+        if (!accounts.length) await loadAccounts();
+        const targets = mailTargets || accounts.map((a) => a.uid);
+        if (!targets.length) throw new Error("받는 계정이 없습니다.");
+        if (!(await dialog("우편 보내기", `${targets.length}개 계정에 우편을 보냅니다.<br/>제목: ${esc(title)}<br/>아이템: ${esc(itemsText(items))}`, "보내기", "bg-emerald-600"))) return;
+        $("btn-mail-send").disabled = true;
+        const now = Date.now();
+        for (let i = 0; i < targets.length; i += 400) {
+          const batch = writeBatch(db);
+          for (const uid of targets.slice(i, i + 400)) {
+            batch.set(doc(collection(db, "users", uid, "mail")), { title, body: $("mail-body").value.trim(), items, createdAt: now, claimedAt: null, from: "운영자" });
+          }
+          await batch.commit();
+        }
+        say("mail-msg", `✅ ${targets.length}개 계정에 우편을 보냈습니다.`);
+        $("mail-title").value = "";
+        $("mail-body").value = "";
+        $("mail-items").innerHTML = "";
+        addItemRow("mail-items");
+      } catch (e) {
+        say("mail-msg", e.message, false);
+      } finally {
+        $("btn-mail-send").disabled = false;
+      }
+    };
+
+    // ---------------------------------------------------------------- 쿠폰
+    $("btn-cp-add-item").onclick = () => addItemRow("cp-items");
+    $("btn-cp-random").onclick = () => {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let s = "";
+      const r = crypto.getRandomValues(new Uint32Array(12));
+      for (let i = 0; i < 12; i++) s += chars[r[i] % chars.length];
+      $("cp-code").value = s;
+    };
+
+    $("btn-cp-create").onclick = async () => {
+      try {
+        const code = $("cp-code").value.trim().toUpperCase();
+        if (!/^[A-Z0-9_-]{4,24}$/.test(code)) throw new Error("쿠폰 번호는 영문·숫자·-·_ 4~24자입니다.");
+        const items = readItems("cp-items");
+        const exp = $("cp-expire").value ? new Date($("cp-expire").value).getTime() : null;
+        const ref = doc(db, "coupons", code);
+        if ((await getDoc(ref)).exists()) throw new Error("이미 있는 쿠폰 번호입니다.");
+        await setDoc(ref, { title: $("cp-title").value.trim(), items, active: true, expiresAt: exp, createdAt: Date.now() });
+        say("cp-msg", `✅ 쿠폰 [${code}] 을 만들었습니다.`);
+        $("cp-code").value = "";
+        $("cp-title").value = "";
+        $("cp-expire").value = "";
+        $("cp-items").innerHTML = "";
+        addItemRow("cp-items");
+        loadCoupons();
+      } catch (e) {
+        say("cp-msg", e.message, false);
+      }
+    };
+
+    async function loadCoupons() {
+      const snap = await getDocs(collection(db, "coupons"));
+      const rows = await Promise.all(snap.docs.map(async (d) => {
+        let uses = "?";
+        try { uses = (await getCountFromServer(collection(db, "coupons", d.id, "claims"))).data().count; } catch (e) {}
+        return { code: d.id, uses, ...d.data() };
+      }));
+      rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      $("cp-tbody").innerHTML = rows.map((c) => {
+        const expired = c.expiresAt && Date.now() > c.expiresAt;
+        const status = c.active === false ? `<span class="text-slate-500">중지</span>` : expired ? `<span class="text-amber-400">만료</span>` : `<span class="text-emerald-300">사용 가능</span>`;
+        return `<tr>
+          <td class="font-bold text-amber-200">${esc(c.code)}</td>
+          <td>${esc(c.title || "")}</td>
+          <td class="whitespace-normal">${esc(itemsText(c.items))}</td>
+          <td>${c.uses}</td>
+          <td>${c.expiresAt ? fmtTime(c.expiresAt) : "없음"}</td>
+          <td>${status}</td>
+          <td class="space-x-1">
+            <button class="btn bg-slate-700 text-slate-100" data-cp="toggle" data-code="${esc(c.code)}" data-active="${c.active !== false}">${c.active === false ? "재개" : "중지"}</button>
+            <button class="btn bg-rose-800 text-white" data-cp="delete" data-code="${esc(c.code)}">삭제</button>
+          </td></tr>`;
+      }).join("") || `<tr><td colspan="7" class="text-center text-slate-500 py-6">쿠폰이 없습니다.</td></tr>`;
+    }
+
+    $("cp-tbody").onclick = async (e) => {
+      const btn = e.target.closest("button[data-cp]");
+      if (!btn) return;
+      const ref = doc(db, "coupons", btn.dataset.code);
+      try {
+        if (btn.dataset.cp === "toggle") {
+          await updateDoc(ref, { active: btn.dataset.active !== "true" });
+        } else {
+          if (!(await dialog("쿠폰 삭제", `쿠폰 [${esc(btn.dataset.code)}] 을 삭제합니다. 이미 지급된 보상은 그대로입니다.`, "삭제", "bg-rose-700"))) return;
+          const claims = await getDocs(collection(db, "coupons", btn.dataset.code, "claims"));
+          const batch = writeBatch(db);
+          claims.docs.slice(0, 450).forEach((c) => batch.delete(c.ref));
+          batch.delete(ref);
+          await batch.commit();
+        }
+        loadCoupons();
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    // ---------------------------------------------------------------- 일괄 초기화
+    $("btn-reset-all").onclick = async () => {
+      await loadAccounts();
+      const ok = await dialog("⚠️ 전체 계정 일괄 초기화", `
+        <div class="text-rose-300 font-bold">${accounts.length}개 계정의 게임 진행 데이터를 모두 처음 상태로 되돌립니다.</div>
+        <div class="text-xs text-slate-300">아이디·비밀번호·닉네임은 유지됩니다. 되돌릴 수 없습니다.</div>
+        <div class="text-xs text-slate-300">계속하려면 아래 칸에 <b class="text-rose-300">초기화</b> 를 입력하세요.</div>
+        <input id="reset-confirm" class="inp w-full" placeholder="초기화" />`, "전체 초기화", "bg-rose-700");
+      if (!ok) return;
+      if ($("reset-confirm").value.trim() !== "초기화") return say("reset-msg", "확인 문구가 일치하지 않아 취소했습니다.", false);
+      try {
+        $("btn-reset-all").disabled = true;
+        for (let i = 0; i < accounts.length; i += 400) {
+          const batch = writeBatch(db);
+          for (const a of accounts.slice(i, i + 400)) batch.update(doc(db, "users", a.uid), resetFields());
+          await batch.commit();
+        }
+        say("reset-msg", `✅ ${accounts.length}개 계정을 초기화했습니다 (${new Date().toLocaleString()}).`);
+        await loadAccounts();
+      } catch (e) {
+        say("reset-msg", `실패: ${e.message}`, false);
+      } finally {
+        $("btn-reset-all").disabled = false;
+      }
+    };
+
+    // ---------------------------------------------------------------- 로그인
+    $("login-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const id = $("admin-id").value.trim().toLowerCase();
+      if (!auth) return say("login-msg", "Firebase 설정이 아직 없습니다.", false);
+      if (`${id}@${LOGIN_EMAIL_DOMAIN}` !== ADMIN_EMAIL) return say("login-msg", "관리자 아이디가 아닙니다.", false);
+      try {
+        await signInWithEmailAndPassword(auth, ADMIN_EMAIL, $("admin-pw").value);
+        $("admin-pw").value = "";
+      } catch (err) {
+        say("login-msg", "아이디 또는 비밀번호가 올바르지 않습니다.", false);
+      }
+    };
+    $("btn-logout").onclick = () => signOut(auth);
+
+    if (!FIREBASE_CONFIG) {
+      say("login-msg", "Firebase 설정이 아직 없습니다.", false);
+    } else {
+      const app = initializeApp(FIREBASE_CONFIG);
+      auth = getAuth(app);
+      db = initializeFirestore(app, { ignoreUndefinedProperties: true });
+      onAuthStateChanged(auth, async (user) => {
+        const isAdmin = !!user && user.email === ADMIN_EMAIL;
+        if (user && !isAdmin) {
+          await signOut(auth);
+          say("login-msg", "관리자 계정이 아닙니다.", false);
+          return;
+        }
+        $("login-view").classList.toggle("hidden", isAdmin);
+        $("admin-view").classList.toggle("hidden", !isAdmin);
+        if (isAdmin) {
+          $("admin-who").textContent = `관리자: km27712`;
+          if (!$("mail-items").children.length) addItemRow("mail-items");
+          if (!$("cp-items").children.length) addItemRow("cp-items");
+          loadAccounts().catch((e) => alert(`계정 목록을 불러오지 못했습니다: ${e.message}`));
+        }
+      });
+    }
+  </script>
+</body>
+</html>
