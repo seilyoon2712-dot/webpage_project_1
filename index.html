@@ -4719,12 +4719,6 @@
       for (const d of STAT_POOLS[poolKey].defs) if (d.line === line && depthBonusEligible(d) && poolStat(poolKey, d.key) >= d.cap) done++;
       return done;
     }
-    const DEPTH_STAR_SVG = `<svg viewBox="0 0 12 12" width="9" height="9" aria-hidden="true" style="display:inline-block;vertical-align:-1px"><path d="M6 .8 7.5 4.3 11.3 4.6 8.4 7.1 9.3 10.9 6 8.9 2.7 10.9 3.6 7.1 .7 4.6 4.5 4.3Z" fill="#fbbf24" stroke="#92400e" stroke-width=".6"/></svg>`;
-    function depthStarsHtml(poolKey, d) {
-      if (!depthBonusEligible(d)) return "";
-      const n = lineDepthsDone(poolKey, d.line);
-      return n ? ` <span class="whitespace-nowrap" title="완료한 뎁스 ${n}개 — 이 줄 총효과 ×${Math.pow(DEPTH_DONE_MULT, n).toFixed(4)}" data-depth-stars="${n}">${DEPTH_STAR_SVG.repeat(n)}</span>` : "";
-    }
 
     // 22-6: 유한 스탯(무한 줄 제외)이 전부 만렙인가
     function poolFiniteMaxed(poolKey) {
@@ -5102,29 +5096,29 @@
       for (let n = 4; n <= MAP_COUNT; n++) a.push(sig2(60 * Math.pow(MAP_TUNING.costMult, n - 3)));
       return a;
     })();
-    // 이름 · 분위기 = UI 시안 P-2 ① · 색 2개 = 퍼즐 그림 대체용(UI Cli의 mapPuzzleArt가 없을 때)
+    // 이름 · 분위기 = UI 시안 P-2 ① · dust = 40-5 발밑 먼지 색(바닥에서 따온 밝은 톤) · 색 2개 = 퍼즐 그림 대체용(UI Cli의 mapPuzzleArt가 없을 때)
     const MAP_THEMES = [
-      { name: "기본 전장", mood: "지금의 전장", c: ["#0f172a", "#1e293b"] },
-      { name: "새벽 초원", mood: "이슬 맺힌 풀밭, 고요한 시작", c: ["#14532d", "#facc15"] },
-      { name: "이끼 숲", mood: "이끼 덮인 바위와 고사리 그늘", c: ["#365314", "#64748b"] },
-      { name: "발광 버섯 숲", mood: "어둠 속에 청보라 버섯이 깜빡인다", c: ["#312e81", "#2dd4bf"] },
-      { name: "숲의 옛 유적", mood: "덩굴에 감긴 돌판, 잊힌 문양", c: ["#3f4f3a", "#a3e635"] },
-      { name: "안개 호수", mood: "잔잔한 물웅덩이와 갈대숲", c: ["#115e59", "#a8a29e"] },
-      { name: "붉은 협곡", mood: "바람에 깎인 사암 협곡", c: ["#7c2d12", "#ea580c"] },
-      { name: "수정 동굴", mood: "결정이 빛을 머금은 동굴", c: ["#3b0764", "#c084fc"] },
-      { name: "빙하 평원", mood: "얼음판 아래로 금이 흐른다", c: ["#1e3a5f", "#e0f2fe"] },
-      { name: "오로라 설원", mood: "설원 위 빛의 커튼", c: ["#164e63", "#a78bfa"] },
-      { name: "화산 평원", mood: "대지 틈으로 용암이 숨 쉰다", c: ["#1c1917", "#f97316"] },
-      { name: "용암 강", mood: "끓는 용암 강이 대지를 가른다", c: ["#7c2d12", "#fde047"] },
-      { name: "천공의 섬", mood: "구름 위 금빛 돌섬", c: ["#1e1b4b", "#fbbf24"] },
-      { name: "마법 결계", mood: "룬 원진이 겹겹이 맴돈다", c: ["#4c1d95", "#f472b6"] },
-      { name: "폐허 도시", mood: "무너진 블록과 녹슨 철근", c: ["#374151", "#b45309"] },
-      { name: "네온 도시", mood: "비 젖은 옥상의 네온", c: ["#701a75", "#22d3ee"] },
-      { name: "궤도 정거장", mood: "갑판 너머로 별이 흐른다", c: ["#334155", "#facc15"] },
-      { name: "소행성 대", mood: "운석구 사이 별 먼지", c: ["#44403c", "#e7e5e4"] },
-      { name: "성운 회랑", mood: "성운이 흐르는 회랑", c: ["#1e1b4b", "#f9a8d4"] },
-      { name: "블랙홀 관측소", mood: "강착원반이 대지를 휘감는다", c: ["#2e1065", "#f59e0b"] },
-      { name: "창세의 성역", mood: "프리즘 빛과 별의 금문양", c: ["#0c4a6e", "#fef3c7"] }
+      { name: "기본 전장", mood: "지금의 전장", dust: "#d6c7a1", c: ["#0f172a", "#1e293b"] },
+      { name: "새벽 초원", mood: "이슬 맺힌 풀밭, 고요한 시작", dust: "#d9c49a", c: ["#14532d", "#facc15"] },
+      { name: "이끼 숲", mood: "이끼 덮인 바위와 고사리 그늘", dust: "#b8c29a", c: ["#365314", "#64748b"] },
+      { name: "발광 버섯 숲", mood: "어둠 속에 청보라 버섯이 깜빡인다", dust: "#a5b4fc", c: ["#312e81", "#2dd4bf"] },
+      { name: "숲의 옛 유적", mood: "덩굴에 감긴 돌판, 잊힌 문양", dust: "#c8c3a8", c: ["#3f4f3a", "#a3e635"] },
+      { name: "안개 호수", mood: "잔잔한 물웅덩이와 갈대숲", dust: "#d6d3d1", c: ["#115e59", "#a8a29e"] },
+      { name: "붉은 협곡", mood: "바람에 깎인 사암 협곡", dust: "#f0b48a", c: ["#7c2d12", "#ea580c"] },
+      { name: "수정 동굴", mood: "결정이 빛을 머금은 동굴", dust: "#d8b4fe", c: ["#3b0764", "#c084fc"] },
+      { name: "빙하 평원", mood: "얼음판 아래로 금이 흐른다", dust: "#f0f9ff", c: ["#1e3a5f", "#e0f2fe"] },
+      { name: "오로라 설원", mood: "설원 위 빛의 커튼", dust: "#ffffff", c: ["#164e63", "#a78bfa"] },
+      { name: "화산 평원", mood: "대지 틈으로 용암이 숨 쉰다", dust: "#a8a29e", c: ["#1c1917", "#f97316"] },
+      { name: "용암 강", mood: "끓는 용암 강이 대지를 가른다", dust: "#9ca3af", c: ["#7c2d12", "#fde047"] },
+      { name: "천공의 섬", mood: "구름 위 금빛 돌섬", dust: "#f5e6c4", c: ["#1e1b4b", "#fbbf24"] },
+      { name: "마법 결계", mood: "룬 원진이 겹겹이 맴돈다", dust: "#e9d5ff", c: ["#4c1d95", "#f472b6"] },
+      { name: "폐허 도시", mood: "무너진 블록과 녹슨 철근", dust: "#b8b0a3", c: ["#374151", "#b45309"] },
+      { name: "네온 도시", mood: "비 젖은 옥상의 네온", dust: "#c4b5fd", c: ["#701a75", "#22d3ee"] },
+      { name: "궤도 정거장", mood: "갑판 너머로 별이 흐른다", dust: "#cbd5e1", c: ["#334155", "#facc15"] },
+      { name: "소행성 대", mood: "운석구 사이 별 먼지", dust: "#d6d3d1", c: ["#44403c", "#e7e5e4"] },
+      { name: "성운 회랑", mood: "성운이 흐르는 회랑", dust: "#ddd6fe", c: ["#1e1b4b", "#f9a8d4"] },
+      { name: "블랙홀 관측소", mood: "강착원반이 대지를 휘감는다", dust: "#c4b5fd", c: ["#2e1065", "#f59e0b"] },
+      { name: "창세의 성역", mood: "프리즘 빛과 별의 금문양", dust: "#fef3c7", c: ["#0c4a6e", "#fef3c7"] }
     ];
     let mapVer = 0;
     let mapSel = null; // 팝업에서 보고 있는 맵 번호
@@ -5906,6 +5900,7 @@
         ctx.translate(p.x, p.y);
         uprightRotate();
         const hv = hoverOf(p, p.x, p.y, timeSec); // 40: 펫 배회도 부유 이동
+        dustCandidate(hv, p.x, p.y, 1, R, R * 0.95, timeSec, DUST_GAP_PET, false, false); // 펫은 상시 이동이라 0.3초 간격
         hoverShadow(ctx, hv, R * 0.95, R * 0.7, R * 0.25);
         const tilt = hoverBody(ctx, hv, R, R * 0.95, timeSec, 0, true, false);
         ctx.scale(R * p.face, R);
@@ -7491,7 +7486,7 @@
     let dropFxNextItemAt = 0;
     const dropFxKindAt = new Map();
     const dropFxGoldAcc = {}; // 보는 화면(view)별 묶음
-    const dropFxStats = { src: {}, peak: 0, goldSkipped: 0, emitted: 0, goldEmitted: 0, itemHooked: 0, itemDropped: 0, itemQueued: 0, itemEmitted: 0, itemDrawn: 0, itemErr: 0, lastErr: "" }; // 판정용 카운터(동시 최대 · 생략한 골드 · 아이템 단계별)
+    const dropFxStats = { src: {}, peak: 0, goldSkipped: 0, emitted: 0, goldEmitted: 0, itemHooked: 0, itemDropped: 0, itemQueued: 0, itemEmitted: 0, itemDrawn: 0, itemHit: 0, destFlash: 0, itemErr: 0, lastErr: "" }; // 판정용 카운터(동시 최대 · 생략한 골드 · 아이템 단계별)
     // 디버그: 주소 ?fxdebug=1 또는 localStorage dropFxDebug = "1" → 아이템 1개당 콘솔 1줄 + 화면 구석 카운터(아이폰은 콘솔이 없어 캡처로 회신 · 기본 꺼짐)
     const DROPFX_DEBUG = (() => {
       try {
@@ -7520,7 +7515,7 @@
         `fxdebug ${BUILD_ID}\n` +
         `view ${view} · cover ${cover}\n` +
         `item hooked ${st.itemHooked} · skip ${st.itemDropped} · queued ${st.itemQueued}\n` +
-        `emitted ${st.itemEmitted} · drawn ${st.itemDrawn} · err ${st.itemErr}\n` +
+        `emitted ${st.itemEmitted} · drawn ${st.itemDrawn} · hit ${st.itemHit}/${st.destFlash} · err ${st.itemErr}\n` +
         `src ${Object.entries(st.src).map(([k, v]) => `${k} ${v.h}/${v.e}`).join(" · ") || "-"}${dropFxWinQueue.length ? ` · 창대기 ${dropFxWinQueue.length}` : ""}\n` +
         `gold ${st.goldEmitted} · live ${dropFxList.length} · q ${dropFxQueue.length} · raf ${dropFxRaf ? 1 : 0}\n` +
         `hidden ${document.hidden ? 1 : 0} · reduced ${dropFxReduced() ? 1 : 0}\n` +
@@ -7729,12 +7724,19 @@
       }
       return { x: Math.max(8, Math.min(innerWidth - 8, (r.left + r.right) / 2)), y: Math.max(8, Math.min(innerHeight - 8, (r.top + r.bottom) / 2)) };
     }
+    function dropFxArrive(f) {
+      if (f.hit) return;
+      f.hit = true;
+      dropFxStats.itemHit++;
+      dropFxFlashDest(f.dest);
+    }
     function dropFxFlashDest(dest) {
       const el = dropFxDestEl(dest);
       if (!el) return;
       const now = dropFxNow();
       if (now - (dropFxHitAt.get(dest) || 0) < 0.4) return; // 깜빡임 초당 3회 미만
       dropFxHitAt.set(dest, now);
+      dropFxStats.destFlash++;
       const shake = !dropFxReduced(); // 동작 줄이기 설정이면 흔들림 · 진동 끔(반짝임만)
       el.classList.remove("is-drop-hit", "is-drop-shake");
       void el.offsetWidth;
@@ -7967,7 +7969,10 @@
       dropFxList = dropFxList.filter((f) => {
         if (f.view !== view) return false; // 화면을 바꾸면 그 화면의 연출은 끝
         const el = now - f.t0;
-        return f.kind === "gold" ? el < DROPFX_POP + DROPFX_GOLD_HOLD + DROPFX_GOLD_FADE : el < DROPFX_POP + DROPFX_HOLD + DROPFX_FLY;
+        if (f.kind === "gold") return el < DROPFX_POP + DROPFX_GOLD_HOLD + DROPFX_GOLD_FADE;
+        const live = el < DROPFX_POP + DROPFX_HOLD + DROPFX_FLY;
+        if (!live) dropFxArrive(f); // 도착 = 수명이 끝나 빠지는 순간 — 그리기 쪽 k ≥ 1 은 이 거르기 때문에 오지 않았다(.145 ~ .151 흔들림 미발생)
+        return live;
       });
       for (const f of dropFxList) {
         const el = now - f.t0;
@@ -8020,7 +8025,7 @@
             }
             g.restore();
           }
-          if (k >= 1 && !f.hit) { f.hit = true; dropFxFlashDest(f.dest); }
+          if (k >= 0.97) dropFxArrive(f); // 마지막 프레임 근처에서 바로(거르기 쪽은 안전망)
         }
         if (!f.drawn) { f.drawn = true; dropFxStats.itemDrawn++; }
         let ic = { ok: false };
@@ -15872,9 +15877,9 @@
     }
 
     // ── 지시서 40 부유 이동(그리기만 · 이동 판정 · 위치 · 클릭 그대로): 움직이면 살짝 떠서 앞으로 기운다
-    //  떠오름 반경 12% · 기울기 7°(거의 수직 이동 3° · 112강 0° · 공격 중 절반) · 출렁임 반경 2.5% / 1.6초 · 출발 0.15초 / 정지 0.2초
+    //  떠오름 반경 12% · 기울기 12°(거의 수직 이동 5° · 112강 0° · 공격 중 · 동작 줄이기 절반 — 40-5) · 출렁임 반경 2.5% / 1.6초 · 출발 0.15초 / 정지 0.2초
     //  움직임은 그린 위치의 변화로 안다(시뮬 · 관전 보간 · 펫 배회 모두 같은 규칙). 상태는 WeakMap — 저장 객체에 필드를 늘리지 않는다
-    const HOVER_LIFT = 0.12, HOVER_TILT = (7 * Math.PI) / 180, HOVER_TILT_V = (3 * Math.PI) / 180, HOVER_BOB = 0.025, HOVER_PERIOD = 1.6;
+    const HOVER_LIFT = 0.12, HOVER_TILT = (12 * Math.PI) / 180, HOVER_TILT_V = (5 * Math.PI) / 180, HOVER_BOB = 0.025, HOVER_PERIOD = 1.6;
     const HOVER_IN = 0.15, HOVER_OUT = 0.2, HOVER_MIN_SPEED = 8; // 월드 px/초 — 이보다 느리면 선 것으로 본다
     const hoverMap = new WeakMap();
     function hoverOf(o, x, y, t) {
@@ -15901,8 +15906,80 @@
       if (!tiltOk || a <= 0) return;
       // 화면 기준 이동 방향(세로 화면은 월드가 −90° 돌아 보인다) — 거의 수직이면 3°
       const sx = isPortrait ? h.vy : h.vx, sy = isPortrait ? -h.vx : h.vy;
-      const tilt = (Math.abs(sy) > Math.abs(sx) * 2.5 ? HOVER_TILT_V : HOVER_TILT) * a * (half ? 0.5 : 1);
+      const tilt = (Math.abs(sy) > Math.abs(sx) * 2.5 ? HOVER_TILT_V : HOVER_TILT) * a * (half ? 0.5 : 1) * (hoverReduced() ? 0.5 : 1);
       return tilt; // 회전은 facing 뒤집기 다음에(앞 = facing 쪽) 발끝 기준으로
+    }
+    const hoverMQ = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+    function hoverReduced() { return !!(hoverMQ && hoverMQ.matches); }
+    // 40-5 발밑 먼지 — 이동 중(내려앉는 중 · 정지 제외) 뒤쪽 발밑에 작은 뭉치 · 0.45초에 커지며 사라짐 · 화면 전체 12개 상한
+    //  같은 강 묶음은 대표 1기만 그리므로 묶음당 1개로 센다. 후보는 그리기 중에 모으고 다음 프레임 처음에 우선순위(선택 → 화면 가운데)로 낸다
+    const DUST_MAX = 12, DUST_LIFE = 0.45, DUST_GAP = 0.14, DUST_GAP_PET = 0.3;
+    const dustFx = [];
+    let dustCand = [];
+    const dustStats = { made: 0, peak: 0, skipped: 0 };
+    // h = hoverOf 상태 · ax, ay = 월드 기준점 · s = 그림 배율 · r = 반경(그림 좌표) · footY = 발끝 · light = 112강 빛 부스러기
+    function dustCandidate(h, ax, ay, s, r, footY, t, gap, sel, light) {
+      if (!h.mv || h.a <= 0 || hoverReduced()) return; // 정지 · 내려앉는 중 · 동작 줄이기 = 생성 안 함
+      if (h.dt0 == null || t < h.dt0) h.dt0 = t - gap;
+      if (t - h.dt0 < gap) return;
+      dustCand.push({ h, ax, ay, s, r, footY, t, sel, light });
+    }
+    function dustFlush(t) {
+      const owner = currentViewOwner();
+      for (let i = dustFx.length - 1; i >= 0; i--) if (t - dustFx[i].t0 >= DUST_LIFE || t < dustFx[i].t0 || dustFx[i].owner !== owner) dustFx.splice(i, 1);
+      if (!dustCand.length) return;
+      const vw = screenW / camera.zoom, vh = screenH / camera.zoom;
+      const cx = camera.x + vw / 2, cy = camera.y + vh / 2;
+      const list = [];
+      for (const c of dustCand) {
+        const sx = isPortrait ? c.ay : c.ax, sy = isPortrait ? MAP_W - c.ax : c.ay;
+        if (sx < camera.x - 40 || sx > camera.x + vw + 40 || sy < camera.y - 40 || sy > camera.y + vh + 40) continue; // 화면 밖은 만들지 않는다
+        c.pri = (c.sel ? -1e9 : 0) + Math.hypot(sx - cx, sy - cy);
+        list.push(c);
+      }
+      dustCand = [];
+      list.sort((p, q) => p.pri - q.pri);
+      for (const c of list) {
+        if (dustFx.length >= DUST_MAX) { dustStats.skipped++; continue; } // 상한 — 이 유닛은 다음 프레임에 다시 후보
+        const h = c.h;
+        h.dt0 = c.t;
+        // 뒤쪽 = 화면 기준 이동 반대 방향(그림 좌표는 화면에 바로 선 좌표)
+        const vx = isPortrait ? h.vy : h.vx, vy = isPortrait ? -h.vx : h.vy;
+        const m = Math.hypot(vx, vy) || 1;
+        const side = (Math.random() - 0.5) * c.r * 0.3;
+        const lx = (-vx / m) * c.r * 0.35 + (-vy / m) * side, ly = c.footY + (-vy / m) * c.r * 0.35 * 0.5 + (vx / m) * side * 0.5;
+        dustFx.push({ ax: c.ax, ay: c.ay, s: c.s, lx, ly, r: c.r, t0: c.t, owner: currentViewOwner(), light: c.light, sd: Math.random() * 6.28 });
+        dustStats.made++;
+      }
+      if (dustFx.length > dustStats.peak) dustStats.peak = dustFx.length;
+    }
+    function drawDustLayer(ctx, t) {
+      dustFlush(t);
+      if (!dustFx.length) return;
+      const col = (MAP_THEMES[window.getViewMapNo ? window.getViewMapNo() : 0] || MAP_THEMES[0]).dust || "#d6c7a1";
+      for (const d of dustFx) {
+        const k = Math.max(0, Math.min(1, (t - d.t0) / DUST_LIFE));
+        const e = 1 - (1 - k) * (1 - k);
+        const rr = d.r * (0.12 + 0.18 * e);
+        ctx.save();
+        ctx.translate(d.ax, d.ay);
+        uprightRotate();
+        if (d.s !== 1) ctx.scale(d.s, d.s);
+        ctx.globalAlpha = 0.45 * (1 - k) * (d.light ? 0.5 : 1);
+        ctx.fillStyle = d.light ? "#fef9c3" : col;
+        const x = d.lx, y = d.ly - d.r * 0.1 * e;
+        if (d.light) { // 112강 빛 부스러기 — 작은 네모 3개
+          for (let i = 0; i < 3; i++) { const a = d.sd + i * 2.1, q = rr * 0.45; ctx.fillRect(x + Math.cos(a) * rr - q / 2, y + Math.sin(a) * rr * 0.6 - q / 2, q, q); }
+        } else { // 둥근 뭉치 — 큰 원 1 + 작은 원 2
+          ctx.beginPath();
+          ctx.arc(x, y, rr, 0, Math.PI * 2);
+          ctx.arc(x + Math.cos(d.sd) * rr * 0.9, y + Math.sin(d.sd) * rr * 0.4, rr * 0.6, 0, Math.PI * 2);
+          ctx.arc(x + Math.cos(d.sd + 2.6) * rr * 0.9, y + Math.sin(d.sd + 2.6) * rr * 0.4, rr * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
     }
     function hoverTilt(g, tilt, footY) {
       if (!tilt) return;
@@ -15923,12 +16000,13 @@
       const tier = cfg.tier;
       const bob = Math.sin(u.walkPhase) * 1.4;
       const recoilOff = -u.recoil * 5 * u.facing;
-      const hv = hoverOf(u, u.x, u.y, time);
+      const hv = hoverOf(u.hk || u, u.x, u.y, time); // 관전 · 존은 매 프레임 새 객체 → 원본 sim(hk)으로 이어 잰다
 
       ctx.save();
       ctx.translate(u.x, u.y);
       uprightRotate();
       const drawScale = unitDrawScale();
+      dustCandidate(hv, u.x, u.y, drawScale, r, r * 0.72, time, DUST_GAP, !!u.selected, tier >= 112);
       if (drawScale !== 1) ctx.scale(drawScale, drawScale);
       ctx.translate(recoilOff, 0); // 공격 반동은 그대로(그림자 포함) · 출렁임은 몸만
 
@@ -15963,6 +16041,7 @@
       const s = unitDrawScale();
       if (s !== 1) ctx.scale(s, s);
       const hv = hoverOf(c, c.x, c.y, time);
+      dustCandidate(hv, c.x, c.y, s, r, r * 0.78, time, DUST_GAP, !!c.selected, false);
       ctx.translate(-c.recoil * 5 * c.facing, 0);
       hoverShadow(ctx, hv, r * 0.78, r * 0.9, r * 0.36);
       ctx.strokeStyle = c.selected ? "#34d399" : "rgba(253, 224, 71, 0.55)";
@@ -17708,7 +17787,8 @@
         selected: false,
         recoil: sim.recoil,
         walkPhase: sim.walkPhase,
-        facing: sim.facing
+        facing: sim.facing,
+        hk: sim
       }, cfg, timeSec);
     }
 
@@ -17771,6 +17851,7 @@
         drawDummySprite(ctx, wDummyPos, timeSec);
       }
 
+      drawDustLayer(ctx, timeSec); // 40-5
       unitLabelQueue = [];
       // 사용자 12-08: 관전 중인 상대의 펫도 그 상대 본진에서 배회(받은 강으로 외형 · 배회 위치는 내 화면에서 따로 굴림) — 39-4: 유닛보다 먼저(아래층)
       if (watched.pet) {
@@ -18184,6 +18265,7 @@
 
       const members = state.roomCode ? getAliveMembers() : [];
       const myKey = getLocalMemberKey();
+      drawDustLayer(ctx, timeSec); // 40-5 발밑 먼지(존)
       const seen = new Set();
       members.slice(0, 4).forEach((m, i) => {
         const isMe = m.memberKey === myKey;
@@ -18250,7 +18332,7 @@
           if (Math.random() < 0.4) addFloatingText(bx + (Math.random() - 0.5) * 40, by - 30, dps > 0 ? `-${formatNum(dps / Math.max(0.55, cfg.aspd * 0.9))}` : "방어됨 (0)", dps > 0 ? cfg.color : "#94a3b8");
           fxOwner = prev;
         }
-        drawUnitSprite(ctx, { ...sim, selected: isMe && zoneSel }, cfg, timeSec); // 사용자 12-09: 내 존 유닛 선택 표시
+        drawUnitSprite(ctx, { ...sim, selected: isMe && zoneSel, hk: sim }, cfg, timeSec); // 사용자 12-09: 내 존 유닛 선택 표시
         // 화면 배치 개선: 방원 = 「이름 · n강」 한 줄, 자기 유닛 위 · 보스 원과 겹치면 숨김. 내 이름 · 수치는 하단 패널
         if (!isMe) zoneMemberTag(m.nickname, sim.x, sim.y, ur, bx, by, bossR, dps > 0 ? "#e2e8f0" : "#fca5a5", nickFont);
       });
@@ -18311,6 +18393,7 @@
           }
         }
 
+        drawDustLayer(ctx, timeSec); // 40-5 발밑 먼지(땅 층)
         drawPetsWorld(ctx, dt, timeSec); // 23-2 펫(본진 배회 · 공격 없음) — 39-4: 커진 펫이 유닛을 가리지 않게 유닛보다 먼저(아래층)
         unitLabelQueue = [];
         stackDraw.clear();
@@ -18909,12 +18992,13 @@
         const gate = getStatGate(poolKey, d);
         const can = pts > 0 && cur < d.cap && gate.unlocked;
         const maxed = cur >= d.cap;
-        const total = cur * d.per;
+        // 사용자 12-10: 뎁스 완료 별 표시 삭제 — 보너스(×1.01ⁿ)는 그대로, 「현재 +x」에 실제 적용 값으로 반영
+        const total = cur * d.per * (depthBonusEligible(d) ? Math.pow(DEPTH_DONE_MULT, lineDepthsDone(poolKey, d.line)) : 1);
         const btn = (n, label) => `<button type="button" onclick="investPoolStat('${poolKey}','${d.key}',${n})" ${can ? "" : "disabled"} class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">${label}</button>`;
         return `
           <div class="flex items-center justify-between gap-2 bg-slate-900/90 border ${maxed ? "border-emerald-500/50" : gate.unlocked ? "border-slate-700/80" : "border-slate-800 opacity-70"} rounded-xl px-3 py-2">
             <div class="min-w-0">
-              <div class="font-bold text-xs text-slate-100">${d.line}${depthStarsHtml(poolKey, d)} (+${Number(d.per.toPrecision(4))}${d.unit}/포인트)${d.line === "치명타 확률" && !d.req ? ` <span class="text-[10px] text-rose-300">· 기본 ${CRIT_CHANCE_BASE}% · 합계 ${Number(getPlayerCritChance().toFixed(2))}% · 대상 저항만큼 깎임</span>` : ""}${d.key === "gs2a" ? ` <span class="text-[10px] text-amber-300">· 기본 ${GREAT_SUCCESS_BASE_P2}%</span>` : d.key === "gs2b" ? ` <span class="text-[10px] text-amber-300">· 31~39강 기본 ${GREAT_SUCCESS_BASE_P2_31_39}%</span>` : ""}</div>
+              <div class="font-bold text-xs text-slate-100">${d.line} (+${Number(d.per.toPrecision(4))}${d.unit}/포인트)${d.line === "치명타 확률" && !d.req ? ` <span class="text-[10px] text-rose-300">· 기본 ${CRIT_CHANCE_BASE}% · 합계 ${Number(getPlayerCritChance().toFixed(2))}% · 대상 저항만큼 깎임</span>` : ""}${d.key === "gs2a" ? ` <span class="text-[10px] text-amber-300">· 기본 ${GREAT_SUCCESS_BASE_P2}%</span>` : d.key === "gs2b" ? ` <span class="text-[10px] text-amber-300">· 31~39강 기본 ${GREAT_SUCCESS_BASE_P2_31_39}%</span>` : ""}</div>
               <div class="text-[11px] ${gate.unlocked ? "text-cyan-300" : "text-amber-300"}">${cur.toLocaleString()} / ${d.inf ? "∞" : d.cap.toLocaleString()} · 현재 +${Number(total.toFixed(2)).toLocaleString()}${d.unit}${maxed ? " · MAX" : ""}${gate.unlocked ? "" : gate.short ? ` · <span class="whitespace-nowrap">잠금 ${gate.short}</span>` : ` · 잠금: ${gate.reason}`}</div>
             </div>
             <div class="flex gap-1 shrink-0">${btn(1, "+1")}${btn(10, "+10")}${btn(-1, "MAX")}</div>
@@ -19985,7 +20069,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.151";
+    const BUILD_ID = "2026-12-10.152";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
