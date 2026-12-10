@@ -16817,6 +16817,7 @@
 
     // 프레임 상한: 창에 포커스가 있으면 60fps, 다른 앱을 쓰는 중이면 30fps.
     // 120Hz 화면에서 rAF가 120번 돌며 GPU·메인 스레드를 다른 앱과 다투지 않게 한다
+    const renderErrSeen = new Set();
     function gameLoop(now) {
       // 화면이 멈췄다 돌아온 직후(절전 복귀·창 가림 해제) 첫 프레임: 밀린 시간을 먼저 정산한다
       if (performance.now() - lastSimWall > 250) backgroundTick();
@@ -16842,7 +16843,14 @@
       simulate(dt, true);
       stepEdgeScroll(dt); // 12-09 PC 가장자리 스크롤
       syncBaseStacks(); // 12-10 본진 묶음 자리 맞춤
-      renderFrame(dt, timeSec);
+      // 그림 안전망(기획 12-10 전수): 그리기 중 예외가 나도 루프는 계속 돈다(.121 111강 그림 없음 → 루프 정지 재발 방지). 같은 오류는 1번만 기록
+      try {
+        renderFrame(dt, timeSec);
+      } catch (e) {
+        const msg = String((e && e.message) || e);
+        if (!renderErrSeen.has(msg)) { renderErrSeen.add(msg); console.error("[그리기 오류 · 루프 계속]", e); }
+        try { if (typeof ctx.reset === "function") ctx.reset(); else ctx.setTransform(1, 0, 0, 1, 0, 0); } catch (e2) {}
+      }
 
       hudSyncAccum += dt;
       if (hudSyncAccum >= 0.25) {
@@ -18271,7 +18279,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.123";
+    const BUILD_ID = "2026-12-10.124";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
