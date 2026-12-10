@@ -7489,7 +7489,7 @@
     let dropFxNextItemAt = 0;
     const dropFxKindAt = new Map();
     const dropFxGoldAcc = {}; // 보는 화면(view)별 묶음
-    const dropFxStats = { peak: 0, goldSkipped: 0, emitted: 0, goldEmitted: 0, itemHooked: 0, itemDropped: 0, itemQueued: 0, itemEmitted: 0, itemDrawn: 0, itemErr: 0, lastErr: "" }; // 판정용 카운터(동시 최대 · 생략한 골드 · 아이템 단계별)
+    const dropFxStats = { src: {}, peak: 0, goldSkipped: 0, emitted: 0, goldEmitted: 0, itemHooked: 0, itemDropped: 0, itemQueued: 0, itemEmitted: 0, itemDrawn: 0, itemErr: 0, lastErr: "" }; // 판정용 카운터(동시 최대 · 생략한 골드 · 아이템 단계별)
     // 디버그: 주소 ?fxdebug=1 또는 localStorage dropFxDebug = "1" → 아이템 1개당 콘솔 1줄 + 화면 구석 카운터(아이폰은 콘솔이 없어 캡처로 회신 · 기본 꺼짐)
     const DROPFX_DEBUG = (() => {
       try {
@@ -7519,6 +7519,7 @@
         `view ${view} · cover ${cover}\n` +
         `item hooked ${st.itemHooked} · skip ${st.itemDropped} · queued ${st.itemQueued}\n` +
         `emitted ${st.itemEmitted} · drawn ${st.itemDrawn} · err ${st.itemErr}\n` +
+        `src ${Object.entries(st.src).map(([k, v]) => `${k} ${v.h}/${v.e}`).join(" · ") || "-"}${dropFxWinQueue.length ? ` · 창대기 ${dropFxWinQueue.length}` : ""}\n` +
         `gold ${st.goldEmitted} · live ${dropFxList.length} · q ${dropFxQueue.length} · raf ${dropFxRaf ? 1 : 0}\n` +
         `hidden ${document.hidden ? 1 : 0} · reduced ${dropFxReduced() ? 1 : 0}\n` +
         `last ${st.lastErr || "-"}`;
@@ -7778,6 +7779,7 @@
       f.kind = "item";
       f.id = it.id;
       f.dest = it.dest;
+      f.src = it.src || "";
       f.color = dropItemColor(it.id);
       f.bend = (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.22); // 좌 · 우 휘어짐 랜덤
       if (dropFxReduced()) { f.lx = f.sx; f.ly = f.sy; f.t0 -= DROPFX_POP + DROPFX_HOLD; } // 연출 줄이기: 흡수만
@@ -7786,6 +7788,7 @@
       dropFxList.push(f);
       dropFxStats.emitted++;
       dropFxStats.itemEmitted++;
+      if (it.src) dropFxSrcStat(it.src).e++;
       dropFxStats.peak = Math.max(dropFxStats.peak, dropFxList.length);
       dropFxDbg(`발사 ${it.id} → ${it.dest} (${Math.round(f.sx)},${Math.round(f.sy)} → ${Math.round(f.lx)},${Math.round(f.ly)})`);
     }
@@ -7821,31 +7824,89 @@
       dropFxLaunchGold(amount, dropFxOrigin(wx, wy, wr), view);
     }
     // 훅 ② 아이템(addInventoryItem · addPetCore · addCrystals): src = hunt:n · pboss:n · zone:n 만 연출(우편 · 상점 등은 제외)
+    // 36-10(사용자 12-10 크리티컬): 출처 통일 — 사냥 · 개인 보스 · 파티 보스 · 보급 투하 · 현상수배 · 룰렛(· 야바위)은 모두 같은 연출
+    //  제외: 우편(관리자 지급 포함) · 쿠폰 · 상점 · 뽑기 · 퀘스트 · 판매. 야바위는 경험치만 주므로 아이템 연출 대상이 없다
+    //  출발: 사냥 = 허수아비 / pboss = 개인 보스 / zone = 파티 보스 / supply = 캡슐 착지점(착지 순간 · dropFxSupplyBurst) /
+    //        bounty = 처치 자리(개인 보스) / 창 안 보상(룰렛 · 창에서 받은 현상수배) = 창이 닫힌 직후 맵 화면 가운데 발밑 높이
+    const DROPFX_SRC_RE = /^(hunt|pboss|zone|supply|bounty|roulette|shell)(?::(\d+))?$/;
+    const DROPFX_WIN_MAX = 8, DROPFX_WIN_TTL = 120; // 창 대기: 최대 8종 · 2분
+    let dropFxWinQueue = []; // { id, dest, src, t }
+    let dropFxWinTimer = 0;
+    function dropFxSrcStat(src) {
+      return dropFxStats.src[src] || (dropFxStats.src[src] = { h: 0, e: 0 });
+    }
+    function dropFxEnqueue(id, dest, view, o, src) {
+      const now = dropFxNow(), key = `${src}|${id}`;
+      if (now - (dropFxKindAt.get(key) || -9) < DROPFX_KIND_GAP) return; // 같은 출처 · 같은 종류는 0.4초에 1개
+      dropFxKindAt.set(key, now);
+      dropFxQueue.push({ id, dest, view, o, src });
+      dropFxStats.itemQueued++;
+      dropFxEnsureLoop();
+    }
+    // 창이 열려 있는 동안 받은 보상 → 닫힌 직후 지금 보는 맵 화면 가운데 아래쪽에서
+    function dropFxWinPush(id, dest, src) {
+      const now = dropFxNow();
+      dropFxWinQueue = dropFxWinQueue.filter((w) => now - w.t < DROPFX_WIN_TTL);
+      if (dropFxWinQueue.some((w) => w.id === id)) return; // 종류당 1개
+      if (dropFxWinQueue.length >= DROPFX_WIN_MAX) { dropFxDbg(`창 대기 가득 · 버림 ${id}`); return; }
+      dropFxWinQueue.push({ id, dest, src, t: now });
+      dropFxDbg(`창 대기 ${id} (${src})`);
+      if (!dropFxWinTimer) dropFxWinTimer = setTimeout(dropFxWinFlush, 250);
+    }
+    function dropFxWinOrigin() {
+      const c = canvas.getBoundingClientRect();
+      const x = c.left + c.width / 2, y = c.top + c.height * 0.62; // 맵 화면 가운데 · 본진 중앙 발밑 높이쯤
+      return { x, y: y - 40, r: 34, rs: 34, foot: y };
+    }
+    function dropFxWinFlush() {
+      dropFxWinTimer = 0;
+      const now = dropFxNow();
+      dropFxWinQueue = dropFxWinQueue.filter((w) => now - w.t < DROPFX_WIN_TTL);
+      if (!dropFxWinQueue.length) return;
+      const view = dropFxView();
+      if (document.hidden || view === "cover") { dropFxWinTimer = setTimeout(dropFxWinFlush, 250); return; } // 창이 아직 열려 있다
+      const o = dropFxWinOrigin();
+      for (const w of dropFxWinQueue) dropFxEnqueue(w.id, w.dest, view, o, w.src);
+      dropFxWinQueue = [];
+    }
     function dropFxGain(id, n, src, dest = "inv") {
       if (document.hidden || !(n > 0) || typeof src !== "string") return;
-      const m = /^(hunt|pboss|zone):(\d+)/.exec(src);
+      const m = DROPFX_SRC_RE.exec(src);
       if (!m) return;
+      const kind = m[1], lv = Number(m[2]) || 1;
       dropFxStats.itemHooked++;
+      dropFxSrcStat(kind).h++;
+      if (kind === "supply") return; // 캡슐이 땅에 닿는 순간 dropFxSupplyBurst가 쏜다(지급은 캡슐 출발 시점)
+      const cur = dropFxView();
+      // 창 안 보상(룰렛 · 창에서 받은 현상수배 등): 창이 닫힌 뒤
+      if (kind === "roulette" || kind === "shell" || (kind === "bounty" && cur === "cover")) { dropFxWinPush(id, dest, kind); return; }
       let view = "self", p, r;
-      if (m[1] === "zone") {
+      if (kind === "zone") {
         view = "zone"; // 파티 존: 존 화면을 보고 있을 때 보스 자리에서
         p = ZONE_BOSS_POS();
-        r = getZoneBossRadius(Number(m[2]));
-      } else if (m[1] === "pboss") {
+        r = getZoneBossRadius(lv);
+      } else if (kind === "pboss" || kind === "bounty") { // 현상수배 처치 자동 완료 = 의뢰 보스(개인 보스)를 잡은 자리
         p = getPersonalBossPos();
-        r = getPersonalBossRadius(Number(m[2]));
+        r = getPersonalBossRadius(kind === "pboss" ? lv : (state.personalBoss && state.personalBoss.stage) || 1);
       } else {
         p = getActiveDummyPosition();
         r = getDummyRadius(p.idx);
       }
-      const cur = dropFxView();
       if (view !== cur) { dropFxStats.itemDropped++; dropFxDbg(`생략 ${id} (보는 화면 ${cur})`); return; }
-      const now = dropFxNow(), key = `${m[1]}|${id}`;
-      if (now - (dropFxKindAt.get(key) || -9) < DROPFX_KIND_GAP) return; // 종류당 1개
-      dropFxKindAt.set(key, now);
-      dropFxQueue.push({ id, dest, view, o: dropFxOrigin(p.x, p.y, r) });
-      dropFxStats.itemQueued++;
-      dropFxEnsureLoop();
+      dropFxEnqueue(id, dest, view, dropFxOrigin(p.x, p.y, r), kind);
+    }
+    // 보급 투하: 캡슐이 땅에 닿는 순간 그 자리에서(종전 launchBoxTrails 아이템 줄을 대신한다 · 유닛 낙하 연출은 그대로)
+    function dropFxSupplyBurst(items, wx, wy) {
+      if (!items || !items.length) return;
+      const cur = dropFxView();
+      const seen = new Set();
+      for (const id of items) {
+        if (seen.has(id)) continue; // 종류당 1개
+        seen.add(id);
+        if (cur === "cover") { dropFxWinPush(id, "inv", "supply"); continue; }
+        if (cur !== "self") continue;
+        dropFxEnqueue(id, "inv", "self", dropFxOrigin(wx, wy, 40), "supply");
+      }
     }
     // 관전 타격 1회의 대략 골드(스탯 0 기준 — 20기가 0.25초 때리면 G(t))
     function dropFxSpecGoldPerHit(tier) {
@@ -12931,16 +12992,9 @@
       if (!fx.burst && el >= SUPPLY_FX_MARK + SUPPLY_FX_FALL) {
         fx.burst = true;
         const from = worldToClient(fx.pt.x, fx.pt.y);
-        const invBtn = document.getElementById("btn-inv");
-        const r = invBtn ? invBtn.getBoundingClientRect() : null;
-        const to = r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: innerWidth - 40, y: 30 };
         const entries = fx.res.spawned.map((u) => ({ from, unit: u }));
-        fx.res.items.forEach((id) => {
-          const box = UNIT_BOX_BY_ID[id];
-          const tk = !box && TICKET_TYPES.find((t) => id.startsWith(`ticket_${t.type}_`));
-          entries.push({ from, to, color: box ? box.color : tk ? tk.color : "#fde68a", hop: true });
-        });
-        launchBoxTrails(entries);
+        if (entries.length) launchBoxTrails(entries); // 유닛 낙하 트레일은 그대로
+        dropFxSupplyBurst(fx.res.items, fx.pt.x, fx.pt.y); // 36-10: 상자 · 이용권은 드랍 연출로(종전 인벤토리 트레일 중복 제거)
         // 유닛은 트레일이 닿는 순간 나타난다
         setTimeout(() => { for (const u of fx.res.spawned) delete u.supplyHide; }, BOX_TRAIL_FLY * 1000);
       }
@@ -19882,7 +19936,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.149";
+    const BUILD_ID = "2026-12-10.150";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
