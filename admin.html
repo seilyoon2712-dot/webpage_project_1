@@ -203,7 +203,7 @@
     // 24-5: 게임 아이템 정의에서 지급 목록 자동 생성(숨은 iframe → postMessage). 실패하면 기본 8종만
     const BASE_ITEM_KEYS = new Set(Object.keys(REWARD_ITEM_DEFS));
     let itemCatalog = []; // [{ id, label, unit, group }]
-    let GAME_MAX_UNIT_TIER = 110, GAME_MAX_UNITS = 150; // 게임에서 받은 값으로 덮는다(MAX_UNIT_TIER · MAX_TOTAL_UNITS)
+    let GAME_MAX_UNIT_TIER = 112, GAME_MAX_UNITS = 150; // 게임에서 받은 값으로 덮는다(MAX_UNIT_TIER · MAX_TOTAL_UNITS)
     function syncUnitTierOptions() {
       const sel = $("unit-tier");
       if (!sel) return;

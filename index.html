@@ -509,6 +509,11 @@
     #selection-info {
       max-width: calc(100% - 1.5rem);
     }
+    /* 35: 선택 해제 버튼 — 보이는 상자는 작게, 터치 영역은 44px(음수 여백으로 칸 크기는 그대로) */
+    #selection-info .sel-info__text { padding-right: 30px; }
+    .sel-clear-btn { position: absolute; top: 6px; right: 6px; z-index: 1; width: 28px; height: 28px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(148, 163, 184, 0.5); color: #e2e8f0; touch-action: manipulation; }
+    .sel-clear-btn::after { content: ""; position: absolute; inset: -8px; }
+    .sel-clear-btn:hover { background: rgba(225, 29, 72, 0.85); color: #fff; }
     #selection-info.is-compact .sel-detail,
     #selection-info.is-compact .sel-long,
     #selection-info.is-compact .sel-info__label {
@@ -725,6 +730,7 @@
 
         <!-- Selected Units Floating Mini Info -->
         <div id="selection-info" class="hidden absolute bottom-3 left-3 z-10 sc-panel rounded-xl px-3 py-2 text-xs flex flex-wrap items-center gap-x-3 gap-y-2">
+            <button id="btn-sel-clear" type="button" onclick="clearUnitSelection()" title="선택 해제 (Esc)" aria-label="선택 해제" class="sel-clear-btn"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
           <div class="sel-info__text min-w-0">
             <div class="sel-info__label text-slate-400 text-[10px]">선택된 유닛</div>
             <div id="sel-summary" class="font-bold text-emerald-300">0기</div>
@@ -906,6 +912,18 @@
       </div>
       <div id="reward-list" class="space-y-2 flex-1 min-h-0 overflow-y-auto overscroll-contain"></div>
       <button type="button" onclick="closeRewardPopup()" class="w-full sc-btn sc-btn-gold py-2.5 rounded-xl text-sm font-bold text-white">확인</button>
+    </div>
+  </div>
+
+  <!-- 30-2: 110 → 111 · 111 → 112 수동 강화 확인(실패 = 파괴) -->
+  <div id="sealed-enh-modal" class="hidden fixed inset-0 z-[57] bg-slate-950/85 flex items-center justify-center p-4">
+    <div class="sc-panel rounded-2xl w-full max-w-xs max-h-[86%] overflow-y-auto p-5 border-rose-400/70 shadow-2xl space-y-3">
+      <h2 class="font-sc font-bold text-base text-amber-300 text-center">초월 강화</h2>
+      <div id="sealed-enh-body" class="text-xs text-slate-200 space-y-1.5"></div>
+      <div class="flex gap-2">
+        <button type="button" onclick="closeSealedEnhance()" class="flex-1 sc-btn py-2 rounded-xl text-sm font-bold bg-slate-700 border border-slate-500 text-slate-100">취소</button>
+        <button type="button" onclick="confirmSealedEnhance()" class="flex-1 sc-btn sc-btn-gold py-2 rounded-xl text-sm font-bold text-white">강화</button>
+      </div>
     </div>
   </div>
 
@@ -1314,7 +1332,14 @@
     // =========================================================================
     // 1. CONSTANTS, 80-TIER UNIT DATABASE & 10 DUMMY CONFIGURATIONS
     // =========================================================================
-    const MAX_UNIT_TIER = 110; // 22-4
+    const MAX_UNIT_TIER = 112; // 22-4 · 30-1: 110 → 112
+    // 30: 밸런스 기준 곡선(허수아비 · 보스 · 환산 강 · 맵 배치)은 110강까지로 둔다 — 111 · 112강 추가가 기존 수치를 바꾸지 않게
+    const BALANCE_MAX_TIER = 110;
+    // 30-2: 110 → 111 · 111 → 112는 「봉인 강」 — 고정 확률(어떤 보정도 없음 · 대성공 없음) · 자동/일괄 강화 제외 · 수동 단건 + 확인
+    const ENH_SEALED_RATES = { 110: 0.5, 111: 0.08 };
+    const AUTO_ENH_LAST_TIER = 109; // 자동 · 일괄 강화가 건드리는 마지막 강(109 → 110까지)
+    const SELL_MAX_TIER = 110; // 30-2: 111 · 112강 판매 불가(엔드 유닛)
+    const OBTAIN_MAX_TIER = 110; // 30-2: 상자 · 보급 · 이벤트로 얻는 최고 강(111 · 112강은 강화로만)
     const MAX_TOTAL_UNITS = 150; // 사용자 12-08: 400 → 150
     const BUYABLE_TIERS = [
       1, 4, 7, 10, 12, 15, 18, 20, 23, 26, 28, 30,
@@ -1355,7 +1380,7 @@
     }
     checkEnhanceCurveWidths();
     // 지시서 16 §1-2: 고정 확률 단계 — 모든 보너스 무시, 대성공 없음, 구매가 계산도 이 값(하한 미적용)
-    const FIXED_ENHANCE_RATES = { 42: 15, 58: 2, 59: 0.5, 79: 0.5, 80: 0.5, 89: 0.5, 90: 0.5, 99: 0.5, 100: 0.3, 101: 0.2 }; // 20-A: 42강 고정 15% · 22-4: 89·90·99·100·101강 · 26-2: 79·80강
+    const FIXED_ENHANCE_RATES = { 42: 15, 58: 2, 59: 0.5, 79: 0.5, 80: 0.5, 89: 0.5, 90: 0.5, 99: 0.5, 100: 0.3, 101: 0.2, 110: 0.5, 111: 0.08 }; // 30-1: 110 · 111강(봉인 — ENH_SEALED_RATES) · 20-A: 42강 고정 15% · 22-4: 89·90·99·100·101강 · 26-2: 79·80강
 
     // =========================================================================
     // 지시서 21-B · 21-G 카드 102종 · 룬 52종 — 카드는 보유만 해도 전부, 룬은 장착한 것만 적용
@@ -1847,21 +1872,21 @@
       return `<svg viewBox="-8 -8 116 116" width="${w}" height="${w}" aria-hidden="true" style="display:block;overflow:visible"><defs>${defs}</defs>${behind}<path d="${shape}" fill="url(#${u}m)"/><g clip-path="url(#${u}c)">${inside}</g>${carve}<path d="${shape}" fill="none" stroke="${edge}" stroke-width="2.6" stroke-linejoin="round"/>${over}</svg>`;
     }
 
-    // 유닛 이름표(지시서 33 · 33-7 그림 대조 반영). 이름은 표시 전용 — 저장 · 로그 · 통신 · 관리자는 전부 강(tier)으로 다룬다.
+    // 유닛 이름표(지시서 33 · 33-7 그림 대조 · 33-8 캐릭터 이름 보정). 이름은 표시 전용 — 저장 · 로그 · 통신 · 관리자는 전부 강(tier)으로 다룬다.
     //  이름을 쓰는 곳은 전부 UNITS_DB[].name → 이 표 1개에서 읽는다. 111 · 112강은 지시서 30 반영 때 쓰인다
     const UNIT_NAMES = [
-      "새싹", "새내기", "훈련병", "창잡이", "번개창", "창기병", "총잡이", "정찰병", "저격수", "방패지기",
-      "방패병", "철벽 수호", "연사수", "쌍권총 소녀", "돌격 사수", "꼬마 폭탄", "수류탄 소녀", "폭파병", "돌격병", "광검사",
-      "분대장", "갑옷 소녀", "중갑병", "강철 갑옷", "초능력자", "염동 소녀", "사이킥", "불씨", "불꽃 소녀", "화염술사",
-      "서리 사수", "얼음 사수", "빙결 저격수", "찌릿이", "번개 소녀", "뇌전술사", "로봇 소녀", "경비 로봇", "전투 로봇", "꼬마 메카",
-      "메카 소녀", "중장 메카", "드론 소녀", "드론 편대장", "드론 사령관", "기갑 소녀", "미사일 기갑", "요새 기갑", "폭풍 소녀", "소용돌이",
-      "운석 소녀", "별똥별", "은빛 물결", "나노 소녀", "빛의 소녀", "빛무리 소녀", "그림자 소녀", "밤그림자", "쌍검 소녀", "위상 검사",
-      "룬 수호병", "포격수", "거미 메카", "해날개", "서리 기사", "번개 기사", "시간 마녀", "수정 기사", "용 소녀", "거포 소녀",
-      "빛의 검사", "혜성 소녀", "블랙홀 마녀", "강철 날개", "태양 무녀", "별자리 무녀", "차원 낫잡이", "숲의 무녀", "오로라 용", "밤하늘 공주",
-      "고리 기사", "성운 나그네", "중력 사수", "별창 기사", "별구슬 무희", "은하 날개", "구름 공주", "별의 전령", "별갑 기사", "블랙홀 공주",
-      "시공 검사", "천리안 무녀", "웜홀 소녀", "암흑 마녀", "은하 기사장", "별무리 공주", "베틀 공주", "점성술사", "차원 공주", "은하 여왕",
+      "새내기", "꼬마 병사", "훈련병", "창잡이", "번개 창술사", "창기병", "총잡이", "정찰병", "저격수", "방패지기",
+      "방패병", "방패 기사", "권총 소녀", "쌍권총 소녀", "쌍권총 명사수", "폭죽 소녀", "수류탄 소녀", "폭파병", "돌격병", "광검사",
+      "분대장", "갑옷 소녀", "중갑병", "강철 기사", "초능력자", "염동 소녀", "천재 초능력자", "불씨 소녀", "불꽃 소녀", "화염술사",
+      "서리 사수", "얼음 사수", "빙결 저격수", "전기 소녀", "번개 소녀", "뇌전술사", "로봇 소녀", "안드로이드", "전투 안드로이드", "꼬마 조종사",
+      "메카 소녀", "에이스 조종사", "드론 소녀", "드론 편대장", "드론 사령관", "기갑 소녀", "미사일 기병", "기갑 대장", "폭풍 소녀", "폭풍 술사",
+      "운석 소녀", "별똥별 소녀", "은빛 검사", "나노 검객", "빛의 소녀", "빛무리 소녀", "그림자 소녀", "그림자 자객", "쌍검 소녀", "쌍검 달인",
+      "룬 수호병", "포격수", "거미 소녀", "햇살 천사", "서리 기사", "번개 기사", "시간 마녀", "수정 기사", "용 소녀", "거포 소녀",
+      "빛의 검사", "혜성 소녀", "블랙홀 마녀", "강철 천사", "태양 무녀", "별자리 무녀", "붉은 사신", "숲의 무녀", "오로라 용녀", "밤하늘 공주",
+      "황금 기사", "성운 나그네", "중력 사수", "별창 기사", "별구슬 무희", "은하 천사", "구름 공주", "별의 전령", "별갑 기사", "블랙홀 공주",
+      "시공 검사", "천리안 무녀", "차원 문지기", "암흑 마녀", "은하 기사장", "별무리 공주", "베틀 공주", "점성술사", "차원 공주", "은하 여왕",
       "별의 여제", "쌍익 성녀", "탄생의 여신", "새벽의 여신", "운명의 여신", "시간의 여신", "홍룡의 여신", "무한의 여신", "창세의 여신", "대여신",
-      "찬란한 여신", "태초의 빛"
+      "찬란한 여신", "태초의 여신"
     ];
 
     const ASPD_PATTERN = [1.45, 1.65, 1.35, 1.55, 1.75, 1.9, 1.5, 1.4, 2.0, 1.85];
@@ -4028,17 +4053,28 @@
       };
     });
 
+    // 30-1: 111 · 112강 DPS = 기존 곡선 연장(110강 ÷ 109강 비율을 그대로 이어 곱한다) · 공속은 패턴 그대로, 공격력으로 맞춘다
+    (() => {
+      const k = UNITS_DB[BALANCE_MAX_TIER - 1].baseDPS / UNITS_DB[BALANCE_MAX_TIER - 2].baseDPS;
+      for (let t = BALANCE_MAX_TIER + 1; t <= MAX_UNIT_TIER; t++) {
+        const u = UNITS_DB[t - 1];
+        const want = UNITS_DB[t - 2].baseDPS * k;
+        u.atk = Math.round(want / u.aspd);
+        u.baseDPS = u.atk * u.aspd;
+      }
+    })();
+
     function getReferenceDPSAtTier(tier) {
       if (tier <= 0) return 0;
-      const clampedTier = Math.max(1, Math.min(MAX_UNIT_TIER, Math.round(tier)));
+      const clampedTier = Math.max(1, Math.min(BALANCE_MAX_TIER, Math.round(tier)));
       const u = UNITS_DB[clampedTier - 1];
       return u ? u.baseDPS : 0;
     }
 
     // 소수 단계(예: 33.4강)의 기준 DPS — 두 단계 사이를 기하 보간
     function getReferenceDPSAtTierF(tierF) {
-      const lo = Math.max(1, Math.min(MAX_UNIT_TIER, Math.floor(tierF)));
-      const hi = Math.min(MAX_UNIT_TIER, lo + 1);
+      const lo = Math.max(1, Math.min(BALANCE_MAX_TIER, Math.floor(tierF)));
+      const hi = Math.min(BALANCE_MAX_TIER, lo + 1);
       const f = Math.max(0, Math.min(1, tierF - lo));
       const a = getReferenceDPSAtTier(lo);
       const b = getReferenceDPSAtTier(hi);
@@ -4224,8 +4260,8 @@
         // 홀수(기존) 단계 = 종전대로 기준 강 반올림. 짝수(신규) 단계 = 소수 기준 강 보간 —
         //  반올림하면 21·22단계처럼 이웃 단계와 체력·방어가 같아지는 쌍(7쌍)이 생겨 높은 단계가 공짜가 된다
         // 19-F: 80강을 넘는 단계 = ref(80) × 1.42^(환산 강 − 80) (허수아비 11·12단계와 같은 방식)
-        const refDPS = targetTier > MAX_UNIT_TIER
-          ? getReferenceDPSAtTier(MAX_UNIT_TIER) * Math.pow(1.42, targetTier - MAX_UNIT_TIER)
+        const refDPS = targetTier > BALANCE_MAX_TIER
+          ? getReferenceDPSAtTier(BALANCE_MAX_TIER) * Math.pow(1.42, targetTier - BALANCE_MAX_TIER)
           : (stage % 2 === 0 ? getReferenceDPSAtTierF(targetTier) : getReferenceDPSAtTier(targetTier));
         const fightWindowSec = 30;
         // 체력은 종전 식 그대로(기준 강 1기 DPS × 0.95 × 30초)
@@ -4745,7 +4781,7 @@
     //  tiers[강].b: 그 시점 강화 보너스 구성 %p { o: 기존 줄, s: 구간 줄, g: 관문 줄, c: 카드 · 룬, pt: 펫, mp: 맵 퍼즐 } (구간 · 관문 = 지시서 28 전 0 · 맵 = 29 전 0)
     //  상한: f + s + st 합 300건. 기록은 사건 발생 지점 한 줄씩, 구간 요약 · 일자 접속만 접속 1분 주기
     const PROG_LV_MARKS = [10, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000];
-    const PROG_GATES = { 42: 1, 58: 1, 59: 1, 79: 1, 80: 1, 89: 1, 90: 1, 99: 1, 100: 1, 101: 1 };
+    const PROG_GATES = { 42: 1, 58: 1, 59: 1, 79: 1, 80: 1, 89: 1, 90: 1, 99: 1, 100: 1, 101: 1, 110: 1, 111: 1 }; // 30-2: g110 · g111
     const PROG_SNAP_H = [1, 2, 5, 10, 20, 50, ...Array.from({ length: 30 }, (_, i) => (i + 1) * 100)];
     const PROG_EVENT_MAX = 300;
     const PROG_DAYS_MAX = 30;
@@ -5673,6 +5709,7 @@
     }
     function enhChanceWith(tier, P) {
       if (tier >= MAX_UNIT_TIER || tier < 1) return 0;
+      if (ENH_SEALED_RATES[tier] != null) return ENH_SEALED_RATES[tier]; // 30-1: 어떤 보정도 받지 않는다
       const fixed = FIXED_ENHANCE_RATES[tier] != null;
       let p = Math.max(0, Math.min(100, Number(enhRawOf(tier, P).toFixed(2))));
       if (!fixed) {
@@ -5749,7 +5786,7 @@
     // 단계 확률 표시: 고정 단계는 「고정 n%」
     function fmtTierRate(tier) {
       const p = getFinalEnhanceChance(tier);
-      return FIXED_ENHANCE_RATES[tier] != null ? `고정 ${fmtEnhanceRate(p)}` : fmtEnhanceRate(p);
+      return ENH_SEALED_RATES[tier] != null ? `고정 ${fmtEnhanceRate(p)} · 보정 불가` : FIXED_ENHANCE_RATES[tier] != null ? `고정 ${fmtEnhanceRate(p)}` : fmtEnhanceRate(p);
     }
     // 지시서 15-B: 대성공 확률(강화 전 강 기준). p2 + p3 ≤ 100
     let simLuckOff = false; // 봇 전용(17-D 정석 측정): 행운 요소 B5를 끈다
@@ -7050,7 +7087,7 @@
           }
           let tier = rollUnitBox(box);
           const lucky = rollPct(BOX_LUCKY_PCT + crEff("luck")); // B4 행운 개봉: +3강(21-B 카드·룬 %p)
-          if (lucky) { tier = Math.min(MAX_UNIT_TIER, tier + BOX_LUCKY_STEP); luckyN++; }
+          if (lucky) { tier = Math.min(OBTAIN_MAX_TIER, tier + BOX_LUCKY_STEP); luckyN++; }
           if (!spawnUnit(tier)) {
             full = true;
             break;
@@ -7370,9 +7407,9 @@
     // 28-4(C-2 §4-d): 13~20단계는 실제 방어에서 환산 강을 로드 시 계산(0.85 × 그 강 기준 DPS = 방어 · 110강 초과는 강당 ×1.42)
     //  → 20단계 기준이 바뀌어도 보스 대박 · 현상수배 상자 대응표가 자동으로 맞는다
     function dummyEquivTier(def) {
-      const x = def / 0.85, top = getReferenceDPSAtTier(MAX_UNIT_TIER);
-      if (x >= top) return MAX_UNIT_TIER + Math.log(x / top) / Math.log(1.42);
-      let lo = 1, hi = MAX_UNIT_TIER;
+      const x = def / 0.85, top = getReferenceDPSAtTier(BALANCE_MAX_TIER);
+      if (x >= top) return BALANCE_MAX_TIER + Math.log(x / top) / Math.log(1.42);
+      let lo = 1, hi = BALANCE_MAX_TIER;
       for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (getReferenceDPSAtTierF(m) < x) lo = m; else hi = m; }
       return Math.round(((lo + hi) / 2) * 100) / 100;
     }
@@ -7790,7 +7827,7 @@
               for (const id of dropIds) {
                 boxes++;
                 let tier = rollUnitBox(UNIT_BOX_BY_ID[capBoxId(id, simBest)]);
-                if (LUCK && rollPct(BOX_LUCKY_PCT)) { tier = Math.min(MAX_UNIT_TIER, tier + BOX_LUCKY_STEP); L.luckyBox++; } // B4
+                if (LUCK && rollPct(BOX_LUCKY_PCT)) { tier = Math.min(OBTAIN_MAX_TIER, tier + BOX_LUCKY_STEP); L.luckyBox++; } // B4
                 if (full && tier >= MASTERY_MIN_SELL_TIER && tier <= minT - 4) {
                   const sc = opts.sellFree ? 0 : Math.max(1, Math.round(UNITS_DB[tier - 1].enhanceCost * enhPay)); // 12-08 판매 비용 = 강화비(골드 부족이면 팔지 않고 보유) · opts.sellFree = 대조군
                   if (gold >= sc) { gold -= sc; sellGold += sc; sold++; exp += UNITS_DB[tier - 1].masteryExp; continue; }
@@ -11067,7 +11104,7 @@
       return cut > 0 ? Math.ceil(getEnhanceCostPaid(tier) * (1 - cut / 100)) : getEnhanceCostPaid(tier);
     }
     function sellCostTotal(units) {
-      return units.reduce((a, u) => a + (u && !u.inZone && u.tier >= MASTERY_MIN_SELL_TIER ? sellCostOf(u.tier) : 0), 0);
+      return units.reduce((a, u) => a + (u && !u.inZone && u.tier >= MASTERY_MIN_SELL_TIER && u.tier <= SELL_MAX_TIER ? sellCostOf(u.tier) : 0), 0);
     }
     function sellUnitsInternal(units) {
       let exp = 0;
@@ -11078,7 +11115,7 @@
       const cry = {};
       const ids = new Set();
       for (const u of units) {
-        if (!u || u.inZone || u.tier < MASTERY_MIN_SELL_TIER) continue;
+        if (!u || u.inZone || u.tier < MASTERY_MIN_SELL_TIER || u.tier > SELL_MAX_TIER) continue; // 30-2: 111 · 112강 판매 불가
         want++;
         if (short) continue;
         const c = sellCostOf(u.tier);
@@ -11115,6 +11152,7 @@
     }
 
     window.sellUnitsOfTier = function (tier, mode) {
+      if (tier > SELL_MAX_TIER) return; // 30-2
       const list = state.units.filter((u) => u.tier === tier && !u.inZone && !u.inHunt);
       const hunters = state.units.filter((u) => u.tier === tier && !u.inZone && u.inHunt);
       const pick = mode === "all" ? list : list.slice(0, 1);
@@ -11134,7 +11172,7 @@
       if (!tiers) return;
       const pick = [];
       for (const u of state.units) { // 19-E: 고정 상한(60기) 제거 — 그 틱에 처리할 수 있는 유닛 전부
-        if (tiers[u.tier] && !u.inHunt && !u.inZone && u.tier >= MASTERY_MIN_SELL_TIER) pick.push(u);
+        if (tiers[u.tier] && !u.inHunt && !u.inZone && u.tier >= MASTERY_MIN_SELL_TIER && u.tier <= SELL_MAX_TIER) pick.push(u);
       }
       if (!pick.length) return;
       sortByAutoOrder(pick, state.autoSellOrder); // 사용자 12-08 순서 토글
@@ -11160,17 +11198,17 @@
     };
 
     window.setAllAutoSell = function (flag) {
-      for (let t = MASTERY_MIN_SELL_TIER; t <= MAX_UNIT_TIER; t++) state.autoSellTiers[t] = flag;
+      for (let t = MASTERY_MIN_SELL_TIER; t <= SELL_MAX_TIER; t++) state.autoSellTiers[t] = flag;
       buildAutoSellGrid();
     };
 
     function buildAutoSellGrid() {
       const grid = document.getElementById("auto-sell-grid");
       if (!grid) return;
-      const total = MAX_UNIT_TIER - MASTERY_MIN_SELL_TIER + 1;
+      const total = SELL_MAX_TIER - MASTERY_MIN_SELL_TIER + 1;
       if (grid.children.length !== total) {
         let html = "";
-        for (let t = MASTERY_MIN_SELL_TIER; t <= MAX_UNIT_TIER; t++) {
+        for (let t = MASTERY_MIN_SELL_TIER; t <= SELL_MAX_TIER; t++) {
           html += `<button type="button" data-sell-tier="${t}" onpointerdown="handleAutoSellPointerDown(event, ${t})" class="py-1 px-1 rounded text-[11px] font-sc font-bold border transition">${t}강</button>`;
         }
         grid.innerHTML = html;
@@ -11180,7 +11218,7 @@
         const isOn = !!state.autoSellTiers[t];
         setClass(btn, `py-1 px-1 rounded text-[11px] font-sc font-bold border transition ${isOn ? "bg-violet-600/90 border-violet-300 text-white" : "bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500"}`);
       }
-      setText(document.getElementById("auto-sell-on-count"), Object.values(state.autoSellTiers).filter(Boolean).length);
+      setText(document.getElementById("auto-sell-on-count"), Object.keys(state.autoSellTiers).filter((t) => state.autoSellTiers[t] && Number(t) <= SELL_MAX_TIER).length); // 30-2
     }
 
     // =========================================================================
@@ -12703,7 +12741,7 @@
     }
     // 그림 기준 유닛 최대 반경(80강 × 세로 배율) — 전선이 목표 몸과 겹치지 않게 하는 여유
     function getMaxUnitVisualRadius() {
-      return UNITS_DB[MAX_UNIT_TIER - 1].radius * unitDrawScale();
+      return UNITS_DB[BALANCE_MAX_TIER - 1].radius * unitDrawScale(); // 30: 배치 기준은 110강 그대로(111 · 112강 추가로 맵 배치가 바뀌지 않게)
     }
     // 사냥 전선의 기준 목표: 개인 보스 전투 중이면 보스, 아니면 허수아비
     function getHuntTarget() {
@@ -13353,12 +13391,51 @@
       return best ? ` (${best}강 ${fmtTierRate(best)})` : "";
     }
 
-    window.enhanceSelectedUnits = function () {
-      const selected = state.units.filter((u) => u.selected && !u.inZone && u.tier < MAX_UNIT_TIER);
-      if (selected.length === 0) {
-        showToast("강화할 유닛을 먼저 선택하세요.", "warn");
+    // 30-2: 봉인 강 수동 강화 확인 — 「실패 시 이 유닛은 사라집니다 · 성공 확률 n%」
+    let pendingSealedUnitId = null;
+    function openSealedEnhanceConfirm(u) {
+      pendingSealedUnitId = u.id;
+      const p = getFinalEnhanceChance(u.tier);
+      const cost = getEnhanceCostPaid(u.tier);
+      const row = (k, v) => `<div class="flex justify-between gap-3"><span class="text-slate-400">${k}</span><b>${v}</b></div>`;
+      document.getElementById("sealed-enh-body").innerHTML =
+        row("대상", `<span class="text-amber-200">${u.tier}강 ${UNITS_DB[u.tier - 1].name}</span>`) +
+        row("목표", `<span class="text-amber-200">${u.tier + 1}강 ${UNITS_DB[u.tier].name}</span>`) +
+        row("성공 확률", `<span class="text-rose-300">${p}% · 보정 불가</span>`) +
+        row("강화 비용", `<span class="${state.gold >= cost ? "text-amber-300" : "text-rose-300"}">${formatNum(cost)} G</span>`) +
+        `<div class="text-rose-300 font-bold text-center pt-1">실패 시 이 유닛은 사라집니다 · 성공 확률 ${p}%</div>`;
+      document.getElementById("sealed-enh-modal").classList.remove("hidden");
+    }
+    window.closeSealedEnhance = function () {
+      pendingSealedUnitId = null;
+      document.getElementById("sealed-enh-modal").classList.add("hidden");
+    };
+    window.confirmSealedEnhance = function () {
+      const u = state.units.find((x) => x.id === pendingSealedUnitId);
+      closeSealedEnhance();
+      if (!u || u.inZone || u.tier <= AUTO_ENH_LAST_TIER || u.tier >= MAX_UNIT_TIER) return;
+      if (state.gold < getEnhanceCostPaid(u.tier)) {
+        showToast("골드가 부족합니다.", "warn");
         return;
       }
+      attemptEnhanceUnit(u, false);
+      updateHUD();
+    };
+
+    window.enhanceSelectedUnits = function () {
+      const all = state.units.filter((u) => u.selected && !u.inZone && u.tier < MAX_UNIT_TIER);
+      // 30-2: 110 · 111강(봉인 강)은 1기만 선택했을 때 확인을 거쳐 수동 단건으로만 강화. 여러 기 일괄에서는 빠진다
+      const sealed = all.filter((u) => u.tier > AUTO_ENH_LAST_TIER);
+      if (sealed.length && all.length === 1) {
+        openSealedEnhanceConfirm(sealed[0]);
+        return;
+      }
+      const selected = all.filter((u) => u.tier <= AUTO_ENH_LAST_TIER);
+      if (selected.length === 0) {
+        showToast(sealed.length ? "110 · 111강은 1기만 선택해 수동으로 강화합니다." : "강화할 유닛을 먼저 선택하세요.", "warn");
+        return;
+      }
+      if (sealed.length) showToast(`110 · 111강 ${sealed.length}기는 일괄 강화에서 제외했습니다(1기씩 수동).`, "info");
       let ok = 0, fail = 0;
       const tc = {};
       failMasteryAcc = 0;
@@ -13374,7 +13451,7 @@
     };
 
     window.enhanceAllBaseUnitsOnce = function () {
-      const baseUnits = state.units.filter((u) => !u.inHunt && !u.inZone && u.tier < MAX_UNIT_TIER);
+      const baseUnits = state.units.filter((u) => !u.inHunt && !u.inZone && u.tier <= AUTO_ENH_LAST_TIER); // 30-2: 110 · 111강 제외
       if (baseUnits.length === 0) {
         showToast("본진에 강화 가능한 유닛이 없습니다.", "warn");
         return;
@@ -13404,13 +13481,13 @@
       let changed = false;
       const pick = [];
       for (const u of state.units) { // 19-E: 고정 상한(45기) 제거
-        if (!u || u.inHunt || u.inZone || u.tier >= MAX_UNIT_TIER) continue;
+        if (!u || u.inHunt || u.inZone || u.tier > AUTO_ENH_LAST_TIER) continue;
         if (!state.autoEnhanceTiers[u.tier] || state.autoSellTiers[u.tier]) continue;
         pick.push(u);
       }
       sortByAutoOrder(pick, state.autoEnhanceOrder);
       for (const u of pick) {
-        if (!state.units.includes(u) || !state.autoEnhanceTiers[u.tier] || state.autoSellTiers[u.tier] || u.tier >= MAX_UNIT_TIER) continue;
+        if (!state.units.includes(u) || !state.autoEnhanceTiers[u.tier] || state.autoSellTiers[u.tier] || u.tier > AUTO_ENH_LAST_TIER) continue;
         if (state.gold < getEnhanceCostPaid(u.tier)) break;
         progEnhAuto = true;
         try { attemptEnhanceUnit(u, true); } finally { progEnhAuto = false; } // 22-1-a 실패 숙련은 조용히 적립(자동 강화 토스트 없음 — 기획 확정)
@@ -13607,6 +13684,13 @@
       showToast("단수 허수아비로 변경! 골드 대신 단수 경험치를 얻습니다.", "info", "belt");
     };
 
+    // 35: 선택 해제(선택 패널 버튼 · Esc) — 본진 유닛 · 지휘관 · 파티 존 내 유닛
+    window.clearUnitSelection = function () {
+      state.units.forEach((u) => { u.selected = false; });
+      state.commander.selected = false;
+      zoneSel = false;
+      updateSelectionUI();
+    };
     function updateSelectionUI() {
       const selected = state.units.filter((u) => u.selected);
       const box = document.getElementById("selection-info");
@@ -13652,7 +13736,7 @@
       // 선택 유닛 중 판매 가능(MASTERY_MIN_SELL_TIER강 이상, 존 제외)이 있으면 판매 버튼(사용자 2026-12-03)
       const sellBtn = document.getElementById("btn-sell-selected");
       if (sellBtn) {
-        const sellable = spectatingMemberKey ? [] : selected.filter((u) => u.tier >= MASTERY_MIN_SELL_TIER && !u.inZone);
+        const sellable = spectatingMemberKey ? [] : selected.filter((u) => u.tier >= MASTERY_MIN_SELL_TIER && u.tier <= SELL_MAX_TIER && !u.inZone); // 30-2: 111 · 112강 판매 불가
         const n = sellable.length;
         toggleHidden(sellBtn, n === 0);
         if (n) {
@@ -13670,7 +13754,7 @@
     const SELL_CONFIRM_MIN_TIER = 61;
     let pendingSellIds = null;
     function pickSellableSelected() {
-      return state.units.filter((u) => u.selected && u.tier >= MASTERY_MIN_SELL_TIER && !u.inZone);
+      return state.units.filter((u) => u.selected && u.tier >= MASTERY_MIN_SELL_TIER && u.tier <= SELL_MAX_TIER && !u.inZone);
     }
     window.sellSelectedUnits = function () {
       if (spectatingMemberKey) return;
@@ -13907,11 +13991,14 @@
     }
 
     canvas.addEventListener("mousedown", (e) => {
+      if (performance.now() - lastTouchAt < 800) return; // 35: 터치가 만든 가짜 마우스 이벤트 무시(탭 뒤 mousedown/mouseup이 선택을 풀던 원인)
       if (state.zone.viewing) {
-        // 존: 좌클릭 = 내 존 유닛 선택(그 밖을 누르면 해제) · 우클릭 = 선택된 내 유닛 이동
+        // 존: 좌클릭 = 내 존 유닛 선택 · 선택된 상태에서 빈 곳 좌클릭 · 우클릭 = 이동(35: 선택 유지 · 해제는 Esc · 해제 버튼)
         const zpt = getCanvasCoords(e.clientX, e.clientY);
-        if (e.button === 0) zoneSelectAt(zpt);
-        else if (e.button === 2) issueZoneMove(zpt);
+        if (e.button === 0) {
+          if (zoneHitMine(zpt)) zoneSelectAt(zpt);
+          else if (zoneSel) issueZoneMove(zpt);
+        } else if (e.button === 2) issueZoneMove(zpt);
         return;
       }
       if (spectatingMemberKey) return; // 관전·존 화면에서는 내 유닛 선택·이동 입력 차단
@@ -13938,6 +14025,7 @@
 
     window.addEventListener("mouseup", (e) => {
       if (!state.isDragging || e.button !== 0) return;
+      if (performance.now() - lastTouchAt < 800) { state.isDragging = false; return; } // 35: 가짜 마우스 이벤트
       state.isDragging = false;
       const pt = getCanvasCoords(e.clientX, e.clientY);
       const dist = Math.hypot(pt.x - state.dragStart.x, pt.y - state.dragStart.y);
@@ -13982,8 +14070,10 @@
           state.lastClickedUnitId = clickedUnit.id;
           state.lastClickTime = now;
         } else if (!e.shiftKey) {
-          state.units.forEach((u) => { u.selected = false; });
-          state.commander.selected = false;
+          // 35: 선택이 있는 상태에서 빈 곳 좌클릭 = 그 지점으로 이동 · 선택 유지(없으면 아무것도 안 함). 해제 = 해제 버튼 · Esc · 빈 드래그
+          const selected = state.units.filter((u) => u.selected);
+          if (selected.length > 0) issueMoveCommand(selected, pt.x, pt.y);
+          if (state.commander.selected) moveCommanderTo(pt.x, pt.y);
         }
       } else {
         const minX = Math.min(state.dragStart.x, pt.x);
@@ -14100,7 +14190,7 @@
         state.zoneTapStart = null;
         if (a && b && Math.hypot(a.x - b.x, a.y - b.y) < 12 / camera.zoom) {
           if (zoneHitMine(b)) zoneSel = !spectatingMemberKey;
-          else if (zoneSel) issueZoneMove(b);
+          else if (zoneSel) issueZoneMove(b); // 35: 이동 후 선택 유지
         }
         return;
       }
@@ -16957,7 +17047,7 @@
     function buildAutoEnhanceGrid() {
       const grid = document.getElementById("auto-enhance-grid");
       if (!grid) return;
-      const maxAutoTier = MAX_UNIT_TIER - 1;
+      const maxAutoTier = AUTO_ENH_LAST_TIER; // 30-2: 110 · 111강은 자동 강화 대상 아님
       if (grid.children.length !== maxAutoTier) {
         let html = "";
         for (let t = 1; t <= maxAutoTier; t++) {
@@ -16977,7 +17067,7 @@
         setClass(btn, `py-1 px-0.5 rounded text-[11px] font-sc font-bold border transition leading-tight ${isOn ? "bg-emerald-600/90 border-emerald-300 text-white" : "bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500"}`);
       }
 
-      const count = Object.values(state.autoEnhanceTiers).filter(Boolean).length;
+      const count = Object.keys(state.autoEnhanceTiers).filter((t) => state.autoEnhanceTiers[t] && Number(t) <= AUTO_ENH_LAST_TIER).length; // 30-2
       document.getElementById("auto-on-count").textContent = count;
     }
 
@@ -16988,13 +17078,13 @@
     };
 
     window.setAllAutoEnhance = function (flag) {
-      for (let t = 1; t < MAX_UNIT_TIER; t++) state.autoEnhanceTiers[t] = flag;
+      for (let t = 1; t <= AUTO_ENH_LAST_TIER; t++) state.autoEnhanceTiers[t] = flag;
       buildAutoEnhanceGrid();
     };
 
     window.applyAutoTarget = function () {
-      const target = Math.max(2, Math.min(MAX_UNIT_TIER, parseInt(document.getElementById("auto-target-input").value, 10) || 24));
-      for (let t = 1; t < MAX_UNIT_TIER; t++) {
+      const target = Math.max(2, Math.min(AUTO_ENH_LAST_TIER + 1, parseInt(document.getElementById("auto-target-input").value, 10) || 24));
+      for (let t = 1; t <= AUTO_ENH_LAST_TIER; t++) {
         state.autoEnhanceTiers[t] = t < target;
       }
       buildAutoEnhanceGrid();
@@ -17508,6 +17598,16 @@
               : tiers.map((t) => {
                   const cfg = UNITS_DB[t - 1];
                   const g = groups[t];
+                  if (t > SELL_MAX_TIER) return `
+                    <div class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-xs">
+                      <div class="min-w-0">
+                        <div class="font-bold text-amber-300 truncate">${t}강 ${cfg.name}</div>
+                        <div class="text-[11px] text-slate-400">본진 ${g.base}기${g.hunt ? ` · 사냥터 ${g.hunt}기` : ""} · 엔드 유닛이라 판매할 수 없습니다</div>
+                      </div>
+                      <div class="flex gap-1 shrink-0">
+                        <button type="button" disabled class="sc-btn sc-btn-crimson px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">판매 불가</button>
+                      </div>
+                    </div>`;
                   return `
                     <div class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-xs">
                       <div class="min-w-0">
@@ -17550,7 +17650,7 @@
           const a = i * 10 + 1, b = Math.min(MAX_UNIT_TIER, a + 9);
           let got = 0;
           for (let t = a; t <= b; t++) if (isCodexOwned(t)) got++;
-          return `<button type="button" onclick="setCodexTab(${i})" class="sc-btn px-2 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap ${codexTab === i ? "bg-cyan-600 text-white border border-cyan-300" : "bg-slate-800 text-slate-300 border border-slate-700"}">${a}~${b}<span class="ml-1 text-[10px] ${codexTab === i ? "text-cyan-100" : "text-slate-500"}">${got}/${b - a + 1}</span></button>`;
+          return `<button type="button" onclick="setCodexTab(${i})" class="sc-btn px-2 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap ${codexTab === i ? "bg-cyan-600 text-white border border-cyan-300" : "bg-slate-800 text-slate-300 border border-slate-700"}">${a > BALANCE_MAX_TIER ? "초월" : `${a}~${b}`}<span class="ml-1 text-[10px] ${codexTab === i ? "text-cyan-100" : "text-slate-500"}">${got}/${b - a + 1}</span></button>`;
         }).join("");
         const cFrom = codexTab * 10 + 1, cTo = Math.min(MAX_UNIT_TIER, cFrom + 9);
         codexThumbPending = false;
@@ -17704,7 +17804,9 @@
         e.preventDefault();
         window.manualSaveSCA();
       } else if (e.key === "Escape") {
-        if (!document.getElementById("sell-confirm-modal").classList.contains("hidden")) {
+        if (!document.getElementById("sealed-enh-modal").classList.contains("hidden")) {
+          window.closeSealedEnhance();
+        } else if (!document.getElementById("sell-confirm-modal").classList.contains("hidden")) {
           window.closeSellConfirm();
         } else if (!document.getElementById("reward-modal").classList.contains("hidden")) {
           window.closeRewardPopup();
@@ -17712,8 +17814,10 @@
           if (state.roomCode) window.returnToGameFromLobby();
         } else if (isEventModalOpen()) {
           window.closeEventModal();
-        } else {
+        } else if (!document.getElementById("game-modal").classList.contains("hidden")) {
           window.closeModal();
+        } else {
+          window.clearUnitSelection(); // 35: 열린 창이 없으면 Esc = 선택 해제
         }
       } else if (k === "r") {
         window.openRoulette();
@@ -17730,7 +17834,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.120";
+    const BUILD_ID = "2026-12-10.121";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
