@@ -7472,7 +7472,14 @@
     let dropFxNextItemAt = 0;
     const dropFxKindAt = new Map();
     const dropFxGoldAcc = {}; // 보는 화면(view)별 묶음
-    const dropFxStats = { peak: 0, goldSkipped: 0, emitted: 0 }; // 판정용 카운터(동시 최대 · 생략한 골드)
+    const dropFxStats = { peak: 0, goldSkipped: 0, emitted: 0, goldEmitted: 0, itemHooked: 0, itemDropped: 0, itemQueued: 0, itemEmitted: 0, itemDrawn: 0, itemErr: 0, lastErr: "" }; // 판정용 카운터(동시 최대 · 생략한 골드 · 아이템 단계별)
+    // 디버그: localStorage dropFxDebug = "1" → 아이템 1개당 콘솔 1줄
+    const dropFxDbg = (msg) => { try { if (localStorage.getItem("dropFxDebug") === "1") console.info("[dropFx] " + msg); } catch (e) {} };
+    function dropFxErr(where, e) {
+      dropFxStats.itemErr++;
+      dropFxStats.lastErr = `${where}: ${e && e.message ? e.message : e}`;
+      console.warn("[dropFx] " + dropFxStats.lastErr);
+    }
     const dropFxHitAt = new Map(); // 버튼 반짝임 간격(초당 3회 미만)
     function dropFxNow() {
       return performance.now() / 1000;
@@ -7487,7 +7494,8 @@
     const DROPFX_COVER_IDS = ["auth-screen", "lobby-modal", "game-modal", "event-modal", "reward-modal", "sealed-enh-modal", "sell-confirm-modal", "pet-confirm-modal", "pet-result-modal", "cr-bulk-modal", "cry-modal", "stat-reset-modal", "gacha-modal", "gacha-odds", "gacha-confirm", "cr-reveal", "cr-ticket-fx", "cr-detail"];
     let dropFxCoverEls = null;
     function dropFxCovered() {
-      if (!dropFxCoverEls) dropFxCoverEls = DROPFX_COVER_IDS.map((id) => document.getElementById(id)).filter(Boolean);
+      // 캐시한 요소가 문서에서 빠졌거나(다시 그려진 팝업) 처음이면 다시 찾는다
+      if (!dropFxCoverEls || dropFxCoverEls.length < DROPFX_COVER_IDS.length || dropFxCoverEls.some((e) => !e.isConnected)) dropFxCoverEls = DROPFX_COVER_IDS.map((id) => document.getElementById(id)).filter(Boolean);
       for (const e of dropFxCoverEls) if (!e.classList.contains("hidden")) return true;
       return false;
     }
@@ -7709,6 +7717,7 @@
       f.tier = tier;
       dropFxList.push(f);
       dropFxStats.emitted++;
+      dropFxStats.goldEmitted++;
       dropFxStats.peak = Math.max(dropFxStats.peak, dropFxList.length);
       dropFxEnsureLoop();
     }
@@ -7721,10 +7730,12 @@
       f.bend = (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.22); // 좌 · 우 휘어짐 랜덤
       if (dropFxReduced()) { f.lx = f.sx; f.ly = f.sy; f.t0 -= DROPFX_POP + DROPFX_HOLD; } // 연출 줄이기: 흡수만
       f.trail = [];
-      dropIconImage(it.id);
+      try { dropIconImage(it.id); } catch (e) { dropFxErr(`icon ${it.id}`, e); f.noIcon = true; } // 아이콘이 깨져도 원 그림으로 발사
       dropFxList.push(f);
       dropFxStats.emitted++;
+      dropFxStats.itemEmitted++;
       dropFxStats.peak = Math.max(dropFxStats.peak, dropFxList.length);
+      dropFxDbg(`발사 ${it.id} → ${it.dest} (${Math.round(f.sx)},${Math.round(f.sy)} → ${Math.round(f.lx)},${Math.round(f.ly)})`);
     }
     function dropFxPump() {
       const now = dropFxNow();
@@ -7736,7 +7747,8 @@
       }
       dropFxQueue = dropFxQueue.filter((it) => it.view === dropFxView());
       while (dropFxQueue.length && dropFxList.length < DROPFX_MAX && now >= dropFxNextItemAt) {
-        dropFxLaunchItem(dropFxQueue.shift());
+        const it = dropFxQueue.shift();
+        try { dropFxLaunchItem(it); } catch (e) { dropFxErr(`launch ${it && it.id}`, e); }
         dropFxNextItemAt = now + DROPFX_ITEM_GAP;
       }
     }
@@ -7761,6 +7773,7 @@
       if (document.hidden || !(n > 0) || typeof src !== "string") return;
       const m = /^(hunt|pboss|zone):(\d+)/.exec(src);
       if (!m) return;
+      dropFxStats.itemHooked++;
       let view = "self", p, r;
       if (m[1] === "zone") {
         view = "zone"; // 파티 존: 존 화면을 보고 있을 때 보스 자리에서
@@ -7773,11 +7786,13 @@
         p = getActiveDummyPosition();
         r = getDummyRadius(p.idx);
       }
-      if (view !== dropFxView()) return;
+      const cur = dropFxView();
+      if (view !== cur) { dropFxStats.itemDropped++; dropFxDbg(`생략 ${id} (보는 화면 ${cur})`); return; }
       const now = dropFxNow(), key = `${m[1]}|${id}`;
       if (now - (dropFxKindAt.get(key) || -9) < DROPFX_KIND_GAP) return; // 종류당 1개
       dropFxKindAt.set(key, now);
       dropFxQueue.push({ id, dest, view, o: dropFxOrigin(p.x, p.y, r) });
+      dropFxStats.itemQueued++;
       dropFxEnsureLoop();
     }
     // 관전 타격 1회의 대략 골드(스탯 0 기준 — 20기가 0.25초 때리면 G(t))
@@ -7810,8 +7825,13 @@
       const q = Math.min(1, (el - arc) / DROPFX_BOUNCE);
       return { x: f.lx, y: f.ly - f.h * 0.1 * 4 * q * (1 - q) };
     }
+    // 한 프레임에서 예외가 나도 다음 프레임은 반드시 이어간다(종전: 예외 → rAF 끊김 → 대기열 아이템 유실)
     function drawDropFxLayer() {
       dropFxRaf = 0;
+      try { drawDropFxFrame(); } catch (e) { dropFxErr("frame", e); }
+      if (!dropFxRaf && (dropFxList.length || dropFxQueue.length || Object.values(dropFxGoldAcc).some((a) => a.amt > 0))) dropFxRaf = requestAnimationFrame(drawDropFxLayer);
+    }
+    function drawDropFxFrame() {
       dropFxPump();
       if (!dropFxLayer) {
         dropFxLayer = document.createElement("canvas");
@@ -7887,7 +7907,10 @@
           }
           if (k >= 1 && !f.hit) { f.hit = true; dropFxFlashDest(f.dest); }
         }
-        const ic = dropIconImage(f.id), S = DROPFX_ICON_PX * sc;
+        if (!f.drawn) { f.drawn = true; dropFxStats.itemDrawn++; }
+        let ic = { ok: false };
+        if (!f.noIcon) try { ic = dropIconImage(f.id); } catch (e) { f.noIcon = true; dropFxErr(`icon ${f.id}`, e); }
+        const S = DROPFX_ICON_PX * sc;
         g.globalAlpha = 1;
         if (el < DROPFX_POP + DROPFX_HOLD) {
           g.globalAlpha = 0.3;
@@ -7895,11 +7918,12 @@
           g.beginPath(); g.ellipse(f.lx, f.ly + 2, S * 0.36, S * 0.12, 0, 0, Math.PI * 2); g.fill();
           g.globalAlpha = 1;
         }
-        if (ic.ok) {
-          g.imageSmoothingEnabled = true;
-          g.drawImage(ic.img, x - S / 2, y - S + 3, S, S);
+        let drew = false;
+        if (ic.ok && ic.img && ic.img.naturalWidth > 0) {
+          try { g.imageSmoothingEnabled = true; g.drawImage(ic.img, x - S / 2, y - S + 3, S, S); drew = true; } catch (e) { ic.ok = false; dropFxErr(`draw ${f.id}`, e); }
           g.imageSmoothingEnabled = false;
-        } else {
+        }
+        if (!drew) {
           g.fillStyle = f.color;
           g.beginPath(); g.arc(x, y - S / 2, S * 0.3, 0, Math.PI * 2); g.fill();
         }
@@ -19715,7 +19739,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.141";
+    const BUILD_ID = "2026-12-10.142";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
