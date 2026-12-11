@@ -430,6 +430,9 @@
     .shell-slot:has(.shell-cup.is-up, .shell-cup.is-lifted) .sh-shadow { transform: scale(.7); opacity: .5; }
     .sh-aura { position: absolute; left: -8px; bottom: -6px; width: 80px; height: 34px; border-radius: 50%; z-index: 1; background: radial-gradient(closest-side, rgba(253,224,71,.8), rgba(253,224,71,0)); opacity: 0; pointer-events: none; }
     #shell-stage.is-pick .sh-aura { animation: evPulse 1.6s ease-in-out infinite; }
+    /* 고를 차례: 컵 테두리 은은한 맥동(위치 · 크기 변화 없음 — 그림자 빛만) */
+    @keyframes shCupGlow { 0%, 100% { filter: drop-shadow(0 0 0 rgba(253,224,71,0)); } 50% { filter: drop-shadow(0 0 1.5px #fde047) drop-shadow(0 0 6px rgba(253,224,71,.55)); } }
+    #shell-stage.is-pick .shell-cup:not(:disabled) { animation: shCupGlow 1.6s ease-in-out infinite; }
     .sh-ball { position: absolute; left: 20px; bottom: 8px; width: 24px; height: 24px; border-radius: 50%; z-index: 1;
       background: radial-gradient(circle at 35% 30%, #fff 0 14%, #e0f2fe 34%, #94a3b8 78%, #475569); box-shadow: 0 0 9px rgba(224,242,254,.55), 0 2px 3px rgba(0,0,0,.5); opacity: 0; transition: opacity .25s, transform .35s cubic-bezier(.3,1.5,.5,1), background .2s; }
     .shell-slot.is-ball .sh-ball { opacity: 1; }
@@ -447,6 +450,7 @@
     @media (prefers-reduced-motion: reduce) {
       .shell-cup { transition-duration: .15s; }
       #shell-stage.is-pick .sh-aura { animation: none; opacity: .5; }
+      #shell-stage.is-pick .shell-cup:not(:disabled) { animation: none; filter: drop-shadow(0 0 1.5px #fde047); }
       .shell-slot.is-jp .sh-spark { animation: none; opacity: .8; }
     }
     /* 24-3 구슬 찾기 잭팟(200%) 강조: 금색 테두리 맥동 + 배경 광채 · 이동·흔들림 없음(그림자·색만 변함) */
@@ -1363,7 +1367,7 @@
       <div class="mb-4 bg-slate-900/80 border border-emerald-500/30 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
         <div class="text-xs">
           <div class="text-slate-400">로그인한 사령관</div>
-          <div class="font-bold text-emerald-300 text-sm"><span id="lobby-account-nick">-</span> <span class="text-slate-500 font-normal text-xs">(아이디 <span id="lobby-account-id">-</span>)</span></div>
+          <div class="font-bold text-emerald-300 text-sm"><span id="lobby-account-nick">-</span> <span id="lobby-account-id-wrap" class="text-slate-500 font-normal text-xs">(아이디 <span id="lobby-account-id">-</span>)</span></div>
         </div>
         <div class="flex gap-2">
           <button id="btn-solo-start" onclick="startSoloMode()" class="sc-btn sc-btn-emerald px-4 py-2 rounded-xl text-sm font-bold text-white whitespace-nowrap">솔로 플레이 시작</button>
@@ -13179,8 +13183,9 @@
       if (lobby) lobby.classList.remove("hidden");
       syncLobbyReturnBox();
       if (accountProfile) {
-        setText(document.getElementById("lobby-account-nick"), accountProfile.nickname);
-        setText(document.getElementById("lobby-account-id"), accountProfile.loginId);
+        setText(document.getElementById("lobby-account-nick"), accountProfile.nickname || "-");
+        setText(document.getElementById("lobby-account-id"), accountProfile.loginId || "");
+        toggleHidden(document.getElementById("lobby-account-id-wrap"), !accountProfile.loginId);
       }
       window.refreshRoomList();
     };
@@ -13274,9 +13279,9 @@
           <div class="flex items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-lg px-2.5 py-1.5">
             <div class="truncate">
               <span class="font-sc font-bold text-amber-300">[${r.code}]</span>
-              <span class="text-slate-200 ml-1.5">${escapeHtml(r.host)}의 방</span>
+              <span class="text-slate-200 ml-1.5">${r.host ? `${escapeHtml(r.host)}의 방` : "방"}</span>
               <span class="text-cyan-400 ml-1.5 font-bold">(${r.count}/4)</span>
-              <span class="text-[11px] text-slate-400 ml-2">${escapeHtml(r.members.join(", "))}</span>
+              ${(r.members || []).filter(Boolean).length ? `<span class="text-[11px] text-slate-400 ml-2">${escapeHtml(r.members.filter(Boolean).join(", "))}</span>` : ""}
             </div>
             ${btn}
           </div>
@@ -13747,6 +13752,7 @@
           #roulette-wheel .rl-spin.is-wait { cursor: default; filter: saturate(.3) brightness(.72); }
           #event-modal:has([data-event-pane="roulette"]:not(.hidden)) #event-title { visibility: hidden; }
           #event-modal:has([data-event-pane="roulette"]:not(.hidden)) #event-title + button { display: none; }
+          #event-modal:has([data-event-pane="roulette"]:not(.hidden)) #event-title { height: 0; margin: 0; }
           @keyframes rlPulse { 0%, 100% { opacity: .15; } 50% { opacity: .75; } }
           @media (prefers-reduced-motion: reduce) { #roulette-wheel .rl-bulb, #roulette-wheel .rl-glow { animation: none !important; } }`;
         document.head.appendChild(st);
@@ -13829,7 +13835,7 @@
           </g>
         </svg>`;
     }
-    // 중앙 SPIN 버튼: 가능 = 맥동 「SPIN」 / 대기 = 남은 시간(흐림) / 회전 중 = 「SPIN」 흐림
+    // 중앙 SPIN 버튼: 가능 = 맥동 「SPIN」 / 대기 · 회전 중 = 「SPIN」 흐림
     function syncRouletteHub() {
       const hub = document.getElementById("rl-spin");
       if (!hub) return;
@@ -13837,7 +13843,7 @@
       hub.classList.toggle("is-ready", ready);
       hub.classList.toggle("is-wait", !ready);
       const t = document.getElementById("rl-spin-t");
-      const label = ready || rouletteSpinning ? "SPIN" : formatDuration(Math.max(0, rouletteIntervalSec() - state.sca.rouletteCharge));
+      const label = "SPIN"; // 대기 시간은 탭 · 하단 버튼에만(가운데는 흐린 SPIN 그림) — 기획 12-11
       if (t && t.textContent !== label) { t.textContent = label; t.setAttribute("font-size", label === "SPIN" ? "24" : "17"); }
     }
     function renderRouletteWheel(highlight) {
@@ -14264,7 +14270,7 @@
         const left = formatDuration(shellIntervalSec() - state.sca.shellCharge);
         const tm = document.getElementById("sh-timer");
         if (tm && !ready) tm.innerHTML = `<div class="text-[11px] font-bold text-violet-200/80">다음 구슬 찾기까지</div><div class="text-[28px] font-black text-amber-200 tabular-nums" style="text-shadow:0 2px 0 #1c0a00">${left}</div>`;
-        setText(status, ready ? "" : maxed ? "최고 레벨이라 쉬어 갑니다" : "");
+        setText(status, ready ? "" : maxed ? "최고 단계" : "");
       }
     }
 
@@ -14848,7 +14854,7 @@
           shellRound.phase = "pick";
           cups().forEach((b) => { b.disabled = false; });
           stage?.classList.add("is-pick");
-          setText(status, n === 2 ? "둘 중 하나!" : "컵 하나를 고르세요");
+          setText(status, "");
           return;
         }
         const dur = plan[si];
@@ -21940,7 +21946,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.180";
+    const BUILD_ID = "2026-12-11.181";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
