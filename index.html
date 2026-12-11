@@ -20138,6 +20138,32 @@
       while (lane < 3 && (used >> lane) & 1) lane++;
       floatingTexts.push({ owner: fxOwner, x, y, text, color, life: FLOAT_LIFE, rise: 0, lane });
     }
+    // 기획 12-11 후속: 떠오르는 글자가 지휘관 · 허수아비 이름표 상자(goldNoLand — 그린 프레임마다 화면 px로 기록)와 겹치면 옆으로 비킨다
+    //  비키는 쪽 = 덜 움직이는 쪽(같으면 이름표 반대편) · 한 번 비킨 글자는 그 자리 유지(되돌아오며 떨리지 않게) · 줄(lane) 엇갈림은 그대로
+    const FLOAT_DODGE_GAP = 4;
+    function floatTextDodge(ft, dyWorld, fpx1) {
+      const now = performance.now();
+      const obs = ["cmdTag", "tgtTag"].map((k) => goldNoLand[k]).filter((b) => b && now - b.t < 500);
+      if (!obs.length) return ft.sx || 0;
+      const c = worldToClient(ft.x, ft.y);
+      const w = ctx.measureText(ft.text).width / fpx1, h = FLOAT_TEXT_PX;
+      const cx = c.x + ((ft.tgt ? ft.dx : 0) + 0) / fpx1, cy = c.y + dyWorld / fpx1;
+      let sx = ft.sx || 0;
+      for (let pass = 0; pass < 2; pass++) {
+        let moved = false;
+        for (const o of obs) {
+          const x0 = cx + sx - w / 2, x1 = cx + sx + w / 2, y0 = cy - h, y1 = cy + h * 0.3;
+          if (x1 <= o.x0 - 1 || x0 >= o.x1 + 1 || y1 <= o.y0 - 1 || y0 >= o.y1 + 1) continue;
+          const toL = o.x0 - FLOAT_DODGE_GAP - x1, toR = o.x1 + FLOAT_DODGE_GAP - x0; // 왼쪽(음수) · 오른쪽(양수)으로 비킬 양
+          const away = cx + sx < (o.x0 + o.x1) / 2 ? toL : toR;
+          sx += Math.abs(toL) < Math.abs(toR) ? toL : Math.abs(toR) < Math.abs(toL) ? toR : away;
+          moved = true;
+        }
+        if (!moved) break;
+      }
+      ft.sx = sx;
+      return sx;
+    }
     // 사용자 12-10: 허수아비 골드 · 보스 피해 글자 = 대상 머리 꼭대기 위에서만(몸 가림 0) · 묶어서 덜 자주
     //  출발 = 그림 윗끝(도트 키 2.15r → 윗끝 1.23r · 허수아비는 이름표 위) + 6px · 위로만 · 좌우 ±0.3r
     //  같은 대상: 골드 · 단수EXP 0.5초 합계 1줄 · 피해 0.3초 합계 1줄(그 안에 치명이 있으면 치명 색) · 방어됨 0.5초 1줄
@@ -21042,8 +21068,9 @@
         ctx.font = `bold ${(FLOAT_TEXT_PX * fpx1).toFixed(1)}px Rajdhani, 'Noto Sans KR', sans-serif`;
         ctx.textAlign = "center";
         ctx.fillStyle = ft.color;
-        if (ft.tgt) fillTextUpright(ft.text, ft.x, ft.y, ft.dx, -ft.bw - (ft.bpx + ft.rise + (ft.lane || 0) * FLOAT_TEXT_PX * 1.1) * fpx1); // 머리 위 기준 · 위로만
-        else fillTextUpright(ft.text, ft.x, ft.y, 0, -(ft.rise + (ft.lane || 0) * FLOAT_TEXT_PX * 1.1) * fpx1);
+        const fdy = ft.tgt ? -ft.bw - (ft.bpx + ft.rise + (ft.lane || 0) * FLOAT_TEXT_PX * 1.1) * fpx1 : -(ft.rise + (ft.lane || 0) * FLOAT_TEXT_PX * 1.1) * fpx1;
+        const fdx = (ft.tgt ? ft.dx : 0) + floatTextDodge(ft, fdy, fpx1) * fpx1;
+        fillTextUpright(ft.text, ft.x, ft.y, fdx, fdy); // 대상 글자 = 머리 위 기준 · 위로만
         ctx.restore();
       }
 
@@ -22669,7 +22696,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.203";
+    const BUILD_ID = "2026-12-11.204";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
