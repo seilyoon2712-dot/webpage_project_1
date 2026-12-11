@@ -669,6 +669,10 @@
     #roulette-spin-btn { text-shadow: 0 1px 0 #14532d, 0 0 2px #14532d; }  /* 밝은 초록 위 흰 글자 외곽 */
     #roulette-spin-btn:disabled { background: linear-gradient(#1f6b3a, #14532d) !important; opacity: 1; color: #bbf7d0; }  /* 대기 중 1.7 → 7:1 */
     /* 37 튜토리얼 — 마스킹 · 말풍선(게임 패널과 같은 결 · 담백하게: 단색 · 얇은 테두리 · 움직임 없음) */
+    /* 12-11 크리티컬: 아웃게임(로그인 · 로비) 동안 인게임 표시 전면 차단 — 상단바 · 전장 · 하단바 · 인게임 팝업 · 드랍 이펙트. 로비 · 로그인 · 토스트 · .outgame-ok(쿠폰 보상 · 접속 종료 안내 등)만 보인다 */
+    html.is-outgame body > header, html.is-outgame body > main, html.is-outgame body > footer,
+    html.is-outgame body > div.fixed:not(#auth-screen):not(#lobby-modal):not(#toast-container):not(#toast-low):not(#a2hs-card):not(.outgame-ok),
+    html.is-outgame #drop-fx-layer, html.is-outgame #box-trail-layer, html.is-outgame #toast-container > :not(.toast-og), html.is-outgame #toast-low > :not(.toast-og) { visibility: hidden !important; }
     #tut-layer .tut-hole { position: fixed; box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.55), 0 0 10px 1px rgba(103, 232, 249, 0.22), 0 0 0 200vmax rgba(0, 0, 0, 0.7); pointer-events: none; }
     .is-tut-hidden { visibility: hidden !important; } /* 튜토리얼 구멍과 겹친 패널(선택 유닛 패널)을 그 말풍선 동안만 */
     #tut-layer .tut-block { position: fixed; pointer-events: auto; }
@@ -1328,7 +1332,7 @@
   </div>
 
   <!-- ==================== ② LOBBY / MULTIPLAYER MODAL ==================== -->
-  <div id="lobby-modal" class="hidden fixed inset-0 z-50 bg-slate-950/95 flex items-center justify-center p-4">
+  <div id="lobby-modal" class="hidden fixed inset-0 z-50 bg-slate-950 flex items-center justify-center p-4">
     <div class="sc-panel rounded-2xl w-full max-w-xl p-5 sm:p-6 border-cyan-400/50 shadow-2xl">
       <div class="flex items-center justify-between mb-4">
         <div>
@@ -2314,9 +2318,10 @@
     const ENH_SEG_TUNING = {
       mult: { 60: 1, 81: 1, 91: 1, 102: 1 },
       // 구간 줄: 갈래 → 구간 → 뎁스별 [포인트, 포인트당 %p](뎁스 수는 배열 길이 · 앞 뎁스 만렙 시 다음 뎁스 해금)
+      //  v6c(12-11 사용자 크리티컬 · B안 k = 10): 플레이어 · 단수 60~80강 줄만 포인트 × 10 · 포인트당 ÷ 10(상한 %p 불변) · 숙련 · 크리스탈 · 81강 이상 불변
       //  값 = C-2 개정 v5(12-10 사용자 승인: 플레이어 포인트 1/20 · 단수 약 1/700 · 상한 %p는 v4 그대로) · 숙련은 v4
-      player: { 60: [[12, 2], [22, 1], [74, 0.2], [92, 0.1]], 81: [[13, 2], [23, 1], [156, 0.1], [208, 0.05]], 91: [[14, 2], [49, 0.5], [82, 0.2], [555, 0.02]], 102: [[31, 1], [51, 0.5], [338, 0.05], [580, 0.02]] },
-      dan: { 60: [[1, 20], [2, 10], [4, 5]], 81: [[1, 20], [2, 10], [7, 2], [11, 1]], 91: [[5, 5], [10, 2], [17, 1], [25, 0.2]], 102: [[13, 2], [22, 1], [28, 0.5], [80, 0.1]] },
+      player: { 60: [[120, 0.2], [220, 0.1], [740, 0.02], [920, 0.01]], 81: [[13, 2], [23, 1], [156, 0.1], [208, 0.05]], 91: [[14, 2], [49, 0.5], [82, 0.2], [555, 0.02]], 102: [[31, 1], [51, 0.5], [338, 0.05], [580, 0.02]] },
+      dan: { 60: [[10, 2], [20, 1], [40, 0.5]], 81: [[1, 20], [2, 10], [7, 2], [11, 1]], 91: [[5, 5], [10, 2], [17, 1], [25, 0.2]], 102: [[13, 2], [22, 1], [28, 0.5], [80, 0.1]] },
       mastery: { 60: [[90, 0.2], [170, 0.1], [620, 0.02], [1120, 0.005]], 81: [[100, 0.2], [900, 0.02], [1250, 0.01], [3750, 0.002]], 91: [[1000, 0.02], [1800, 0.01], [2200, 0.005], [9000, 0.001]], 102: [[1900, 0.01], [3500, 0.005], [6800, 0.002], [15800, 0.0005]] },
       masteryGold6: 1622, // 숙련 골드 6뎁스 상한(구간 · 관문 줄과 합쳐 숙련 유한 합 160,000)
       // 크리스탈 구간 줄(28-8: 상한 −4%p · b · r 불변) — 1회 0.5%p
@@ -2338,6 +2343,14 @@
     const enhSegLine = (sg) => `강화 확률 (${sg.from}~${sg.to}강)`;
     const enhGateLine = (gk) => `강화 확률 (${ENH_SEG_TUNING.gates[gk].tiers.join("·")}강)`; // 네이밍 기준 11: 「관문 · 구간」 표기 금지 — 전부 「강화 확률 (○~○강)」
     // 강화 확률 줄 정렬 기준 = 시작 강(58·59 → 60~80 → 79·80 → 81~90 …) · 같은 강은 뎁스 순(안정 정렬)
+    // 12-11 크리티컬 ②: 강화 확률 줄이 적용되지 않는 고정 확률 강(enhRawOf — 고정 강은 「고정값 + 그 강 줄」만 받는다)
+    function enhFixedExcl(d) {
+      let from = 0, to = -1;
+      if (d.line === ENH_LEGACY_LINE) { from = 1; to = 59; }
+      else if (d.seg != null || d.enhSeg != null) { const sg = ENH_SEGS.find((x) => x.id === (d.seg != null ? d.seg : d.enhSeg)); if (sg) { from = sg.from; to = sg.to; } }
+      const fx = Object.keys(FIXED_ENHANCE_RATES).map(Number).filter((t) => t >= from && t <= to).sort((a, b) => a - b);
+      return fx.length ? `${fx.join("·")}강(고정 확률) 제외` : "";
+    }
     const enhLineStart = (d) => (d.seg != null ? d.seg : d.enhSeg != null ? d.enhSeg : ENH_SEG_TUNING.gates[d.gate || d.enhGate].tiers[0]);
     const sortEnhLines = (list) => list.map((d, i) => [d, i]).sort((a, b) => enhLineStart(a[0]) - enhLineStart(b[0]) || a[1] - b[1]).map((x) => x[0]);
     (function buildEnhSegStatDefs() {
@@ -5039,7 +5052,7 @@
         danStatVer: 2,
         goldStatVer: 2,
         masteryStatVer: 5,
-        enhSegStatVer: 4,
+        enhSegStatVer: 5,
         enhSegCryVer: 1,
         danStats: {},
         masteryLevel: 1,
@@ -6309,7 +6322,7 @@
             <div class="flex items-center justify-between gap-2">
               <b class="text-[13px] text-slate-100 min-w-0 truncate">${d.label}</b>
               <span class="shrink-0 text-[13px] font-extrabold ${k > 0 ? "text-amber-300" : "text-slate-500"}">${crystalValText(d, k)}</span>
-            </div>
+            </div>${d.enhSeg != null && enhFixedExcl(d) ? `<div class="text-[10px] text-slate-500 leading-tight">${enhFixedExcl(d)}</div>` : ""}
             <div class="text-[11px] text-slate-400 mt-0.5">${maxed ? `<span class="text-emerald-300 font-bold">MAX</span> · ` : ""}<b class="text-slate-100">${d.minus ? "−" : "+"}${d.per}${d.unit}</b>/회 · ${k.toLocaleString()} / ${d.K.toLocaleString()}${maxed ? "" : ` · <span class="whitespace-nowrap">다음 <b class="${can ? "text-cyan-300" : "text-rose-300"}">${cost.toLocaleString()}개</b></span>`}</div>
             ${maxed ? "" : `<div class="flex items-center gap-2 mt-1"><div class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-cyan-500 rounded-full" style="width:${pct}%"></div></div><button type="button" onclick="investCrystalStat('${gid}','${d.key}')" ${can ? "" : "disabled"} class="sc-btn sc-btn-gold shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">1회 분배</button></div>`}
           </div>`;
@@ -7244,7 +7257,9 @@
       const have = Math.min(N, rows.filter((r) => r.s === "done").length);
       const th = [Math.ceil(N / 3), Math.ceil((2 * N) / 3), N];
       const g = rec.gauge || {};
-      const gs = th.map((t, i) => (g["g" + (i + 1)] ? "done" : have >= t ? "ready" : "lock"));
+      // 12-11 ⑥: 구 일일 「전부 클리어」를 받은 날(claimed.all)의 3/3 = 이중 지급 방지로 g3만 찍힌 것 → 열린 그림 금지 · 「이전 보상으로 받음」(prev)
+      const prevAll = tab === "daily" && claimed.all === true;
+      const gs = th.map((t, i) => (g["g" + (i + 1)] ? (i === 2 && prevAll ? "prev" : "done") : have >= t ? "ready" : "lock"));
       const order = { ready: 0, prog: 1, done: 2 };
       rows.sort((a, b) => order[a.s] - order[b.s] || T.list.indexOf(a.q) - T.list.indexOf(b.q));
       return { rows, N, have, th, gs, ready: rows.filter((r) => r.s === "ready").length + gs.filter((s) => s === "ready").length };
@@ -7286,10 +7301,10 @@
       const tab = questTab, T = QUEST_TABS[tab], V = questView(tab);
       const tabs = Object.keys(QUEST_TABS).map((k) => `<button type="button" onclick="setQuestTab('${k}')" class="sc-btn relative flex-1 py-2 rounded-xl text-sm font-extrabold ${tab === k ? "bg-gradient-to-b from-cyan-500 to-cyan-700 text-white border border-cyan-200" : "bg-slate-800 text-slate-300 border border-slate-600"}">${QUEST_TABS[k].label}${questView(k).ready ? qDot("top:4px;right:6px") : ""}</button>`).join("");
       const tipTxt = questTip != null && V.gs[questTip] !== "ready"
-        ? `<b class="text-amber-200">${questTip + 1}/3 상자${V.gs[questTip] === "done" ? "(받음)" : ""}</b> · ${T.gauge[questTip].map(qRewText).join(" + ")}` : "";
+        ? (V.gs[questTip] === "prev" ? `<b class="text-amber-200">${questTip + 1}/3 상자(오늘은 이전 보상으로 받음)</b> · 진행이 ${V.th[questTip]}에 닿아도 오늘은 다시 받을 수 없어요` : `<b class="text-amber-200">${questTip + 1}/3 상자${V.gs[questTip] === "done" ? "(받음)" : ""}</b> · ${T.gauge[questTip].map(qRewText).join(" + ")}`) : "";
       const chests = V.th.map((t, i) => {
         const big = i === 2, s = V.gs[i], w = big ? 40 : 32, x = (t / V.N) * 100;
-        return `<button type="button" onclick="questChest(${i})" class="q-chest ${s === "ready" ? "is-ready" : s === "done" ? "is-done" : ""}" style="left:${x}%;width:${w + 6}px;height:${w + 6}px" aria-label="구간 ${i + 1}/3 상자">${questChestSvg(w, s, big)}${s === "ready" ? qDot("top:0;right:0") : ""}</button>
+        return `<button type="button" onclick="questChest(${i})" class="q-chest ${s === "ready" ? "is-ready" : s === "done" || s === "prev" ? "is-done" : ""}"${s === "prev" ? ' title="오늘은 이전 보상으로 받음"' : ""} style="left:${x}%;width:${w + 6}px;height:${w + 6}px" aria-label="구간 ${i + 1}/3 상자">${questChestSvg(w, s, big)}${s === "ready" ? qDot("top:0;right:0") : ""}</button>
           <span class="absolute text-[11px] font-bold ${V.have >= t ? "text-amber-200" : "text-slate-500"}" style="left:${x}%;top:24px;transform:translateX(-50%)">${t}</span>`;
       }).join("");
       const gauge = `<div class="rounded-2xl border border-violet-400/40 bg-gradient-to-b from-slate-900 to-slate-950 px-3 pt-2.5 pb-3 mb-2.5">
@@ -7763,7 +7778,7 @@
       const it = items[0];
       showToast(`출석 ${cell}일차 보상 · ${it ? `${(REWARD_ITEM_DEFS[it.type] || INVENTORY_ITEMS[it.type] || {}).label || it.type} ×${it.amount}` : ""}`, "success");
       const tutOn = !!tutData && tutData.main < TUTORIAL_MAIN.length;
-      if (QUEST_V2_OPEN && attendOpenOnGrant && !tutOn) setTimeout(() => window.openAttendance({ stamp: true }), 400);
+      if (QUEST_V2_OPEN && attendOpenOnGrant && !tutOn) setTimeout(() => { const go = () => window.openAttendance({ stamp: true }); if (!outGameDefer("attend", go)) go(); }, 400);
       attendOpenOnGrant = false;
     }
     // UI가 읽는 출석 보기 값: 칸(1~28) · 바퀴 · 오늘 받았는지(날짜 문자열 비교용)
@@ -8904,7 +8919,7 @@
       el.classList.add("is-drop-hit");
       if (shake) el.classList.add("is-drop-shake");
       setTimeout(() => el.classList.remove("is-drop-hit", "is-drop-shake"), 360);
-      if (shake && navigator.vibrate) try { navigator.vibrate(8); } catch (e) {} // 지원 기기만(iOS Safari 미지원 → 시각 효과만)
+      if (shake && navigator.vibrate && !isOutGame()) try { navigator.vibrate(8); } catch (e) {} // 지원 기기만(iOS Safari 미지원 → 시각 효과만)
     }
 
     // ── 발사
@@ -9620,7 +9635,7 @@
         const BUY_PER_SEC = Math.floor(128 / AUTO_TICK_SEC);
         let enhPay = 1 - Math.min(CR_EFFECTS.enhCost.cap, opts.enhCut || 0) / 100; // 21 보정: 카드·룬 강화 비용 감소% 가정(시뮬 계정엔 카드가 없다)
         const sim = {
-          level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5, enhSegStatVer: 4, enhSegCryVer: 1,
+          level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5, enhSegStatVer: 5, enhSegCryVer: 1,
           masteryLevel: 1, masteryExp: 0, masteryPoints: 0, masteryStats: {}, buffs: { gold: 0, dan: 0, mastery: 0 }, achievements: {},
           pets: {}, petCore: 0,
           skins: opts.skins ? Object.fromEntries(SKIN_DEFS.map((d) => [d.id, true])) : {}, // 42 v6b 측정: 스킨 전부 보유 프로필
@@ -9777,6 +9792,9 @@
         let plOnline = 0, plDay = -1, plSessionOn = 0, plOffTot = 0, plQuestDays = 0, plPetUps = 0, plCores = 0;
         let mapPcs = 0; const mapAt = {}; // 29: 받은 조각 누계 · 맵 n 해금 시각(h)
         const topReach = {}; // 계정 최고 보유 강을 처음 넘긴 시각(초) — progLog.tiers 와 같은 정의
+        // v6c 측정: 60강 첫 도달 뒤 0 · 50 · 100 · 200 · 400h 시점 60~80 구간 합 · 실제 확률(그 강 유닛을 강화할 때) · 포인트 · 사냥 군단 최저 강
+        const P60_H = [0, 50, 100, 200, 400], post60 = [], topAt = {};
+        let p60i = 0;
         // 기획 12-10 퍼널: 실제 계정 sca.progLog 와 같은 형식(p = 봇 누적 시간 초, t = p × 1000 상대 시각, bot: true). 난수 소비 없음
         const BL = { bot: true, base: { tier: 1, p: 0, t: 0 }, top: 1, tiers: {}, c: {}, mail: [], mailFx: null, f: {}, gn: {}, s: {}, st: [], lt: 0, d: {} };
         const blN = () => Object.keys(BL.f).length + Object.keys(BL.s).length + BL.st.length;
@@ -9845,6 +9863,15 @@
             const minT = full ? A.low : 0; // 상한을 못 채웠으면 아직 최저 강 기준 없음
             if (full) for (let k = 1; k <= minT; k++) if (reach[k] == null) reach[k] = { sec: t, level: sim.level, mastery: sim.masteryLevel, bonus: getEnhanceBonusPct(), cap: A.cap, gs: getGreatSuccessPcts(k) };
             if (full && minT >= stopTier) break;
+            if (topReach[60] != null) {
+              const dh = (t - topReach[60]) / 3600;
+              while (p60i < P60_H.length && dh >= P60_H[p60i]) {
+                const P = enhParts();
+                let tpn = 1; for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { tpn = k; break; }
+                post60.push({ h: P60_H[p60i], at: +(t / 3600).toFixed(1), s60: +P.s[60].toFixed(2), r60: fec(60), r61: fec(61), r65: fec(65), r70: fec(70), r78: fec(78), lv: sim.level, dan: sim.danLevel || 0, sp: sim.statPoints, dp: sim.danPoints, low: A.low, cap: A.cap, top: tpn, n60: cnt[60] || 0 });
+                p60i++;
+              }
+            }
             if (opts.stopTop) { let tp = 1; for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { tp = k; break; } if (tp >= opts.stopTop) break; }
             // 사냥 DPS · 허수아비 · 보스
             // 22-7: 치명 전 합 × 대상별 최종 치명 배율
@@ -10110,7 +10137,7 @@
             {
               let tp = 1;
               for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { tp = k; break; }
-              for (let k = 1; k <= tp; k++) if (topReach[k] == null) topReach[k] = t;
+              for (let k = 1; k <= tp; k++) if (topReach[k] == null) { topReach[k] = t; if (k >= 58 && k <= 82) topAt[k] = { h: +(t / 3600).toFixed(1), low: A.low, cap: A.cap, src: srcAt[k] || "" }; }
               blTop(tp);
             }
             blGph = income * (1 - bossFrac) * 3600; // 봇의 시간당 골드 = 그 시점 초당 수익 × 3600
@@ -10188,6 +10215,7 @@
           rows,
           snaps, recTimes,
           topReach, // 12-10 D: 계정 최고 강 k를 처음 손에 넣은 시각(초, 오프라인 정산 포함)
+          post60, topAt, // v6c 측정 덤프
           progLog: (() => {
             // 일자별 접속: 플레이어형 = 하루 sessions × minutes 접속 · 표준 = 하루 24시간 연속(최근 30일, 기준일 2026-01-01)
             BL.c = blCounters();
@@ -10611,7 +10639,22 @@
         sca.masteryStatVer = 5;
         if (back > 0) setTimeout(() => showToast(`숙련도 스탯이 재조정되어 투자한 숙련 포인트를 무료로 돌려드렸습니다 (숙련 포인트 +${back.toLocaleString()})`, "info"), 1500);
       }
-      if (sca.enhSegStatVer !== 4) {
+      if (sca.enhSegStatVer === 4) {
+        // v6c(12-11): 플레이어 · 단수 「강화 확률 (60~80강)」 줄만 포인트 × 10 · 포인트당 ÷ 10 → 그 줄에 실제로 쓴 포인트만 1회 반환(다른 줄 · 크리스탈 · 골드는 그대로)
+        const back = {};
+        for (const [pk, sk, ptk] of [["player", "stats", "statPoints"], ["dan", "danStats", "danPoints"]]) {
+          const bag = sca[sk] && typeof sca[sk] === "object" ? sca[sk] : {};
+          back[pk] = 0;
+          for (const k of Object.keys(bag)) if (/^enh60_\d+$/.test(k)) { back[pk] += Math.max(0, Math.floor(num(bag[k]))); bag[k] = 0; }
+          sca[ptk] = Math.floor(num(sca[ptk])) + back[pk];
+        }
+        sca.enhSegStatVer = 5;
+        if (back.player + back.dan > 0) {
+          const msg = () => showToast(`「강화 확률 (60~80강)」 스탯이 조정되어 그 줄에 쓴 포인트를 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 단수 +${back.dan.toLocaleString()})`, "info");
+          setTimeout(() => { if (!outGameDefer("refund60", msg)) msg(); }, 1500); // 불러오기는 로비에서 끝나므로 게임 화면 진입 뒤 안내
+        }
+      }
+      if (sca.enhSegStatVer !== 5) {
         // 지시서 28-2: 구간 · 관문 줄 추가 · 숙련 gold6 상한 75,222 → 5,222 · 유한 합 변경 → 플레이어 · 단수 · 숙련 스탯 1회 무료 반환(레벨 · 경험치 그대로)
         //  28 v4(12-10): 구간 줄 뎁스 표 · g101 23,600pt · gold6 1,622 → 버전 2로 한 번 더 반환
         //  v5(12-10): 플레이어 · 단수 구간 줄 포인트 축소 · g99 · g100 2뎁스 → 버전 3으로 한 번 더 반환
@@ -10625,7 +10668,7 @@
         }
         //  v6b(12-11 지시서 43): 구간별 공격력 줄 추가 · 유한 합 변경 → 버전 4로 한 번 더 반환
         const v6 = sca.enhSegStatVer === 3;
-        sca.enhSegStatVer = 4;
+        sca.enhSegStatVer = 5;
         if (v6 && back.player + back.dan + back.mastery > 0) setTimeout(() => showToast(`구간별 「공격력」 스탯이 추가되어 투자한 포인트를 무료로 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 단수 +${back.dan.toLocaleString()} · 숙련 +${back.mastery.toLocaleString()})`, "info"), 1500);
         else if (back.player + back.dan + back.mastery > 0) setTimeout(() => showToast(`강화 확률 스탯이 강별 줄로 개편되어 투자한 포인트를 무료로 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 단수 +${back.dan.toLocaleString()} · 숙련 +${back.mastery.toLocaleString()})`, "info"), 1600);
       }
@@ -10717,7 +10760,42 @@
       }
       return c;
     }
-    function showToast(msg, type = "info", icon = "") {
+    // 아웃게임 판정(12-11 크리티컬) — 로그인 화면 또는 로비가 보이는 동안. 인게임 표시 · 토스트 · 팝업은 전부 이것만 본다
+    let outGameEls = null;
+    function isOutGame() {
+      if (!outGameEls) outGameEls = ["auth-screen", "lobby-modal"].map((id) => document.getElementById(id));
+      return outGameEls.some((el) => el && !el.classList.contains("hidden"));
+    }
+    // 아웃게임 동안 막은 팝업 · 자동 연출 = 입장 대기열(종류당 1개 · 마지막 것). 게임 화면 진입 뒤 튜토리얼 → 출석 → 나머지 순서로 하나씩
+    const outGameQueue = new Map();
+    function outGameDefer(kind, fn) {
+      if (!isOutGame()) return false;
+      outGameQueue.delete(kind);
+      outGameQueue.set(kind, fn);
+      return true;
+    }
+    const OUTGAME_WAIT_MODALS = ["reward-modal", "sealed-enh-modal", "sell-confirm-modal", "pet-confirm-modal", "pet-result-modal", "cr-bulk-modal", "cry-modal", "stat-reset-modal", "gacha-modal", "event-modal", "game-modal", "shop-modal", "attend-modal", "quest-modal"];
+    function outGameFlush() {
+      if (!outGameQueue.size || isOutGame() || document.hidden) return;
+      if (typeof tutData !== "undefined" && tutData && (tutData.main < TUTORIAL_MAIN.length || tutRt.shownKey)) return; // 튜토리얼 먼저
+      if (OUTGAME_WAIT_MODALS.some((id) => { const e = document.getElementById(id); return e && !e.classList.contains("hidden"); })) return; // 하나씩
+      const kind = outGameQueue.has("attend") ? "attend" : outGameQueue.keys().next().value;
+      const fn = outGameQueue.get(kind);
+      outGameQueue.delete(kind);
+      try { fn(); } catch (e) { console.warn("[입장 대기열]", kind, e); }
+    }
+    setInterval(outGameFlush, 600);
+    function syncOutGame() {
+      const on = isOutGame();
+      if (document.documentElement.classList.contains("is-outgame") !== on) document.documentElement.classList.toggle("is-outgame", on);
+    }
+    for (const id of ["auth-screen", "lobby-modal"]) {
+      const el = document.getElementById(id);
+      if (el) new MutationObserver(syncOutGame).observe(el, { attributes: true, attributeFilter: ["class"] });
+    }
+    syncOutGame();
+    function showToast(msg, type = "info", icon = "", opts) {
+      if (isOutGame() && !(opts && opts.outgame)) return; // 아웃게임: 로비 자체 토스트만(호출부 { outgame: true })
       const container = document.getElementById("toast-container");
       if (!container) return;
       const colorMap = {
@@ -10730,7 +10808,7 @@
         jackpot: "bg-amber-950/95 border-2 border-yellow-300 text-yellow-100 flex items-center gap-2"
       };
       const el = document.createElement("div");
-      el.className = `toast-anim px-3.5 py-2 rounded-xl border text-xs font-bold shadow-xl ${colorMap[type] || colorMap.info}`;
+      el.className = `toast-anim px-3.5 py-2 rounded-xl border text-xs font-bold shadow-xl ${colorMap[type] || colorMap.info}${opts && opts.outgame ? " toast-og" : ""}`;
       if (type === "jackpot") {
         const ic = document.createElement("span");
         ic.className = "shrink-0";
@@ -11220,7 +11298,7 @@
         const res = await netTryMqtt();
         if (res) {
           netAttach(res.client, "mqtt", res.name);
-          if (state.roomCode) showToast("매칭 서버에 다시 연결되어 방 접속을 이어갑니다.", "success", "globe");
+          if (state.roomCode) showToast("매칭 서버에 다시 연결되어 방 접속을 이어갑니다.", "success", "globe", { outgame: true });
         } else if (state.roomCode) {
           scheduleReconnect();
         } else if (typeof BroadcastChannel !== "undefined") {
@@ -11243,7 +11321,7 @@
         const res = await netTryMqtt();
         if (res && net.mode === "local") {
           netAttach(res.client, "mqtt", res.name);
-          showToast("온라인 매칭 서버에 연결되었습니다.", "success", "globe");
+          showToast("온라인 매칭 서버에 연결되었습니다.", "success", "globe", { outgame: true });
         } else if (res) {
           res.client.close();
         }
@@ -11874,14 +11952,14 @@
         const code = state.roomCode;
         if (Object.keys(net.members).length === 0) {
           netLeaveRoom();
-          showToast(`방 [${code}]을(를) 찾을 수 없습니다. 방 코드를 확인하세요.`, "warn");
+          showToast(`방 [${code}]을(를) 찾을 수 없습니다. 방 코드를 확인하세요.`, "warn", "", { outgame: true });
           window.openLobbyModal();
           return;
         }
         const alive = getAliveMembers(now);
         if (alive.length > 4 && alive.findIndex((m) => m.memberKey === getLocalMemberKey()) >= 4) {
           netLeaveRoom();
-          showToast("방 정원(최대 4인)이 가득 찼습니다.", "warn");
+          showToast("방 정원(최대 4인)이 가득 찼습니다.", "warn", "", { outgame: true });
           window.openLobbyModal();
           return;
         }
@@ -12319,7 +12397,7 @@
     }
     async function saveCommanderRecord(nick, silent = false, force = false) {
       if (!accountProfile || !db) {
-        if (!silent) showToast("로그인 후 저장할 수 있습니다.", "warn");
+        if (!silent) showToast("로그인 후 저장할 수 있습니다.", "warn", "", { outgame: true });
         return false;
       }
       if (accountReloading) return false;
@@ -12352,7 +12430,7 @@
           if (kicked) handleSessionKicked();
           else reloadForAdminChange();
         } else if (!silent) {
-          showToast("서버 저장에 실패했습니다. 네트워크 상태를 확인하세요.", "error");
+          showToast("서버 저장에 실패했습니다. 네트워크 상태를 확인하세요.", "error", "", { outgame: true });
         }
         return false;
       }
@@ -12374,7 +12452,7 @@
     function reloadForAdminChange() {
       if (accountReloading) return;
       accountReloading = true;
-      showToast("관리자가 계정 데이터를 변경했습니다. 서버 기준으로 다시 불러옵니다…", "warn", "wrench");
+      showToast("관리자가 계정 데이터를 변경했습니다. 서버 기준으로 다시 불러옵니다…", "warn", "wrench", { outgame: true });
       setTimeout(() => location.reload(), 1600);
     }
 
@@ -12391,7 +12469,7 @@
         if (!snap.exists()) {
           if (accountReloading) return;
           accountReloading = true;
-          showToast("계정이 관리자에 의해 삭제되었습니다. 로그인 화면으로 돌아갑니다.", "error", "warn");
+          showToast("계정이 관리자에 의해 삭제되었습니다. 로그인 화면으로 돌아갑니다.", "error", "warn", { outgame: true });
           setTimeout(() => { signOut(auth).finally(() => location.reload()); }, 1800);
           return;
         }
@@ -12546,7 +12624,7 @@
       showAuthScreen(false);
       window.openLobbyModal();
       updateHUD();
-      showToast(`${accountProfile.nickname} 사령관님, 환영합니다!`, "success", "hand");
+      showToast(`${accountProfile.nickname} 사령관님, 환영합니다!`, "success", "hand", { outgame: true });
       return true;
     }
 
@@ -12863,10 +12941,13 @@
       return normalizeRewardItems(items).map((it) => `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-[11px]">${REWARD_ITEM_DEFS[it.type].icon} ${it.type === "unit" ? `${it.tier}강 유닛 × ${it.amount}` : `${REWARD_ITEM_DEFS[it.type].label} ${formatRewardAmount(it)}`}</span>`).join(" ");
     }
 
-    function showRewardPopup(title, items, icon = "") {
+    function showRewardPopup(title, items, icon = "", opts) {
       const list = mergeRewardItems(items);
       if (!list.length) return;
+      const og = !!(opts && opts.outgame); // 로비 자체 보상(쿠폰)만 아웃게임에서 띄운다
+      if (!og && outGameDefer("reward", () => showRewardPopup(title, items, icon))) return;
       const modal = document.getElementById("reward-modal");
+      if (modal) modal.classList.toggle("outgame-ok", og);
       setIconText(document.getElementById("reward-title"), icon, title);
       document.getElementById("reward-list").innerHTML = list.map((it) => `
         <div class="flex items-center gap-3 bg-slate-900/90 border border-amber-400/40 rounded-xl px-3 py-2">
@@ -13032,7 +13113,7 @@
       await saveCommanderRecord(null, true, true);
       say(`[${code}] 쿠폰을 사용했습니다.`, "text-emerald-300", "check");
       if (input) input.value = "";
-      showRewardPopup(`쿠폰 보상${title ? ` · ${title}` : ""}`, gained, "ticket");
+      showRewardPopup(`쿠폰 보상${title ? ` · ${title}` : ""}`, gained, "ticket", { outgame: true });
     };
 
     function closeLobbyModal() {
@@ -13084,7 +13165,7 @@
       if (!nick) return;
       const ok = await netEnsureConnected();
       if (!ok) {
-        showToast("매칭 서버에 연결할 수 없습니다. 네트워크 상태를 확인하세요.", "error");
+        showToast("매칭 서버에 연결할 수 없습니다. 네트워크 상태를 확인하세요.", "error", "", { outgame: true });
         return;
       }
       let code = "";
@@ -13097,7 +13178,7 @@
       if (net.mode === "mqtt") {
         showToast(`[${nick}] 님이 멀티플레이어 방 [${code}] 생성 완료! (최대 4인 · 온라인)`, "success", "home");
       } else {
-        showToast(`방 [${code}] 생성 — 매칭 서버에 연결되지 않아 다른 기기에서는 이 방이 보이지 않습니다.`, "warn", "home");
+        showToast(`방 [${code}] 생성 — 매칭 서버에 연결되지 않아 다른 기기에서는 이 방이 보이지 않습니다.`, "warn", "home", { outgame: true });
       }
     };
 
@@ -13107,27 +13188,27 @@
       const input = document.getElementById("join-room-code");
       const code = sanitizeRoomCode(overrideCode || (input && input.value));
       if (!code) {
-        showToast("참가할 방 코드를 입력하세요.", "warn");
+        showToast("참가할 방 코드를 입력하세요.", "warn", "", { outgame: true });
         return;
       }
       const ok = await netEnsureConnected();
       if (!ok) {
-        showToast("매칭 서버에 연결할 수 없습니다. 네트워크 상태를 확인하세요.", "error");
+        showToast("매칭 서버에 연결할 수 없습니다. 네트워크 상태를 확인하세요.", "error", "", { outgame: true });
         return;
       }
       if (state.roomCode === code) {
         closeLobbyModal();
-        showToast("이미 참가 중인 방입니다.", "info");
+        showToast("이미 참가 중인 방입니다.", "info", "", { outgame: true });
         return;
       }
       const listed = net.lobbyRooms[code];
       if (listed && Date.now() - listed.seenAt <= LOBBY_STALE_MS && listed.count >= 4) {
-        showToast("방 정원(최대 4인)이 가득 찼습니다.", "warn");
+        showToast("방 정원(최대 4인)이 가득 찼습니다.", "warn", "", { outgame: true });
         return;
       }
       netEnterRoom(code, false);
       closeLobbyModal();
-      showToast(`[${nick}] 님, 방 [${code}]에 접속합니다...`, "success", "key");
+      showToast(`[${nick}] 님, 방 [${code}]에 접속합니다...`, "success", "key", { outgame: true });
     };
 
     window.refreshRoomList = function () {
@@ -13960,6 +14041,7 @@
     }
     // 버튼을 누르면 진행 가능한 탭부터(여럿이면 왼쪽부터), 없으면 이용 가능한 첫 탭
     window.openEventModal = function (tabId) {
+      if (outGameDefer("event", () => window.openEventModal(tabId))) return;
       const modal = document.getElementById("event-modal");
       if (!modal) return;
       const pick = (tabId && EVENT_TABS.find((t) => t.id === tabId && t.avail()))
@@ -19903,7 +19985,7 @@
       syncBaseStacks(); // 12-10 본진 묶음 자리 맞춤
       // 그림 안전망(기획 12-10 전수): 그리기 중 예외가 나도 루프는 계속 돈다(.121 111강 그림 없음 → 루프 정지 재발 방지). 같은 오류는 1번만 기록
       try {
-        renderFrame(dt, timeSec);
+        if (!isOutGame()) renderFrame(dt, timeSec); // 아웃게임: 그리기만 건너뜀(시뮬 · 지급 · 저장 · 네트워크는 그대로)
       } catch (e) {
         const msg = String((e && e.message) || e);
         if (!renderErrSeen.has(msg)) { renderErrSeen.add(msg); console.error("[그리기 오류 · 루프 계속]", e); }
@@ -20745,7 +20827,7 @@
           <div class="flex items-center justify-between gap-2">
             <b class="text-[13px] text-slate-100 min-w-0 truncate">${d.line}</b>
             <span class="shrink-0 text-[13px] font-extrabold ${total > 0 ? "text-amber-300" : "text-slate-500"}">+${Number(total.toFixed(2)).toLocaleString()}${unit}</span>
-          </div>
+          </div>${enhFixedExcl(d) ? `<div class="text-[10px] text-slate-500 leading-tight">${enhFixedExcl(d)}</div>` : ""}
           <div class="text-[11px] text-slate-400 mt-0.5">${sub}${extra && gate.unlocked ? `<span class="text-slate-500">${extra}</span>` : ""}</div>
           ${allMax || !gate.unlocked ? "" : `<div class="flex items-center gap-2 mt-1"><div class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">${d.inf ? "" : `<div class="h-full bg-cyan-500 rounded-full" style="width:${pct}%"></div>`}</div><div class="flex gap-1 shrink-0">${btn(1, "+1")}${btn(10, "+10")}${btn(-1, "MAX")}</div></div>`}
         </div>`;
@@ -21361,7 +21443,7 @@
     function tutCtx() {
       if (!accountProfile && !window.__dbgRun && !tutRt.dbg) return "busy";
       if (tutBlocked()) return "busy";
-      if (tutLobbyOpen()) return "lobby";
+      if (tutLobbyOpen()) return state.roomCode ? "busy" : "lobby"; // 12-11: 방에 붙은 채 새로고침해 뜬 로비 위에는 튜토리얼 안 띄움(새 계정 로비 안내 1~3단계만 로비에서)
       if (state.zone.viewing || spectatingMemberKey) return "away";
       return "game";
     }
@@ -21826,7 +21908,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.173";
+    const BUILD_ID = "2026-12-11.174";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
