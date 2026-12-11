@@ -845,7 +845,7 @@
           <div id="hud-exp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300" style="width: 0%"></div>
         </div>
         <div class="flex justify-between text-[10px] text-slate-400 mt-1 mb-0.5">
-          <span>숙련도</span>
+          <span>숙련도<span id="hud-mastery-cap" class="hidden ml-1 px-1 rounded bg-amber-500/20 border border-amber-400/60 text-amber-300 font-bold">상한</span></span>
           <span id="hud-mastery-text">0%</span>
         </div>
         <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
@@ -1650,7 +1650,10 @@
       playerExp: { maxLevel: 200000, base: 2500, growth: 1.28, expUntil: 60, lateKnee: 3000, latePow: 0.7, earlyA: 0.01685, earlyR: 1.4062, earlyLast: 10, pointsPerLevel: 1 },
       mastery: { max: 500000, pointsPerLevel: 1, minSellTier: 15, failDiv: 30, curveTier: 21, lowTierExp: { 15: 1, 16: 2, 17: 3, 18: 4, 19: 5, 20: 6 }, expBase: 10, tierGrowth: 1.6, tierGrowth81: 1.3,
         baseNeedMult: 50, curveKnee: 30, earlyGrowth: 1.2, latePow: 1.5, earlyStartNeed: 30, lateKnee2: 10000, latePow2: 3,
-        failCapSec: 30 }, // 12-11 임시 상한(사용자 긴급): 강화 실패 숙련은 초당 「현재 레벨 필요치 ÷ failCapSec」까지 — 실패만으로는 레벨당 failCapSec초보다 빨리 오르지 않음 · 값은 구매 봇 측정 뒤 밸런스 확정
+        failCapSec: 30, // 12-11 정정: 판매 · 실패 합산 양동이(레벨당 최소 30초)
+        // 12-11 사용자 정정(크리티컬): 숙련 레벨 상한 = g(플레이어 Lv) — 이정표 [플레이어 Lv, 숙련 상한] 로그-로그 보간 · 끝점 뒤는 같은 기울기 · 최소 capMin
+        //  상한 이상에서 얻는 숙련 경험치(실패 · 판매 · 기타 전부) × overCapMult. 정식 곡선은 밸런스 보고 14로 교체
+        lvCapPts: [[1, 5], [100, 60], [400, 1000], [1200, 6000]], capMin: 5, overCapMult: 0.05 }, // 12-11 임시 상한(사용자 긴급): 강화 실패 숙련은 초당 「현재 레벨 필요치 ÷ failCapSec」까지 — 실패만으로는 레벨당 failCapSec초보다 빨리 오르지 않음 · 값은 구매 봇 측정 뒤 밸런스 확정
       dan: { max: 1000000, expPerDmg: 1e-6, baseNeedTier: 30, baseNeedHours: 6, curveKnee: 10000, curveRamp: 40000, curveM: 420 },
       dummy: { E20: 1.7125e23, E20_V5: 7.2873e22, defStep: 8.4, sizeMult: 2.5 },
       personalBoss: { expBase: 25, expGrowth: 1.2, count: 120, cooldownSec: 5, sizeMult: 2 },
@@ -4769,6 +4772,35 @@
       const base = L <= 1000 ? 0.025 * Math.pow(L, 3.66) : 2.4e9 * (L / 1000);
       const v = Math.round(base * (L % 10 === 0 ? 10 : 1));
       return Number.isFinite(v) ? Math.max(1, v) : Number.MAX_VALUE;
+    }
+    function masteryLevelCap(playerLv) {
+      const P = BT.mastery.lvCapPts, x = Math.log(Math.max(1, playerLv));
+      let i = 0;
+      while (i < P.length - 2 && Math.log(P[i + 1][0]) < x) i++;
+      const [a, b] = [P[i], P[i + 1]];
+      const k = (Math.log(b[1]) - Math.log(a[1])) / (Math.log(b[0]) - Math.log(a[0]));
+      const v = Math.exp(Math.log(a[1]) + k * (x - Math.log(a[0])));
+      return Math.max(BT.mastery.capMin, Math.floor(v + 1e-6));
+    }
+    // 상한 표시용: 숙련 Lv L 을 넘기려면 필요한 플레이어 Lv(최소)
+    function playerLvForMasteryCap(L) {
+      let lo = 1, hi = 1;
+      while (masteryLevelCap(hi) <= L && hi < 1e9) hi *= 2;
+      while (lo < hi) { const m = Math.floor((lo + hi) / 2); if (masteryLevelCap(m) > L) hi = m; else lo = m + 1; }
+      return lo;
+    }
+    // 숙련 경험치 r 을 레벨에 넣는다: 상한(플레이어 Lv) 이상 레벨에서는 × overCapMult(레벨을 넘나들면 레벨마다 다시 판정). 넣은 실제 양 반환
+    function creditMasteryExp(o, r, playerLv) {
+      const cap = masteryLevelCap(playerLv), OC = BT.mastery.overCapMult;
+      let got = 0, ups = 0;
+      for (let guard = 0; r > 0 && o.masteryLevel < MASTERY_MAX && guard < 100000; guard++) {
+        const f = o.masteryLevel >= cap ? OC : 1;
+        const room = getMasteryExpNeeded(o.masteryLevel) - o.masteryExp;
+        if (r * f >= room) { r -= room / f; got += room; o.masteryExp = 0; o.masteryLevel++; o.masteryPoints += MASTERY_POINTS_PER_LEVEL; ups++; }
+        else { o.masteryExp += r * f; got += r * f; r = 0; }
+      }
+      if (o.masteryLevel >= MASTERY_MAX) { o.masteryLevel = MASTERY_MAX; o.masteryExp = 0; }
+      return { got, ups };
     }
     function getMasteryExpNeededV1(level) {
       const L = Math.max(1, level);
@@ -10047,7 +10079,7 @@
         let mapPcs = 0; const mapAt = {}; // 29: 받은 조각 누계 · 맵 n 해금 시각(h)
         // 12-11 밸런스 보고 12 기준선: 획득 누적(받은 그대로 · 소비 전). 상자 · 코어 · 조각 · 크리스탈 = 실제 추첨 결과,
         //  티켓 · 카드/룬 · 개인 보스 코어(coresBoss) = 기대값(봇은 이것들을 굴리지 않음 → 난수 흐름 불변 · 종전 덤프와 같은 시드로 대조 가능). 파티 보스는 봇이 돌지 않아 0
-        const acq = { buyN: 0, buyMax: 0, sold: {}, dummyNow: 0, coresBoss: 0, boxHunt: 0, boxGolden: 0, boxBounty: 0, cores: 0, pieces: 0, tkLowHunt: 0, tkRandHunt: 0, tkLowBoss: 0, tkRandBoss: 0, cyLow: 0, cyMid: 0, cyHigh: 0, pbossKills: 0, msSell: 0, msFail: 0, msFailRaw: 0, buyGold: 0, fails: 0 };
+        const acq = { buyN: 0, buyMax: 0, sold: {}, dummyNow: 0, coresBoss: 0, boxHunt: 0, boxGolden: 0, boxBounty: 0, cores: 0, pieces: 0, tkLowHunt: 0, tkRandHunt: 0, tkLowBoss: 0, tkRandBoss: 0, cyLow: 0, cyMid: 0, cyHigh: 0, pbossKills: 0, msSell: 0, msFail: 0, msFailRaw: 0, msSellRaw: 0, msCapSec: 0, buyGold: 0, fails: 0 };
         const acqAt = {};
         let failBucket = 0; // 실패 숙련 상한 양동이(실게임 capFailMasteryExp와 같은 식)
         const ACQ_AT = [40, 49, 60, 70, 80]; // 12-11: 40 · 49 · 60 · 70 · 80강 첫 도달 시점
@@ -10064,7 +10096,7 @@
             mapsDone: (() => { let c = 0; for (let n = 1; n <= MAP_COUNT; n++) if (mapDone(n, sim)) c++; return c; })(),
             piecesPlaced: (() => { let c = 0; for (let n = 1; n <= MAP_COUNT; n++) c += mapProg(n, sim); return c; })(),
             buyN: acq.buyN, buyMax: acq.buyMax, buyGold: acq.buyGold, fails: acq.fails, soldN: Object.values(acq.sold).reduce((a, b) => a + b, 0), sold: { ...acq.sold },
-            msSell: Math.round(acq.msSell), msFail: Math.round(acq.msFail), msFailRaw: Math.round(acq.msFailRaw), // 숙련 경험치 출처(판매 · 실패 적립 · 실패 상한 전)
+            msSell: Math.round(acq.msSell), msFail: Math.round(acq.msFail), msFailRaw: Math.round(acq.msFailRaw), msSellRaw: Math.round(acq.msSellRaw), msCap: masteryLevelCap(sim.level), msCapPct: +(100 * acq.msCapSec / Math.max(1, t)).toFixed(1), // 숙련 경험치 출처(판매 · 실패 적립 · 실패 상한 전)
             crCard: (() => { const c = crTotals().card, o = {}; for (const k of ["atk", "gold", "critDmg", "pbDmg", "pexp", "mexp", "dexp"]) if (c[k]) o[k] = r3(c[k]); return o; })(),
             crRune: (() => { const c = crTotals().rune, o = {}; for (const k of ["atk", "gold", "critDmg", "pbDmg", "pexp", "mexp", "dexp"]) if (c[k]) o[k] = r3(c[k]); return o; })(),
             petFx: (() => { const o = {}; for (const k of ["atk", "gold", "critDmg", "boss", "pexp", "mexp", "dexp", "aspd"]) { const v = petEff(k); if (v) o[k] = r3(v); } return o; })() };
@@ -10386,16 +10418,19 @@
               if (cyGot) { cyGot = false; spendCrystals(); syncCache(); }
               if (LUCK && isBuffActive("mastery")) exp *= BUFF_MULT;
               exp *= BT.expGain.mastery; // 보고 10 획득 배수
-              { // 12-11 실패 숙련 임시 상한(실게임 capFailMasteryExp와 같은 식 · opts.noFailCap = 비교용)
-                let fe = failExp * BT.expGain.mastery;
-                if (!opts.noFailCap) { const nd = getMasteryExpNeeded(sim.masteryLevel); failBucket = Math.min(nd, failBucket + nd / BT.mastery.failCapSec * dt); fe = Math.min(fe, failBucket); failBucket -= fe; }
-                acq.msSell += exp; acq.msFail += fe; acq.msFailRaw += failExp * BT.expGain.mastery;
-                exp += fe;
+              { // 12-11 실게임과 같은 식: 판매 · 실패 합산 양동이(레벨당 최소 failCapSec초 · opts.noFailCap = 비교용) → 플레이어 Lv 상한 이상 × overCapMult(opts.noMsCap = 비교용)
+                const fe0 = failExp * BT.expGain.mastery, raw = exp + fe0;
+                let tot = raw;
+                if (!opts.noFailCap) { const nd = getMasteryExpNeeded(sim.masteryLevel); failBucket = Math.min(nd, failBucket + nd / BT.mastery.failCapSec * dt); tot = Math.min(tot, failBucket); failBucket -= tot; }
+                const sh = raw > 0 ? exp / raw : 0;
+                if (sim.masteryLevel >= masteryLevelCap(sim.level)) acq.msCapSec += dt;
+                let got = tot;
+                if (tot > 0) { if (opts.noMsCap) { sim.masteryExp += tot; while (sim.masteryExp >= getMasteryExpNeeded(sim.masteryLevel)) { sim.masteryExp -= getMasteryExpNeeded(sim.masteryLevel); sim.masteryLevel++; sim.masteryPoints += MASTERY_POINTS_PER_LEVEL; } } else got = creditMasteryExp(sim, tot, sim.level).got; }
+                acq.msSell += got * sh; acq.msFail += got * (1 - sh); acq.msFailRaw += fe0; acq.msSellRaw += exp;
+                exp = got;
               }
               if (exp > 0) {
                 soldExp += exp;
-                sim.masteryExp += exp;
-                while (sim.masteryExp >= getMasteryExpNeeded(sim.masteryLevel)) { sim.masteryExp -= getMasteryExpNeeded(sim.masteryLevel); sim.masteryLevel++; sim.masteryPoints += MASTERY_POINTS_PER_LEVEL; }
                 spend("mastery", M_ORDER);
                 syncCache();
                 if (sim.masteryLevel !== blMs) { blMs = sim.masteryLevel; bLv("ms", blMs); }
@@ -10465,7 +10500,7 @@
             {
               let tp = 1;
               for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { tp = k; break; }
-              if (t >= series10h.length * 36000) series10h.push({ h: +(t / 3600).toFixed(1), top: tp, level: sim.level, mastery: sim.masteryLevel, dan: sim.danLevel, buyN: acq.buyN, fails: acq.fails, soldN: Object.values(acq.sold).reduce((a, b) => a + b, 0), msSell: Math.round(acq.msSell), msFail: Math.round(acq.msFail) }); // 12-11 보고 13 준비: 10시간 간격 레벨 기록
+              if (t >= series10h.length * 36000) series10h.push({ h: +(t / 3600).toFixed(1), top: tp, level: sim.level, mastery: sim.masteryLevel, dan: sim.danLevel, buyN: acq.buyN, fails: acq.fails, soldN: Object.values(acq.sold).reduce((a, b) => a + b, 0), msSell: Math.round(acq.msSell), msFail: Math.round(acq.msFail), msCap: masteryLevelCap(sim.level), msCapPct: +(100 * acq.msCapSec / Math.max(1, t)).toFixed(1) }); // 12-11 보고 13 준비: 10시간 간격 레벨 기록
               for (let k = 1; k <= tp; k++) if (topReach[k] == null) { topReach[k] = t; if (ACQ_AT.includes(k)) acqSnap(k); if (k === 40 || (k >= 58 && k <= 82)) topAt[k] = { h: +(t / 3600).toFixed(1), low: A.low, cap: A.cap, src: srcAt[k] || "", lv: sim.level, ms: sim.masteryLevel, dan: sim.danLevel || 0, left: [sim.statPoints, sim.masteryPoints, sim.danPoints], cy: { ...sim.crystals }, g5859: (sim.crystalStats.low || {}).g5859 || 0, g7980: (sim.crystalStats.mid || {}).g7980 || 0 }; } // 보고 10 §5: 시점 Lv · 숙련 · 단수 · 남은 포인트 · 크리스탈 · 관문 줄 회수
               blTop(tp);
             }
@@ -10899,7 +10934,7 @@
     function masteryExpMult() {
       return (1 + (crEff("mexp") + poolLineTotal("mastery", "숙련도 경험치 획득량") + petEff("mexp") + crystalEff("mexp") + mapEff("exp")) / 100) * getBmExpMult("mexp") * BT.expGain.mastery; // 보고 10 획득 배수(실패 숙련도 이 배수를 탄다) // 42 스킨 // 29 // 23 물 펫 · 26-4
     }
-    function addMasteryExp(amount, noBuff = false, raw = false) {
+    function addMasteryExp(amount, noBuff = false, raw = false, capSrc = false) {
       if (!(amount > 0)) return 0;
       const sca = state.sca;
       if (sca.masteryLevel >= MASTERY_MAX) {
@@ -10907,16 +10942,11 @@
         sca.masteryExp = 0;
         return 0;
       }
-      const gainedExp = raw ? amount : amount * (!noBuff && isBuffActive("mastery") ? BUFF_MULT : 1) * masteryExpMult(); // 21-B 카드·룬 · 22-6
-      sca.masteryExp += gainedExp;
-      let gained = 0;
-      while (sca.masteryLevel < MASTERY_MAX && sca.masteryExp >= getMasteryExpNeeded(sca.masteryLevel)) {
-        sca.masteryExp -= getMasteryExpNeeded(sca.masteryLevel);
-        sca.masteryLevel++;
-        sca.masteryPoints += MASTERY_POINTS_PER_LEVEL;
-        gained++;
-      }
-      if (sca.masteryLevel >= MASTERY_MAX) sca.masteryExp = 0;
+      let gainedExp = raw ? amount : amount * (!noBuff && isBuffActive("mastery") ? BUFF_MULT : 1) * masteryExpMult(); // 21-B 카드·룬 · 22-6
+      if (capSrc) gainedExp = capFailMasteryExp(gainedExp); // 12-11: 판매 · 실패 합산 양동이(레벨당 최소 failCapSec초)
+      const cr = creditMasteryExp(sca, gainedExp, sca.level || 1); // 12-11: 플레이어 Lv 상한 이상 × overCapMult
+      gainedExp = cr.got;
+      const gained = cr.ups;
       if (gained > 0) {
         showToast(`숙련도 레벨 업! Lv.${sca.masteryLevel.toLocaleString()} (+${gained * MASTERY_POINTS_PER_LEVEL} 숙련 포인트)`, "celebrate", "wrench");
         progLevels("ms", sca.masteryLevel); // 퍼널
@@ -13885,7 +13915,7 @@
       markJournalDirty();
       state.units = state.units.filter((u) => !ids.has(u.id));
       invalidateDPSCache();
-      const gained = addMasteryExp(exp);
+      const gained = addMasteryExp(exp, false, false, true);
       checkBankruptcySafetyNet();
       updateSelectionUI();
       if (Object.keys(cry).length) crystalChanged();
@@ -17227,8 +17257,7 @@
         const idx = state.units.findIndex((item) => item.id === unit.id);
         if (!unit.inZone) spawnEnhanceFx(unit.x, unit.y, unit.tier, false, 1, !silent);
         if (idx !== -1) state.units.splice(idx, 1);
-        const fExp = capFailMasteryExp(failMasteryExp(unit.tier));
-        if (fExp > 0) addMasteryExp(fExp, true, true);
+        const fExp = failMasteryExp(unit.tier) > 0 ? addMasteryExp(failMasteryExp(unit.tier), true, true, true) : 0;
         failMasteryAcc += fExp;
         invalidateDPSCache();
         updateSelectionUI();
@@ -21424,6 +21453,14 @@
       setText(document.getElementById("hud-mastery"), `숙련 ${isPortrait ? "" : "Lv."}${formatLvNum(mLv)}${!isPortrait && state.sca.masteryPoints > 0 ? ` (+${formatLvNum(state.sca.masteryPoints)})` : ""}`);
       setText(document.getElementById("hud-mastery-text"), mLv >= MASTERY_MAX ? "MAX" : `${mPct.toFixed(1)}%`);
       setWidth(document.getElementById("hud-mastery-bar"), `${mPct.toFixed(1)}%`);
+      { // 12-11: 숙련 상한(플레이어 Lv) 도달 표시 1개 · 툴팁만
+        const capEl = document.getElementById("hud-mastery-cap");
+        if (capEl) {
+          const atCap = mLv < MASTERY_MAX && mLv >= masteryLevelCap(state.sca.level || 1);
+          capEl.classList.toggle("hidden", !atCap);
+          if (atCap) { const tip = `플레이어 Lv ${playerLvForMasteryCap(mLv).toLocaleString()} 달성 시 확장`; if (capEl.title !== tip) capEl.title = tip; }
+        }
+      }
 
       setText(document.getElementById("hud-gold"), formatNum(state.gold));
       setText(document.getElementById("hud-credits"), state.sca.credits.toLocaleString());
@@ -22755,7 +22792,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.206";
+    const BUILD_ID = "2026-12-11.207";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
