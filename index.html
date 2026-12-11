@@ -3840,7 +3840,7 @@
     //  목록·그림을 못 받거나 실패하면 절차 그림(MODEL_DRAW)으로 그린다 — 깨진 화면 없음
     const SPRITE_BASE = "assets/sprites/";
     // 스프라이트 캐시 무효화: 그림 파일을 바꾸면 이 값을 올린다(파일 이름이 같아 브라우저가 옛 그림을 쓰는 것 방지 · 12-11 스킨 5종 반전)
-    const SPRITE_VER = "1211c";
+    const SPRITE_VER = "1211d";
     const spriteUrl = (f) => SPRITE_BASE + f + "?v=" + SPRITE_VER;
     const SPRITE_K = 1.1;
     const SPRITE_FOOT_Y = 0.8; // 발끝 = 그림자 타원(0.72r) 살짝 아래
@@ -21980,7 +21980,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.187";
+    const BUILD_ID = "2026-12-11.188";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
