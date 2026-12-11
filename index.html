@@ -1651,9 +1651,9 @@
       mastery: { max: 500000, pointsPerLevel: 1, minSellTier: 15, failDiv: 30, curveTier: 21, lowTierExp: { 15: 1, 16: 2, 17: 3, 18: 4, 19: 5, 20: 6 }, expBase: 10, tierGrowth: 1.6, tierGrowth81: 1.3,
         baseNeedMult: 50, curveKnee: 30, earlyGrowth: 1.2, latePow: 1.5, earlyStartNeed: 30, lateKnee2: 10000, latePow2: 3,
         failCapSec: 30, // 12-11 정정: 판매 · 실패 합산 양동이(레벨당 최소 30초)
-        // 12-11 사용자 정정(크리티컬): 숙련 레벨 상한 = g(플레이어 Lv) — 이정표 [플레이어 Lv, 숙련 상한] 로그-로그 보간 · 끝점 뒤는 같은 기울기 · 최소 capMin
-        //  상한 이상에서 얻는 숙련 경험치(실패 · 판매 · 기타 전부) × overCapMult. 정식 곡선은 밸런스 보고 14로 교체
-        lvCapPts: [[1, 5], [100, 60], [400, 1000], [1200, 6000]], capMin: 5, overCapMult: 0.05 }, // 12-11 임시 상한(사용자 긴급): 강화 실패 숙련은 초당 「현재 레벨 필요치 ÷ failCapSec」까지 — 실패만으로는 레벨당 failCapSec초보다 빨리 오르지 않음 · 값은 구매 봇 측정 뒤 밸런스 확정
+        // 밸런스 보고 14(1부 · 기획 승인 12-11): 숙련 레벨 상한 = 플레이어 Lv ≤ capKnee ? Lv² ÷ 25 : 6 × Lv · 최소 capMin · 최대 500,000
+        //  상한 이상에서 얻는 숙련 경험치(실패 · 판매 · 기타 전부) × overCapMult
+        capKnee: 150, capMin: 10, overCapMult: 0.01 }, // 12-11 임시 상한(사용자 긴급): 강화 실패 숙련은 초당 「현재 레벨 필요치 ÷ failCapSec」까지 — 실패만으로는 레벨당 failCapSec초보다 빨리 오르지 않음 · 값은 구매 봇 측정 뒤 밸런스 확정
       dan: { max: 1000000, expPerDmg: 1e-6, baseNeedTier: 30, baseNeedHours: 6, curveKnee: 10000, curveRamp: 40000, curveM: 420 },
       dummy: { E20: 1.7125e23, E20_V5: 7.2873e22, defStep: 8.4, sizeMult: 2.5 },
       personalBoss: { expBase: 25, expGrowth: 1.2, count: 120, cooldownSec: 5, sizeMult: 2 },
@@ -4774,13 +4774,9 @@
       return Number.isFinite(v) ? Math.max(1, v) : Number.MAX_VALUE;
     }
     function masteryLevelCap(playerLv) {
-      const P = BT.mastery.lvCapPts, x = Math.log(Math.max(1, playerLv));
-      let i = 0;
-      while (i < P.length - 2 && Math.log(P[i + 1][0]) < x) i++;
-      const [a, b] = [P[i], P[i + 1]];
-      const k = (Math.log(b[1]) - Math.log(a[1])) / (Math.log(b[0]) - Math.log(a[0]));
-      const v = Math.exp(Math.log(a[1]) + k * (x - Math.log(a[0])));
-      return Math.max(BT.mastery.capMin, Math.floor(v + 1e-6));
+      const L = Math.max(1, Math.floor(playerLv));
+      const v = L <= BT.mastery.capKnee ? Math.floor((L * L) / 25) : 6 * L;
+      return Math.min(MASTERY_MAX, Math.max(BT.mastery.capMin, v));
     }
     // 상한 표시용: 숙련 Lv L 을 넘기려면 필요한 플레이어 Lv(최소)
     function playerLvForMasteryCap(L) {
@@ -10288,7 +10284,8 @@
                 }
               }
             }
-            const MAXB = opts.buy === "max"; // 12-11 실플레이 기본 경로(구매 봇): 자동 구매(살 수 있는 최고 강 · 배율 x128까지) + 자동 강화(본진 전부) + 자동 판매 기본값(꺼짐)
+            const MAXB = opts.buy === "max";
+            let simTopNow = 1; for (let q = MAX_UNIT_TIER; q >= 1; q--) if (cnt[q] > 0) { simTopNow = q; break; } // 12-11 실플레이 기본 경로(구매 봇): 자동 구매(살 수 있는 최고 강 · 배율 x128까지) + 자동 강화(본진 전부) + 자동 판매 기본값(꺼짐)
             if (full || MAXB) {
               while (tries < ENH_PER_SEC * dt) {
                 let k = MAXB ? AUTO_ENH_LAST_TIER : minT;
@@ -10308,7 +10305,7 @@
                   if (k2 > k + 1 && k >= 31 && k <= 39) L.great31to39++;
                   base[k2]++; cnt[k2]++; touched[k2]++; srcAt[k2] = "enh";
                   if (k2 > maxEnh) maxEnh = k2;
-                } else if (k >= MASTERY_MIN_SELL_TIER) {
+                } else if (k >= MASTERY_MIN_SELL_TIER && (!opts.failNearTop || k >= simTopNow - 5)) { // opts.failNearTop = 보고 14 옵션 B(최고 강 − 5강 이내만 실패 숙련)
                   acq.fails++;
                   failExp += Math.floor(UNITS_DB[k - 1].masteryExp * (LUCK && isBuffActive("mastery") ? BUFF_MULT : 1) / FAIL_MASTERY_DIV);
                 }
@@ -10402,7 +10399,7 @@
                 boxes++;
                 let tier = rollUnitBox(UNIT_BOX_BY_ID[capBoxId(id, simBest)]);
                 if (LUCK && rollPct(BOX_LUCKY_PCT)) { tier = Math.min(OBTAIN_MAX_TIER, tier + BOX_LUCKY_STEP); L.luckyBox++; } // B4
-                if (full && !MAXB && tier >= MASTERY_MIN_SELL_TIER && tier <= minT - 4) {
+                if (full && (!MAXB || opts.autoSell) && tier >= MASTERY_MIN_SELL_TIER && tier <= minT - 4) { // opts.autoSell = 구매 봇 자동 판매 ON(종전 봇 판매 규칙)
                   const sc = opts.sellFree ? 0 : Math.max(1, Math.round(UNITS_DB[tier - 1].enhanceCost * enhPay)); // 12-08 판매 비용 = 강화비(골드 부족이면 팔지 않고 보유) · opts.sellFree = 대조군
                   if (gold >= sc) {
                     gold -= sc; sellGold += sc; sold++; exp += UNITS_DB[tier - 1].masteryExp; acq.sold[tier] = (acq.sold[tier] || 0) + 1;
@@ -22792,7 +22789,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.207";
+    const BUILD_ID = "2026-12-11.208";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
