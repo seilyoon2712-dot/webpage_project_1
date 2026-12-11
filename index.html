@@ -4295,10 +4295,18 @@
     }
     // U-2 지휘관 외형 10종 · 펫 3종: manifest.cmd[외형] · manifest.pets[id] = { f, w, h, idle, foot } (1행 대기 4프레임)
     //  지휘관 반경 = 외형 1(시작) 25.5(1강 × 1.5) → 외형 10 57(≈ r(105)) 등간격. 그림이 없으면 절차 그림
+    // 사용자 12-11 지휘관 크기 상향: 작은 외형 ×2 · 큰 외형 ×1.5~1.8(화면 존재감 비슷하게). FILL = 프레임 안 그림 높이 비율(실측, idle 전 프레임 최대)
+    const CMD_SIZE_MULT = [2, 2, 1.75, 2, 1.9, 2, 1.8, 1.5, 1.5, 1.5];
+    const CMD_FILL = [0.88, 0.88, 0.96, 0.78, 0.78, 0.7, 0.75, 0.97, 0.98, 0.97];
+    const SKIN_FILL = { skin_c50a: 0.81, skin_c50b: 0.81, skin_c100a: 0.99, skin_c100b: 0.99, skin_c300: 0.99, skin_c500: 0.98 };
     function getCommanderRadius(look) {
-      if (typeof look === "string") look = cmdTopLevelLook(); // 유료 스킨 = 지금 레벨 외형과 같은 크기(스킨은 보기만)
+      const skin = typeof look === "string" ? look : null;
+      if (skin) look = cmdTopLevelLook(); // 유료 스킨 = 지금 레벨 외형과 같은 화면 높이(스킨은 보기만)
       const i = Math.max(0, Math.min(CMD_LOOK_LEVELS.length - 1, Math.floor(Number(look) || 0)));
-      return 25.5 + ((57 - 25.5) * i) / (CMD_LOOK_LEVELS.length - 1);
+      const base = 25.5 + ((57 - 25.5) * i) / (CMD_LOOK_LEVELS.length - 1);
+      if (!skin) return base * CMD_SIZE_MULT[i];
+      const m = (CMD_SIZE_MULT[i] * CMD_FILL[i]) / (SKIN_FILL[skin] || CMD_FILL[i]);
+      return base * Math.max(1.5, Math.min(2, m));
     }
     const specFrameCache = new Map();
     function getSpecFrame(spec, size, col) {
@@ -11936,8 +11944,8 @@
           }" title="${isMe ? "내 본진 화면 보기" : `${nick} 님의 게임 화면 보기`}">
             <span class="font-semibold min-w-0 flex items-baseline gap-1 overflow-hidden">
               <span class="shrink-0 text-[10px] text-amber-300">Lv.${formatLvNum(Number(m.level) || 1)}</span>
-              <span class="truncate" style="flex-shrink:100;min-width:${Math.min(2.5, [...String(m.nickname || "")].reduce((w, c) => w + (c.charCodeAt(0) < 128 ? 0.6 : 1), 0)).toFixed(2)}em">${nick}</span>
-              <span class="min-w-0 truncate text-[10px]" style="flex-shrink:1">${isMe ? '<span class="text-cyan-300">(나)</span>' : '<span class="text-emerald-300">(관전 가능)</span>'}${(isMe ? !getZoneUnit() : !(m.zone && m.zone.t)) ? ' <span class="text-slate-400">대기</span>' : ""}</span>
+              <span class="min-w-0 truncate">${nick}</span>
+              <span class="shrink-0 text-[10px]">${isMe ? '<span class="text-cyan-300">(나)</span>' : ""}${(isMe ? !getZoneUnit() : !(m.zone && m.zone.t)) ? `${isMe ? " " : ""}<span class="text-slate-400">대기</span>` : ""}</span>
             </span>
             <span class="font-sc text-cyan-300 shrink-0 ml-1">${Number(m.maxTier) || 1}강 · ${formatNum(partyMemberDps(m, isMe))}</span>
           </button>
@@ -17654,7 +17662,9 @@
       unitLabelQueue = null;
       const t = cmdTagPending;
       cmdTagPending = null;
-      if (!q || !q.length) { if (t) drawCommanderTag(t, null); return; }
+      const dBox = dummyTagBox;
+      dummyTagBox = null;
+      if (!q || !q.length) { if (t) drawCommanderTag(t, dBox ? [dBox] : null); return; }
       // 기획 .138 수정 ③: 표지끼리 · 지휘관 이름표와 겹침 0 — 화면(CSS px) 상자로 자리를 잡는다
       //  지휘관 이름표가 먼저 자리를 차지(최상위) → 표지는 강 높은 순(선택 묶음 우선)으로 「n강 ×m」 → 맞닿으면 「n강」 → 그래도 겹치면 이번 프레임은 생략
       const ds = unitDrawScale(), k = Math.max(0.05, canvasCssScale) * camera.zoom;
@@ -17672,7 +17682,7 @@
       const GAP = 2;
       const hits = (a, b) => a[0] < b[2] + GAP && b[0] < a[2] + GAP && a[1] < b[3] + 1 && b[1] < a[3] + 1;
       const placed = [];
-      const cmd = t ? cmdTagLayout(t, full) : null;
+      const cmd = t ? cmdTagLayout(t, dBox ? full.concat([dBox]) : full) : null;
       if (cmd) placed.push(cmd.box);
       const order = q.map((_, i) => i).sort((a, b) => (q[b].sel ? 1 : 0) - (q[a].sel ? 1 : 0) || q[b].tier - q[a].tier);
       const mode = new Array(q.length).fill(0); // 0 생략 · 1 전체 · 2 축약
@@ -18158,8 +18168,17 @@
       const dFont = worldFontForScreenPx(13); // 글자 3단계: 이름표 = 본문 13px
       ctx.font = `bold ${dFont.toFixed(1)}px 'Noto Sans KR', sans-serif`;
       ctx.fillStyle = dummy.accent;
-      fillTextUpright(`${dummy.stageLabel} · ${dummy.name}`, x, y, 0, -(spriteDrawn ? r * 1.24 : r) - 14 - dFont * 0.3); // 도트는 키가 2.15r이라 이름표를 그림 위로
+      const dTagDy = -(spriteDrawn ? r * 1.24 : r) - 14 - dFont * 0.3;
+      fillTextUpright(`${dummy.stageLabel} · ${dummy.name}`, x, y, 0, dTagDy); // 도트는 키가 2.15r이라 이름표를 그림 위로
+      { // 12-11: 허수아비 이름표 상자(CSS px) — 지휘관 이름표가 피해 간다(지휘관 크기 상향 뒤 같은 높이에서 겹침)
+        const k = Math.max(0.05, canvasCssScale) * camera.zoom;
+        const [px, py] = worldToCssPx(x, y);
+        const hw = ctx.measureText(`${dummy.stageLabel} · ${dummy.name}`).width / 2 * (13 / dFont) + 2;
+        const base = py + dTagDy * k;
+        dummyTagBox = [px - hw, base - 13, px + hw, base + 3];
+      }
     }
+    let dummyTagBox = null;
 
     // =========================================================================
     // 12. COMBAT, FX PROJECTILES & MAIN ANIMATION LOOP
@@ -21959,7 +21978,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.183";
+    const BUILD_ID = "2026-12-11.184";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
