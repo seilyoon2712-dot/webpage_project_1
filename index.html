@@ -5142,6 +5142,17 @@
       return Math.floor(n).toLocaleString();
     }
 
+    // 레벨 · 포인트 표기(기획 12-11): 10만 미만 = 콤마 전체 · 10만 이상 = K · M · B 유효 3자리 버림(반올림 금지 — 상한 도달 오인 방지)
+    //  골드 formatNum과 별도. 접미 K · M · B는 언어 공통(번역 대상 아님)
+    function formatLvNum(n) {
+      n = Math.floor(Number(n) || 0);
+      const a = Math.abs(n);
+      if (a < 1e5) return n.toLocaleString();
+      const [u, suf] = a >= 1e9 ? [1e9, "B"] : a >= 1e6 ? [1e6, "M"] : [1e3, "K"];
+      const v = a / u, d = v >= 100 ? 0 : v >= 10 ? 1 : 2, k = Math.pow(10, d);
+      return (n < 0 ? "-" : "") + (Math.floor(v * k + 1e-9) / k).toFixed(d) + suf;
+    }
+
     function formatDuration(sec) {
       const s = Math.max(0, Math.ceil(sec));
       const h = Math.floor(s / 3600);
@@ -10571,7 +10582,7 @@
       if (state.sca.level >= MAX_LEVEL) state.sca.exp = 0;
       if (gained > 0) {
         const maxNote = state.sca.level >= MAX_LEVEL ? " · 만렙 달성!" : "";
-        showToast(`레벨 업! Lv.${state.sca.level} 달성 (+${gained * PLAYER_POINTS_PER_LEVEL} 스탯 포인트 획득)${maxNote}`, "celebrate", "party");
+        showToast(`레벨 업! Lv.${state.sca.level.toLocaleString()} 달성 (+${gained * PLAYER_POINTS_PER_LEVEL} 스탯 포인트 획득)${maxNote}`, "celebrate", "party");
         progLevels("lv", state.sca.level); // 퍼널
         grantPetsByLevel(); // 23-1 펫 증정
         grantCmdLooksByLevel(); // [B] 지휘관 외형 해금 · 자동 장착
@@ -11923,11 +11934,10 @@
                 ? "bg-cyan-950/50 border-cyan-500/40 text-slate-100 hover:border-cyan-300"
                 : "bg-slate-900/85 border-slate-800 text-slate-200 hover:border-emerald-400/70"
           }" title="${isMe ? "내 본진 화면 보기" : `${nick} 님의 게임 화면 보기`}">
-            <span class="font-semibold truncate">
-              ${nick}
-              ${isMe ? '<span class="text-[10px] text-cyan-300">(나)</span>' : '<span class="text-[10px] text-emerald-300">(관전 가능)</span>'}
-              <span class="text-[10px] text-amber-300">Lv.${Number(m.level) || 1}</span>
-              ${(isMe ? !getZoneUnit() : !(m.zone && m.zone.t)) ? '<span class="text-[10px] text-slate-400">대기</span>' : ""}
+            <span class="font-semibold min-w-0 flex items-baseline gap-1 overflow-hidden">
+              <span class="shrink-0 text-[10px] text-amber-300">Lv.${formatLvNum(Number(m.level) || 1)}</span>
+              <span class="truncate" style="flex-shrink:100;min-width:${Math.min(2.5, [...String(m.nickname || "")].reduce((w, c) => w + (c.charCodeAt(0) < 128 ? 0.6 : 1), 0)).toFixed(2)}em">${nick}</span>
+              <span class="min-w-0 truncate text-[10px]" style="flex-shrink:1">${isMe ? '<span class="text-cyan-300">(나)</span>' : '<span class="text-emerald-300">(관전 가능)</span>'}${(isMe ? !getZoneUnit() : !(m.zone && m.zone.t)) ? ' <span class="text-slate-400">대기</span>' : ""}</span>
             </span>
             <span class="font-sc text-cyan-300 shrink-0 ml-1">${Number(m.maxTier) || 1}강 · ${formatNum(partyMemberDps(m, isMe))}</span>
           </button>
@@ -17934,7 +17944,7 @@
       // 화면 배치 개선: 이름표 한 줄 「지휘관 Lv.n」 · 상자 없이 외곽선 글자(본문 13px). 숙련 · 단은 지휘관을 누르면 정보 카드(#cmd-card)
       //  유닛 강 표지와 겹치지 않게: 강 표지를 모아 그릴 때(flushUnitLabels) 머리 위 / 발아래 중 빈 쪽에 그린다
       const info = c.info || { level: state.sca.level || 1 };
-      const tag = { x: c.x, y: c.y, r: r * unitDrawScale(), text: `지휘관 Lv.${info.level}` };
+      const tag = { x: c.x, y: c.y, r: r * unitDrawScale(), text: `지휘관 Lv.${formatLvNum(info.level)}` };
       if (unitLabelQueue) cmdTagPending = tag;
       else drawCommanderTag(tag, null);
     }
@@ -19669,7 +19679,7 @@
       ctx.font = zoneLabelFont();
       ctx.textAlign = "left";
       ctx.fillStyle = "rgba(251, 191, 36, 0.85)";
-      fillTextScreen(`관전 중: [${watched.nickname}] 사령관 (Lv.${watched.level} · 최고 ${watched.maxTier}강 · DPS ${formatNum(watched.dps || 0)})`, ...zoneLabelPos("spectate"), "eye");
+      fillTextScreen(`관전 중: [${watched.nickname}] 사령관 (Lv.${formatLvNum(watched.level)} · 최고 ${watched.maxTier}강 · DPS ${formatNum(watched.dps || 0)})`, ...zoneLabelPos("spectate"), "eye");
       ctx.fillStyle = "rgba(56, 189, 248, 0.55)";
       fillTextScreen("본진", ...zoneLabelPos("base"), "shield");
       ctx.fillStyle = "rgba(52, 211, 153, 0.65)";
@@ -20618,21 +20628,22 @@
 
       const spBadge = document.getElementById("hud-stat-pts-badge");
       toggleHidden(spBadge, !(state.sca.statPoints > 0));
-      if (state.sca.statPoints > 0) setText(spBadge, `+${state.sca.statPoints} SP`);
+      if (state.sca.statPoints > 0) setText(spBadge, `+${formatLvNum(state.sca.statPoints)} SP`);
       toggleHidden(document.getElementById("hud-any-points"), !anyStatTabCanAlloc()); // 12-10: 탭 레드닷과 같은 조건의 합
 
-      setText(document.getElementById("hud-level"), state.sca.level >= MAX_LEVEL ? `Lv.${MAX_LEVEL} (MAX)` : `Lv.${state.sca.level}`);
+      setText(document.getElementById("hud-level"), state.sca.level >= MAX_LEVEL ? `Lv.${formatLvNum(MAX_LEVEL)} (MAX)` : `Lv.${formatLvNum(state.sca.level)}`);
       const expPct = state.sca.level >= MAX_LEVEL ? 100 : Math.min(100, (state.sca.exp / getExpNeeded(state.sca.level)) * 100);
       setText(document.getElementById("hud-exp-text"), state.sca.level >= MAX_LEVEL ? "MAX" : `${expPct.toFixed(1)}%`);
       setWidth(document.getElementById("hud-exp-bar"), `${expPct.toFixed(1)}%`);
       const danLv = state.sca.danLevel || 0;
       const danPct = danLv >= DAN_MAX ? 100 : Math.min(100, ((state.sca.danExp || 0) / getDanExpNeeded(danLv)) * 100);
-      setText(document.getElementById("hud-dan"), `${danLv.toLocaleString()}단${state.sca.danPoints > 0 ? ` (+${state.sca.danPoints.toLocaleString()})` : ""}`);
+      // 세로 상단: 줄인 값만(괄호 포인트는 스탯 「!」 배지가 대신함)
+      setText(document.getElementById("hud-dan"), `${formatLvNum(danLv)}단${!isPortrait && state.sca.danPoints > 0 ? ` (+${formatLvNum(state.sca.danPoints)})` : ""}`);
       setText(document.getElementById("hud-dan-text"), danLv >= DAN_MAX ? "MAX" : `${danPct.toFixed(2)}%`);
       setWidth(document.getElementById("hud-dan-bar"), `${danPct.toFixed(2)}%`);
       const mLv = state.sca.masteryLevel || 1;
       const mPct = mLv >= MASTERY_MAX ? 100 : Math.min(100, ((state.sca.masteryExp || 0) / getMasteryExpNeeded(mLv)) * 100);
-      setText(document.getElementById("hud-mastery"), `숙련 ${isPortrait ? "" : "Lv."}${mLv.toLocaleString()}${state.sca.masteryPoints > 0 ? ` (+${state.sca.masteryPoints.toLocaleString()})` : ""}`);
+      setText(document.getElementById("hud-mastery"), `숙련 ${isPortrait ? "" : "Lv."}${formatLvNum(mLv)}${!isPortrait && state.sca.masteryPoints > 0 ? ` (+${formatLvNum(state.sca.masteryPoints)})` : ""}`);
       setText(document.getElementById("hud-mastery-text"), mLv >= MASTERY_MAX ? "MAX" : `${mPct.toFixed(1)}%`);
       setWidth(document.getElementById("hud-mastery-bar"), `${mPct.toFixed(1)}%`);
 
@@ -20703,7 +20714,7 @@
         const cc = document.getElementById("cmd-card");
         const on = !!(state.commander && state.commander.placed && state.commander.selected && !spectatingMemberKey && !state.zone.viewing);
         toggleHidden(cc, !on);
-        if (on) setHtmlIfChanged(document.getElementById("cmd-card-lines"), `<div>레벨 <b class="text-amber-300">Lv.${state.sca.level || 1}</b></div><div>숙련 <b class="text-violet-300">Lv.${state.sca.masteryLevel || 1}</b></div><div>단수 <b class="text-orange-300">${state.sca.danLevel || 0}단</b></div>`);
+        if (on) setHtmlIfChanged(document.getElementById("cmd-card-lines"), `<div>레벨 <b class="text-amber-300">Lv.${(state.sca.level || 1).toLocaleString()}</b></div><div>숙련 <b class="text-violet-300">Lv.${(state.sca.masteryLevel || 1).toLocaleString()}</b></div><div>단수 <b class="text-orange-300">${(state.sca.danLevel || 0).toLocaleString()}단</b></div>`);
       }
       layoutStageHud();
 
@@ -20814,12 +20825,12 @@
     function statPoolHeader(poolKey) {
       const sca = state.sca;
       if (poolKey === "player") {
-        return { lv: sca.level >= MAX_LEVEL ? `Lv.${MAX_LEVEL} (MAX)` : `Lv.${sca.level.toLocaleString()}`, exp: sca.level >= MAX_LEVEL ? "MAX" : `${formatNum(sca.exp)} / ${formatNum(getExpNeeded(sca.level))}`, note: "" };
+        return { lv: sca.level >= MAX_LEVEL ? `Lv.${formatLvNum(MAX_LEVEL)} (MAX)` : `Lv.${formatLvNum(sca.level)}`, exp: sca.level >= MAX_LEVEL ? "MAX" : `${formatNum(sca.exp)} / ${formatNum(getExpNeeded(sca.level))}`, note: "" };
       }
       if (poolKey === "dan") {
-        return { lv: `${(sca.danLevel || 0).toLocaleString()}단`, exp: sca.danLevel >= DAN_MAX ? "MAX" : `${formatNum(sca.danExp || 0)} / ${formatNum(getDanExpNeeded(sca.danLevel || 0))}`, note: "" };
+        return { lv: `${formatLvNum(sca.danLevel || 0)}단`, exp: sca.danLevel >= DAN_MAX ? "MAX" : `${formatNum(sca.danExp || 0)} / ${formatNum(getDanExpNeeded(sca.danLevel || 0))}`, note: "" };
       }
-      return { lv: `Lv.${(sca.masteryLevel || 1).toLocaleString()}`, exp: sca.masteryLevel >= MASTERY_MAX ? "MAX" : `${formatNum(sca.masteryExp || 0)} / ${formatNum(getMasteryExpNeeded(sca.masteryLevel || 1))}`, note: "" };
+      return { lv: `Lv.${formatLvNum(sca.masteryLevel || 1)}`, exp: sca.masteryLevel >= MASTERY_MAX ? "MAX" : `${formatNum(sca.masteryExp || 0)} / ${formatNum(getMasteryExpNeeded(sca.masteryLevel || 1))}`, note: "" };
     }
 
     function renderStatsBody(contentEl) {
@@ -20841,7 +20852,7 @@
         const p = STAT_POOLS[k];
         const n = Math.floor(state.sca[p.pointsKey] || 0);
         const on = k === poolKey;
-        return `<button type="button" onclick="setStatTab('${k}')" class="relative flex-1 px-2 py-1.5 rounded-lg text-xs font-bold border transition ${on ? "bg-cyan-600 border-cyan-300 text-white" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-500"}">${p.title}${n > 0 ? ` <span class="text-amber-300">+${n.toLocaleString()}</span>` : ""}${statTabDot(k)}</button>`;
+        return `<button type="button" onclick="setStatTab('${k}')" class="relative flex-1 px-2 py-1.5 rounded-lg text-xs font-bold border transition ${on ? "bg-cyan-600 border-cyan-300 text-white" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-500"}">${p.title}${n > 0 ? ` <span class="text-amber-300">+${formatLvNum(n)}</span>` : ""}${statTabDot(k)}</button>`;
       };
       const onDan = !!(DUMMIES[state.activeDummyIdx] && DUMMIES[state.activeDummyIdx].isDan);
       // 사용자 12-11(크리티컬): 스탯 창 전면 개편 — 줄(line) 하나 = 카드 하나(지금 찍는 단계만 버튼) · 분류별 묶음
@@ -20906,7 +20917,7 @@
         <div><div class="flex gap-1.5">${tabBtn("player")}${tabBtn("mastery")}${tabBtn("dan")}</div>${cryTabs}</div>
         <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-cyan-500/30 rounded-xl px-3 py-2">
           <div>
-            <div class="font-bold text-sm text-cyan-200">${pool.title} ${head.lv} · 보유 ${pool.unitLabel} <span class="text-amber-300">${pts.toLocaleString()}</span></div>
+            <div class="font-bold text-sm text-cyan-200">${pool.title} ${head.lv} · 보유 ${pool.unitLabel} <span class="text-amber-300">${formatLvNum(pts)}</span></div>
             <div class="text-[11px] text-slate-400">경험치 <span id="modal-pool-exp" class="text-slate-200 font-bold"></span>${head.note ? ` · ${head.note}` : ""}</div>
           </div>
           <div class="flex flex-wrap gap-1.5">${danExtra}${resetBtn}</div>
@@ -21948,7 +21959,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.182";
+    const BUILD_ID = "2026-12-11.183";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
