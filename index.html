@@ -7454,7 +7454,9 @@
         const dc = src.claimed && typeof src.claimed === "object" ? src.claimed : {};
         const r = qBlank("daily", typeof src.day === "string" ? src.day : "");
         r.c = { playSec: num0(src.playSec), roulette: Math.floor(num0(src.roulette)), shell: Math.floor(num0(src.shell)), bounty: Math.floor(num0(src.bounty)) };
-        r.claimed = { D1: !!dc.login, D2: !!dc.roulette, D3: !!dc.shell, D4: !!dc.bounty };
+        r.claimed = {};
+        for (const [k, id] of [["login", "D1"], ["roulette", "D2"], ["shell", "D3"], ["bounty", "D4"]]) if (dc[k] === true) r.claimed[id] = true; // true만
+        for (const k of Object.keys(dc)) if (dc[k] === true) r.claimed[k] = true; // S-1: 같은 날 옛 claimed 키(login · all …)도 지우지 않는다
         if (dc.all) r.gauge.g3 = true; // 구 「전부 클리어」(골드 + 크레딧 2)를 받았으면 같은 날 3/3 상자는 받은 것으로(크레딧 이중 지급 방지)
         r.legacy = 1; // 분모는 다음 시각 확보 때 채운다
         sca[tab] = r;
@@ -11985,9 +11987,9 @@
           runes: JSON.parse(JSON.stringify(state.sca.runes || {})),
           runeSlots: [...(state.sca.runeSlots || [])],
           pets: JSON.parse(JSON.stringify(state.sca.pets || {})), // 23: { fire: { lv }, … }(중첩 배열 없음)
-          daily: state.sca.daily ? JSON.parse(JSON.stringify(state.sca.daily)) : null, // 44 { day, n, c, claimed, gauge }
-          weekly: state.sca.weekly ? JSON.parse(JSON.stringify(state.sca.weekly)) : null, // 44 { wk, n, c, claimed, gauge }
-          monthly: state.sca.monthly ? JSON.parse(JSON.stringify(state.sca.monthly)) : null, // 44 { mo, n, band, base, c, claimed, gauge }
+          daily: state.sca.daily ? JSON.parse(JSON.stringify({ ...state.sca.daily, legacy: undefined })) : undefined, // S-1: null 쓰기 금지(없으면 필드 생략) // 44 { day, n, c, claimed, gauge }
+          weekly: state.sca.weekly ? JSON.parse(JSON.stringify(state.sca.weekly)) : undefined, // S-1: null 쓰기 금지(없으면 필드 생략) // 44 { wk, n, c, claimed, gauge }
+          monthly: state.sca.monthly ? JSON.parse(JSON.stringify(state.sca.monthly)) : undefined, // S-1: null 쓰기 금지(없으면 필드 생략) // 44 { mo, n, band, base, c, claimed, gauge }
           attend: state.sca.attend ? { day: state.sca.attend.day, count: state.sca.attend.count } : undefined, // 44 { day, count }만(없는 계정은 필드 없음)
           qMail: (state.sca.qMail || []).map((m) => ({ id: m.id, title: m.title, t: m.t, items: m.items.map((it) => ({ type: it.type, amount: it.amount })) })), // 44 퀘스트 우편(객체 배열)
           skins: { ...(state.sca.skins || {}) }, // 42 보유 스킨 { id: true }(true만 · 6종만 — normalizeSkinFields)
@@ -21758,7 +21760,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.169";
+    const BUILD_ID = "2026-12-11.170";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
