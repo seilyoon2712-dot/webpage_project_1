@@ -16341,7 +16341,9 @@
     function commanderSpot(hunting) {
       // 12-09: 맵 확장 후 맨 아래는 처음 화면 밖 → 가운데 기준 아래쪽(배율 1 화면 안) · 외형 반경만큼 경계에서 띄움
       const r = commanderR();
-      const y = Math.min(ch - r - 20, ch / 2 + 330);
+      // 12-11(구현 Cli 보고): 발밑 원 아래(≈ 1.2r)까지 「화면에 보이는 사냥터 안 · 하단 패널 위 경계」 안으로 — 가로는 전체 보기 배율에서 패널 위까지만 보인다
+      const visB = isPortrait ? ch : Math.min(ch, (screenH - camPad.t - camPad.b) / Math.max(0.02, camMinZoom()));
+      const y = Math.min(visB - r * 1.2 - 20, ch / 2 + 330);
       return hunting ? { x: dividerX + (cw - dividerX) * (isPortrait ? 0.72 : 0.88), y } : { x: dividerX - r - 30, y };
     }
     // 한 스텝: 이동 · 1초 공격(누적 시간만큼 빠짐없이). v = { huntDPS, armyDPS, dummyPos, bossDmgMult, goldMult }
@@ -21978,7 +21980,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.186";
+    const BUILD_ID = "2026-12-11.187";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
