@@ -387,6 +387,23 @@
     body.is-portrait .icon-btn { width: 2.1rem; height: 2.1rem; font-size: 1.05rem; }
     body.is-portrait #hud-icons > .icon-btn { flex: 0 1 2.1rem; width: auto; min-width: 1.5rem; } /* 29: 맵 버튼 추가로 14개 — 375px에 들어가게 1.55 → 1.5rem */
     @keyframes evPulse { 0%, 100% { opacity: .15; } 50% { opacity: .75; } } /* 41: 이벤트 공용(룰렛 SVG 안 rlPulse에 기대지 않는다) */
+    /* 41-3 현상수배 포스터 */
+    .bp-poster { position: relative; width: 100%; max-width: 286px; margin: 4px auto 0; padding: 14px 16px 12px; transform: rotate(-1.2deg); color: #3b1d0b;
+      background: radial-gradient(ellipse at 30% 20%, #fbf1d6, #ead6a6 55%, #cfae72); box-shadow: 0 6px 14px rgba(0,0,0,.55), inset 0 0 22px rgba(120,72,20,.45);
+      clip-path: polygon(0 2%, 6% 0, 18% 1.5%, 31% 0, 47% 1.2%, 63% 0, 79% 1.4%, 92% 0, 100% 2%, 99% 22%, 100% 47%, 99% 73%, 100% 98%, 88% 100%, 70% 98.6%, 52% 100%, 35% 98.8%, 17% 100%, 0 98%, 1% 74%, 0 48%, 1% 24%); }
+    .bp-nail { position: absolute; left: 50%; top: 4px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #e2e8f0, #475569 70%); box-shadow: 0 1px 2px rgba(0,0,0,.6); }
+    .bp-head { text-align: center; font-size: 30px; line-height: 1.1; font-weight: 900; letter-spacing: 14px; padding-left: 14px; color: #7f1d1d; text-shadow: 0 1px 0 #fde68a; margin-top: 4px; }
+    .bp-frame { position: relative; width: 150px; height: 118px; margin: 6px auto 4px; border: 4px solid #5b3410; border-radius: 4px; background: radial-gradient(ellipse at 50% 70%, #a8875a, #6b4a24); box-shadow: inset 0 0 14px rgba(0,0,0,.55); overflow: hidden; }
+    .bp-portrait { position: absolute; top: 6px; bottom: 0; background-repeat: no-repeat; background-position: center bottom; image-rendering: pixelated; transform: scaleX(-1); filter: sepia(.35) contrast(1.08); }
+    .bp-q { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 56px; font-weight: 900; color: rgba(59,29,11,.45); }
+    .bp-poster.is-empty .bp-q { display: flex; }
+    .bp-poster.is-empty .bp-portrait { display: none; }
+    .bp-poster.is-empty .bp-head, .bp-poster.is-empty .bp-frame { opacity: .55; }
+    .bp-info { text-align: center; font-size: 13px; font-weight: 800; line-height: 1.35; }
+    .bp-reward { margin-top: 6px; padding: 5px 8px; border: 1.5px dashed #7c4a1a; border-radius: 6px; text-align: center; font-size: 12px; font-weight: 800; background: rgba(255,247,220,.45); display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; min-height: 30px; }
+    .bp-stamp { position: absolute; right: 14px; top: 92px; padding: 2px 12px; border: 4px double #b91c1c; border-radius: 10px; color: #b91c1c; font-size: 30px; font-weight: 900; letter-spacing: 6px; transform: rotate(-14deg); opacity: .88; mix-blend-mode: multiply; animation: bpStamp .42s cubic-bezier(.3,1.5,.5,1) both; }
+    @keyframes bpStamp { from { transform: rotate(-14deg) scale(2.3); opacity: 0; } to { transform: rotate(-14deg) scale(1); opacity: .88; } }
+    @media (prefers-reduced-motion: reduce) { .bp-stamp { animation: none; } }
     /* 41-3 구슬 찾기 */
     #shell-stage .sh-table { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; }
     #shell-stage .sh-timer { position: absolute; left: 0; right: 0; top: 18px; text-align: center; pointer-events: none; }
@@ -1327,12 +1344,18 @@
         <div id="supply-status" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
         <button type="button" id="supply-claim-btn" onclick="closeEventModal()" class="hidden w-full py-2.5 rounded-full text-sm font-extrabold text-white border-2 border-amber-200/70 shadow-[0_4px_0_#78350f] active:translate-y-0.5 active:shadow-[0_2px_0_#78350f]" style="background:linear-gradient(#fcd34d,#f59e0b 55%,#d97706)">받기</button>
       </div>
-      <div data-event-pane="bounty" class="hidden w-full flex-col items-center gap-3">
-        <div class="w-full rounded-xl border border-rose-500/50 bg-rose-950/30 px-3 py-2.5 flex items-center gap-3">
-          <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><circle cx="24" cy="24" r="19" fill="none" stroke="#f43f5e" stroke-width="3"/><circle cx="24" cy="24" r="11" fill="none" stroke="#fda4af" stroke-width="2.5"/><circle cx="24" cy="24" r="3.5" fill="#fde047"/><path d="M24 2 V12 M24 36 V46 M2 24 H12 M36 24 H46" stroke="#f43f5e" stroke-width="3" stroke-linecap="round"/></svg>
-          <div id="bounty-info" class="flex-1 min-w-0"></div>
+      <div data-event-pane="bounty" class="ev-plated hidden w-full flex-col items-center gap-2">
+        <div id="bounty-plate" class="w-full"></div>
+        <div id="bounty-poster" class="bp-poster">
+          <span class="bp-nail" aria-hidden="true"></span>
+          <div class="bp-head">수배</div>
+          <div class="bp-frame"><div id="bounty-portrait" class="bp-portrait"></div><div class="bp-q" aria-hidden="true">?</div></div>
+          <div id="bounty-info" class="bp-info"></div>
+          <div id="bounty-reward" class="bp-reward"></div>
+          <div id="bounty-stamp" class="bp-stamp hidden" aria-label="완료">완료</div>
         </div>
         <div id="bounty-status" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
+        <button type="button" id="bounty-ok-btn" onclick="ackBountyShow()" class="hidden w-full py-2.5 rounded-full text-sm font-extrabold text-white border-2 border-amber-200/70 shadow-[0_4px_0_#78350f] active:translate-y-0.5 active:shadow-[0_2px_0_#78350f]" style="background:linear-gradient(#fcd34d,#f59e0b 55%,#d97706)">받기</button>
         <button type="button" id="bounty-summon-btn" onclick="summonBountyBoss()" class="hidden sc-btn sc-btn-crimson w-full py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50">의뢰 보스 소환</button>
         <button type="button" id="bounty-claim-btn" onclick="claimBounty()" class="hidden sc-btn sc-btn-gold w-full py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50">보상 받기</button>
         <div class="text-[10px] text-slate-400 text-center">받고 5분 뒤 새 의뢰 · 초록 테두리 보스 중 1종</div>
@@ -12660,7 +12683,7 @@
     EVENT_TABS.push({
       id: "bounty", label: "현상수배",
       avail: () => true,
-      ready: () => { const b = state.sca.bounty; return !!b && b.stage > 0 && (b.done || !b.seen); },
+      ready: () => { const b = state.sca.bounty; return (!!b && b.stage > 0 && (b.done || !b.seen)) || !!(bountyShow && !bountyShow.ack); },
       remain: () => {
         const b = state.sca.bounty, now = serverNowMs();
         if (!b || b.stage > 0) return null; // 의뢰 진행 중 = 대기 시간 없음
@@ -12730,6 +12753,7 @@
       const cnt = {};
       r.boxes.forEach((id) => { addInventoryItem(id, 1, "bounty"); cnt[id] = (cnt[id] || 0) + 1; });
       state.sca.bounty = { stage: 0, issuedAt: 0, done: false, nextAt: Math.round(now + bountyWaitMs()), seen: false };
+      bountyShow = { stage: b.stage, exp: r.exp, mult: r.mult, cnt, ack: false }; // 41-3 포스터 「완료」 도장 · 결과 표시용(지급과 무관)
       countDailyAction("bounty"); // 22-1-b
       progCount("bounty"); // 12-10 A
       if (auto) {
@@ -12750,24 +12774,61 @@
       closeEventModal();
       window.summonPersonalBoss(b.stage);
     };
-    // 탭 내용 — 버튼은 고정 요소(속성만 바꾼다 · innerHTML 교체 금지)
+    // 41-3 현상수배 포스터 — 버튼은 고정 요소(속성만 바꾼다 · innerHTML 교체 금지)
+    let bountyShow = null; // { stage, exp, mult, cnt, ack } 마지막 완료(받기 전까지 도장 · 결과 표시)
+    window.ackBountyShow = function () {
+      if (bountyShow) bountyShow.ack = true;
+      syncBountyPane();
+      syncEventUI();
+    };
+    function bountyPortraitCss(stage) {
+      const spec = spriteManifest && spriteManifest.bosses && spriteManifest.bosses[bossSpriteKey("p", stage)];
+      if (!spec) return "";
+      const h = 104, w = Math.round(spec.w * h / spec.h); // 대기 첫 프레임만 · 원본 도트 그대로 확대
+      return `background-image:url('${SPRITE_BASE}${spec.f}');background-size:${w * (spec.idle || 1)}px ${h}px;background-position:0 bottom;left:${Math.round((142 - w) / 2)}px;width:${w}px;`;
+    }
     function syncBountyPane() {
       const b = state.sca.bounty;
       const info = document.getElementById("bounty-info");
       if (!info || !b) return;
+      const plate = document.getElementById("bounty-plate");
+      if (plate && !plate.children.length) plate.innerHTML = eventPlateHtml("현상수배", "bounty-plate");
+      const poster = document.getElementById("bounty-poster");
+      const portrait = document.getElementById("bounty-portrait");
+      const reward = document.getElementById("bounty-reward");
+      const stamp = document.getElementById("bounty-stamp");
       const claim = document.getElementById("bounty-claim-btn");
       const go = document.getElementById("bounty-summon-btn");
-      if (b.stage > 0) {
+      const ok = document.getElementById("bounty-ok-btn");
+      const showDone = !!(bountyShow && !bountyShow.ack);
+      const stage = showDone ? bountyShow.stage : b.stage;
+      poster?.classList.toggle("is-empty", !stage);
+      if (portrait) { const css = stage ? bountyPortraitCss(stage) : ""; if (portrait.getAttribute("style") !== css) portrait.setAttribute("style", css); }
+      const now = serverNowMs();
+      const nextLine = now == null ? "서버 시각 확인 중…" : `다음 의뢰까지 ${formatDuration(Math.max(0, ((b.nextAt || now + bountyWaitMs()) - now) / 1000))}`;
+      if (showDone) {
+        const cfg = PERSONAL_BOSSES[stage - 1];
+        setHtmlIfChanged(info, `<div>${cfg.name}</div><div class="text-[11px] font-bold opacity-80">목표 1마리 처치 · 완료</div>`);
+        const boxes = Object.entries(bountyShow.cnt).map(([id, n]) => `<span class="inline-flex items-center gap-0.5">${INVENTORY_ITEMS[id] ? INVENTORY_ITEMS[id].icon(18) : ""}${n > 1 ? `×${n}` : ""}</span>`).join("");
+        setHtmlIfChanged(reward, `<span class="inline-flex items-center gap-1">${uiIcon("star", 16, "#b45309")}경험치 +${formatNum(bountyShow.exp)} <span class="opacity-70">×${bountyShow.mult.toFixed(2)}</span></span>${boxes || `<span class="opacity-70">상자 없음</span>`}`);
+        if (stamp && stamp.classList.contains("hidden")) { stamp.classList.remove("hidden"); stamp.style.animation = "none"; void stamp.offsetWidth; stamp.style.animation = ""; }
+        setText(document.getElementById("bounty-status"), "처치 완료! 보상이 들어왔어요");
+      } else if (b.stage > 0) {
         const cfg = PERSONAL_BOSSES[b.stage - 1];
-        setHtmlIfChanged(info, `<div class="text-[11px] text-slate-400">의뢰 대상</div><div class="font-sc font-bold text-rose-300 text-sm">${cfg.name}</div><div class="text-[11px] text-slate-300 mt-1">목표: 1마리 처치 ${b.done ? `<b class="text-emerald-300">· 완료</b>` : ""}</div><div class="text-[11px] text-amber-200 mt-0.5">보상: 경험치 + 상자 0~2개</div>`);
-        setText(document.getElementById("bounty-status"), b.done ? "처치 완료! 보상을 받으세요" : "의뢰 중 · 보스 탭에서 잡으세요");
+        setHtmlIfChanged(info, `<div>${cfg.name}</div><div class="text-[11px] font-bold opacity-80">목표 1마리 처치${b.done ? " · 완료" : " · 의뢰 중"}</div>`);
+        // 결과 전에는 범위만(§0)
+        setHtmlIfChanged(reward, `<span class="inline-flex items-center gap-1">${uiIcon("star", 16, "#b45309")}경험치</span><span class="inline-flex items-center gap-1">${uiIcon("gift", 16, "#b45309")}상자 0~2개</span>`);
+        toggleHidden(stamp, !b.done);
+        setText(document.getElementById("bounty-status"), b.done ? "처치 완료! 보상을 받으세요" : "보스 탭에서 잡으세요");
       } else {
-        setHtmlIfChanged(info, `<div class="text-[11px] text-slate-400">현재 의뢰 없음</div>`);
-        const now = serverNowMs();
-        setText(document.getElementById("bounty-status"), now == null ? "서버 시각 확인 중…" : `다음 의뢰까지 ${formatDuration(Math.max(0, ((b.nextAt || now + bountyWaitMs()) - now) / 1000))}`);
+        setHtmlIfChanged(info, `<div>새 의뢰를 기다리는 중</div>`);
+        setHtmlIfChanged(reward, `<span class="opacity-70">보상은 의뢰가 오면 붙어요</span>`);
+        toggleHidden(stamp, true);
+        setText(document.getElementById("bounty-status"), nextLine); // 포스터 아래 한 줄
       }
-      if (claim) { claim.disabled = !(b.stage > 0 && b.done); toggleHidden(claim, !(b.stage > 0 && b.done)); }
-      if (go) { go.disabled = !(b.stage > 0 && !b.done); toggleHidden(go, !(b.stage > 0 && !b.done)); }
+      if (claim) { const on = b.stage > 0 && b.done; claim.disabled = !on; toggleHidden(claim, !on); }
+      if (go) { const on = !showDone && b.stage > 0 && !b.done; go.disabled = !on; toggleHidden(go, !on); }
+      if (ok) toggleHidden(ok, !showDone);
     }
     let activeEventTab = null;
     function isEventModalOpen() {
@@ -20600,7 +20661,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.158";
+    const BUILD_ID = "2026-12-10.159";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
