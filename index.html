@@ -318,6 +318,9 @@
     .gb-dot { width: 6px; height: 6px; border-radius: 9999px; background: #475569; padding: 0; border: 0; }
     .gb-dot.is-on { background: #f0abfc; height: 14px; }
     .cr-sil svg { filter: grayscale(1) brightness(.22); opacity: .55; }
+    /* 사용자 12-11 크리티컬: 인벤토리 카드 · 룬 격자 이름 = 그림 안 이름판 없이 모든 칸 아래 HTML 이름(11px · 최대 2줄 · 단어 단위) · 칸 높이 통일(2줄 자리 고정) */
+    .cr-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; width: 100%; height: 2.4em; font-size: 11px; line-height: 1.2; font-weight: 700; color: #e2e8f0; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+    .cr-name.is-dim { color: #64748b; }
     .cr-icon.cr-g3 svg, .cr-icon.cr-g4 svg { animation: crPulse 2.8s ease-in-out infinite; }
     .cr-icon.cr-g5 svg, .cr-icon.cr-g6 svg { animation: crPulseHi 2.2s ease-in-out infinite; }
     @keyframes crPulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.22); } }
@@ -8052,15 +8055,16 @@
         const eq = kind === "rune" && (state.sca.runeSlots || []).includes(d.id);
         const canBreak = has && e.lb < CR_LB_MAX && e.n - 1 >= crBreakNeed(e.lb);
         return `<button type="button" onclick="openCrDetail('${d.id}')" class="relative flex flex-col items-center gap-0.5 rounded-lg p-1 bg-slate-900/70 border ${eq ? "border-emerald-400" : "border-slate-700"} hover:border-amber-300" title="${escapeHtml(d.name)}">
-          <span class="${has ? `cr-icon cr-g${d.grade}` : "cr-sil"}">${getCardArt(d.id, { w: kind === "card" ? 52 : 50 })}</span>
-          <span class="text-[9px] leading-none font-bold ${has ? "text-amber-300" : "text-slate-600"}">${has ? (e.lb > 0 ? `${uiIcon("star", 9)}${e.lb}` : `${uiIcon("starOutline", 9)}0`) : "미보유"}${has && e.n > 1 ? ` <span class="text-slate-400">×${e.n}</span>` : ""}</span>
+          <span class="${has ? `cr-icon cr-g${d.grade}` : "cr-sil"}">${getCardArt(d.id, { w: kind === "card" ? 52 : 50, noName: true })}</span>
+          <span class="cr-name${has ? "" : " is-dim"}">${escapeHtml(d.name)}</span>
+          <span class="text-[9px] leading-none font-bold ${has ? "text-amber-300" : "text-slate-600"}" style="display:inline-flex;align-items:center;height:13px">${has ? (e.lb > 0 ? `${uiIcon("star", 9)}${e.lb}` : `${uiIcon("starOutline", 9)}0`) : "미보유"}${has && e.n > 1 ? ` <span class="text-slate-400">×${e.n}</span>` : ""}</span>
           ${eq ? `<span class="absolute top-0.5 left-0.5 text-[8px] font-black bg-emerald-500 text-white rounded px-0.5">장착</span>` : ""}
           ${canBreak ? `<span class="icon-reddot" style="top:2px;right:2px"></span>` : ""}
         </button>`;
       }).join("");
       const bulk = crBulkPlan(kind); // 24-4
       const head = `<div class="flex items-center justify-between gap-2 text-[11px] text-slate-400 mb-1.5"><span>보유 <b class="text-slate-200">${owned}</b> / ${list.length}종${kind === "card" ? "" : ` · 장착 ${(state.sca.runeSlots || []).length} / ${runeSlotCount()}칸`}</span><span class="flex items-center gap-2 shrink-0"><button type="button" onclick="openCrBulk('${kind}')" ${bulk.length ? "" : "disabled"} class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">일괄 돌파</button><button type="button" onclick="openModal('buffs')" class="text-cyan-300 hover:underline">적용 효과 보기</button></span></div>`;
-      return head + (kind === "rune" ? runeSlotRingHtml() : "") + `<div class="grid gap-1.5" style="grid-template-columns:repeat(auto-fill,minmax(62px,1fr))">${cells}</div>`;
+      return head + (kind === "rune" ? runeSlotRingHtml() : "") + `<div class="grid gap-1.5" style="grid-template-columns:repeat(auto-fill,minmax(88px,1fr))">${cells}</div>`;
     }
     // 룬 장착 화면: 12칸 원형 배치, 잠긴 칸에는 해금 레벨
     function runeSlotRingHtml() {
@@ -8557,7 +8561,7 @@
       crReveal = { kind: t.kind, res, open: res.map(() => true), busy: 0 };
       el.querySelector("#cr-reveal-title").textContent = `${t.label} ${n.toLocaleString()}장 사용`;
       const shown = res.slice(0, 40);
-      const cap = crNeedCap(shown.map((r) => r.id), 64);
+      const cap = true; // 사용자 12-11: 작은 카드 격자는 그림 안 이름판 대신 카드 아래 HTML 이름 고정
       el.querySelector("#cr-reveal-grid").innerHTML = shown.map((r) => {
         const g = CR_DEFS[r.id].grade;
         return `<button type="button" onclick="openCrDetail('${r.id}')" class="cr-slot relative"><div class="cr-g${g}">${getCardArt(r.id, { w: t.kind === "card" ? 64 : 60, anim: g >= 5, noName: cap })}</div>${r.isNew ? `<span class="cr-new">NEW</span>` : ""}${crCapHtml(CR_DEFS[r.id], cap).replace('class="cr-cap"', 'class="cr-cap is-on"')}</button>`;
@@ -22554,7 +22558,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.199";
+    const BUILD_ID = "2026-12-11.200";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
