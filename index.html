@@ -763,6 +763,9 @@
       text-align: center;
       animation: toastFloat 2s linear forwards;
     }
+    /* 전면 모달이 열려 있을 때: 화면 맨 위(창 제목 줄 가운데 빈자리) 한 줄 · 떠오르지 않고 사라짐 · 새 것이 앞 것을 바꿈 */
+    #toast-low .toast-anim { animation: toastFade 2s linear forwards; max-width: 62%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @keyframes toastFade { 0%, 70% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 0); } }
   </style>
 </head>
 <body class="flex flex-col w-full overflow-hidden">
@@ -1258,7 +1261,7 @@
       </div>
     </div>
   </div>
-  <div id="shop-modal" class="hidden fixed inset-0 z-[55] bg-slate-950/85 flex items-center justify-center p-3" onclick="if(event.target===this)closeShop()">
+  <div id="shop-modal" class="fx-cover hidden fixed inset-0 z-[55] bg-slate-950/85 flex items-center justify-center p-3" onclick="if(event.target===this)closeShop()">
     <div class="sc-panel rounded-2xl w-full max-w-sm p-4 border-amber-400/60 flex flex-col gap-3 max-h-full">
       <div class="flex w-full items-center justify-between">
         <h2 class="font-sc font-bold text-base text-amber-300">상점</h2>
@@ -1269,7 +1272,7 @@
       <div id="shop-credits" class="text-xs font-bold text-cyan-200 text-center"></div>
     </div>
   </div>
-  <div id="paid-confirm" class="hidden fixed inset-0 z-[60] bg-slate-950/85 flex items-center justify-center p-4">
+  <div id="paid-confirm" class="fx-cover hidden fixed inset-0 z-[60] bg-slate-950/85 flex items-center justify-center p-4">
     <div class="sc-panel rounded-2xl w-full max-w-xs p-5 border-amber-400/70 shadow-2xl space-y-3">
       <h2 class="font-sc font-bold text-base text-amber-300 text-center">크레딧으로 구매할까요?</h2>
       <div id="paid-confirm-body" class="text-xs text-slate-200 space-y-1.5"></div>
@@ -4336,6 +4339,11 @@
       return top;
     }
     // 카드 1장(상점 · 옷장 · 펫 창 공용). 버튼: 보유 = 「보유 중」 · 잠금 = 「곧 열려요」 · 열림 = 「구매」
+    // 사용자 12-11: 효과는 한 줄에 하나씩 세로로(이름 · 수치 구분해 잘 보이게)
+    function paidStatLine(t) {
+      const i = t.lastIndexOf(" "), name = i > 0 ? t.slice(0, i) : t, val = i > 0 ? t.slice(i + 1) : "";
+      return `<span class="flex items-center gap-1.5 text-xs leading-tight"><span class="shrink-0 w-1.5 h-1.5 rounded-full bg-amber-300"></span><span class="text-slate-200">${name}</span><b class="text-amber-300 whitespace-nowrap">${val}</b></span>`;
+    }
     function paidCardHtml(d, cell = 56, wardrobe = false) {
       const own = isPaidOwned(d.id);
       const btn = own && wardrobe && d.id.indexOf("skin_") === 0 // 구현 Cli 42: 옷장에서 보유 스킨 장착(보기만)
@@ -4347,7 +4355,7 @@
           : `<button type="button" disabled class="sc-btn shrink-0 bg-slate-800 border border-slate-600 text-slate-400 px-2 py-1.5 rounded-lg text-xs font-bold">곧 열려요</button>`;
       return `<div class="rounded-xl px-2.5 py-2 border ${own ? "bg-emerald-950/40 border-emerald-500/60" : "bg-slate-900/85 border-slate-700"} flex items-center gap-2" data-paid="${d.id}">
         <span class="shrink-0 flex items-end justify-center" style="width:${cell}px;height:${cell}px">${paidThumb(d.id, cell)}</span>
-        <span class="min-w-0 flex-1"><span class="flex items-center gap-1.5"><span class="text-sm font-bold text-slate-100">${d.name}</span><span class="text-[11px] font-bold text-cyan-300 whitespace-nowrap">${d.cr} CR</span></span><span class="block text-[11px] leading-snug text-amber-200/90">${d.stats.map((t) => `<span class="whitespace-nowrap">${t}</span>`).join(" · ")}</span>${d.id.indexOf("pet_") === 0 ? `<span class="block text-[11px] text-slate-500">+50 강화 기준 최대치</span>` : ""}</span>
+        <span class="min-w-0 flex-1"><span class="flex items-center gap-1.5"><span class="text-sm font-bold text-slate-100">${d.name}</span><span class="text-[11px] font-bold text-cyan-300 whitespace-nowrap">${d.cr} CR</span></span><span class="mt-1 flex flex-col gap-0.5">${d.stats.map(paidStatLine).join("")}</span>${d.id.indexOf("pet_") === 0 ? `<span class="block text-[11px] text-slate-500">+50 강화 기준 최대치</span>` : ""}</span>
         ${btn}
       </div>`;
     }
@@ -6300,7 +6308,7 @@
       const L = petLv(d.id);
       let body;
       if (L < 0 && d.paid) {
-        body = `<div class="flex flex-col items-center gap-2 py-8 text-slate-400"><span class="flex items-end justify-center" style="height:72px">${paidThumb(d.id, 72)}</span><div class="text-sm font-bold">${d.name} — ${d.price} CR</div><div class="text-xs text-slate-300">${d.stats.map((x) => `${x.label} 최대 +${x.max}${x.unit}`).join(" · ")}</div>${PAID_SHOP_OPEN ? `<button type="button" onclick="askPaidBuy('${d.id}')" class="sc-btn sc-btn-gold text-white px-4 py-2 rounded-lg text-xs font-bold">구매 · ${d.price} CR</button>` : `<button type="button" disabled class="sc-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 bg-slate-800 border border-slate-600">곧 열려요</button>`}</div>`;
+        body = `<div class="flex flex-col items-center gap-2 py-8 text-slate-400"><span class="flex items-end justify-center" style="height:72px">${paidThumb(d.id, 72)}</span><div class="text-sm font-bold">${d.name} — ${d.price} CR</div><div class="flex flex-col gap-1 rounded-lg bg-slate-950/60 border border-slate-700 px-3 py-2">${d.stats.map((x) => paidStatLine(`${x.label} 최대 +${x.max}${x.unit}`)).join("")}</div>${PAID_SHOP_OPEN ? `<button type="button" onclick="askPaidBuy('${d.id}')" class="sc-btn sc-btn-gold text-white px-4 py-2 rounded-lg text-xs font-bold">구매 · ${d.price} CR</button>` : `<button type="button" disabled class="sc-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 bg-slate-800 border border-slate-600">곧 열려요</button>`}</div>`;
       } else if (L < 0) {
         body = `<div class="flex flex-col items-center gap-2 py-8 text-slate-400">${petPicHtml(d.id, 72, true)}<div class="text-sm font-bold">${d.name} 펫 — 플레이어 Lv.${d.unlock.toLocaleString()}에 획득</div><div class="text-xs">현재 Lv.${(state.sca.level || 1).toLocaleString()}</div></div>`;
       } else {
@@ -7336,7 +7344,7 @@
       if (!m) {
         m = document.createElement("div");
         m.id = "attend-modal";
-        m.className = "hidden fixed inset-0 z-[58] bg-slate-950/85 flex items-center justify-center p-3";
+        m.className = "fx-cover hidden fixed inset-0 z-[58] bg-slate-950/85 flex items-center justify-center p-3";
         m.innerHTML = `<div class="sc-panel relative overflow-hidden rounded-2xl w-full max-w-md p-3.5 border-cyan-400/60" style="max-height:92vh;overflow-y:auto">
           <div class="flex items-center justify-between mb-2.5"><h2 class="font-sc font-extrabold text-lg text-cyan-200 flex items-center gap-2">${qS(22, QACT.attend)}출석</h2><button type="button" onclick="closeAttendance()" class="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center" aria-label="닫기">${uiIcon("close", 14, "#cbd5e1")}</button></div>
           <div id="attend-body"></div></div>`;
@@ -8637,10 +8645,12 @@
     //  연출 층(z 89)이 이 화면들(z 50~70)보다 위라서 그대로 두면 덮개 위로 날아간다
     const DROPFX_COVER_IDS = ["auth-screen", "lobby-modal", "game-modal", "event-modal", "reward-modal", "sealed-enh-modal", "sell-confirm-modal", "pet-confirm-modal", "pet-result-modal", "cr-bulk-modal", "cry-modal", "stat-reset-modal", "gacha-modal", "gacha-odds", "gacha-confirm", "cr-reveal", "cr-ticket-fx", "cr-detail"];
     let dropFxCoverEls = null;
+    const dropFxCoverCls = document.getElementsByClassName("fx-cover"); // 살아 있는 목록(새로 만든 팝업도 자동 포함)
     function dropFxCovered() {
       // 캐시한 요소가 문서에서 빠졌거나(다시 그려진 팝업) 처음이면 다시 찾는다
       if (!dropFxCoverEls || dropFxCoverEls.length < DROPFX_COVER_IDS.length || dropFxCoverEls.some((e) => !e.isConnected)) dropFxCoverEls = DROPFX_COVER_IDS.map((id) => document.getElementById(id)).filter(Boolean);
       for (const e of dropFxCoverEls) if (!e.classList.contains("hidden")) return true;
+      for (const e of dropFxCoverCls) if (!e.classList.contains("hidden")) return true; // 12-11: 전면 모달 공통 클래스(새 팝업은 class="fx-cover"만 달면 됨)
       return false;
     }
     function dropFxView() {
@@ -10642,6 +10652,17 @@
     // =========================================================================
     const TOAST_LIFE_MS = 2000;
     const TOAST_JACKPOT_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2 L14.6 8.6 L21.6 9.2 L16.3 13.8 L17.9 20.8 L12 17.1 L6.1 20.8 L7.7 13.8 L2.4 9.2 L9.4 8.6 Z" fill="#fde047" stroke="#92400e" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+    function toastLowContainer() {
+      let c = document.getElementById("toast-low");
+      if (!c) {
+        c = document.createElement("div");
+        c.id = "toast-low";
+        c.className = "fixed left-1/2 -translate-x-1/2 z-[100] pointer-events-none w-[92%] max-w-md h-0";
+        c.style.top = "calc(6px + env(safe-area-inset-top, 0px))";
+        document.body.appendChild(c);
+      }
+      return c;
+    }
     function showToast(msg, type = "info", icon = "") {
       const container = document.getElementById("toast-container");
       if (!container) return;
@@ -10665,16 +10686,21 @@
         el.append(ic, tx);
       } else if (icon) setIconText(el, icon, msg);
       else el.textContent = msg;
-      // 동시에 뜬 토스트가 같은 자리에 겹치지 않게(12-11 현상수배 처치 = 처치 토스트 + 지급 토스트): 1.2초 안에 뜬 것 아래로 한 칸씩
+      // 12-11: 전면 모달(상점 등)이 열려 있으면 창 가운데에 겹치지 않게 화면 맨 위 한 줄로(375×667에선 창이 화면을 거의 다 써서 아래는 카드를 가림)
+      let low = false;
+      try { low = dropFxCovered(); } catch (e) {}
+      const box = low ? toastLowContainer() : container;
+      if (low) while (box.firstChild) box.removeChild(box.firstChild); // 한 줄만(창을 덜 가리게)
+      // 동시에 뜬 토스트가 같은 자리에 겹치지 않게(12-11 현상수배 처치 = 처치 토스트 + 지급 토스트): 1.2초 안에 뜬 것 아래로(아래 줄은 위로) 한 칸씩
       const nowT = performance.now();
       let off = 0;
-      for (const c of container.children) if (nowT - (c._t0 || 0) < 1200) off = Math.max(off, (c._off || 0) + c.offsetHeight + 6);
+      for (const c of box.children) if (nowT - (c._t0 || 0) < 1200) off = Math.max(off, (c._off || 0) + c.offsetHeight + 6);
       el._t0 = nowT;
       el._off = off;
-      if (off) el.style.top = off + "px";
-      container.appendChild(el);
-      if (container.children.length > 4) {
-        container.removeChild(container.firstChild);
+      if (off && !low) el.style.top = off + "px";
+      box.appendChild(el);
+      if (box.children.length > 4) {
+        box.removeChild(box.firstChild);
       }
       setTimeout(() => {
         if (el.parentNode) el.parentNode.removeChild(el);
@@ -12840,7 +12866,7 @@
       setHtmlIfChanged(contentEl, `
         <div class="flex items-center justify-between">
           <span class="text-xs text-slate-400">받지 않은 우편 ${unclaimedMail.length + ((state.sca && state.sca.qMail) || []).length}통 · 받은 우편은 목록에서 사라집니다</span>
-          ${unclaimedMail.length + ((state.sca && state.sca.qMail) || []).length ? `<button type="button" onclick="claimMail('all')" class="sc-btn sc-btn-gold px-3 py-1.5 rounded-lg text-xs font-bold text-white">모두 받기</button>` : ""}
+          ${unclaimedMail.length + ((state.sca && state.sca.qMail) || []).length ? `<button type="button" onclick="claimMail('all')" class="sc-btn sc-btn-gold shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold text-white">모두 받기</button>` : ""}
         </div>
         ${rows || `<div class="text-center text-slate-500 text-xs py-8">도착한 우편이 없습니다.</div>`}`);
     }
@@ -21719,7 +21745,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.167";
+    const BUILD_ID = "2026-12-11.168";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
