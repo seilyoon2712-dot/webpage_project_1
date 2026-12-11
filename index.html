@@ -245,7 +245,7 @@
     .icon-btn:hover { background: rgba(30, 41, 59, 0.95); border-color: rgba(103, 232, 249, 0.8); }
     .icon-btn:active { transform: scale(0.94); }
     /* HUD 버프 타이머 칸(syncHudBuffChips): 켜진 동안 버프 색 테두리 맥동 1.6초 · 시작 0.4초 번쩍임 1회 · 60초 미만 0.6초 + 경고색. CSS 애니메이션만 */
-    .hud-buff { position: relative; padding: 1px 5px; border-radius: 6px; border: 2px solid var(--bc); color: var(--bc); font-size: 10px; font-weight: 600; line-height: 1.5; white-space: nowrap; animation: hudBuffPulse 1.6s ease-in-out infinite; }
+    .hud-buff { position: relative; padding: 1px 5px; border-radius: 6px; border: 2px solid var(--bc); color: var(--bc); font-size: 11px; font-weight: 600; line-height: 1.5; white-space: nowrap; animation: hudBuffPulse 1.6s ease-in-out infinite; }
     .hud-buff b { font-weight: 900; }
     .hud-buff.is-warn { animation-duration: 0.6s; }
     .hud-buff.is-warn .hud-buff__t { color: #f87171; font-weight: 900; }
@@ -534,6 +534,31 @@
       font-size: 12px;
       padding: 7px 10px;
     }
+    /* 사용자 12-11 A안(P39): 세로 상단 = 1줄 Lv · 숙련 · 단 + 사냥 배치 · 본진 복귀 / 2줄 자원 / 3~4줄 아이콘 8열(16칸).
+       아이콘 칸 44×44(터치) · 보이는 칩 36px(::before). 닉네임은 종합 스테이터스 머리줄로.
+       규칙: 16칸을 넘는 아이콘(17번째~)은 3줄째를 만들지 않고 「더보기」(#hud-more-pop)에 넣는다. 가로 화면은 한 줄 그대로 */
+    body.is-portrait header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 6px; row-gap: 4px; }
+    body.is-portrait header > div:first-child { grid-column: 1; grid-row: 1; min-width: 0; }
+    body.is-portrait #hud-nickname, body.is-portrait #hud-nickname + span { display: none; }
+    body.is-portrait #hud-level ~ span { white-space: nowrap; flex-shrink: 0; }
+    body.is-portrait #hud-level { white-space: nowrap; flex-shrink: 0; }
+    body.is-portrait #hud-level ~ span#hud-mastery { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    body.is-portrait #hud-level ~ #hud-stat-pts-badge { display: none !important; } /* 세로: 같은 뜻의 스탯 아이콘 「!」 배지로 대신(한 줄 고정) */
+    body.is-portrait header > div:first-child > div, body.is-portrait header > div:first-child > div > .leading-tight, body.is-portrait header > div:first-child .leading-tight > div { min-width: 0; }
+    body.is-portrait #hud-icons > .icon-btn > .icon-badge { font-size: 11px; }
+    body.is-portrait #hud-toolbar { display: contents; }
+    body.is-portrait #hud-actions { grid-column: 2; grid-row: 1; margin-right: 32px; gap: 5px; }
+    body.is-portrait #hud-actions > button { font-size: 12px; padding: 4px 9px; }
+    body.is-portrait #hud-resources { grid-column: 1 / -1; grid-row: 2; }
+    body.is-portrait #hud-icons { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0; padding: 0; }
+    body.is-portrait #hud-icons > .icon-btn { width: auto; min-width: 0; height: 44px; background: transparent; border-color: transparent; isolation: isolate; }
+    body.is-portrait #hud-icons > .icon-btn::before { content: ""; position: absolute; inset: 4px; z-index: -1; border-radius: 10px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(34, 211, 238, 0.35); transition: background 0.15s, border-color 0.15s; }
+    body.is-portrait #hud-icons > .icon-btn:hover { background: transparent; border-color: transparent; }
+    body.is-portrait #hud-icons > .icon-btn:hover::before { background: rgba(30, 41, 59, 0.95); border-color: rgba(103, 232, 249, 0.8); }
+    body.is-portrait #hud-icons > .icon-btn svg { width: 24px; height: 24px; }
+    body.is-portrait #hud-icons > .icon-btn > .icon-reddot, body.is-portrait #hud-icons > .icon-btn > .icon-dot { top: 2px; right: 2px; }
+    body.is-portrait #hud-icons > .icon-btn > .icon-badge { top: 0; right: 0; }
+    body.is-portrait #hud-icons > .icon-btn > .icon-sub { bottom: -1px; font-size: 11px !important; line-height: 1.15; }
 
     /* 하단 탭 줄(지시서 11 §3): 글자는 접지도 줄이지도 않고, 넘치면 탭 줄만 가로 스크롤(스크롤바 숨김) */
     #console-tabs {
@@ -852,6 +877,8 @@
       <button onclick="openShop()" id="btn-shop" class="icon-btn" title="상점 (크레딧 · 스킨 · 펫)" aria-label="상점"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="8" y="21" width="32" height="21" rx="2" fill="#78350f" stroke="#fde68a" stroke-width="2.2"/><rect x="20" y="29" width="8" height="13" fill="#451a03" stroke="#fde68a" stroke-width="1.8"/><path d="M5 12 L9 6 H39 L43 12 V17 Q43 22 38.5 22 Q34 22 34 17 Q34 22 29 22 Q24 22 24 17 Q24 22 19 22 Q14 22 14 17 Q14 22 9.5 22 Q5 22 5 17 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.2" stroke-linejoin="round"/><path d="M14 12 V17 M24 12 V17 M34 12 V17" stroke="#fef3c7" stroke-width="1.6"/><rect x="11" y="26" width="6" height="6" rx="1" fill="#67e8f9" stroke="#fde68a" stroke-width="1.4"/><rect x="31" y="26" width="6" height="6" rx="1" fill="#67e8f9" stroke="#fde68a" stroke-width="1.4"/></svg></button>
       <button onclick="openModal('inv')" id="btn-inv" class="icon-btn" title="인벤토리" aria-label="인벤토리"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M17 12 Q17 5 24 5 Q31 5 31 12" fill="none" stroke="#fde68a" stroke-width="2.6" stroke-linecap="round"/><path d="M10 20 Q10 12 18 12 H30 Q38 12 38 20 V39 Q38 43 34 43 H14 Q10 43 10 39 Z" fill="#92400e" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M10 24 H38" stroke="#fcd34d" stroke-width="2.2"/><rect x="17" y="27" width="14" height="9" rx="2" fill="#b45309" stroke="#fde68a" stroke-width="2"/><path d="M24 27 V31" stroke="#fde68a" stroke-width="2.2" stroke-linecap="round"/></svg><span id="btn-inv-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('pet')" id="btn-pet" class="icon-btn" title="펫" aria-label="펫"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5" fill="#f97316" stroke="#fde68a" stroke-width="2.2"/><circle cx="12" cy="20" r="4.6" fill="#22d3ee" stroke="#e0f2fe" stroke-width="2"/><circle cx="20" cy="12.5" r="4.6" fill="#facc15" stroke="#fef9c3" stroke-width="2"/><circle cx="28" cy="12.5" r="4.6" fill="#facc15" stroke="#fef9c3" stroke-width="2"/><circle cx="36" cy="20" r="4.6" fill="#22d3ee" stroke="#e0f2fe" stroke-width="2"/></svg><span id="btn-pet-dot" class="icon-reddot hidden"></span></button>
+      <!-- 사용자 12-11: 옷장은 종합 스테이터스 안 버튼 → 상단 아이콘(새 외형 해금 시 레드닷 = cmdLookNew) -->
+      <button onclick="openModal('wardrobe')" id="btn-wardrobe" class="icon-btn" title="지휘관 옷장" aria-label="옷장"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M24 14 V11 A4 4 0 1 1 28 7" fill="none" stroke="#e2e8f0" stroke-width="2.6" stroke-linecap="round"/><path d="M24 14 L41 26 Q42 28 40 28 H8 Q6 28 7 26 Z" fill="none" stroke="#cbd5e1" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 28 L19 24 H29 L33 28 L36 40 H12 Z" fill="#7c3aed" stroke="#c4b5fd" stroke-width="2.2" stroke-linejoin="round"/></svg><span id="btn-wardrobe-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('map')" id="btn-map" class="icon-btn" title="맵" aria-label="맵"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M5 11 L16 7 L31 11 L43 7 V37 L31 41 L16 37 L5 41 Z" fill="#0f766e" stroke="#99f6e4" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 7 V37 L31 41 V11 Z" fill="#14b8a6"/><path d="M16 7 V37 M31 11 V41" stroke="#99f6e4" stroke-width="2" fill="none"/><path d="M27 26 H31 A3 3 0 1 1 37 26 H42 V45 H27 V40 A3 3 0 1 0 27 34 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.2" stroke-linejoin="round"/></svg><span id="btn-map-dot" class="icon-reddot hidden"></span></button>
       <button id="btn-stats" onclick="openModal('stats')" class="icon-btn" title="스탯 분배 — 플레이어·단수·숙련도 (단축키 O)" aria-label="스탯 분배"><i data-ic="chart" data-ic-size="22" data-ic-color="#a5b4fc"></i><span id="hud-any-points" class="hidden icon-badge">!</span></button>
       <button onclick="openModal('codex')" class="icon-btn" title="유닛 도감 (단축키 B)" aria-label="유닛 도감"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M24 12 Q15 7 6 9 V38 Q15 36 24 41 Z" fill="#1e3a8a" stroke="#93c5fd" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 Q33 7 42 9 V38 Q33 36 24 41 Z" fill="#1d4ed8" stroke="#93c5fd" stroke-width="2.2" stroke-linejoin="round"/><path d="M10 16 Q15 15 20 17 M10 22 Q15 21 20 23 M28 17 Q33 15 38 16 M28 23 Q33 21 38 22" stroke="#bfdbfe" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M24 12 V41" stroke="#e0f2fe" stroke-width="1.6"/></svg></button>
@@ -863,7 +890,7 @@
         <!-- 사용자 12-11: 멀티플레이 방/로비는 더보기로(상단 아이콘 1개 감소) · 출석 다시 보기 -->
         <button id="btn-room-info" onclick="openLobbyModal()" class="icon-btn more-item" title="멀티플레이어 방 / 로비" aria-label="멀티플레이어 방 / 로비"><i data-ic="globe" data-ic-size="22" data-ic-color="#67e8f9"></i><span class="more-label">멀티플레이</span><span id="hud-room-label" class="sr-only">솔로 모드</span></button>
         <button id="btn-attend" onclick="openAttendance()" class="icon-btn more-item hidden" title="출석" aria-label="출석"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" fill="#1e293b" stroke="#a5f3fc" stroke-width="1.6"/><path d="M4 9h16M8 3v4M16 3v4" stroke="#a5f3fc" stroke-width="1.6"/><path d="M8.5 14l2.5 2.5 4.5-5" stroke="#6ee7b7" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span class="more-label">출석</span></button>
-        <button onclick="openModal('buffs')" id="btn-status" class="icon-btn more-item" title="종합 스테이터스 (단축키 P)" aria-label="종합 스테이터스"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="4" fill="#0f766e" stroke="#99f6e4" stroke-width="2.4"/><circle cx="17" cy="21" r="5" fill="#ccfbf1" stroke="#134e4a" stroke-width="1.6"/><path d="M9 34 Q9 27 17 27 Q25 27 25 34 Z" fill="#ccfbf1" stroke="#134e4a" stroke-width="1.6" stroke-linejoin="round"/><path d="M29 18 H38 M29 24 H38 M29 30 H35" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round"/></svg><span id="btn-status-dot" class="icon-reddot hidden"></span><span class="more-label">종합 스테이터스</span></button>
+        <button onclick="openModal('buffs')" id="btn-status" class="icon-btn more-item" title="종합 스테이터스 (단축키 P)" aria-label="종합 스테이터스"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="4" fill="#0f766e" stroke="#99f6e4" stroke-width="2.4"/><circle cx="17" cy="21" r="5" fill="#ccfbf1" stroke="#134e4a" stroke-width="1.6"/><path d="M9 34 Q9 27 17 27 Q25 27 25 34 Z" fill="#ccfbf1" stroke="#134e4a" stroke-width="1.6" stroke-linejoin="round"/><path d="M29 18 H38 M29 24 H38 M29 30 H35" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round"/></svg><span class="more-label">종합 스테이터스</span></button>
         <button onclick="openModal('ach')" id="btn-ach" class="icon-btn more-item" title="업적 (달성마다 사냥터 배치 +1)" aria-label="업적"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M15 7 H33 V20 Q33 30 24 31 Q15 30 15 20 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 11 H8 Q8 21 16 22 M33 11 H40 Q40 21 32 22" fill="none" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round"/><path d="M24 31 V37 M16 41 H32 M18 37 H30 V41 H18 Z" stroke="#fde68a" stroke-width="2.4" fill="#b45309" stroke-linejoin="round"/><path d="M20 13 L22 18" stroke="#fff7d6" stroke-width="2" stroke-linecap="round" opacity=".8"/></svg><span id="btn-ach-dot" class="icon-reddot hidden"></span><span class="more-label">업적</span></button>
         <button onclick="openModal('mail')" class="icon-btn more-item" title="우편함" aria-label="우편함"><i data-ic="mail" data-ic-size="22" data-ic-color="#fca5a5"></i><span id="hud-mail-badge" class="hidden icon-badge">0</span><span class="more-label">우편함</span></button>
         <button onclick="openModal('coupon')" class="icon-btn more-item" title="쿠폰 입력" aria-label="쿠폰 입력"><i data-ic="ticket" data-ic-size="22" data-ic-color="#fcd34d"></i><span class="more-label">쿠폰 입력</span></button>
@@ -5855,7 +5882,7 @@
       const on = !!state.sca.cmdLookNew;
       if (on !== lastCmdLookDotOn) {
         lastCmdLookDotOn = on;
-        const el = document.getElementById("btn-status-dot");
+        const el = document.getElementById("btn-wardrobe-dot");
         if (el) toggleHidden(el, !on);
       }
     }
@@ -20481,7 +20508,7 @@
       setWidth(document.getElementById("hud-dan-bar"), `${danPct.toFixed(2)}%`);
       const mLv = state.sca.masteryLevel || 1;
       const mPct = mLv >= MASTERY_MAX ? 100 : Math.min(100, ((state.sca.masteryExp || 0) / getMasteryExpNeeded(mLv)) * 100);
-      setText(document.getElementById("hud-mastery"), `숙련 Lv.${mLv.toLocaleString()}${state.sca.masteryPoints > 0 ? ` (+${state.sca.masteryPoints.toLocaleString()})` : ""}`);
+      setText(document.getElementById("hud-mastery"), `숙련 ${isPortrait ? "" : "Lv."}${mLv.toLocaleString()}${state.sca.masteryPoints > 0 ? ` (+${state.sca.masteryPoints.toLocaleString()})` : ""}`);
       setText(document.getElementById("hud-mastery-text"), mLv >= MASTERY_MAX ? "MAX" : `${mPct.toFixed(1)}%`);
       setWidth(document.getElementById("hud-mastery-bar"), `${mPct.toFixed(1)}%`);
 
@@ -20945,15 +20972,15 @@
         renderWardrobeBody(contentEl);
       } else if (type === "buffs") {
         setText(titleEl, "종합 스테이터스");
-        // [B] 옷장 버튼은 주기 갱신 영역 밖(고정 머리줄)에 둔다 — 본문만 setHtmlIfChanged
+        // 고정 머리줄(닉네임 · 외형 이름 — 사용자 12-11: 옷장 버튼은 상단 아이콘으로) · 본문만 setHtmlIfChanged
         let host = contentEl.querySelector("#status-host");
         if (!host) {
-          contentEl.innerHTML = `<div class="flex items-center justify-end gap-2 mb-2"><span class="text-[11px] text-slate-400">지휘관 외형 <b id="status-look-name" class="text-slate-200"></b></span><button type="button" onclick="openModal('wardrobe')" class="relative sc-btn px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-slate-800 border border-cyan-500/60">옷장<span id="status-look-dot" class="icon-reddot hidden"></span></button></div><div id="status-host"></div>`;
+          contentEl.innerHTML = `<div class="flex items-center justify-between gap-2 mb-2"><b id="status-nick" class="min-w-0 truncate text-sm text-emerald-400"></b><span class="shrink-0 text-[11px] text-slate-400">지휘관 외형 <b id="status-look-name" class="text-slate-200"></b></span></div><div id="status-host"></div>`;
           contentEl.__lastHtml = null;
           host = contentEl.querySelector("#status-host");
         }
         setText(document.getElementById("status-look-name"), cmdLookName(getCommanderLook()));
-        toggleHidden(document.getElementById("status-look-dot"), !state.sca.cmdLookNew);
+        setText(document.getElementById("status-nick"), activeCommanderNickname || state.sca.nickname || "미등록 사령관");
         renderStatusBody(host);
       } else {
         // 제목 = SVG 책 아이콘 + 「유닛 도감」(이모지 금지 · 사용자 지시 12-09)
@@ -21799,7 +21826,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.172";
+    const BUILD_ID = "2026-12-11.173";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
