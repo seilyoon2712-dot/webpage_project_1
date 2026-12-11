@@ -8944,6 +8944,25 @@
       }
       return out;
     }
+    // 12-11 기획: 어두운 바닥 대비 — 그림 바깥 1칸 밝은 테두리(금속별 가장 밝은 색 · 반투명). 그림과 같은 정수 배율로 그림 뒤에 깐다(파티클 0)
+    let dropGoldHalos = null;
+    function getDropGoldHalo(tier) {
+      if (!dropGoldHalos) {
+        if (!dropGoldSprites) dropGoldSprites = buildDropGoldSprites();
+        dropGoldHalos = dropGoldSprites.map((sp, i) => {
+          const w = sp.width, h = sp.height, src = sp.getContext("2d").getImageData(0, 0, w, h).data;
+          const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) * 4 + 3] > 0;
+          const col = DROP_METALS[Math.floor(i / 4)].c[4];
+          return dropPxCanvas(w + 2, h + 2, (P) => {
+            for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) {
+              if (on(x, y)) continue;
+              if (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1)) P(x + 1, y + 1, col);
+            }
+          });
+        });
+      }
+      return dropGoldHalos[Math.max(1, Math.min(12, tier)) - 1];
+    }
     function getDropGoldSprite(tier) {
       if (!dropGoldSprites) dropGoldSprites = buildDropGoldSprites();
       return dropGoldSprites[Math.max(1, Math.min(12, tier)) - 1];
@@ -9276,13 +9295,17 @@
         if (f.kind === "gold") {
           const p = dropFxGround(f, el);
           const sp = getDropGoldSprite(f.tier), s = f.s || dropGoldScale(f.tier);
-          const fade = el > DROPFX_POP + DROPFX_GOLD_HOLD ? 1 - (el - DROPFX_POP - DROPFX_GOLD_HOLD) / DROPFX_GOLD_FADE : 1;
+          const fade = Math.max(0, el > DROPFX_POP + DROPFX_GOLD_HOLD ? 1 - (el - DROPFX_POP - DROPFX_GOLD_HOLD) / DROPFX_GOLD_FADE : 1);
           const w = sp.width * s, h = sp.height * s;
-          g.globalAlpha = Math.max(0, fade) * 0.35;
+          // 12-11 기획 ①: 사라질 때 어두워지지 않게 — 검은 그림자는 먼저 빠르게 걷히고(세제곱), 그림은 투명도만 줄인다(색 그대로)
+          g.globalAlpha = fade * fade * fade * 0.35;
           g.fillStyle = "#000";
           g.beginPath(); g.ellipse(f.lx, f.ly + 2, w * 0.4, w * 0.13, 0, 0, Math.PI * 2); g.fill();
-          g.globalAlpha = Math.max(0, fade);
-          g.drawImage(sp, Math.round(p.x - w / 2), Math.round(p.y - h + 2), Math.round(w), Math.round(h));
+          const x0 = Math.round(p.x - w / 2), y0 = Math.round(p.y - h + 2);
+          g.globalAlpha = fade * 0.55; // ② 밝은 테두리 1칸(그림 배율 그대로)
+          g.drawImage(getDropGoldHalo(f.tier), x0 - s, y0 - s, Math.round(w + 2 * s), Math.round(h + 2 * s));
+          g.globalAlpha = fade;
+          g.drawImage(sp, x0, y0, Math.round(w), Math.round(h));
           continue;
         }
         let x, y, sc = 1;
@@ -22464,7 +22487,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.196";
+    const BUILD_ID = "2026-12-11.197";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
