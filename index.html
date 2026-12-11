@@ -982,7 +982,7 @@
         <div id="zoom-controls" class="absolute z-10 flex flex-col">
           <button type="button" onclick="zoomStageBy(1.35)" aria-label="확대" title="확대"><i data-ic="plus" data-ic-size="22"></i></button>
           <button type="button" onclick="zoomStageBy(1 / 1.35)" aria-label="축소" title="축소"><i data-ic="minus" data-ic-size="22"></i></button>
-          <button type="button" onclick="resetStageZoom()" id="zoom-reset-btn" aria-label="전체 보기" title="전체 보기"><i data-ic="fitAll" data-ic-size="22"></i></button>
+          <button type="button" onclick="resetStageZoom(true)" id="zoom-reset-btn" aria-label="전체 보기" title="전체 보기"><i data-ic="fitAll" data-ic-size="22"></i></button>
         </div>
         <!-- 지휘관 정보 카드: 지휘관을 눌렀을 때만(맵 위 이름표는 「지휘관 Lv.n」 한 줄) -->
         <div id="cmd-card" class="hidden absolute z-10 sc-panel rounded-xl px-3 py-2 border-amber-400/50">
@@ -1633,6 +1633,29 @@
     // 30: 밸런스 기준 곡선(허수아비 · 보스 · 환산 강 · 맵 배치)은 110강까지로 둔다 — 111 · 112강 추가가 기존 수치를 바꾸지 않게
     const BALANCE_MAX_TIER = 110;
     const UNIT_R1 = 22.8, UNIT_R_STEP = 0.5067; // 지시서 39 유닛 반경 직선(1강 22.8 · 10강 27.4 · 60강 52.7 · 110강 78.0 · 112강 79.0)
+    // =========================================================================
+    // 12-11 튜닝 블록(밸런스 보고 09 대비) — 스탯 · 몬스터 곡선 · 강화 비용 · 경험치 곡선의 흩어진 스칼라 상수를 한곳에 모음(값 · 동작 불변 · 위치만)
+    //  아래 이름의 상수는 이 표를 읽는다. 표 모양 데이터는 원래 자리의 표가 정본:
+    //   강화 확률 = ENH_CURVE_1_45 · BASE_ENHANCE_RATES · FIXED_ENHANCE_RATES / 스탯 = PLAYER_STAT_DEFS · DAN_STAT_DEFS · MASTERY_STAT_DEFS · ENH_SEG_TUNING · ATK_SEG_TUNING · CRYSTAL_STAT_DEFS
+    //   몬스터 = DUMMIES(기준 강 · 골드/피해) · PERSONAL_BOSS_EXP_TABLE · ZONE_BOSSES / 숙련 판매 경험치 60~80강 = MASTERY_SELL_EXP_60_80
+    //  ENH_COST_G(1.81) · FAIL_MASTERY_DIV(30)는 사용자 결정값 — 값 변경은 사용자 승인 뒤에만
+    // =========================================================================
+    const BALANCE_TUNING = {
+      unit: { atkBase: 70, atkGrowth: 1.42, aspdTierGrowth: 0.015, minDpsStep: 1.30 }, // 공격력 = round(70 × 1.42^(t−1)) · 공속 = 패턴 × (1 + 0.015(t−1)) · 단계 DPS ≥ 직전 × 1.30
+      enhCost: { G: 1.81, base: 90, min: 80 }, // 강화비(t) = max(80, round(90 × G^(t−1)))
+      buy: { margin: 1.5, fixed: { 1: 100, 4: 2000 }, highTier: 40, floorMaxTier: 46, floorMult: 1.6, highRateBonus: 20 },
+      playerExp: { maxLevel: 200000, base: 2500, growth: 1.28, expUntil: 60, lateKnee: 3000, latePow: 0.7, earlyA: 0.01685, earlyR: 1.4062, earlyLast: 10, pointsPerLevel: 1 },
+      mastery: { max: 500000, pointsPerLevel: 1, minSellTier: 15, failDiv: 30, curveTier: 21, lowTierExp: { 15: 1, 16: 2, 17: 3, 18: 4, 19: 5, 20: 6 }, expBase: 10, tierGrowth: 1.6, tierGrowth81: 1.3,
+        baseNeedMult: 50, curveKnee: 30, earlyGrowth: 1.2, latePow: 1.5, earlyStartNeed: 30, lateKnee2: 10000, latePow2: 3 },
+      dan: { max: 1000000, expPerDmg: 1e-6, baseNeedTier: 30, baseNeedHours: 6, curveKnee: 10000, curveRamp: 40000, curveM: 420 },
+      dummy: { E20: 1.7125e23, E20_V5: 7.2873e22, defStep: 8.4, sizeMult: 2.5 },
+      personalBoss: { expBase: 25, expGrowth: 1.2, count: 120, cooldownSec: 5, sizeMult: 2 },
+      // 12-11 밸런스 보고 10 개정 §4: 경험치 획득 배수(획득 식 끝에 곱 · 곡선 · 상한 불변) · 방어 배수(기준 강 구간별 · 허수아비 def · 개인 보스 def/hp/권장 · 파티 보스 def/hp · 기준 강 1~29 = 1)
+      expGain: { player: 4, mastery: 0.5, dan: 1 }, // 보고 10-3(12-11)
+      defSeg: { 1: 5, 41: 12, 60: 35, 81: 75, 91: 150, 102: 300 }, defSegFrom: 16, // 보고 10-3 + 손잡이 1회(측정 60강 < 28h → 41 칸 10 → 12 · 80강 > 140h → 60 칸 50 → 35) · 41 칸 = 기준 강 41~59 · 1번 칸 적용 시작 = 기준 강 16 이상
+      zoneBoss: { maxLevel: 50, baseLevels: 20, grownStatMult: 50, sizeMult: 2, expPbCycleSec: 10, expShare: 0.5 }
+    };
+    const BT = BALANCE_TUNING;
     // 30-2: 110 → 111 · 111 → 112는 「봉인 강」 — 고정 확률(어떤 보정도 없음 · 대성공 없음) · 자동/일괄 강화 제외 · 수동 단건 + 확인
     const ENH_SEALED_RATES = { 110: 0.5, 111: 0.08 };
     const AUTO_ENH_LAST_TIER = 109; // 자동 · 일괄 강화가 건드리는 마지막 강(109 → 110까지)
@@ -2221,129 +2244,55 @@
     // =========================================================================
     // 지시서 28-1: 기존 플레이어 · 단수 「강화 확률」 줄은 수치 그대로 · 적용 범위만 1~59강
     const ENH_LEGACY_LINE = "강화 확률 (1~59강)";
-    const PLAYER_STAT_DEFS = [
-      // 19-D: 골드 획득량 3단(5%·40 → 2.5%·100 → 1%·500, 앞 단 만렙이어야 다음 단)
-      { key: "gold1", line: "골드 획득량", per: 5, unit: "%", cap: 40 },
-      { key: "gold2", line: "골드 획득량", per: 2.5, unit: "%", cap: 100, req: "gold1" },
-      { key: "gold3", line: "골드 획득량", per: 1, unit: "%", cap: 500, req: "gold2" },
-      // 22-6: 뎁스 추가(gold6가 잔여 흡수 → 플레이어 유한 합 99,999)
-      { key: "gold4", line: "골드 획득량", per: 0.2, unit: "%", cap: 2500, req: "gold3" },
-      { key: "gold5", line: "골드 획득량", per: 0.04, unit: "%", cap: 12500, req: "gold4" },
-      { key: "gold6", line: "골드 획득량", per: 0.01, unit: "%", cap: 47674, req: "gold5" },
-      { key: "bossDmg", line: "보스 피해량", per: 15, unit: "%", cap: 100 },
-      { key: "bossDmg2", line: "보스 피해량", per: 3, unit: "%", cap: 500, req: "bossDmg" },
-      { key: "bossDmg3", line: "보스 피해량", per: 0.6, unit: "%", cap: 2500, req: "bossDmg2" },
-      { key: "bossDmg4", line: "보스 피해량", per: 0.12, unit: "%", cap: 12500, req: "bossDmg3" },
-      { key: "critDmg", line: "치명타 피해", per: 8, unit: "%", cap: 100 },
-      { key: "critDmg2", line: "치명타 피해", per: 2, unit: "%", cap: 400, req: "critDmg" },
-      { key: "critDmg3", line: "치명타 피해", per: 0.4, unit: "%", cap: 2000, req: "critDmg2" },
-      { key: "critDmg4", line: "치명타 피해", per: 0.08, unit: "%", cap: 10000, req: "critDmg3" },
-      { key: "enhance05", line: ENH_LEGACY_LINE, per: 0.5, unit: "%p", cap: 20 },
-      { key: "enhance025", line: ENH_LEGACY_LINE, per: 0.25, unit: "%p", cap: 50, req: "enhance05" },
-      { key: "enhance01", line: ENH_LEGACY_LINE, per: 0.1, unit: "%p", cap: 200, req: "enhance025" },
-      { key: "enhance005", line: ENH_LEGACY_LINE, per: 0.05, unit: "%p", cap: 1000, req: "enhance01" },
-      { key: "aspd4", line: "공격속도", per: 4, unit: "%", cap: 25 },
-      { key: "aspd2", line: "공격속도", per: 2, unit: "%", cap: 25, req: "aspd4" },
-      { key: "aspd1", line: "공격속도", per: 1, unit: "%", cap: 25, req: "aspd2" },
-      { key: "aspd05", line: "공격속도", per: 0.5, unit: "%", cap: 100, req: "aspd1" },
-      { key: "aspd01", line: "공격속도", per: 0.1, unit: "%", cap: 500, req: "aspd05" },
-      { key: "crit15", line: "치명타 확률", per: 1.5, unit: "%p", cap: 20 },
-      { key: "crit05", line: "치명타 확률", per: 0.5, unit: "%p", cap: 20, req: "crit15" },
-      { key: "crit02", line: "치명타 확률", per: 0.2, unit: "%p", cap: 25, req: "crit05" },
-      { key: "crit01", line: "치명타 확률", per: 0.1, unit: "%p", cap: 50, req: "crit02" },
-      { key: "crit005", line: "치명타 확률", per: 0.05, unit: "%p", cap: 400, req: "crit01" },
-      { key: "crit001", line: "치명타 확률", per: 0.01, unit: "%p", cap: 2000, req: "crit005" },
-      // 22-6 신규 줄(세 갈래끼리 이름 겹침 없음)
-      { key: "pexp1", line: "플레이어 경험치 획득량", per: 1, unit: "%", cap: 50 },
-      { key: "pexp2", line: "플레이어 경험치 획득량", per: 0.25, unit: "%", cap: 200, req: "pexp1" },
-      { key: "pexp3", line: "플레이어 경험치 획득량", per: 0.05, unit: "%", cap: 2000, req: "pexp2" },
-      { key: "cmd1", line: "지휘관 공격력", per: 2, unit: "%", cap: 50 },
-      { key: "cmd2", line: "지휘관 공격력", per: 0.5, unit: "%", cap: 200, req: "cmd1" },
-      { key: "cmd3", line: "지휘관 공격력", per: 0.1, unit: "%", cap: 1000, req: "cmd2" },
-      { key: "tdrop1", line: "티켓 획득 확률", per: 1, unit: "%", cap: 25 },
-      { key: "tdrop2", line: "티켓 획득 확률", per: 0.25, unit: "%", cap: 100, req: "tdrop1" },
-      { key: "tdrop3", line: "티켓 획득 확률", per: 0.05, unit: "%", cap: 500, req: "tdrop2" },
-      // 22-6 무한 스탯: 이 갈래의 유한 스탯을 전부 만렙하면 해금 · 상한 없음. 공격력은 단수 「유닛 추가 데미지」, 골드는 단수·숙련 골드와 같은 덧셈 묶음
-      { key: "infAtk", line: "공격력 (무한)", per: 0.002, unit: "%", cap: Infinity, inf: true },
-      { key: "infGold", line: "골드 획득량 (무한)", per: 0.002, unit: "%", cap: Infinity, inf: true }
-    ];
+    // 12-11 밸런스 보고 10 개정(enhSegStatVer 7): 세 갈래 일반 줄 — 값은 전부 이 표(STAT_TUNING) · 구간 줄은 ENH_SEG_TUNING · ATK_SEG_TUNING
+    //  행 = [키 접두, 줄 이름, 단위, [[포인트, 포인트당], …], 추가 속성] · 키 = 접두 + 뎁스 번호(뎁스 1개면 접두 그대로) · 같은 줄 다음 뎁스 = 앞 뎁스 만렙 시 해금
+    //  유한 합 = 상한 레벨(플레이어 200,000 · 숙련 500,000 · 단수 1,000,000 · 레벨당 1pt) → 잉여 0. 무한 줄 2개(공격력 · 골드 (무한))는 삭제(사용자 확정 12-11 · 저장 키는 무시)
+    const STAT_TUNING = {
+      player: [
+        ["gold", "골드 획득량", "%", [[100, 5], [1000, 2], [5000, 1], [25000, 0.5]]],
+        ["bossDmg", "보스 피해량", "%", [[100, 20], [1000, 10], [5000, 5], [25000, 2]]],
+        ["critDmg", "치명타 피해", "%", [[100, 10], [1000, 5], [5000, 2], [25000, 1]]],
+        ["enhance", ENH_LEGACY_LINE, "%p", [[10, 2], [25, 1], [55, 0.5], [100, 0.2]]],
+        ["aspd", "공격속도", "%", [[25, 5], [25, 2], [50, 1], [100, 0.5]]],
+        ["crit", "치명타 확률", "%p", [[15, 2], [20, 1], [40, 0.5], [100, 0.2]]],
+        ["pexp", "플레이어 경험치 획득량", "%", [[10, 5], [25, 2], [50, 1], [100, 0.5]]],
+        ["cmd", "지휘관 공격력", "%", [[100, 5], [1000, 2], [5000, 1], [25000, 0.5]]],
+        ["tdrop", "티켓 획득 확률", "%", [[5, 2], [15, 1], [30, 0.5], [75, 0.2]]]
+      ],
+      dan: [
+        ["atk", "유닛 추가 데미지", "%", [[1000, 5], [10000, 2], [50000, 1], [340000, 0.5]]],
+        ["gold", "골드 획득량", "%", [[1000, 5], [10000, 2], [50000, 1], [340000, 0.5]]],
+        ["enh", ENH_LEGACY_LINE, "%p", [[2, 10], [5, 5], [10, 2], [5, 1]]],
+        ["pierce", "방어 관통", "%", [[4, 2], [6, 1], [8, 0.5], [10, 0.2]]], // 카드 dIgn · bIgn과 합산(합산 상한 DEF_PIERCE_CAP)
+        ["dexp", "단수 경험치 획득량", "%", [[5, 20], [10, 10], [15, 5], [25, 2]]],
+        ["drop", "사냥 상자 드랍 확률", "%", [[5, 2], [10, 1], [16, 0.5], [10, 0.2]]],
+        ["off", "오프라인 정산 효율", "%", [[5, 2], [10, 1], [16, 0.5], [10, 0.2]]]
+      ],
+      mastery: [
+        ["gold", "골드 획득량", "%", [[100, 10], [2000, 5], [10000, 2], [80000, 1]]],
+        ["bossDmg", "보스 피해량", "%", [[100, 10], [2000, 5], [10000, 2], [80000, 1]]],
+        ["critDmg", "치명타 피해", "%", [[100, 5], [2000, 2], [10000, 1], [80000, 0.5]]],
+        ["aspd", "공격속도", "%", [[25, 1], [50, 0.5], [125, 0.2], [250, 0.1]]],
+        ["crit", "치명타 확률", "%p", [[10, 0.5], [25, 0.2], [50, 0.1], [100, 0.05]]],
+        ["mexp", "숙련도 경험치 획득량", "%", [[10, 2], [30, 1], [60, 0.5], [100, 0.2]]],
+        ["ecut", "41강 이상 강화 비용 감소", "%", [[4, 1], [8, 0.5], [20, 0.2], [30, 0.1]]],
+        // 지시서 15-B: 대성공(강화 성공 뒤 +2 · +3). 구간 = 강화 전 강. gs2a 기본 2%는 코드에서 더한다(GREAT_SUCCESS_BASE_P2) · 키는 getGreatSuccessPcts가 직접 읽는다
+        ["gs2a", "대성공 +2 확률 (1~30강)", "%", [[125, 0.2]], { group: "대성공" }], // 보고 10-2
+        ["gs3a", "대성공 +3 확률 (1~30강)", "%", [[250, 0.1]], { group: "대성공", req: "gs2a" }], // 보고 10-2
+        ["gs2b", "대성공 +2 확률 (31~40강)", "%", [[30, 0.5]], { group: "대성공" }],
+        ["gs2c", "대성공 +2 확률 (41~50강)", "%", [[75, 0.2]], { group: "대성공" }],
+        ["gs2d", "대성공 +2 확률 (51~57강)", "%", [[125, 0.1]], { group: "대성공" }],
+        ["gs2e", "대성공 +2 확률 (61~80강)", "%", [[50, 0.1]], { group: "대성공" }]
+      ]
+    };
+    const buildStatDefs = (rows) => rows.flatMap(([p, line, unit, depths, extra]) => depths.map(([cap, per], i) => {
+      const key = depths.length === 1 ? p : `${p}${i + 1}`;
+      return { key, line, per, unit, cap, ...(extra || {}), ...(i ? { req: `${p}${i}` } : {}) };
+    }));
+    const PLAYER_STAT_DEFS = buildStatDefs(STAT_TUNING.player);
     const STAT_CAPS = Object.fromEntries(PLAYER_STAT_DEFS.map((d) => [d.key, d.cap]));
-
-    // 단수 스탯 — 단 1 상승마다 1포인트. 유닛 추가 데미지 0.01%(최대 20만 포인트 = +2,000%) + 골드·강화 확률 각 3뎁스
-    const DAN_STAT_DEFS = [
-      { key: "atk1", line: "유닛 추가 데미지", per: 0.01, unit: "%", cap: 200000 },
-      { key: "atk2", line: "유닛 추가 데미지", per: 0.004, unit: "%", cap: 250000, req: "atk1" },
-      { key: "gold1", line: "골드 획득량", per: 2, unit: "%", cap: 50 },
-      { key: "gold2", line: "골드 획득량", per: 1, unit: "%", cap: 100, req: "gold1" },
-      { key: "gold3", line: "골드 획득량", per: 0.5, unit: "%", cap: 400, req: "gold2" },
-      { key: "gold4", line: "골드 획득량", per: 0.1, unit: "%", cap: 2000, req: "gold3" },
-      { key: "gold5", line: "골드 획득량", per: 0.02, unit: "%", cap: 10000, req: "gold4" },
-      { key: "gold6", line: "골드 획득량", per: 0.005, unit: "%", cap: 23590, req: "gold5" },
-      { key: "enh1", line: ENH_LEGACY_LINE, per: 0.5, unit: "%p", cap: 40 },
-      { key: "enh2", line: ENH_LEGACY_LINE, per: 0.25, unit: "%p", cap: 80, req: "enh1" },
-      { key: "enh3", line: ENH_LEGACY_LINE, per: 0.1, unit: "%p", cap: 300, req: "enh2" },
-      // 22-6 신규 줄 — 방어 관통은 카드 dIgn·bIgn과 합산(합산 상한 DEF_PIERCE_CAP)
-      { key: "pierce1", line: "방어 관통", per: 0.5, unit: "%", cap: 20 },
-      { key: "pierce2", line: "방어 관통", per: 0.1, unit: "%", cap: 50, req: "pierce1" },
-      { key: "pierce3", line: "방어 관통", per: 0.02, unit: "%", cap: 250, req: "pierce2" },
-      { key: "dexp1", line: "단수 경험치 획득량", per: 1, unit: "%", cap: 50 },
-      { key: "dexp2", line: "단수 경험치 획득량", per: 0.25, unit: "%", cap: 200, req: "dexp1" },
-      { key: "dexp3", line: "단수 경험치 획득량", per: 0.05, unit: "%", cap: 2000, req: "dexp2" },
-      { key: "dexp4", line: "단수 경험치 획득량", per: 0.01, unit: "%", cap: 10000, req: "dexp3" },
-      { key: "drop1", line: "사냥 상자 드랍 확률", per: 0.5, unit: "%", cap: 20 },
-      { key: "drop2", line: "사냥 상자 드랍 확률", per: 0.1, unit: "%", cap: 100, req: "drop1" },
-      { key: "drop3", line: "사냥 상자 드랍 확률", per: 0.02, unit: "%", cap: 500, req: "drop2" },
-      { key: "off1", line: "오프라인 정산 효율", per: 1, unit: "%", cap: 10 },
-      { key: "off2", line: "오프라인 정산 효율", per: 0.25, unit: "%", cap: 40, req: "off1" },
-      { key: "off3", line: "오프라인 정산 효율", per: 0.05, unit: "%", cap: 200, req: "off2" },
-      // 22-6 무한 스탯: 이 갈래의 유한 스탯을 전부 만렙하면 해금 · 상한 없음. 공격력은 단수 「유닛 추가 데미지」, 골드는 단수·숙련 골드와 같은 덧셈 묶음
-      { key: "infAtk", line: "공격력 (무한)", per: 0.002, unit: "%", cap: Infinity, inf: true },
-      { key: "infGold", line: "골드 획득량 (무한)", per: 0.002, unit: "%", cap: Infinity, inf: true }
-    ];
-
-    // 숙련도 스탯 — 숙련도 레벨 1 상승마다 MASTERY_POINTS_PER_LEVEL포인트. 플레이어 스탯과 같은 계열(골드·보스·치명·공속·치명확률 · 강화 확률 없음 — 25)
-    // 지시서 25: 줄별 총효과 ≈ .68의 절반 · 뎁스·상한 확대 · 숙련 강화 확률 3줄 삭제 · 유한 합 399,999(gold6 잔여 흡수) → Lv.40만에 유한 전부 만렙
-    const MASTERY_STAT_DEFS = [
-      // 기획 12-10(masteryStatVer 5): 모든 유한 뎁스 상한 × 0.4(반올림) · 포인트당 효과 ÷ 0.4 → 유한 합 160,000. 숙련 최대 Lv.500,000 · 경험치 곡선 불변
-      { key: "gold1", line: "골드 획득량", per: 6.25, unit: "%", cap: 16 },
-      { key: "gold2", line: "골드 획득량", per: 2.5, unit: "%", cap: 50, req: "gold1" },
-      { key: "gold3", line: "골드 획득량", per: 0.5, unit: "%", cap: 500, req: "gold2" },
-      { key: "gold4", line: "골드 획득량", per: 0.05, unit: "%", cap: 5000, req: "gold3" },
-      { key: "gold5", line: "골드 획득량", per: 0.01, unit: "%", cap: 25000, req: "gold4" },
-      { key: "gold6", line: "골드 획득량", per: 0.0025, unit: "%", cap: 5222, req: "gold5" }, // 값은 ENH_SEG_TUNING.masteryGold6로 덮는다 // 지시서 28-2: 75,222 → 5,222(−70,000 = 구간 줄 50,000 + 관문 101강 20,000 · 유한 합 160,000 유지) // 기획 12-10: 유한 합 399,999 → 160,000(상한 ×0.4 · 효과 ÷0.4 · 줄별 총효과 불변) — gold6가 잔여 흡수
-      { key: "bossDmg", line: "보스 피해량", per: 12.5, unit: "%", cap: 16 },
-      { key: "bossDmg2", line: "보스 피해량", per: 0.625, unit: "%", cap: 320, req: "bossDmg" },
-      { key: "bossDmg3", line: "보스 피해량", per: 0.1, unit: "%", cap: 2000, req: "bossDmg2" },
-      { key: "bossDmg4", line: "보스 피해량", per: 0.02, unit: "%", cap: 10000, req: "bossDmg3" },
-      { key: "critDmg", line: "치명타 피해", per: 6.25, unit: "%", cap: 16 },
-      { key: "critDmg2", line: "치명타 피해", per: 0.3125, unit: "%", cap: 320, req: "critDmg" },
-      { key: "critDmg3", line: "치명타 피해", per: 0.05, unit: "%", cap: 2000, req: "critDmg2" },
-      { key: "critDmg4", line: "치명타 피해", per: 0.01, unit: "%", cap: 10000, req: "critDmg3" },
-      { key: "aspd1", line: "공격속도", per: 2.5, unit: "%", cap: 10 },
-      { key: "aspd2", line: "공격속도", per: 0.625, unit: "%", cap: 40, req: "aspd1" },
-      { key: "aspd3", line: "공격속도", per: 0.0625, unit: "%", cap: 400, req: "aspd2" },
-      { key: "aspd4", line: "공격속도", per: 0.0125, unit: "%", cap: 2000, req: "aspd3" },
-      { key: "crit1", line: "치명타 확률", per: 1.25, unit: "%p", cap: 4 },
-      { key: "crit2", line: "치명타 확률", per: 0.3125, unit: "%p", cap: 16, req: "crit1" },
-      { key: "crit3", line: "치명타 확률", per: 0.025, unit: "%p", cap: 200, req: "crit2" },
-      { key: "crit4", line: "치명타 확률", per: 0.005, unit: "%p", cap: 1000, req: "crit3" },
-      { key: "mexp1", line: "숙련도 경험치 획득량", per: 0.5, unit: "%", cap: 50 },
-      { key: "mexp2", line: "숙련도 경험치 획득량", per: 0.125, unit: "%", cap: 200, req: "mexp1" },
-      { key: "mexp3", line: "숙련도 경험치 획득량", per: 0.0125, unit: "%", cap: 4000, req: "mexp2" },
-      { key: "ecut1", line: "41강 이상 강화 비용 감소", per: 0.25, unit: "%", cap: 20 },
-      { key: "ecut2", line: "41강 이상 강화 비용 감소", per: 0.05, unit: "%", cap: 100, req: "ecut1" },
-      { key: "ecut3", line: "41강 이상 강화 비용 감소", per: 0.005, unit: "%", cap: 1000, req: "ecut2" },
-      // 지시서 15-B: 대성공(강화 성공 뒤 +2·+3). 구간 = 강화 전 강. gs2a 기본 2%는 코드에서 더한다(GREAT_SUCCESS_BASE_P2)
-      { key: "gs2a", group: "대성공", line: "대성공 +2 확률 (1~30강)", per: 0.05, unit: "%", cap: 500 },
-      { key: "gs3a", group: "대성공", line: "대성공 +3 확률 (1~30강)", per: 0.025, unit: "%", cap: 1000, req: "gs2a" },
-      { key: "gs2b", group: "대성공", line: "대성공 +2 확률 (31~40강)", per: 0.015, unit: "%", cap: 1000 },
-      { key: "gs2c", group: "대성공", line: "대성공 +2 확률 (41~50강)", per: 0.005, unit: "%", cap: 3000 },
-      { key: "gs2d", group: "대성공", line: "대성공 +2 확률 (51~57강)", per: 0.0025, unit: "%", cap: 5000 },
-      { key: "gs2e", group: "대성공", line: "대성공 +2 확률 (61~80강)", per: 0.0005, unit: "%", cap: 10000 },
-      // 22-6 무한 스탯: 이 갈래의 유한 스탯을 전부 만렙하면 해금 · 상한 없음. 공격력은 단수 「유닛 추가 데미지」, 골드는 단수·숙련 골드와 같은 덧셈 묶음
-      { key: "infAtk", line: "공격력 (무한)", per: 0.002, unit: "%", cap: Infinity, inf: true },
-      { key: "infGold", line: "골드 획득량 (무한)", per: 0.002, unit: "%", cap: Infinity, inf: true }
-    ];
+    const DAN_STAT_DEFS = buildStatDefs(STAT_TUNING.dan);
+    const MASTERY_STAT_DEFS = buildStatDefs(STAT_TUNING.mastery);
     // =========================================================================
     // 지시서 28 구간 · 관문 강화 확률 — 포인트 수 · 상한 · 크리스탈 b · r은 전부 이 한 곳(ENH_SEG_TUNING)
     //  구간 줄: 뎁스 4개(포인트 1 : 3 : 9 : 27) · 뎁스마다 상한의 1/4 · 해금 = 같은 갈래 앞 구간 4뎁스 만렙(60~80강 줄은 조건 없음)
@@ -2355,24 +2304,26 @@
       //  v6c(12-11 사용자 크리티컬 · B안 k = 10): 플레이어 · 단수 60~80강 줄만 포인트 × 10 · 포인트당 ÷ 10(상한 %p 불변) · 숙련 · 크리스탈 · 81강 이상 불변
       //  v7(12-11 밸런스 보고 07 안 1): 60~80강 줄 플레이어 2뎁스 [250 × 0.2, 200 × 0.1] · 단수 2뎁스 [20 × 2, 20 × 1](상한 %p 70 · 60 불변)
       //  값 = C-2 개정 v5(12-10 사용자 승인: 플레이어 포인트 1/20 · 단수 약 1/700 · 상한 %p는 v4 그대로) · 숙련은 v4
-      player: { 60: [[250, 0.2], [200, 0.1]], 81: [[13, 2], [23, 1], [156, 0.1], [208, 0.05]], 91: [[14, 2], [49, 0.5], [82, 0.2], [555, 0.02]], 102: [[31, 1], [51, 0.5], [338, 0.05], [580, 0.02]] },
-      dan: { 60: [[20, 2], [20, 1]], 81: [[1, 20], [2, 10], [7, 2], [11, 1]], 91: [[5, 5], [10, 2], [17, 1], [25, 0.2]], 102: [[13, 2], [22, 1], [28, 0.5], [80, 0.1]] },
-      mastery: { 60: [[90, 0.2], [170, 0.1], [620, 0.02], [1120, 0.005]], 81: [[100, 0.2], [900, 0.02], [1250, 0.01], [3750, 0.002]], 91: [[1000, 0.02], [1800, 0.01], [2200, 0.005], [9000, 0.001]], 102: [[1900, 0.01], [3500, 0.005], [6800, 0.002], [15800, 0.0005]] },
-      masteryGold6: 1622, // 숙련 골드 6뎁스 상한(구간 · 관문 줄과 합쳐 숙련 유한 합 160,000)
+      player: { 60: [[40, 0.5], [100, 0.2], [300, 0.1]], 81: [[20, 1], [50, 0.5], [150, 0.2]], 91: [[20, 1], [60, 0.5], [150, 0.2]], 102: [[25, 1], [60, 0.5], [150, 0.2]] }, // 보고 10 개정(12-11)
+      dan: { 60: [[10, 2], [20, 1], [40, 0.5]], 81: [[5, 5], [10, 2], [20, 1]], 91: [[5, 5], [11, 2], [20, 1]], 102: [[6, 5], [10, 2], [20, 1]] },
+      mastery: { 60: [[30, 0.5], [80, 0.2], [220, 0.1]], 81: [[40, 0.5], [90, 0.2], [200, 0.1]], 91: [[40, 0.5], [90, 0.2], [200, 0.1]], 102: [[40, 0.5], [90, 0.2], [200, 0.1]] },
+      // masteryGold6 삭제(보고 10: 숙련 골드 줄이 4뎁스 표로 바뀜)
       // 크리스탈 구간 줄(28-8: 상한 −4%p · b · r 불변) — 1회 0.5%p
       crystal: { 60: { g: "mid", K: 98, b: 0.017, r: 1.298 }, 81: { g: "high", K: 108, b: 23, r: 1.027 }, 91: { g: "high", K: 118, b: 660, r: 1.0185 }, 102: { g: "high", K: 128, b: 9900, r: 1.021 } },
       crystalPer: 0.5,
       // 관문 줄(뎁스 없음) — 고정 강에 「고정값 + 관문 줄」. 크리스탈 = 회 · b · r / 포인트 = pts · per · 해금
       gates: {
-        g5859: { tiers: [58, 59], g: "low", K: 145, per: 0.1, b: 3.5e8, r: 1.0135 },
-        g7980: { tiers: [79, 80], g: "mid", K: 145, per: 0.1, b: 3.5e8, r: 1.0065 },
+        g5859: { tiers: [58, 59], g: "low", K: 145, per: 0.1, b: 2000, r: 1.0135 }, // 보고 10-2: b 2000(r 불변)
+        g7980: { tiers: [79, 80], g: "mid", K: 145, per: 0.1, b: 2000, r: 1.0065 },
         g8990: { tiers: [89, 90], g: "high", K: 145, per: 0.1, b: 390, r: 1.0055 },
-        g99: { tiers: [99], pool: "player", pts: 575, per: 0.02, req: "enh91_1" }, // v5
-        g100: { tiers: [100], pool: "dan", depths: [[33, 0.2], [51, 0.1]], req: "enh91_1" }, // v5: 2뎁스(키 g100 → g100_2)
-        g101: { tiers: [101], pool: "mastery", pts: 23600, per: 0.0005, req: "enh91_1" }
+        g99: { tiers: [99], pool: "player", pts: 23, per: 0.5 }, // 보고 10(09 승계)
+        g100: { tiers: [100], pool: "dan", depths: [[39, 0.2], [39, 0.1]] }, // 2뎁스(키 g100 → g100_2)
+        g101: { tiers: [101], pool: "mastery", pts: 59, per: 0.2 }
       },
       // 28-3 기존 크리스탈 스탯 비용 배수(b에 곱한다 · r 불변)
-      crystalOldMult: { low: 588, mid: 282, high: 0.06 }
+      crystalOldMult: { low: 1, mid: 1, high: 0.06 }, // 보고 10: 하급 588 · 중급 282 → 1(비용 배수 · 차액 반환 없음 — 기획 12-11)
+      // 보고 10 §3: 기존 크리스탈 줄 회수 상한 × 5 · 1회 효과 × 2 — 한계가 있는 줄(공속 · 치명 확률 · 판매 비용 감소 · 대성공 · 증폭 · 치명 저항 관통)은 제외(기획 확인 대기)
+      crystalOldScale: { K: 5, per: 2, keys: ["gold", "boss", "critDmg", "pexp", "mexp", "finalDmg", "zoneBoss"] }
     };
     const ENH_SEGS = [{ id: 60, from: 60, to: 80 }, { id: 81, from: 81, to: 90 }, { id: 91, from: 91, to: 101 }, { id: 102, from: 102, to: 109 }];
     const enhSegLine = (sg) => `강화 확률 (${sg.from}~${sg.to}강)`;
@@ -2390,24 +2341,21 @@
     const sortEnhLines = (list) => list.map((d, i) => [d, i]).sort((a, b) => enhLineStart(a[0]) - enhLineStart(b[0]) || a[1] - b[1]).map((x) => x[0]);
     (function buildEnhSegStatDefs() {
       const T = ENH_SEG_TUNING;
-      MASTERY_STAT_DEFS.find((d) => d.key === "gold6").cap = T.masteryGold6;
       for (const [pk, defs] of [["player", PLAYER_STAT_DEFS], ["dan", DAN_STAT_DEFS], ["mastery", MASTERY_STAT_DEFS]]) {
         const add = [];
-        let prevLast = null;
         for (const sg of ENH_SEGS) {
           const m = T.mult[sg.id] || 1; // 배수: 포인트 × m · 포인트당 ÷ m(뎁스 총효과 불변)
           const depths = T[pk][sg.id];
           depths.forEach(([pts, per], i) => {
             const cap = Math.max(1, Math.round(pts * m));
-            add.push({ key: `enh${sg.id}_${i + 1}`, group: "구간", seg: sg.id, line: enhSegLine(sg), per: (per * pts) / cap, unit: "%p", cap, req: i ? `enh${sg.id}_${i}` : prevLast || undefined });
+            add.push({ key: `enh${sg.id}_${i + 1}`, group: "구간", seg: sg.id, line: enhSegLine(sg), per: (per * pts) / cap, unit: "%p", cap, req: i ? `enh${sg.id}_${i}` : undefined, topReq: i ? undefined : sg.from - 1 });
           });
-          prevLast = `enh${sg.id}_${depths.length}`;
-        }
+        } // 12-11 사용자: 구간 줄 해금 사슬 제거 — 1뎁스 = 계정 최고 강 ≥ 구간 시작 − 1 · 줄 안 뎁스 사슬은 유지
         for (const gk of Object.keys(T.gates)) {
           const gt = T.gates[gk];
           if (gt.pool !== pk) continue;
           const gd = gt.depths || [[gt.pts, gt.per]]; // v5: 관문 줄도 뎁스 가능(첫 뎁스 키 = gk 그대로 · 이후 gk_2 …)
-          gd.forEach(([pts, per], i) => add.push({ key: i ? `${gk}_${i + 1}` : gk, group: "관문", gate: gk, line: enhGateLine(gk), per, unit: "%p", cap: pts, req: i ? (i > 1 ? `${gk}_${i}` : gk) : gt.req }));
+          gd.forEach(([pts, per], i) => add.push({ key: i ? `${gk}_${i + 1}` : gk, group: "관문", gate: gk, line: enhGateLine(gk), per, unit: "%p", cap: pts, req: i ? (i > 1 ? `${gk}_${i}` : gk) : undefined, topReq: i ? undefined : gt.tiers[0] - 1 })); // 12-11: 관문 줄 99 · 100 · 101강 → 최고 98 · 99 · 100강
         }
         const at = defs.findIndex((d) => d.inf);
         defs.splice(at < 0 ? defs.length : at, 0, ...add);
@@ -2422,12 +2370,13 @@
     const ATK_SEGS = [{ id: 1, from: 1, to: 59 }, { id: 60, from: 60, to: 80 }, { id: 81, from: 81, to: 90 }, { id: 91, from: 91, to: 101 }, { id: 102, from: 102, to: 112 }];
     const ATK_SEG_TUNING = {
       unlockTop: 30, // v6b: 1~59강 줄 해금 = 최고 도달 30강
-      player: { 1: [[3, 5], [17, 1], [60, 0.2], [120, 0.05]], 60: [[7, 5], [15, 2], [43, 0.5], [135, 0.1]], 81: [[7, 5], [31, 1], [106, 0.2], [256, 0.05]], 91: [[70, 0.5], [153, 0.2], [211, 0.1], [266, 0.05]], 102: [[7, 5], [157, 0.2], [211, 0.1], [625, 0.02]] },
-      mastery: { 1: [[3, 5], [57, 0.2], [420, 0.02], [520, 0.01]], 60: [[14, 2], [125, 0.2], [839, 0.02], [1022, 0.01]], 81: [[28, 1], [50, 0.5], [826, 0.02], [2096, 0.005]], 91: [[139, 0.2], [247, 0.1], [339, 0.05], [5275, 0.002]], 102: [[14, 2], [1254, 0.02], [1682, 0.01], [5050, 0.002]] },
-      dan: { 1: [[1, 10], [2, 5], [3, 2], [4, 1]], 60: [[2, 10], [4, 5], [6, 2], [8, 1]], 81: [[2, 10], [4, 5], [6, 2], [8, 1]], 91: [[2, 10], [4, 5], [14, 1], [30, 0.2]], 102: [[1, 20], [10, 2], [61, 0.2], [78, 0.1]] },
+      player: { 1: [[4, 5], [14, 2], [72, 1], [160, 0.5]], 60: [[30, 2], [120, 1], [300, 0.5], [350, 0.2]], 81: [[100, 2], [400, 1], [480, 0.5], [800, 0.2]], 91: [[200, 2], [800, 1], [1000, 0.5], [1500, 0.2]], 102: [[500, 2], [5000, 1], [20000, 0.5], [41747, 0.2]] }, // 보고 10 개정(12-11) · 102강 4뎁스 = 잔여 흡수(10-2: −245)
+      mastery: { 1: [[10, 2], [40, 1], [100, 0.5], [250, 0.2]], 60: [[20, 1], [80, 0.5], [300, 0.2], [2000, 0.1]], 81: [[50, 1], [300, 0.5], [1500, 0.2], [3000, 0.1]], 91: [[100, 1], [600, 0.5], [3000, 0.2], [6000, 0.1]], 102: [[400, 1], [4000, 0.5], [20000, 0.2], [179019, 0.1]] }, // 10-2: 대성공 1~30강 +275pt만큼 −275(유한 합 500,000 유지 — 지시엔 없음 · 회신)
+      dan: { 1: [[2, 20], [4, 10], [8, 5]], 60: [[4, 20], [8, 10], [16, 5]], 81: [[10, 20], [20, 10], [40, 5]], 91: [[20, 20], [40, 10], [80, 5]], 102: [[1000, 20], [5000, 10], [20000, 5], [171306, 2]] }, // 10-2: −37
       // 크리스탈: 등급 → [구간, 회(K)] · 1회 +1%
-      crystal: { low: [[1, 15], [60, 30]], mid: [[60, 30], [81, 30]], high: [[81, 30], [91, 30], [102, 30]] },
-      crystalPer: 1
+      // 크리스탈: 등급 → [구간, 회(K)] · 보고 10: 100회 × 2%(구간마다 200%)
+      crystal: { low: [[1, 100], [60, 100]], mid: [[60, 100], [81, 100]], high: [[81, 100], [91, 100], [102, 100]] },
+      crystalPer: 2
     };
     const atkSegLine = (sg) => `공격력 (${sg.from}~${sg.to}강)`;
     const atkSegOfTier = (tier) => (tier >= 102 ? 102 : tier >= 91 ? 91 : tier >= 81 ? 81 : tier >= 60 ? 60 : 1);
@@ -2435,11 +2384,9 @@
       const T = ATK_SEG_TUNING;
       for (const [pk, defs] of [["player", PLAYER_STAT_DEFS], ["dan", DAN_STAT_DEFS], ["mastery", MASTERY_STAT_DEFS]]) {
         const add = [];
-        let prevLast = null;
         for (const sg of ATK_SEGS) {
           const depths = T[pk][sg.id];
-          depths.forEach(([pts, per], i) => add.push({ key: `satk${sg.id}_${i + 1}`, group: "공격", atkSeg: sg.id, line: atkSegLine(sg), per, unit: "%", cap: pts, req: i ? `satk${sg.id}_${i}` : prevLast || undefined, topReq: !i && !prevLast ? T.unlockTop : undefined }));
-          prevLast = `satk${sg.id}_${depths.length}`;
+          depths.forEach(([pts, per], i) => add.push({ key: `satk${sg.id}_${i + 1}`, group: "공격", atkSeg: sg.id, line: atkSegLine(sg), per, unit: "%", cap: pts, req: i ? `satk${sg.id}_${i}` : undefined, topReq: i ? undefined : sg.id === 1 ? T.unlockTop : sg.from - 1 })); // 12-11: 사슬 제거 · 1~59강 = 30강 유지
         }
         const at = defs.findIndex((d) => d.inf);
         defs.splice(at < 0 ? defs.length : at, 0, ...add);
@@ -2459,14 +2406,14 @@
     //    21강부터는 "그 구간에 도달한 플레이어가 스탯(레벨·단수·숙련도)으로 받쳐 주는 실효 확률"을 기준으로 잡는다
     //    → 21강 35%에서 30강 50%까지 올라가고 이후 50%를 유지(허수아비 수익 곡선이 이 기준으로 맞물린다)
     // =========================================================================
-    const BUY_PRICE_MARGIN = 1.5;
-    const BUY_PRICE_FIXED = { 1: 100, 4: 2000 };
+    const BUY_PRICE_MARGIN = BT.buy.margin;
+    const BUY_PRICE_FIXED = BT.buy.fixed;
 
     // 21-A: 강화비(t) = max(80, 90 × G^(t−1)) — G = 성장 속도 손잡이(봇이 opts.G로 바꿔 본다)
-    const ENH_COST_G = 1.81; // 사용자 확정 2026-12-09: 1.87 → 1.80 → 1.81 (판정 = 구매 켬 1→40강 중앙 26~30h · 1.80 = 25.8h)
+    const ENH_COST_G = BT.enhCost.G; // 사용자 확정 2026-12-09: 1.87 → 1.80 → 1.81 (판정 = 구매 켬 1→40강 중앙 26~30h · 1.80 = 25.8h)
     let enhCostG = ENH_COST_G;
     function getEnhanceCostForTier(tier) {
-      return Math.max(80, Math.round(90 * Math.pow(enhCostG, tier - 1)));
+      return Math.max(BT.enhCost.min, Math.round(BT.enhCost.base * Math.pow(enhCostG, tier - 1)));
     }
     // 21-B: 실제로 내는 강화비 = 강화비 × (1 − 카드·룬 강화 비용 감소%)
     function getEnhanceCostPaid(tier) {
@@ -2502,10 +2449,10 @@
     // 21-A: 40강 이상 구매가 = 강화 기대비용 × M(t), M(t) = 3 + 3·(t − 40)/19 (40강 3배 → 59강 6배) — 28-5 하한(보너스 0 기대비용 × 1.6, 46강까지)이 위에 얹힌다
     //  기대비용 계산 확률(40강 이상): 고정 단계(42·58·59)는 고정값, 그 밖은 max(1%, 기본 확률 + 20%p). 종전 하한 50% 미사용
     //  기대비용 = 39강 이하 구매 단계에서 사서 t강까지 강화하는 경로 중 가장 비싼 값(40강 이상 구매가는 출발점으로 쓰지 않는다 — 배율이 겹쳐 쌓이지 않게)
-    const BUY_HIGH_TIER = 40;
-    const BUY_FLOOR_MAX_TIER = 46; // 28-5
-    const BUY_FLOOR_MULT = 1.6;
-    const BUY_HIGH_RATE_BONUS = 20;
+    const BUY_HIGH_TIER = BT.buy.highTier;
+    const BUY_FLOOR_MAX_TIER = BT.buy.floorMaxTier; // 28-5
+    const BUY_FLOOR_MULT = BT.buy.floorMult;
+    const BUY_HIGH_RATE_BONUS = BT.buy.highRateBonus;
     function getBuyHighMultiplier(t) {
       return 3 + (3 * (t - BUY_HIGH_TIER)) / 19;
     }
@@ -4567,24 +4514,24 @@
 
     // 숙련도: 15강 이상 유닛을 팔면 숙련도 경험치(기획 지시서 04-A4).
     //  15~20강 = 표 값 고정 1~6, 21강 이상 = 21강 1기 10 · 단계당 ×1.6(현행 그대로)
-    const MASTERY_MIN_SELL_TIER = 15;
-    const FAIL_MASTERY_DIV = 30; // 22-1-a: 강화 실패 숙련 = 판매 숙련의 1/n(내림) · 24-1: 1/5 → 1/10 · 사용자 12-09: 1/30
-    const MASTERY_CURVE_TIER = 21;
-    const MASTERY_LOW_TIER_EXP = { 15: 1, 16: 2, 17: 3, 18: 4, 19: 5, 20: 6 };
-    const MASTERY_EXP_BASE = 10;
-    const MASTERY_EXP_TIER_GROWTH = 1.6;
-    const MASTERY_EXP_TIER_GROWTH_81 = 1.3; // 22-6
+    const MASTERY_MIN_SELL_TIER = BT.mastery.minSellTier;
+    const FAIL_MASTERY_DIV = BT.mastery.failDiv; // 22-1-a: 강화 실패 숙련 = 판매 숙련의 1/n(내림) · 24-1: 1/5 → 1/10 · 사용자 12-09: 1/30
+    const MASTERY_CURVE_TIER = BT.mastery.curveTier;
+    const MASTERY_LOW_TIER_EXP = BT.mastery.lowTierExp;
+    const MASTERY_EXP_BASE = BT.mastery.expBase;
+    const MASTERY_EXP_TIER_GROWTH = BT.mastery.tierGrowth;
+    const MASTERY_EXP_TIER_GROWTH_81 = BT.mastery.tierGrowth81; // 22-6
     // 28-4(C-2 §4-b): 60~80강 판매 숙련 = 59강과 같은 시도당 효율(전 수단 계정 기준 기대 시도 비) · 80강만 ×1.5. 실패 숙련(÷30)도 이 값을 따른다
     const MASTERY_SELL_EXP_60_80 = { 60: 3812205409, 61: 3818416972, 62: 3824628535, 63: 3830840097, 64: 3837051660, 65: 3843263223, 66: 3849474785, 67: 3855686348, 68: 3861897911, 69: 3868109473, 70: 3874321036, 71: 3880532599, 72: 3886744161, 73: 3892955724, 74: 3899167287, 75: 3905378849, 76: 3911590412, 77: 3917801975, 78: 3924013537, 79: 3930225100, 80: 39311568342 };
 
     // 지시서 13 §1: 단계마다 기본 DPS가 직전 단계의 1.30배 이상이 되게, 미달 단계만 공격력을 올린다(공속은 그대로)
-    const UNIT_MIN_DPS_STEP = 1.30;
+    const UNIT_MIN_DPS_STEP = BT.unit.minDpsStep;
     let prevUnitBaseDPS = 0;
     const UNITS_DB = Array.from({ length: MAX_UNIT_TIER }, (_, idx) => {
       const tier = idx + 1;
       const group = getGroupByTier(tier);
-      const aspd = Number((ASPD_PATTERN[idx % ASPD_PATTERN.length] * (1 + (tier - 1) * 0.015)).toFixed(2));
-      const atkCurve = Math.round(70 * Math.pow(1.42, tier - 1));
+      const aspd = Number((ASPD_PATTERN[idx % ASPD_PATTERN.length] * (1 + (tier - 1) * BT.unit.aspdTierGrowth)).toFixed(2));
+      const atkCurve = Math.round(BT.unit.atkBase * Math.pow(BT.unit.atkGrowth, tier - 1));
       const atk = prevUnitBaseDPS > 0 && atkCurve * aspd < UNIT_MIN_DPS_STEP * prevUnitBaseDPS
         ? Math.ceil((UNIT_MIN_DPS_STEP * prevUnitBaseDPS) / aspd)
         : atkCurve;
@@ -4680,9 +4627,9 @@
     //  값은 그 계정의 측정값(종전 2.8445e24). 로드 직후 같은 정의로 다시 재서 5% 넘게 어긋나면 콘솔 경고(checkBalanceAnchors)
     const BALANCE_ANCHOR_TIER = 101;
     // v6b(12-11): 기준 계정 = 유한 만렙 · 101강 + 「공격력 (91~101강)」 50%(+135%) → E20 재측정값. 방어는 아래 8.4배 식이라 이 값은 점검용 기준
-    const DUMMY20_E = 1.7125e23;
-    const DUMMY20_E_V5 = 7.2873e22; // 종전(v5) 기준 — 13~19단계 종전 방어 계산(보스 배수 산출)에만 쓴다
-    const DUMMY_DEF_STEP = 8.4; // v6b: 11~20단계 방어 = 10단계 방어 × 8.4^(단계 − 10)
+    const DUMMY20_E = BT.dummy.E20;
+    const DUMMY20_E_V5 = BT.dummy.E20_V5; // 종전(v5) 기준 — 13~19단계 종전 방어 계산(보스 배수 산출)에만 쓴다
+    const DUMMY_DEF_STEP = BT.dummy.defStep; // v6b: 11~20단계 방어 = 10단계 방어 × 8.4^(단계 − 10)
     const DUMMY_DEF_MULT = {}; // 단계 → 새 방어 ÷ 종전 방어(11~20)
     (() => {
       const old = {};
@@ -4730,19 +4677,19 @@
     // 단수 시스템 — 레벨과 별개. 0단에서 시작, 최대 100만 단(22-6)
     // 0→1단 = 30강 유닛 20기(스탯·파티 버프 없음)로 단수 허수아비를 약 6시간 때리는 양
     // =========================================================================
-    const DAN_MAX = 1000000; // 22-6: 10억 → 100만
-    const DAN_EXP_PER_DMG = 1e-6;
+    const DAN_MAX = BT.dan.max; // 22-6: 10억 → 100만
+    const DAN_EXP_PER_DMG = BT.dan.expPerDmg;
     const DAN_BASE_NEED = (() => {
-      const army = getReferenceDPSAtTier(30) * 20;
+      const army = getReferenceDPSAtTier(BT.dan.baseNeedTier) * 20;
       const excess = Math.max(1, army - DUMMIES[DAN_DUMMY_IDX].defenseDPS);
-      return Math.round(excess * 6 * 3600 * DAN_EXP_PER_DMG);
+      return Math.round(excess * BT.dan.baseNeedHours * 3600 * DAN_EXP_PER_DMG);
     })();
 
     // d단 → d+1단 필요 단수 경험치. (d+1)^2 로 늘어난다
     //  22-7 보정(M 22-4 후 420): 1만 단 초과 = × S(d), S(d) = 1 + (M − 1) × min(1, (d − 1만) / 4만) — 1만~5만 단 선형 상승, 5만 단 이후 ×M 고정
-    const DAN_CURVE_KNEE = 10000;
-    const DAN_CURVE_RAMP = 40000;
-    const DAN_CURVE_M = 420; // 22-4 후 실측 보정(140 → 420): 110강 50만 단 ≈ 302h · 100만 단 ≈ 2,032h
+    const DAN_CURVE_KNEE = BT.dan.curveKnee;
+    const DAN_CURVE_RAMP = BT.dan.curveRamp;
+    const DAN_CURVE_M = BT.dan.curveM; // 22-4 후 실측 보정(140 → 420): 110강 50만 단 ≈ 302h · 100만 단 ≈ 2,032h
     function danCurveScale(d) {
       return d <= DAN_CURVE_KNEE ? 1 : 1 + (DAN_CURVE_M - 1) * Math.min(1, (d - DAN_CURVE_KNEE) / DAN_CURVE_RAMP);
     }
@@ -4759,18 +4706,18 @@
     //    판매 경험치는 단계당 ×1.6이므로, 후반 70~80강을 계속 팔면 수만~수십만 레벨까지 레벨업이 이어진다
     //    (참고: Lv.10만에서 75강 1기 ≈ 55레벨 · 누적 Lv.1만 ≈ 75강 2기 · Lv.10만 ≈ 75강 약 720기(80강 약 70기) · Lv.100만 ≈ 80강 약 2.2만기)
     // =========================================================================
-    const MASTERY_MAX = 500000; // 22-6: 100만 → 20만 · 24-1: → 50만
-    const MASTERY_POINTS_PER_LEVEL = 1;
-    const PLAYER_POINTS_PER_LEVEL = 1; // 지시서 09: 플레이어 레벨 1 상승당 포인트
-    const MASTERY_BASE_NEED = 50 * MASTERY_EXP_BASE;
-    const MASTERY_CURVE_KNEE = 30;
-    const MASTERY_EARLY_GROWTH = 1.2;
-    const MASTERY_LATE_POW = 1.5;
+    const MASTERY_MAX = BT.mastery.max; // 22-6: 100만 → 20만 · 24-1: → 50만
+    const MASTERY_POINTS_PER_LEVEL = BT.mastery.pointsPerLevel;
+    const PLAYER_POINTS_PER_LEVEL = BT.playerExp.pointsPerLevel; // 지시서 09: 플레이어 레벨 1 상승당 포인트
+    const MASTERY_BASE_NEED = BT.mastery.baseNeedMult * MASTERY_EXP_BASE;
+    const MASTERY_CURVE_KNEE = BT.mastery.curveKnee;
+    const MASTERY_EARLY_GROWTH = BT.mastery.earlyGrowth;
+    const MASTERY_LATE_POW = BT.mastery.latePow;
     const MASTERY_KNEE_NEED = MASTERY_BASE_NEED * Math.pow(MASTERY_EARLY_GROWTH, MASTERY_CURVE_KNEE - 1);
     // 지시서 13 §3: Lv.1~30은 30에서 시작해 Lv.30에서 기존 곡선(MASTERY_KNEE_NEED)과 만나는 복리. Lv.30 이후는 그대로
-    const MASTERY_EARLY_START_NEED = 30;
-    const MASTERY_LATE_KNEE2 = 10000; // 22-6
-    const MASTERY_LATE_POW2 = 3;
+    const MASTERY_EARLY_START_NEED = BT.mastery.earlyStartNeed;
+    const MASTERY_LATE_KNEE2 = BT.mastery.lateKnee2; // 22-6
+    const MASTERY_LATE_POW2 = BT.mastery.latePow2;
     const MASTERY_EARLY_G = Math.pow(MASTERY_KNEE_NEED / MASTERY_EARLY_START_NEED, 1 / (MASTERY_CURVE_KNEE - 1));
     function getMasteryExpNeeded(level) {
       const L = Math.max(1, level);
@@ -4796,8 +4743,8 @@
     ];
     const personalBossTitle = (stage) => PERSONAL_BOSS_TITLES[Math.min(PERSONAL_BOSS_TITLES.length - 1, Math.floor((stage - 1) / 5))];
 
-    const BOSS_EXP_BASE_PERSONAL = 25;
-    const BOSS_EXP_STAGE_GROWTH = 1.2;
+    const BOSS_EXP_BASE_PERSONAL = BT.personalBoss.expBase;
+    const BOSS_EXP_STAGE_GROWTH = BT.personalBoss.expGrowth;
     
     // 지시서 14 §1: 새 n단계 = 기존 식의 s = (n+1)/2 (기존 k단계 = 새 2k−1단계). 기존 식은 s 기준
     function getPersonalBossOldStage(stage) {
@@ -4816,7 +4763,7 @@
 
     // 지시서 14 §2: 개인 보스 처치 경험치 표(1~60단계, 유효숫자 3자리 고정값 · 실행 중 계산 금지 · 버프 미적용)
     // 1~3단계 10·25·60(사용자값), 4~6 = 60과 600 사이 기하 보간, 7단계 이후 = 지시서 13 곡선을 같은 기준 강에서 보간. (파티 존 보상은 getPersonalBossExp 그대로)
-    const PERSONAL_BOSS_COUNT = 120; // 지시서 19-F: 60 → 80 · 22-2: → 120
+    const PERSONAL_BOSS_COUNT = BT.personalBoss.count; // 지시서 19-F: 60 → 80 · 22-2: → 120
     const PERSONAL_BOSS_EXP_TABLE = [
       10, 25, 60, 107, 190, 337, 600, 1110, 2040, 3760,
       6940, 12800, 23600, 43500, 80200, 148000, 273000, 503000, 928000, 1340000,
@@ -4837,7 +4784,7 @@
     function getPersonalBossDefenseCoef(stage) {
       return stage <= 1 ? 0.4 : 0.85;
     }
-    const PERSONAL_BOSS_COOLDOWN_SEC = 5; // 지시서 10 §1: 전투가 어떤 이유로든 끝나면 전 단계 소환 불가(게임 시간, 저장 안 함)
+    const PERSONAL_BOSS_COOLDOWN_SEC = BT.personalBoss.cooldownSec; // 지시서 10 §1: 전투가 어떤 이유로든 끝나면 전 단계 소환 불가(게임 시간, 저장 안 함)
 
     function buildPersonalBossList() {
       return Array.from({ length: PERSONAL_BOSS_COUNT }, (_, i) => {
@@ -4881,10 +4828,10 @@
     //  · Lv.1 = 31강 1기(스탯 없음)가 혼자 약 30분 · Lv.20 = 스탯을 키운 76강 1기가 혼자 약 6시간
     //  · 최소 요구 DPS(방어력)보다 약한 유닛도 최소 피해(원래 DPS의 1%, 초당 최소 1)를 준다 — 피해를 1이라도 주면 처치 보상 전액
     // =========================================================================
-    const ZONE_MAX_LEVEL = 50; // 22-3: 20 → 50
-    const ZONE_BASE_LEVELS = 20; // Lv.1~20은 종전 식 그대로(곡선 f = (Lv−1)/19)
+    const ZONE_MAX_LEVEL = BT.zoneBoss.maxLevel; // 22-3: 20 → 50
+    const ZONE_BASE_LEVELS = BT.zoneBoss.baseLevels; // Lv.1~20은 종전 식 그대로(곡선 f = (Lv−1)/19)
     const ZONE_CHIP_RATIO = 0.01;
-    const ZONE_GROWN_STAT_MULT = 50;
+    const ZONE_GROWN_STAT_MULT = BT.zoneBoss.grownStatMult;
     // 33-4: 파티 보스 이름 10종 — 그림과 같이 5레벨씩 공유, ⌊(Lv − 1) / 5⌋
     const ZONE_BOSS_TITLES = [
       "철갑 공주", "대검 공주", "수정 마녀", "별자리 마녀", "방벽 여왕",
@@ -4946,8 +4893,8 @@
     //  T = 그 레벨 tierF · E_pb(T) = 기준 강이 T인 개인 보스 단계의 경험치(PERSONAL_BOSS_EXP_TABLE, 단계 사이는 로그 보간)
     //  W = 4인 기준 처치 창(Lv.1~20 = 1800 × 12^f초, Lv.21~50 = 21,600초) · 10초 = 개인 보스 1회 주기
     //  0.5 = 골드 · 단수 보상과 개인 보스 동시 진행분(존 유닛 1기와 별개로 개인 보스 소환 가능) 감안 · 단조 증가 보장(이하면 이전 × 1.01)
-    const ZONE_EXP_PB_CYCLE_SEC = 10;
-    const ZONE_EXP_SHARE = 0.5;
+    const ZONE_EXP_PB_CYCLE_SEC = BT.zoneBoss.expPbCycleSec;
+    const ZONE_EXP_SHARE = BT.zoneBoss.expShare;
     function personalBossExpAtTier(T) {
       const B = PERSONAL_BOSSES;
       if (T <= B[0].targetTier) return B[0].rewardExp;
@@ -4971,6 +4918,25 @@
         zb.rewardExp = e;
         prev = e;
       }
+    })();
+    // 12-11 밸런스 보고 10 §4 방어 배수(DEF_SEG_MULT) — 기준 강이 속한 공격 줄 구간(1~59 · 60~80 · 81~90 · 91~101 · 102~)의 배수. 기준 강 1~29(공격 줄 해금 전) = 1
+    //  허수아비 방어 · 개인 보스 방어 · 체력 · 권장 DPS · 파티 보스 방어 · 체력에 곱한다. 보상(골드 · 경험치)은 이 배수 전에 정해져 그대로
+    const DEF_SEG_MULT = BT.defSeg;
+    function defSegMultAtTier(T) {
+      if (!(T >= BT.defSegFrom)) return 1;
+      let m = 1, k0 = -1; // 보고 10-3: 칸 = 기준 강 이하인 가장 큰 키(41 칸이 공격 줄 구간과 따로 있어서)
+      for (const k in DEF_SEG_MULT) if (+k <= T && +k > k0) { k0 = +k; m = DEF_SEG_MULT[k]; }
+      return m;
+    }
+    (() => {
+      for (const d of DUMMIES) d.defenseDPS *= defSegMultAtTier(d.refTier);
+      for (const b of PERSONAL_BOSSES) {
+        const m = defSegMultAtTier(b.targetTier);
+        b.defenseDPS *= m;
+        b.hp = Math.round(b.hp * m);
+        b.minRequiredDPS = Math.round(b.defenseDPS + b.hp / b.fightWindowSec);
+      }
+      for (const z of ZONE_BOSSES) { const m = defSegMultAtTier(z.tierF); z.defenseDPS *= m; z.hp *= m; }
     })();
     function getZoneBoss(kills) {
       return ZONE_BOSSES[Math.min(ZONE_MAX_LEVEL, Math.max(0, kills) + 1) - 1];
@@ -5095,7 +5061,7 @@
         danStatVer: 2,
         goldStatVer: 2,
         masteryStatVer: 5,
-        enhSegStatVer: 6,
+        enhSegStatVer: 7,
         enhSegCryVer: 1,
         danStats: {},
         masteryLevel: 1,
@@ -5272,16 +5238,18 @@
         { key: "drop", label: "사냥 상자 드랍 확률", max: 20, unit: "%" }
       ] },
       // 지시서 42-2 유료 펫(80 CR · 레벨 해금 없음 · 구매 · 관리자 직접 편집으로만 보유) — 값 = C-2 v6b(+50 최대 · 성장식 공통)
-      //  키가 카드 효과와 같으면 같은 풀에 합(pbDmg · pbExp · zbDmg · dailyBuff · buffDur · offEff · tDrop). 그림은 UI Cli(지금은 번개 펫 모양 · 고유 색)
+      //  효과는 전부 BM 별도 곱(getBmMult · 경험치는 getBmExpMult) — 무료 풀과 섞지 않음. 그림은 UI Cli(지금은 번개 펫 모양 · 고유 색)
       { id: "pet_paid1", name: "꼬마 흑룡", paid: true, price: 80, unlock: Infinity, col: "#fb7185", col2: "#be123c", stats: [
         { key: "pbDmg", label: "개인 보스 피해", max: 125, unit: "%" },
         { key: "pbExp", label: "개인 보스 경험치", max: 125, unit: "%" },
         { key: "zbDmg", label: "파티 보스 피해", max: 125, unit: "%" }
       ] },
       { id: "pet_paid2", name: "달토끼", paid: true, price: 80, unlock: Infinity, col: "#a3e635", col2: "#15803d", stats: [
-        { key: "dailyBuff", label: "일일 퀘스트 버프 시간", max: 125, unit: "%" },
-        { key: "buffDur", label: "버프 지속 시간", max: 125, unit: "%" },
-        { key: "offEff", label: "오프라인 효율", max: 50, unit: "%" }
+        // 사용자 확정 12-11 리뉴얼(성장 특화 · 밸런스 보고 10 §12): 경험치 3종 각 +50 최대 100% · 스킨 「경험치 3종」과 같은 BM 경험치 풀에 합산 후 별도 곱(getBmExpMult)
+        //  키 = BM 전용(bmPexp · bmMexp · bmDexp) — 무료 펫 풀(petEff의 pexp · mexp · dexp)과 겹치지 않는다. getBmExpMult에서만 읽힘
+        { key: "bmPexp", label: "플레이어 경험치", max: 100, unit: "%" },
+        { key: "bmMexp", label: "숙련도 경험치", max: 100, unit: "%" },
+        { key: "bmDexp", label: "단수 경험치", max: 100, unit: "%" }
       ] },
       { id: "pet_paid3", name: "보물 여우", paid: true, price: 80, unlock: Infinity, col: "#e9d5ff", col2: "#7c3aed", stats: [
         { key: "pieceDrop", label: "맵 조각 드랍 확률", max: 50, unit: "%" },
@@ -5320,9 +5288,24 @@
       sca.skins = out;
       skinVer++;
     }
-    // 카드 · 룬 효과와 같은 이름의 풀(카드 + 펫 + 스킨) — 상한 없는 항목만 여기로 합친다
+    // 카드 · 룬 효과와 같은 이름의 풀(카드 + 무료 펫) — 상한 없는 항목만 여기로 합친다. BM 값은 넣지 않는다(getBmMult)
     function crPoolEff(key) {
-      return crEff(key) + petEff(key) + skinEff(key);
+      return crEff(key) + petEff(key);
+    }
+    // =========================================================================
+    // 사용자 승인 12-11 상시 원칙: BM(크레딧) 상품 스탯은 무료 스탯 합과 섞지 않고 별도 곱 — 모든 BM 배수는 여기 한 곳(getBmMult)
+    //  지금: 유료 스킨(skinEff) + 유료 펫(paidPetEff). 이후 BM 상품도 bmEff에 더한다. 무료 합산(poolLineTotal · crEff · petEff · crPoolEff)에는 BM 경로 없음
+    // =========================================================================
+    function bmEff(kind) {
+      return skinEff(kind) + paidPetEff(kind);
+    }
+    function getBmMult(kind) {
+      return 1 + bmEff(kind) / 100;
+    }
+    // 경험치 BM 풀(12-11 「같은 스탯 BM끼리 합산 후 곱」): 스킨 경험치 3종 + 달토끼 해당 경험치(BM 전용 키) → 한 번 곱. kind = pexp · mexp · dexp
+    const BM_EXP_KEY = { pexp: "bmPexp", mexp: "bmMexp", dexp: "bmDexp" };
+    function getBmExpMult(kind) {
+      return 1 + (bmEff("exp") + paidPetEff(BM_EXP_KEY[kind])) / 100;
     }
     // 42 · 12-11: 유료 구매 — 함수 하나(paidBuy)로 모은다. S-2 때 이 함수 본문만 서버 호출(잔액 확인 · 차감 · 보유 기록 한 트랜잭션)로 바꿔 끼운다
     //  지금(결제 연동 전 · 크레딧 = 관리자 지급뿐): 클라이언트 즉시 구매 — 잔액 확인 → crSpend(가격, "shop") + 보유 기록 → 즉시 저장(한 저장 단위)
@@ -5399,14 +5382,20 @@
     function petEff(key) {
       if (petCache.sca !== state.sca || petCache.ver !== petVer) {
         const v = {};
+        const pv = {};
         for (const d of PET_DEFS) {
           const L = petLv(d.id);
           if (L < 0) continue;
-          for (const s of d.stats) v[s.key] = (v[s.key] || 0) + petStatAt(s.max, L) * (s.key === "enh" ? 1 : 1 + crystalEff("petAmp") / 100); // 26-4 펫 증폭(강화 확률 제외)
+          const out = d.paid ? pv : v; // 12-11 BM 원칙: 유료 펫은 무료 합(petEff)에서 빼고 getBmMult로
+          for (const s of d.stats) out[s.key] = (out[s.key] || 0) + petStatAt(s.max, L) * (s.key === "enh" || d.paid ? 1 : 1 + crystalEff("petAmp") / 100); // 26-4 펫 증폭(강화 확률 제외) · 12-11 기획: 유료 펫 3종은 증폭 제외(BM 상한 유지)
         }
-        petCache = { sca: state.sca, ver: petVer, v };
+        petCache = { sca: state.sca, ver: petVer, v, pv };
       }
       return petCache.v[key] || 0;
+    }
+    function paidPetEff(key) {
+      petEff(key); // 캐시 갱신
+      return (petCache.pv && petCache.pv[key]) || 0;
     }
     function petCoreCount() {
       return Math.max(0, Math.floor(Number(state.sca.petCore) || 0));
@@ -6225,6 +6214,8 @@
       const T = ENH_SEG_TUNING;
       // 28-3: 기존 크리스탈 스탯 비용 b × 등급 배수(r 불변). b0 = 종전 b(1회 자동 반환 계산용)
       for (const gid of Object.keys(CRYSTAL_STAT_DEFS)) for (const d of CRYSTAL_STAT_DEFS[gid]) { d.b0 = d.b; d.b = d.b * (T.crystalOldMult[gid] || 1); }
+      const OS = T.crystalOldScale; // 보고 10 §3(구간 · 관문 · 공격 줄을 붙이기 전 = 기존 줄만)
+      for (const gid of Object.keys(CRYSTAL_STAT_DEFS)) for (const d of CRYSTAL_STAT_DEFS[gid]) if (OS.keys.includes(d.key)) { d.K = Math.round(d.K * OS.K); d.per = d.per * OS.per; }
       for (const gk of Object.keys(T.gates)) {
         const gt = T.gates[gk];
         if (gt.g) CRYSTAL_STAT_DEFS[gt.g].push({ key: gk, eff: gk, enhGate: gk, label: enhGateLine(gk), per: gt.per, unit: "%p", K: gt.K, b: gt.b, b0: gt.b, r: gt.r });
@@ -6633,7 +6624,7 @@
       return 1 + atkSegPct(tier) / 100;
     }
     function getAtkMult() {
-      return (1 + skinEff("atk") / 100) * getPartyBuffMult() * (1 + (getDanAtkBonusPct() + crEff("atk") + infStatPct("공격력 (무한)") + petEff("atk") + mapEff("atk")) / 100) * (1 + crystalEff("finalDmg") / 100); // 29-추가 맵 공격력(합 · 종전 별도 곱) · 21-B 카드·룬 · 22-6 무한 · 23 불 펫 · 26-4 최종 피해 증폭(별도 곱, 최대 ×1.3)
+      return getBmMult("atk") * getPartyBuffMult() * (1 + (getDanAtkBonusPct() + crEff("atk") + petEff("atk") + mapEff("atk")) / 100) * (1 + crystalEff("finalDmg") / 100); // 29-추가 맵 공격력(합 · 종전 별도 곱) · 21-B 카드·룬 · 22-6 무한 · 23 불 펫 · 26-4 최종 피해 증폭(별도 곱, 최대 ×1.3)
     }
 
     function getAspdBonusPct() {
@@ -6646,7 +6637,7 @@
 
     // 21-B: 버프를 얻을 때 시간 × (1 + 버프 지속 시간%) — 일일 퀘스트 버프는 일일 퀘스트 버프 시간%도 더한다
     function buffGainSec(sec, daily = false) {
-      return Math.round(sec * (1 + (crPoolEff("buffDur") + (daily ? crPoolEff("dailyBuff") : 0)) / 100)); // 42 유료 펫
+      return Math.round(sec * (1 + (crPoolEff("buffDur") + (daily ? crPoolEff("dailyBuff") : 0)) / 100) * getBmMult("buffDur") * (daily ? getBmMult("dailyBuff") : 1)); // 42 유료 펫(별도 곱 · 12-11 BM 원칙)
     }
     function isBuffActive(type) {
       return ((state.sca.buffs && state.sca.buffs[type]) || 0) > 0;
@@ -6655,8 +6646,8 @@
     // 골드 배율 = 플레이어 골드 스탯 × (1 + 단수·숙련도 골드%) × 파티 × 룰렛 버프
     function getGoldMult(withBuff = true) {
       const player = 1 + poolLineTotal("player", "골드 획득량") / 100;
-      const extra = 1 + (poolLineTotal("dan", "골드 획득량") + poolLineTotal("mastery", "골드 획득량") + crEff("gold") + infStatPct("골드 획득량 (무한)") + petEff("gold") + crystalEff("gold") + mapEff("gold")) / 100; // 29-추가 맵 골드(합) // 26-4 크리스탈 // 21-B 카드·룬 · 22-6 무한 · 23 번개 펫
-      return player * extra * (1 + skinEff("gold") / 100) * getPartyBuffMult() * (withBuff && isBuffActive("gold") ? BUFF_MULT : 1); // 42 스킨 골드(별도 곱)
+      const extra = 1 + (poolLineTotal("dan", "골드 획득량") + poolLineTotal("mastery", "골드 획득량") + crEff("gold") + petEff("gold") + crystalEff("gold") + mapEff("gold")) / 100; // 29-추가 맵 골드(합) // 26-4 크리스탈 // 21-B 카드·룬 · 22-6 무한 · 23 번개 펫
+      return player * extra * getBmMult("gold") * getPartyBuffMult() * (withBuff && isBuffActive("gold") ? BUFF_MULT : 1); // 42 스킨 골드(별도 곱)
     }
 
     // 지시서 28-1 강화 확률 구성(%p)
@@ -6860,10 +6851,10 @@
     }
     // 21-B: 개인 보스 · 파티 보스 피해(카드·룬)는 보스 종류별로 곱한다
     function getPersonalBossDmgMult() {
-      return getBossDmgMult() * (1 + crPoolEff("pbDmg") / 100); // 42 유료 펫 · 스킨(카드와 같은 풀)
+      return getBossDmgMult() * (1 + crPoolEff("pbDmg") / 100) * getBmMult("pbDmg"); // 42 유료 펫 · 스킨 = 별도 곱(12-11 BM 원칙)
     }
     function getZoneBossDmgMult() {
-      return getBossDmgMult() * (1 + crPoolEff("zbDmg") / 100) * (1 + crystalEff("zoneBoss") / 100); // 26-4 상급 파티 보스 피해량
+      return getBossDmgMult() * (1 + crPoolEff("zbDmg") / 100) * getBmMult("zbDmg") * (1 + crystalEff("zoneBoss") / 100); // 26-4 상급 파티 보스 피해량
     }
     // 21-B 방어 무시(카드·룬): 허수아비 · 개인 보스 방어 × (1 − 무시%)
     // 22-6: 단수 「방어 관통」은 카드 방어 무시와 합산, 합산 상한 50%
@@ -6936,21 +6927,21 @@
     // 레벨 경험치 테이블
     //  Lv.1~60 : 2,500 × 1.28^(Lv-1)  — 종전(350 × 1.28^(Lv-1))의 약 7.1배
     //  Lv.61~  : Lv.60 값 × (Lv/60)^2 — 종전 지수 곡선은 Lv.2800 부근에서 무한대로 넘쳐 만렙까지 못 간다
-    const MAX_LEVEL = 200000; // 22-6: 3,000 → 200,000
-    const EXP_BASE = 2500;
-    const EXP_GROWTH = 1.28;
-    const EXP_EXPONENTIAL_UNTIL = 60;
+    const MAX_LEVEL = BT.playerExp.maxLevel; // 22-6: 3,000 → 200,000
+    const EXP_BASE = BT.playerExp.base;
+    const EXP_GROWTH = BT.playerExp.growth;
+    const EXP_EXPONENTIAL_UNTIL = BT.playerExp.expUntil;
     const EXP_AT_PIVOT = EXP_BASE * Math.pow(EXP_GROWTH, EXP_EXPONENTIAL_UNTIL - 1);
     // 22-6: Lv.3,000 초과 = need(3000) × (Lv/3000)^0.7
-    const EXP_LATE_KNEE = 3000;
-    const EXP_LATE_POW = 0.7;
+    const EXP_LATE_KNEE = BT.playerExp.lateKnee;
+    const EXP_LATE_POW = BT.playerExp.latePow;
     const EXP_AT_LATE_KNEE = EXP_AT_PIVOT * Math.pow(EXP_LATE_KNEE / EXP_EXPONENTIAL_UNTIL, 2);
     // 기획 12-10 초반 완화: Lv.1~10 필요 경험치만 × m(L) = A × R^(L − 1)  (Lv.11부터 1 · 불변)
     //  = Lv.1~10 구간의 성장률을 1.28 → 1.28·R로 바꾸고 시작값을 A배로. 1 이하로만 쓰고(필요량을 올리지 않음) Lv.10 ≤ Lv.11(역전 없음)
     //  저장 레벨은 건드리지 않는다
     //  확정값(봇 표준 30회 × 3안 측정): Lv.1~10 성장률 1.80 · Lv.1~4 누적 500 → 필요량 42 · 76 · 136 · 246 · 442 · 796 · 1,432 · 2,578 · 4,641 · 8,354 (Lv.11 = 29,515 불변)
-    let EARLY_EXP = { a: 0.01685, r: 1.4062 };
-    const EARLY_EXP_LAST = 10;
+    let EARLY_EXP = { a: BT.playerExp.earlyA, r: BT.playerExp.earlyR };
+    const EARLY_EXP_LAST = BT.playerExp.earlyLast;
     function earlyExpMult(lv) {
       return lv <= EARLY_EXP_LAST ? Math.min(1, EARLY_EXP.a * Math.pow(EARLY_EXP.r, lv - 1)) : 1;
     }
@@ -8016,7 +8007,7 @@
       return Math.min(PARTY_TICKET_CAP_PCT, Math.pow(Math.max(1, level), 0.774));
     }
     function ticketDropMult() {
-      return 1 + (crPoolEff("tDrop") + poolLineTotal("player", "티켓 획득 확률")) / 100; // 42 유료 펫 // 카드·룬 「뽑기 티켓 드랍 확률」 + 22-6 플레이어 스탯
+      return (1 + (crPoolEff("tDrop") + poolLineTotal("player", "티켓 획득 확률")) / 100) * getBmMult("tDrop"); // 42 유료 펫 // 카드·룬 「뽑기 티켓 드랍 확률」 + 22-6 플레이어 스탯
     }
     function rollTicketKind(low) {
       const card = rollPct(50);
@@ -8734,13 +8725,15 @@
     //  화면 고정 캔버스(클릭 통과) · 동시 아이콘 12개 이하 · 흔들림 없음 · 가산 혼합은 트레일에만
     //  지급은 건드리지 않는다 — 지급 함수 안의 한 줄 훅(dropFxGain · dropFxGold)이 지급 확정 뒤에 부른다
     // =========================================================================
-    const DROPFX_MAX = 12;
+    // 12-11(사용자 의도 변경): 골드는 공격 속도가 빠르면 산발로 터지는 연출 — 골드 전용 동시 상한 24(초당 15 × 수명 약 1.16초 ≈ 18 + 여유) · 「파티클 12개 이하」 원칙은 골드만 예외
+    //  아이템은 골드 개수와 무관하게 아이템 상한(동시 8 · 같은 종류 0.4초 1개 · 대기열)만 본다 — 골드 때문에 아이템이 생략되는 경로 없음
+    const DROPFX_GOLD_MAX = 24;
     // 36-9(사용자 12-10): 아이템만 머묾 0.5 → 1.0초 · 흡수 0.55 → 0.79초(약 −30%) · 흡수 곡선 t = k³. 골드는 그대로
     const DROPFX_POP = 0.36, DROPFX_HOLD = 1.0, DROPFX_FLY = 0.79; // 튀어나오기 · 머묾 · 흡수(아이템)
     // 수명이 1.41 → 2.15초로 늘어 아이템이 상한을 오래 잡는다 → 아이템은 동시 8개까지(골드 몫 4칸 이상 보장 · 합계 12 그대로)
     const DROPFX_ITEM_MAX = 8;
     const DROPFX_GOLD_HOLD = 0.6, DROPFX_GOLD_FADE = 0.2; // 골드: 머묾 · 페이드
-    const DROPFX_GOLD_BUNDLE = 0.25; // 골드 묶음 시간 — 초당 최대 4개(군단 20기가 동시에 때려도 1개)
+    const DROPFX_GOLD_BUNDLE = 1 / 15; // 골드 묶음 시간 — 초당 최대 15개(12-11 · 0.25 → 1/15). 골드 단계 경계는 dropGoldIncome이 이 값을 곱해 자동으로 따라간다
     const DROPFX_ITEM_GAP = 0.15; // 상한에 걸린 아이템은 대기열에서 이 간격으로 발사
     const DROPFX_KIND_GAP = 0.4; // 같은 출처 · 같은 종류는 이 시간 안에 1개만(개수와 무관하게 1개)
     const DROPFX_ICON_PX = 26;
@@ -8751,7 +8744,7 @@
     let dropFxNextItemAt = 0;
     const dropFxKindAt = new Map();
     const dropFxGoldAcc = {}; // 보는 화면(view)별 묶음
-    const dropFxStats = { src: {}, peak: 0, goldSkipped: 0, emitted: 0, goldEmitted: 0, itemHooked: 0, itemDropped: 0, itemQueued: 0, itemEmitted: 0, itemDrawn: 0, itemHit: 0, destFlash: 0, itemErr: 0, lastErr: "" }; // 판정용 카운터(동시 최대 · 생략한 골드 · 아이템 단계별)
+    const dropFxStats = { src: {}, peak: 0, goldPeak: 0, goldSkipped: 0, emitted: 0, goldEmitted: 0, itemHooked: 0, itemDropped: 0, itemQueued: 0, itemEmitted: 0, itemDrawn: 0, itemHit: 0, destFlash: 0, itemErr: 0, lastErr: "" }; // 판정용 카운터(동시 최대 · 생략한 골드 · 아이템 단계별)
     // 디버그: 주소 ?fxdebug=1 또는 localStorage dropFxDebug = "1" → 아이템 1개당 콘솔 1줄 + 화면 구석 카운터(아이폰은 콘솔이 없어 캡처로 회신 · 기본 꺼짐)
     const DROPFX_DEBUG = (() => {
       try {
@@ -8782,9 +8775,16 @@
         `item hooked ${st.itemHooked} · skip ${st.itemDropped} · queued ${st.itemQueued}\n` +
         `emitted ${st.itemEmitted} · drawn ${st.itemDrawn} · hit ${st.itemHit}/${st.destFlash} · err ${st.itemErr}\n` +
         `src ${Object.entries(st.src).map(([k, v]) => `${k} ${v.h}/${v.e}`).join(" · ") || "-"}${dropFxWinQueue.length ? ` · 창대기 ${dropFxWinQueue.length}` : ""}\n` +
-        `gold ${st.goldEmitted} · live ${dropFxList.length} · q ${dropFxQueue.length} · raf ${dropFxRaf ? 1 : 0}\n` +
+        `gold ${st.goldEmitted} · ${dropFxGps()}/s · peak ${st.goldPeak}/${DROPFX_GOLD_MAX} · skip ${st.goldSkipped} · live ${dropFxList.length} · q ${dropFxQueue.length} · raf ${dropFxRaf ? 1 : 0}\n` +
         `hidden ${document.hidden ? 1 : 0} · reduced ${dropFxReduced() ? 1 : 0}\n` +
         `last ${st.lastErr || "-"}`;
+    }
+    // 초당 골드 수(최근 1초 창 · 디버그 표시용)
+    let dropFxGpsMark = { t: 0, n: 0, v: 0 };
+    function dropFxGps() {
+      const t = performance.now(), m = dropFxGpsMark;
+      if (t - m.t >= 1000) { m.v = Math.round(((dropFxStats.goldEmitted - m.n) * 1000) / Math.max(1, t - m.t)); m.t = t; m.n = dropFxStats.goldEmitted; }
+      return m.v;
     }
     if (DROPFX_DEBUG) setInterval(dropFxDbgPaint, 500);
     function dropFxErr(where, e) {
@@ -9048,18 +9048,25 @@
     }
     function dropFxLaunchGold(amount, o, view) {
       if (dropFxReduced() || !(amount > 0)) return;
-      if (dropFxList.length >= DROPFX_MAX) { dropFxStats.goldSkipped++; return; } // 상한 → 새 골드부터 생략
+      let ng = 0;
+      for (const x of dropFxList) if (x.kind === "gold") ng++;
+      if (ng >= DROPFX_GOLD_MAX) { dropFxStats.goldSkipped++; return; }
+      dropFxStats.goldPeak = Math.max(dropFxStats.goldPeak, ng + 1); // 골드 전용 상한 → 새 골드부터 생략(아이템과 무관)
       const tier = dropGoldTier(amount);
       const f = dropFxMake(o, view);
-      f.kind = "gold";
-      f.tier = tier;
-      { // 12-11 기획: 크기 = 정수 배율 · 이름표 위 금지 — 튀어 오른 꼭대기에서도 그림 윗변이 머리 위(중심 − 1.1 rs) 아래
-        const rs = o.rs || o.r;
+      { // 12-11: 출발점 = 대상 몸 반경 안 무작위(한 점에서 겹쳐 나오지 않게) · 착지 = dropFxMake의 발밑 바깥 좌 · 우(.191 · 몸통 위 머묾 0)
+        const rs = o.rs || o.r, a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * rs * 0.85;
+        f.sx = o.x + Math.cos(a) * d;
+        f.sy = o.y + Math.sin(a) * d * 0.8;
+        f.h = o.r * (0.3 + Math.random() * 0.6);
+        // 12-11 기획: 이름표 위 금지 — 튀어 오른 꼭대기에서도 그림 윗변이 머리 위(중심 − 1.1 rs) 아래 · 착지는 발밑 띠
         f.s = dropGoldScale(tier, rs);
         const sp = getDropGoldSprite(tier), sh = sp.height * f.s;
         f.h = Math.max(0, Math.min(f.h, Math.min(f.sy, f.ly) - (o.y - rs * 1.1) - sh));
         f.lx = Math.max(8, Math.min(innerWidth - 8, f.lx + f.side * sp.width * f.s * 0.5)); // 그림 안쪽 끝도 몸 반폭 밖
       }
+      f.kind = "gold";
+      f.tier = tier;
       dropFxList.push(f);
       dropFxStats.emitted++;
       dropFxStats.goldEmitted++;
@@ -9093,7 +9100,7 @@
         }
       }
       dropFxQueue = dropFxQueue.filter((it) => it.view === dropFxView());
-      while (dropFxQueue.length && dropFxList.length < DROPFX_MAX && dropFxList.filter((f) => f.kind === "item").length < DROPFX_ITEM_MAX && now >= dropFxNextItemAt) {
+      while (dropFxQueue.length && dropFxList.filter((f) => f.kind === "item").length < DROPFX_ITEM_MAX && now >= dropFxNextItemAt) { // 12-11: 골드 개수와 무관
         const it = dropFxQueue.shift();
         try { dropFxLaunchItem(it); } catch (e) { dropFxErr(`launch ${it && it.id}`, e); }
         dropFxNextItemAt = now + DROPFX_ITEM_GAP;
@@ -9262,7 +9269,9 @@
         if (!live) dropFxArrive(f); // 도착 = 수명이 끝나 빠지는 순간 — 그리기 쪽 k ≥ 1 은 이 거르기 때문에 오지 않았다(.145 ~ .151 흔들림 미발생)
         return live;
       });
-      for (const f of dropFxList) {
+      // 12-11: 그리기 순서 골드 → 아이템(아이템 · 트레일이 항상 골드 위)
+      const drawOrder = dropFxList.filter((f) => f.kind === "gold").concat(dropFxList.filter((f) => f.kind !== "gold"));
+      for (const f of drawOrder) {
         const el = now - f.t0;
         if (f.kind === "gold") {
           const p = dropFxGround(f, el);
@@ -9658,8 +9667,8 @@
         const pScale = cfg.per / huntDropCountMean(cfg.per);
         const p = chance != null ? chance : Math.min(1, (cfg.p / 100) * pScale * Math.min(hunters, HUNT_DROP_FULL_UNITS) / HUNT_DROP_FULL_UNITS * huntDropBonusMult()); // 21-B 카드·룬 · 22-6 단수 · 23 번개 펫
         // 23-5 펫 코어: 상자 판정과 같은 시점에 독립 판정 · 확률 = 상자 p ÷ PET_CORE_DIV(v6b 1)(사냥 유닛 수 · 드랍 효과 동일) · 상자 10분 상한과 무관
-        if (rollPct(p * 100 / PET_CORE_DIV * (1 + petEff("coreDrop") / 100))) out.cores = (out.cores || 0) + 1; // 42 유료 펫 3
-        if (rollPct(p * 100 / MAP_PIECE_DIV * MAP_TUNING.dropMult * (1 + petEff("pieceDrop") / 100))) out.pieces = (out.pieces || 0) + mapPieceQty(stage); // 29 맵 퍼즐 조각(코어 확률 × 1.3 · 독립 · 수량 3^(단계−1))
+        if (rollPct(p * 100 / PET_CORE_DIV * (1 + petEff("coreDrop") / 100) * getBmMult("coreDrop"))) out.cores = (out.cores || 0) + 1; // 42 유료 펫 3
+        if (rollPct(p * 100 / MAP_PIECE_DIV * MAP_TUNING.dropMult * (1 + petEff("pieceDrop") / 100) * getBmMult("pieceDrop"))) out.pieces = (out.pieces || 0) + mapPieceQty(stage); // 29 맵 퍼즐 조각(코어 확률 × 1.3 · 독립 · 수량 3^(단계−1))
         h.recent = h.recent.filter((x) => t - x[0] < HUNT_DROP_WINDOW_SEC);
         const boxes = h.recent.reduce((a, x) => a + x[1], 0);
         const lg = log ? { t, w: h.recent.length, b: boxes, p: +(p * 100).toFixed(2), r: "" } : null;
@@ -9747,7 +9756,7 @@
         const BUY_PER_SEC = Math.floor(128 / AUTO_TICK_SEC);
         let enhPay = 1 - Math.min(CR_EFFECTS.enhCost.cap, opts.enhCut || 0) / 100; // 21 보정: 카드·룬 강화 비용 감소% 가정(시뮬 계정엔 카드가 없다)
         const sim = {
-          level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5, enhSegStatVer: 6, enhSegCryVer: 1,
+          level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5, enhSegStatVer: 7, enhSegCryVer: 1,
           masteryLevel: 1, masteryExp: 0, masteryPoints: 0, masteryStats: {}, buffs: { gold: 0, dan: 0, mastery: 0 }, achievements: {},
           pets: {}, petCore: 0,
           skins: opts.skins ? Object.fromEntries(SKIN_DEFS.map((d) => [d.id, true])) : {}, // 42 v6b 측정: 스킨 전부 보유 프로필
@@ -9796,9 +9805,14 @@
           const bag = sim[pool.statsKey];
           const tf = topFirstKeys(poolKey);
           const ar = atkRestKeys(poolKey);
-          const order = tf.length || ar.length ? [...tf, ...order0, ...ar] : order0;
+          let order = tf.length || ar.length ? [...tf, ...order0, ...ar] : order0;
+          // 12-11 보고 09 대비: opts.statOrder = "enh"(기본 · 강화 확률 우선 = 위 순서) | "atk"(공격력 우선 — 최고 강 구간까지의 공격력 구간 줄 전 뎁스 + 단수 공격 줄을 맨 앞, 나머지는 기본 순서)
+          if (opts.statOrder === "atk") {
+            const atkAll = [...atkSegKeys(poolKey, [1, 2, 3, 4, 5, 6]), ...(poolKey === "dan" ? ["atk1", "atk2", "atk3", "atk4"] : [])].filter((k) => pool.defs.some((d) => d.key === k));
+            order = [...atkAll, ...order.filter((k) => !atkAll.includes(k))];
+          }
           while (sim[pool.pointsKey] > 0) {
-            const d = order.map((k) => pool.defs.find((x) => x.key === k)).find((x) => (bag[x.key] || 0) < x.cap && getStatGate(poolKey, x).unlocked);
+            const d = order.map((k) => pool.defs.find((x) => x.key === k)).find((x) => x && (bag[x.key] || 0) < x.cap && getStatGate(poolKey, x).unlocked);
             if (!d) break;
             const n = Math.min(sim[pool.pointsKey], d.cap - (bag[d.key] || 0));
             bag[d.key] = (bag[d.key] || 0) + n;
@@ -9832,10 +9846,12 @@
           return to - k;
         };
         const SEG_ORDER = ENH_SEGS.flatMap((sg) => [1, 2, 3, 4].map((i) => `enh${sg.id}_${i}`)); // 28: 구간 줄(기존 목록 뒤 — 1→40강 경로 불변)
-        const P_ORDER = ["enhance05", "enhance025", "enhance01", "enhance005", "gold1", "gold2", "gold3", ...SEG_ORDER.slice(0, 9), "g99", ...SEG_ORDER.slice(9)];
-        const M_ORDER = ["gs2a", "gold1", "gold2", "gold3", ...SEG_ORDER.slice(0, 9), "g101", ...SEG_ORDER.slice(9)]; // 지시서 15-D: 숙련도는 gs2a → (25: 강화 확률 줄 삭제) → 골드
+        // 보고 10(12-11): 표 키로 바꾸고 맨 끝에 그 갈래의 나머지 정의 전부(정의 순서)를 붙인다 — 열린 줄이 있으면 포인트를 남기지 않는다(§5 「남은 포인트 0」)
+        const withRest = (pk, list) => { const defs = STAT_POOLS[pk].defs; const head = list.filter((k) => defs.some((d) => d.key === k)); return [...head, ...defs.map((d) => d.key).filter((k) => !head.includes(k))]; };
+        const P_ORDER = withRest("player", ["enhance1", "enhance2", "enhance3", "enhance4", "gold1", "gold2", "gold3", ...SEG_ORDER.slice(0, 9), "g99", ...SEG_ORDER.slice(9)]);
+        const M_ORDER = withRest("mastery", ["gs2a", "gold1", "gold2", "gold3", ...SEG_ORDER.slice(0, 9), "g101", ...SEG_ORDER.slice(9)]); // 지시서 15-D: 숙련도는 gs2a → (25: 강화 확률 줄 삭제) → 골드
         // 12-10 ① 단수 포인트 순서(플레이어형 = 플레이어 순서와 같은 원칙): 1~59강 강화 확률 → 골드 1~3 → 구간 줄 앞 9뎁스 → 100강 관문 → 나머지 구간 → 공격 · 골드 4~6 · 단수 경험치 · 관통 · 드랍 → 무한
-        const D_ORDER = ["enh1", "enh2", "enh3", "gold1", "gold2", "gold3", ...SEG_ORDER.slice(0, 9), "g100", "g100_2", ...SEG_ORDER.slice(9), "atk1", "atk2", "gold4", "gold5", "gold6", "dexp1", "dexp2", "dexp3", "dexp4", "pierce1", "pierce2", "pierce3", "drop1", "drop2", "drop3", "infAtk", "infGold"].filter((k) => DAN_STAT_DEFS.some((d) => d.key === k));
+        const D_ORDER = withRest("dan", ["enh1", "enh2", "enh3", "enh4", "gold1", "gold2", "gold3", ...SEG_ORDER.slice(0, 9), "g100", "g100_2", ...SEG_ORDER.slice(9), "atk1", "atk2", "atk3", "atk4", "gold4", "dexp1", "dexp2", "dexp3", "dexp4", "pierce1", "pierce2", "pierce3", "pierce4", "drop1", "drop2", "drop3", "drop4"]);
         // 12-10 ① 크리스탈 분배(등급별 · 받는 즉시): 구간 줄 → 관문 줄 → 나머지(정의 순서 = 골드 · 보스 …). 앞 줄을 다 채우기 전엔 뒤 줄에 쓰지 않는다(모은다)
         const CY_ORDER = Object.fromEntries(CRYSTAL_GRADES.map((g) => { const L0 = CRYSTAL_STAT_DEFS[g.id]; return [g.id, [...L0.filter((d) => d.enhSeg != null), ...L0.filter((d) => d.enhGate), ...(opts.atkLines === false ? [] : L0.filter((d) => d.atkSeg != null)), ...L0.filter((d) => d.enhSeg == null && !d.enhGate && d.atkSeg == null)]]; })); // 43: 공격력 구간 크리스탈 줄은 강화 확률 줄 뒤
         let cyGot = false, cyUps = 0;
@@ -9866,7 +9882,7 @@
         let danShare = 0, blDn = 0, simCardEff = null;
         const danGain = (amount) => {
           if (!(amount > 0) || sim.danLevel >= DAN_MAX) return;
-          sim.danExp += amount * (LUCK && isBuffActive("dan") ? BUFF_MULT : 1) * (1 + (crEff("dexp") + poolLineTotal("dan", "단수 경험치 획득량") + petEff("dexp") + mapEff("exp")) / 100) * (1 + skinEff("exp") / 100); // = addDanExp
+          sim.danExp += amount * (LUCK && isBuffActive("dan") ? BUFF_MULT : 1) * (1 + (crEff("dexp") + poolLineTotal("dan", "단수 경험치 획득량") + petEff("dexp") + mapEff("exp")) / 100) * getBmExpMult("dexp") * BT.expGain.dan; // = addDanExp
           let got = 0;
           while (sim.danLevel < DAN_MAX && sim.danExp >= getDanExpNeeded(sim.danLevel)) { sim.danExp -= getDanExpNeeded(sim.danLevel); sim.danLevel++; sim.danPoints++; got++; }
           if (got) { spend("dan", D_ORDER); syncCache(); if (sim.danLevel !== blDn) { blDn = sim.danLevel; bLv("dn", blDn); } }
@@ -10023,7 +10039,7 @@
                 bossExpAcc -= 1; kills++;
                 const golden = LUCK && rollPct(GOLDEN_BOSS_PCT);
                 if (golden) { L.goldenBoss++; pend.push(...rollGoldenBossBoxes(pick.b.stage)); }
-                sim.exp += pick.b.rewardExp * (opts.expMult || 1) * (golden ? GOLDEN_BOSS_EXP_MULT : 1);
+                sim.exp += pick.b.rewardExp * (opts.expMult || 1) * BT.expGain.player * (golden ? GOLDEN_BOSS_EXP_MULT : 1);
               }
             } else if (pick && !PL) {
               bestBoss = Math.max(bestBoss, pick.b.stage);
@@ -10034,7 +10050,7 @@
                 bossExpAcc -= 1; kills++;
                 const golden = LUCK && rollPct(GOLDEN_BOSS_PCT); // B6
                 if (golden) { L.goldenBoss++; pend.push(...rollGoldenBossBoxes(pick.b.stage)); }
-                sim.exp += pick.b.rewardExp * (opts.expMult || 1) * (golden ? GOLDEN_BOSS_EXP_MULT : 1);
+                sim.exp += pick.b.rewardExp * (opts.expMult || 1) * BT.expGain.player * (golden ? GOLDEN_BOSS_EXP_MULT : 1);
               }
             } else {
               gold += income * dt;
@@ -10065,6 +10081,28 @@
             const touched = new Array(MAX_UNIT_TIER + 2).fill(0);
             let tries = 0;
             let failExp = 0; // 22-1-a 실패 숙련(판매의 1/5 내림)
+            if (full && opts.topEnh) {
+              // 12-11 비교안(opts.topEnh): 실플레이 수동 강화는 사냥 중인 유닛도 고를 수 있다(enhanceSelectedUnits) → 계정 최고 강 유닛 1기를 군단 여부와 무관하게 먼저 강화(실패 = 소멸 그대로)
+              let tp = 0;
+              for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { tp = k; break; }
+              if (tp > minT && tp < MAX_UNIT_TIER && tp <= AUTO_ENH_LAST_TIER && tries < ENH_PER_SEC * dt) {
+                const cost = Math.max(1, Math.round(UNITS_DB[tp - 1].enhanceCost * enhPay));
+                if (gold >= cost) {
+                  gold -= cost; tries++; allTries++;
+                  cnt[tp]--; if (base[tp] > 0) base[tp]--;
+                  if (PROG_GATES[tp]) BL.gn[tp] = (BL.gn[tp] || 0) + 1;
+                  if (rollPct(fec(tp))) {
+                    if (PROG_GATES[tp]) bf("g" + tp, { n: BL.gn[tp] });
+                    const k2 = tp + greatUp(tp);
+                    if (k2 === tp + 2) great2++; else if (k2 === tp + 3) great3++;
+                    cnt[k2]++; touched[k2]++; srcAt[k2] = "enh";
+                    if (k2 > maxEnh) maxEnh = k2;
+                  } else if (tp >= MASTERY_MIN_SELL_TIER) {
+                    failExp += Math.floor(UNITS_DB[tp - 1].masteryExp * (LUCK && isBuffActive("mastery") ? BUFF_MULT : 1) / FAIL_MASTERY_DIV);
+                  }
+                }
+              }
+            }
             if (full) {
               while (tries < ENH_PER_SEC * dt) {
                 let k = minT;
@@ -10177,6 +10215,7 @@
               if (cyGot) { cyGot = false; spendCrystals(); syncCache(); }
               if (LUCK && isBuffActive("mastery")) exp *= BUFF_MULT;
               exp += failExp;
+              exp *= BT.expGain.mastery; // 보고 10 획득 배수
               if (exp > 0) {
                 soldExp += exp;
                 sim.masteryExp += exp;
@@ -10240,7 +10279,7 @@
                 ev.b = 0; L.bounty++; bf("u_bounty");
                 const st = pickBountyStage((b) => dpsVs(bossCritResist(b)) * getBossDmgMult() >= b.minRequiredDPS); // 12-08: 최고 초록 단계와 아래 2단계 중 균등
                 const r = rollBountyReward(st);
-                sim.exp += r.exp * (opts.expMult || 1);
+                sim.exp += r.exp * (opts.expMult || 1) * BT.expGain.player;
                 pend.push(...r.boxes);
               }
             }
@@ -10249,7 +10288,7 @@
             {
               let tp = 1;
               for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { tp = k; break; }
-              for (let k = 1; k <= tp; k++) if (topReach[k] == null) { topReach[k] = t; if (k >= 58 && k <= 82) topAt[k] = { h: +(t / 3600).toFixed(1), low: A.low, cap: A.cap, src: srcAt[k] || "" }; }
+              for (let k = 1; k <= tp; k++) if (topReach[k] == null) { topReach[k] = t; if (k === 40 || (k >= 58 && k <= 82)) topAt[k] = { h: +(t / 3600).toFixed(1), low: A.low, cap: A.cap, src: srcAt[k] || "", lv: sim.level, ms: sim.masteryLevel, dan: sim.danLevel || 0, left: [sim.statPoints, sim.masteryPoints, sim.danPoints], cy: { ...sim.crystals }, g5859: (sim.crystalStats.low || {}).g5859 || 0, g7980: (sim.crystalStats.mid || {}).g7980 || 0 }; } // 보고 10 §5: 시점 Lv · 숙련 · 단수 · 남은 포인트 · 크리스탈 · 관문 줄 회수
               blTop(tp);
             }
             blGph = income * (1 - bossFrac) * 3600; // 봇의 시간당 골드 = 그 시점 초당 수익 × 3600
@@ -10625,9 +10664,9 @@
       }
     };
 
-    function addExp(amount) {
+    function addExp(amount, noGainMult = false) {
       if (!(amount > 0)) return;
-      amount *= (1 + (crEff("pexp") + poolLineTotal("player", "플레이어 경험치 획득량") + petEff("pexp") + crystalEff("pexp") + mapEff("exp")) / 100) * (1 + skinEff("exp") / 100); // 42 스킨 경험치(별도 곱) // 29 맵 경험치(10번~) // 21-B 카드·룬 · 22-6 · 23 번개 펫
+      amount *= (1 + (crEff("pexp") + poolLineTotal("player", "플레이어 경험치 획득량") + petEff("pexp") + crystalEff("pexp") + mapEff("exp")) / 100) * getBmExpMult("pexp") * (noGainMult ? 1 : BT.expGain.player); // 보고 10 획득 배수(구슬 찾기 = 필요 경험치 % 보상은 제외) // 42 스킨 경험치(별도 곱) // 29 맵 경험치(10번~) // 21-B 카드·룬 · 22-6 · 23 번개 펫
       if (state.sca.level >= MAX_LEVEL) {
         state.sca.level = MAX_LEVEL;
         state.sca.exp = 0;
@@ -10661,7 +10700,7 @@
         sca.danExp = 0;
         return;
       }
-      sca.danExp += amount * (!noBuff && isBuffActive("dan") ? BUFF_MULT : 1) * (1 + (crEff("dexp") + poolLineTotal("dan", "단수 경험치 획득량") + petEff("dexp") + mapEff("exp")) / 100) * (1 + skinEff("exp") / 100); // 29 // 21-B 카드·룬 · 22-6 · 23 번개 펫
+      sca.danExp += amount * (!noBuff && isBuffActive("dan") ? BUFF_MULT : 1) * (1 + (crEff("dexp") + poolLineTotal("dan", "단수 경험치 획득량") + petEff("dexp") + mapEff("exp")) / 100) * getBmExpMult("dexp") * BT.expGain.dan; // 보고 10 획득 배수 // 29 // 21-B 카드·룬 · 22-6 · 23 번개 펫
       let gained = 0;
       while (sca.danLevel < DAN_MAX && sca.danExp >= getDanExpNeeded(sca.danLevel)) {
         sca.danExp -= getDanExpNeeded(sca.danLevel);
@@ -10679,7 +10718,7 @@
     }
 
     function masteryExpMult() {
-      return (1 + (crEff("mexp") + poolLineTotal("mastery", "숙련도 경험치 획득량") + petEff("mexp") + crystalEff("mexp") + mapEff("exp")) / 100) * (1 + skinEff("exp") / 100); // 42 스킨 // 29 // 23 물 펫 · 26-4
+      return (1 + (crEff("mexp") + poolLineTotal("mastery", "숙련도 경험치 획득량") + petEff("mexp") + crystalEff("mexp") + mapEff("exp")) / 100) * getBmExpMult("mexp") * BT.expGain.mastery; // 보고 10 획득 배수(실패 숙련도 이 배수를 탄다) // 42 스킨 // 29 // 23 물 펫 · 26-4
     }
     function addMasteryExp(amount, noBuff = false, raw = false) {
       if (!(amount > 0)) return 0;
@@ -10751,27 +10790,9 @@
         sca.masteryStatVer = 5;
         if (back > 0) setTimeout(() => showToast(`숙련도 스탯이 재조정되어 투자한 숙련 포인트를 무료로 돌려드렸습니다 (숙련 포인트 +${back.toLocaleString()})`, "info"), 1500);
       }
-      if (sca.enhSegStatVer === 4 || sca.enhSegStatVer === 5) {
-        // v7(12-11 보고 07 안 1): 버전 5(v6c 값)에서도 같은 방식으로 60~80강 줄만 1회 반환 → 버전 6
-        // v6c(12-11): 플레이어 · 단수 「강화 확률 (60~80강)」 줄만 포인트 × 10 · 포인트당 ÷ 10 → 그 줄에 실제로 쓴 포인트만 1회 반환(다른 줄 · 크리스탈 · 골드는 그대로)
-        const back = {};
-        for (const [pk, sk, ptk] of [["player", "stats", "statPoints"], ["dan", "danStats", "danPoints"]]) {
-          const bag = sca[sk] && typeof sca[sk] === "object" ? sca[sk] : {};
-          back[pk] = 0;
-          for (const k of Object.keys(bag)) if (/^enh60_\d+$/.test(k)) { back[pk] += Math.max(0, Math.floor(num(bag[k]))); bag[k] = 0; }
-          sca[ptk] = Math.floor(num(sca[ptk])) + back[pk];
-        }
-        sca.enhSegStatVer = 6;
-        if (back.player + back.dan > 0) {
-          const msg = () => showToast(`「강화 확률 (60~80강)」 스탯이 조정되어 그 줄에 쓴 포인트를 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 단수 +${back.dan.toLocaleString()})`, "info");
-          setTimeout(() => { if (!outGameDefer("refund60", msg)) msg(); }, 1500); // 불러오기는 로비에서 끝나므로 게임 화면 진입 뒤 안내
-        }
-      }
-      if (sca.enhSegStatVer !== 6) {
-        // 지시서 28-2: 구간 · 관문 줄 추가 · 숙련 gold6 상한 75,222 → 5,222 · 유한 합 변경 → 플레이어 · 단수 · 숙련 스탯 1회 무료 반환(레벨 · 경험치 그대로)
-        //  28 v4(12-10): 구간 줄 뎁스 표 · g101 23,600pt · gold6 1,622 → 버전 2로 한 번 더 반환
-        //  v5(12-10): 플레이어 · 단수 구간 줄 포인트 축소 · g99 · g100 2뎁스 → 버전 3으로 한 번 더 반환
-        //  버전 값이 3이 되므로 중복 반환 없음(무한 스탯 투자분도 포함 — 유한 합이 바뀌어 다시 잠기기 때문)
+      if (sca.enhSegStatVer !== 7) {
+        // 12-11 밸런스 보고 10 개정(Ver 7): 세 갈래 전 줄 개편 · 무한 줄 삭제 → 플레이어 · 숙련 · 단수 투자 포인트 전부 1회 무료 반환(레벨 · 경험치 · 크리스탈은 그대로)
+        //  종전 버전(1~6)의 부분 · 전체 반환은 이 전체 반환에 포함된다. 무한 줄 투자분도 포함 · 저장 필드(stats · danStats · masteryStats)는 그대로 두고 안을 비운다
         const back = {};
         for (const [pk, sk, ptk] of [["player", "stats", "statPoints"], ["dan", "danStats", "danPoints"], ["mastery", "masteryStats", "masteryPoints"]]) {
           const bag = sca[sk] && typeof sca[sk] === "object" ? sca[sk] : {};
@@ -10779,11 +10800,12 @@
           sca[ptk] = Math.floor(num(sca[ptk])) + back[pk];
           sca[sk] = {};
         }
-        //  v6b(12-11 지시서 43): 구간별 공격력 줄 추가 · 유한 합 변경 → 버전 4로 한 번 더 반환
-        const v6 = sca.enhSegStatVer === 3;
-        sca.enhSegStatVer = 6;
-        if (v6 && back.player + back.dan + back.mastery > 0) setTimeout(() => showToast(`구간별 「공격력」 스탯이 추가되어 투자한 포인트를 무료로 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 단수 +${back.dan.toLocaleString()} · 숙련 +${back.mastery.toLocaleString()})`, "info"), 1500);
-        else if (back.player + back.dan + back.mastery > 0) setTimeout(() => showToast(`강화 확률 스탯이 강별 줄로 개편되어 투자한 포인트를 무료로 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 단수 +${back.dan.toLocaleString()} · 숙련 +${back.mastery.toLocaleString()})`, "info"), 1600);
+        const had = sca.enhSegStatVer > 0 || back.player + back.dan + back.mastery > 0;
+        sca.enhSegStatVer = 7;
+        if (had && back.player + back.dan + back.mastery > 0) {
+          const msg = () => showToast(`스탯이 전면 개편되어 투자한 포인트를 전부 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 숙련 +${back.mastery.toLocaleString()} · 단수 +${back.dan.toLocaleString()})`, "info");
+          setTimeout(() => { if (!outGameDefer("refundV7", msg)) msg(); }, 1500); // 불러오기는 로비에서 끝나므로 게임 화면 진입 뒤 안내
+        }
       }
       normalizeCrystalFields(sca); // 26-3 · 26-4
       if (sca.enhSegCryVer !== 1) {
@@ -13396,12 +13418,10 @@
 
     // 파티 카드 방원 줄 DPS(12-10 기획): 존에 유닛을 둔 사람은 존 유닛 DPS(하단 패널 · 존 표와 같은 값), 대기 중이면 사냥 DPS
     //  종전엔 m.dps(사냥 DPS)만 읽어 존에 유닛을 보낸 내 줄이 0으로 보였다
+    // 사용자 12-11(12-10 결정 철회): 방원 줄 DPS = 본진(사냥) DPS — 내 줄 = 상단바 DPS 칩과 같은 식(getTotalDPS + getCommanderDPS = getArmyDPS · 지금 대상 기준) ·
+    //  다른 방원 = 그 방원이 보낸 dps(publishPresence = getArmyDPS · 같은 기준). 존 유닛 유무 무관 — 파티 보스 존 DPS는 존 패널에만
     function partyMemberDps(m, isMe) {
-      if (isMe) {
-        const zu = getZoneUnit();
-        return zu ? getZoneUnitDPS(zu) : getArmyDPS();
-      }
-      return m.zone && m.zone.t ? Number(m.zone.p) || 0 : Number(m.dps) || 0;
+      return isMe ? getArmyDPS() : Number(m.dps) || 0;
     }
     function getZoneUnitDPS(u) {
       if (!u) return 0;
@@ -13492,7 +13512,7 @@
       { const zp = ZONE_BOSS_POS(); dropFxGoldBurst(gold, zp.x, zp.y, getZoneBossRadius(boss.level), "zone"); } // 36 드랍 이펙트(UI)
       addExp(boss.rewardExp);
       addDanExp(boss.rewardDanExp);
-      if (rollPct(Math.min(100, PET_PARTY_CORE_PCT * (1 + petEff("coreDrop") / 100)))) addPetCore(1 + Math.floor(boss.level / 10), `zone:${boss.level}`); // 23-5: 참가자 각각 33.3% · (1 + floor(Lv/10))개
+      if (rollPct(Math.min(100, PET_PARTY_CORE_PCT * (1 + petEff("coreDrop") / 100) * getBmMult("coreDrop")))) addPetCore(1 + Math.floor(boss.level / 10), `zone:${boss.level}`); // 23-5: 참가자 각각 33.3% · (1 + floor(Lv/10))개
       const tk = rollPartyBossTickets(boss.level); // 21-D 보상 받는 사람마다
       for (const id of tk) addInventoryItem(id, 1, `zone:${boss.level}`);
       if (tk.length) setTimeout(() => showToast(`${ticketsText(tk)} 획득 (파티 보스)`, "success"), 400);
@@ -13620,11 +13640,13 @@
         showToast("파티 보스 존은 멀티플레이 방에 참가해야 이용할 수 있습니다.", "warn");
         return;
       }
+      const wasZoneView = state.zone.viewing;
       state.zone.viewing = next;
       zoneMove = null;
       zoneSel = false;
+      if (next && !wasZoneView) saveCamFor("zone"); // 12-11: 존 진입 직전 카메라
       if (next) resetStageZoom(); // 12-09: 존 화면 = 전체 보기(파티 보스 ×2 · Lv.50 반경 390이 잘리지 않게)
-      else centerCameraOnBase();
+      else if (!(wasZoneView && restoreCamFor("zone"))) centerCameraOnBase(); // 12-11: 존에서 나올 때 = 진입 전 카메라로 복귀(저장이 없으면 종전대로 본진 가운데)
       if (next) {
         spectatingMemberKey = null;
         state.units.forEach((u) => { u.selected = false; });
@@ -14995,7 +15017,7 @@
       state.sca.shellCharge = 0;
       countQuest("shell"); // 44
       progCount("shell"); // 12-10 A
-      if (amount > 0) addExp(amount);
+      if (amount > 0) addExp(amount, true); // 필요 경험치 % 보상 — 획득 배수 제외
       if (crN > 0) {
         crGain(crN, "shell");
         const e = evCrToday(); e.today += crN; e.total += crN;
@@ -15191,12 +15213,52 @@
       if (vx < 0 || vx > screenW || vy < 0 || vy > screenH) return;
       window.focusCameraOnBoss();
     }
+    // 사용자 12-11: 보스 소환 · 파티 존 진입 직전 카메라(위치 · 배율)를 저장해 두고 복귀 때 0.3초 동안 부드럽게 되돌린다(흔들림 없음)
+    //  개인 보스: 보스전 중 사용자가 직접 옮기거나 확대 · 축소했으면 그 화면을 그대로 둔다. 파티 존: 다른 장면이라 늘 되돌린다
+    //  저장이 「전체 보기」였으면 복귀 시점의 전체 보기(상황판 · 패널 여백이 바뀌었을 수 있으므로 다시 잰다)
+    const camSaved = { boss: null, zone: null };
+    let camUserMoved = false, camTween = null;
+    function noteCamUser() { camUserMoved = true; camTween = null; }
+    function saveCamFor(slot) {
+      camSaved[slot] = { x: camera.x, y: camera.y, zoom: camera.zoom, full: camera.zoom <= camMinZoom() + 0.01 };
+      if (slot === "boss") camUserMoved = false;
+    }
+    function restoreCamFor(slot) {
+      const sv = camSaved[slot];
+      camSaved[slot] = null;
+      if (!sv || (slot === "boss" && camUserMoved)) return false;
+      const begin = () => {
+        if (slot === "boss" && camUserMoved) return;
+        const from = { x: camera.x, y: camera.y, zoom: camera.zoom };
+        if (sv.full) { camera.zoom = camMinZoom(); camera.x = 0; camera.y = -1e9; } else { camera.zoom = sv.zoom; camera.x = sv.x; camera.y = sv.y; }
+        clampCamera();
+        const to = { x: camera.x, y: camera.y, zoom: camera.zoom };
+        camera.x = from.x; camera.y = from.y; camera.zoom = from.zoom;
+        const t0 = performance.now(), DUR = 300;
+        const step = (now) => {
+          if (camTween !== step) return; // 사용자가 손대면 멈춘다
+          const k = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - k, 3);
+          camera.zoom = from.zoom * Math.pow(to.zoom / from.zoom, e);
+          camera.x = from.x + (to.x - from.x) * e;
+          camera.y = from.y + (to.y - from.y) * e;
+          if (k >= 1) { camera.x = to.x; camera.y = to.y; camera.zoom = to.zoom; camTween = null; }
+          clampCamera();
+          syncZoomUI();
+          if (camTween === step) requestAnimationFrame(step);
+        };
+        camTween = step;
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(() => requestAnimationFrame(begin)); // 상황판 · 패널 여백이 먼저 바뀐 뒤
+      return true;
+    }
     // 사용자 12-09: 처음 접속 · 화면 회전 시 카메라는 본진 중심
     function centerCameraOnBase() {
       centerCameraOnWorld(dividerX / 2, ch / 2);
     }
     // 표시 좌표(fx, fy)를 고정점으로 배율을 바꾼다
     function zoomCameraAt(factor, fx, fy) {
+      noteCamUser(); // 휠 · 확대 버튼 = 사용자 조작
       const sx = fx / camera.zoom + camera.x;
       const sy = fy / camera.zoom + camera.y;
       camera.zoom = Math.max(camMinZoom(), Math.min(camMaxZoom(), camera.zoom * factor));
@@ -15304,7 +15366,8 @@
       zoomCameraAt(factor, screenW / 2, screenH / 2);
     };
     // 「전체」 = 맵 전체가 보이는 배율
-    window.resetStageZoom = function () {
+    window.resetStageZoom = function (byUser) {
+      if (byUser) noteCamUser();
       camera.zoom = camMinZoom();
       camera.x = 0;
       camera.y = -1e9; // 위쪽 빈 띠까지 포함한 맨 위
@@ -16078,8 +16141,8 @@
 
     // ── 크기(기획 지시서 01 §2): 허수아비 48~ · 개인 보스 85~114 · 파티 보스 121~150(항상 개인 보스보다 크다)
     // 사용자 12-09: 맵 확장 · 대열 간격 확대에 맞춰 허수아비 ×2.5 · 개인 보스 ×2 (그림 · 클릭 판정 · 대열 거리 모두 이 반경 기준)
-    const DUMMY_SIZE_MULT = 2.5;
-    const PERSONAL_BOSS_SIZE_MULT = 2;
+    const DUMMY_SIZE_MULT = BT.dummy.sizeMult;
+    const PERSONAL_BOSS_SIZE_MULT = BT.personalBoss.sizeMult;
     function getDummyRadius(idx) {
       return (48 + Math.min(idx, 12) * 2.4 + Math.max(0, idx - 12) * 0.6) * DUMMY_SIZE_MULT; // 22-5: 13~20단계는 완만히(배율 전 최대 ≈ 82)
     }
@@ -16087,7 +16150,7 @@
       return Math.min(119, 84 + getPersonalBossOldStage(stage || 1)) * PERSONAL_BOSS_SIZE_MULT; // 60단계 확장 뒤에도 같은 기준 강이면 같은 크기 · 배율 전 119 상한
     }
     // 기획 12-09: 파티 보스도 ×2(243~) — 「개인 보스(170~238) < 파티 보스」 규칙 복구
-    const ZONE_BOSS_SIZE_MULT = 2;
+    const ZONE_BOSS_SIZE_MULT = BT.zoneBoss.sizeMult;
     function getZoneBossRadius(level) {
       return (120 + (level || 1) * 1.5) * ZONE_BOSS_SIZE_MULT;
     }
@@ -16300,10 +16363,11 @@
       return Math.max(it.r * f, lw);
     }
     // 간격 배수 f[i]를 낮은 강부터 줄여 가며 fits(f)가 참이 될 때까지 — 끝까지 안 되면 전체를 더 줄인다
-    function squeezeStackGaps(n, fits) {
+    //  minG(12-11): 이 배수 아래로는 줄이지 않는다 — 못 맞추면 null(호출 쪽이 자리를 넓혀 다시 시도). 1.0 = 몸이 맞닿을 뿐 겹치지 않음
+    function squeezeStackGaps(n, fits, minG = 0) {
       const f = new Array(n).fill(STACK_GAP);
       if (fits(f)) return f;
-      for (const g of [1.0, 0.8, STACK_GAP_MIN]) {
+      for (const g of [1.0, 0.8, STACK_GAP_MIN].filter((x) => x >= minG)) {
         for (let k = 1; k <= n; k++) {
           f[k - 1] = g;
           if (fits(f)) return f;
@@ -16313,6 +16377,7 @@
         for (let i = 0; i < n; i++) f[i] *= 0.8;
         if (fits(f)) return f;
       }
+      if (minG >= 1) return null;
       return f;
     }
     // 본진: 화면 기준 왼쪽 → 오른쪽 · 위 → 아래로 강 오름차순(세로 화면은 월드가 90° 돌아가므로 축을 바꿔 계산)
@@ -16341,14 +16406,22 @@
     }
     // 12-11: 지휘관 대기 자리(경계선 바로 앞 · 폭 2r + 30)는 비워 둔다 — 지휘관 크기 상향(B안) 뒤 본진 묶음과 겹침 방지
     const BASE_AREA = () => ({ x0: 40, x1: dividerX - 50 - 2 * commanderR(), y0: 70, y1: ch - 40 });
+    // 넓힌 본진(12-11): 맵 끝(카메라 전체 보기 범위)까지 — 지휘관 대기 자리는 그대로 비운다
+    const BASE_AREA_WIDE = () => ({ x0: 12, x1: dividerX - 50 - 2 * commanderR(), y0: 12, y1: ch - 12 });
     // 강 목록(오름차순) → 강별 본진 자리
     function idealBaseSpots(tiers, counts = null) {
       const n = tiers.length;
       const rs = tiers.map((t) => stackItem(t, counts ? counts.get(t) || 1 : 1));
-      const { x0, x1, y0, y1 } = BASE_AREA();
-      const U = isPortrait ? y1 - y0 : x1 - x0;
-      const V = isPortrait ? x1 - x0 : y1 - y0;
-      const f = squeezeStackGaps(n, (ff) => packBaseRows(rs, ff, U).total <= V);
+      // 12-11 기획(유닛 확대 대비): 몸 겹침 0 우선 — ① 본진 영역에서 간격 ≥ 1.0(맞닿음까지) → ② 모자라면 영역을 맵(= 카메라 기본 범위) 끝까지 넓혀 줄 수를 늘림 → ③ 그래도 모자랄 때만 종전처럼 더 줄인다(최후 수단)
+      let area = BASE_AREA(), U = 0, V = 0, f = null;
+      const dims = (a) => { U = isPortrait ? a.y1 - a.y0 : a.x1 - a.x0; V = isPortrait ? a.x1 - a.x0 : a.y1 - a.y0; };
+      for (const a of [BASE_AREA(), BASE_AREA_WIDE()]) {
+        dims(a);
+        f = squeezeStackGaps(n, (ff) => packBaseRows(rs, ff, U).total <= V, 1);
+        if (f) { area = a; break; }
+      }
+      if (!f) { area = BASE_AREA_WIDE(); dims(area); f = squeezeStackGaps(n, (ff) => packBaseRows(rs, ff, U).total <= V); }
+      const { x0, x1, y0, y1 } = area;
       const pk = packBaseRows(rs, f, U);
       const uOff = Math.max(0, (U - pk.width) / 2);
       const vOff = Math.max(0, (V - pk.total) / 2);
@@ -16411,17 +16484,20 @@
         return true;
       };
       if (free(ideal.x, ideal.y)) return ideal;
-      const { x0, x1, y0, y1 } = BASE_AREA();
       let best = null;
-      let bd = Infinity;
-      for (let y = y0 + r; y <= y1 - r; y += 20) {
-        for (let x = x0 + r; x <= x1 - r; x += 20) {
-          const d = (x - ideal.x) ** 2 + (y - ideal.y) ** 2;
-          if (d < bd && free(x, y)) {
-            bd = d;
-            best = { x, y };
+      for (const A of [BASE_AREA(), BASE_AREA_WIDE()]) { // 12-11: 본진이 차면 맵 끝까지 넓혀 빈 자리
+        const { x0, x1, y0, y1 } = A;
+        let bd = Infinity;
+        for (let y = y0 + r; y <= y1 - r; y += 20) {
+          for (let x = x0 + r; x <= x1 - r; x += 20) {
+            const d = (x - ideal.x) ** 2 + (y - ideal.y) ** 2;
+            if (d < bd && free(x, y)) {
+              bd = d;
+              best = { x, y };
+            }
           }
         }
+        if (best) break;
       }
       return best || ideal;
     }
@@ -16484,6 +16560,7 @@
         for (let k = i; k < j; k++) {
           if (k > i) a += 2 * Math.asin(Math.min(1, pairDist(k - 1, k) / (2 * D)));
           out[k] = { x: Math.max(minX, target.x - Math.cos(a) * D), y: target.y + Math.sin(a) * D }; // 본진 쪽(왼쪽)을 향해 펼친다
+          if (!force && huntSlotBlocked(out[k].x, out[k].y, rs[k] * Math.min(1, f[k]))) return null; // 12-11: 지휘관 자리 · 충돌 영역과 분리
         }
         let nextMax = 0;
         for (let k = j; k < n; k++) nextMax = Math.max(nextMax, rs[k] * f[k]);
@@ -16491,6 +16568,28 @@
         i = j;
       }
       return out;
+    }
+    // 12-11 기획(유닛 확대 대비): 사냥 자리가 지휘관(이름표 포함) · 대상 충돌 영역과 겹치는가
+    function huntVisBottom() {
+      return isPortrait ? ch : Math.min(ch, (screenH - camPad.t - camPad.b) / Math.max(0.02, camMinZoom()));
+    }
+    function huntSlotBlocked(x, y, r) {
+      const cs = commanderSpot(true), cr = commanderR();
+      const LH = STACK_LABEL_H_PX * fullViewPxToWorld();
+      if (Math.hypot(cs.x - x, cs.y - y) < cr + r + LH + 8) return true;
+      return !!obstacleHit(huntObstacle(), x, y, r);
+    }
+    // 부채꼴이 몸 겹침 없이 안 들어갈 때: 사냥터 격자(칸 = 가장 큰 묶음 지름 + 표지 높이) 중 대상에 가까운 빈 칸부터 — 지휘관 · 충돌 영역 칸 제외
+    function gridHuntSlots(items, target) {
+      const maxR = items.reduce((m, it) => Math.max(m, it.r), 0);
+      const LH = STACK_LABEL_H_PX * fullViewPxToWorld();
+      const px = maxR * 2.1, py = maxR * 2.1 + LH;
+      const x0 = dividerX + maxR + 6, x1 = cw - maxR - 6, y0 = maxR + LH + 10, y1 = huntVisBottom() - maxR - 10;
+      const cells = [];
+      for (let y = y0; y <= y1; y += py) for (let x = x0; x <= x1; x += px) if (!huntSlotBlocked(x, y, maxR)) cells.push({ x, y, d: Math.hypot(x - target.x, y - target.y) });
+      if (cells.length < items.length) return null;
+      cells.sort((a, b) => a.d - b.d);
+      return items.map((_, i) => cells[i]);
     }
     function layoutHuntStacks(list, target = getHuntTarget()) {
       const groups = groupUnitsByTier(list);
@@ -16504,6 +16603,9 @@
         slots = fanLayout(rs, full, target, range, false);
         if (slots) break;
       }
+      // 12-11: 간격은 맞닿음(1.0)까지만 줄인 부채꼴 → 안 되면 격자 → 그래도 안 될 때만 종전 최후 수단(겹침 허용)
+      if (!slots) { const f1 = squeezeStackGaps(n, (ff) => !!fanLayout(rs, ff, target, 180, false), 1); if (f1) slots = fanLayout(rs, f1, target, 180, false); }
+      if (!slots) slots = gridHuntSlots(rs, target);
       if (!slots) {
         const f = squeezeStackGaps(n, (ff) => !!fanLayout(rs, ff, target, 180, false));
         slots = fanLayout(rs, f, target, 180, true);
@@ -17488,6 +17590,7 @@
       const vx = sp(r.width - x) - sp(x);
       const vy = sp(r.height - y) - sp(y);
       if (!vx && !vy) return;
+      noteCamUser();
       camera.x += (vx * dt) / camera.zoom;
       camera.y += (vy * dt) / camera.zoom;
       clampCamera();
@@ -17505,6 +17608,7 @@
       if (!midPan.active) return;
       if (!(e.buttons & 4)) { midPan.active = false; return; }
       const r = canvas.getBoundingClientRect();
+      noteCamUser();
       camera.x -= ((e.clientX - midPan.lx) * screenW) / (r.width || 1) / camera.zoom;
       camera.y -= ((e.clientY - midPan.ly) * screenH) / (r.height || 1) / camera.zoom;
       clampCamera();
@@ -17540,6 +17644,7 @@
       lastTouchAt = performance.now();
       if (lpPan.active) {
         const r = canvas.getBoundingClientRect();
+        noteCamUser();
         camera.x -= ((t.clientX - lpPan.lx) * screenW) / (r.width || 1) / camera.zoom;
         camera.y -= ((t.clientY - lpPan.ly) * screenH) / (r.height || 1) / camera.zoom;
         clampCamera();
@@ -17721,6 +17826,7 @@
         e.preventDefault();
         const m = pinchMetrics(e);
         // 이전 중점의 논리 좌표가 새 중점에 오도록: 배율 → 이동
+        noteCamUser();
         const sx = pinch.cx / camera.zoom + camera.x;
         const sy = pinch.cy / camera.zoom + camera.y;
         camera.zoom = Math.max(camMinZoom(), Math.min(camMaxZoom(), camera.zoom * (m.dist / pinch.dist)));
@@ -17850,6 +17956,7 @@
     // 개인 보스 전투 종료 — 처치·시간 초과·취소·오프라인 정산 모두 여기로(쿨타임 시작)
     function endPersonalBoss() {
       state.personalBoss = null;
+      restoreCamFor("boss"); // 12-11: 소환 전 카메라로(처치 · 시간 초과 · 취소 · 실패 공통)
       personalBossCooldown = PERSONAL_BOSS_COOLDOWN_SEC;
       reformHunters();
     }
@@ -17913,6 +18020,7 @@
       const cfg = PERSONAL_BOSSES[stage - 1];
       if (!cfg) return;
       const limit = personalBossTimeLimit();
+      saveCamFor("boss"); // 12-11: 복귀 때 되돌릴 카메라
       state.personalBoss = { ...cfg, maxHp: cfg.hp, timer: limit, limit };
       requestAnimationFrame(frameBossIfInView); // 12-10: 체력 창이 뜬 다음 프레임에 창 ~ 발끝이 들어오게
       reformHunters();
@@ -17939,13 +18047,13 @@
       progCount("pboss"); // 12-10 A · 현상수배 처치 포함
       countQuest("pboss"); // 44
       endPersonalBoss();
-      const exp = Math.round(cfg.rewardExp * (golden ? GOLDEN_BOSS_EXP_MULT : 1) * (1 + crPoolEff("pbExp") / 100)); // 21-B 개인 보스 경험치 · 42 유료 펫
+      const exp = Math.round(cfg.rewardExp * (golden ? GOLDEN_BOSS_EXP_MULT : 1) * (1 + crPoolEff("pbExp") / 100) * getBmMult("pbExp")); // 21-B 개인 보스 경험치 · 42 유료 펫
       state.sca.bossMax = Math.max(Number(state.sca.bossMax) || 0, cfg.stage); // 최고 처치 단계(업적 「n단계 이상」)
       progStep5("pb", state.sca.bossMax); // 퍼널
       addExp(exp);
       checkAchievements(boss.stage);
       bountyOnBossDefeated(cfg.stage);
-      if (rollPct(GOLDEN_BOSS_PCT / PET_CORE_DIV * (1 + petEff("coreDrop") / 100))) addPetCore(1, `pboss:${cfg.stage}`); // 23-5: 대박 드롭 3% ÷ PET_CORE_DIV(v6b 1 → 3%)(독립)
+      if (rollPct(GOLDEN_BOSS_PCT / PET_CORE_DIV * (1 + petEff("coreDrop") / 100) * getBmMult("coreDrop"))) addPetCore(1, `pboss:${cfg.stage}`); // 23-5: 대박 드롭 3% ÷ PET_CORE_DIV(v6b 1 → 3%)(독립)
       const bossTickets = rollPersonalBossTickets(cfg.stage); // 21-D
       for (const id of bossTickets) addInventoryItem(id, 1, `pboss:${cfg.stage}`);
       const tkNote = bossTickets.length ? ` · ${ticketsText(bossTickets)}` : "";
@@ -17965,13 +18073,13 @@
     // 11. 80 DISTINCT CHARACTER/MECHA SPRITES & 10 DUMMY SPRITES RENDERER
     // =========================================================================
     // 세로 화면은 표시 배율이 작아 유닛을 키워 그린다(판정 반경도 같이 커진다)
-    //  12-11 기획 · UI Cli 합의: 유닛(강화 유닛) 세로 배수는 따로(unitBodyScale · 지금은 1.3 그대로) · 펫 · FX · 낙하 · 지휘관 탄 = unitDrawScale(세로 1.3 유지)
+    //  12-11 기획 · UI Cli 합의: 유닛(강화 유닛)은 세로 배수에서 분리 — 유닛 = unitBodyScale(세로도 1) · 펫 · FX · 낙하 · 지휘관 탄 = unitDrawScale(세로 1.3 유지)
     function unitDrawScale() {
       return isPortrait ? 1.3 : 1;
     }
-    // 유닛 세로 배수 — 함수 선언으로 둔다(로드 초기 camMaxZoom이 먼저 부르므로 const 금지 · TDZ) · (현행 1.3 · 1로 낮추는 것은 유닛 확대 배치 정리와 함께) — 유닛 그리기 · 반경 · 표지 · 확대 한도 · 튜토리얼 강조가 함께 쓴다
+    // 유닛 세로 배수 — 함수 선언으로 둔다(로드 초기 camMaxZoom이 먼저 부르므로 const 금지 · TDZ) · (종전 1.3) — 유닛 그리기 · 반경 · 표지 · 확대 한도 · 튜토리얼 강조가 함께 쓴다
     function unitBodyScale() {
-      return isPortrait ? 1.3 : 1;
+      return isPortrait ? 1 : 1;
     }
     // 12-11: 유닛 그림 반경(월드) 한 곳 — 그리기(UNITS_DB.radius × unitDrawScale)와 같은 값. 충돌 영역 · 진형 · 둘레 분산 · 클릭 판정이 모두 이것을 쓴다(크기 조정은 radius · unitDrawScale만 바꾸면 따라옴)
     function unitBodyR(tier) {
@@ -20287,7 +20395,7 @@
     }
     function applyOfflineProgress(gapSec) {
       const gap = Math.min(offlineCapSec(), gapSec);
-      const offMult = 1 + (crPoolEff("offEff") + poolLineTotal("dan", "오프라인 정산 효율")) / 100; // 21-B 오프라인 효율 · 22-6 단수
+      const offMult = (1 + (crPoolEff("offEff") + poolLineTotal("dan", "오프라인 정산 효율")) / 100) * getBmMult("offEff"); // 21-B 오프라인 효율 · 22-6 단수
       const buffSec = (type) => Math.min(gap, (state.sca.buffs && state.sca.buffs[type]) || 0);
       const goldBuff = buffSec("gold");
       const danBuff = buffSec("dan");
@@ -22356,7 +22464,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.195";
+    const BUILD_ID = "2026-12-11.196";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
