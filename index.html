@@ -1122,6 +1122,7 @@
             <button type="button" onclick="toggleAutoOrder('autoSellOrder')" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-600 hover:bg-slate-700 text-[11px] font-bold whitespace-nowrap" title="골드가 모자라면 그 순서에서 멈춥니다"><span class="text-slate-400 font-semibold">순서</span> <span id="auto-sell-order" class="text-cyan-300">낮은 등급 우선</span></button>
           </div>
         </div>
+        <div id="sell-cap-warn" class="hidden items-center gap-1.5 rounded-md border border-amber-400/50 bg-amber-500/10 px-2 py-1 text-[11px] font-bold text-amber-300"><i data-ic="warn"></i><span>숙련도 상한 · 판매 숙련 경험치 거의 없음</span></div>
         <div id="auto-sell-grid" class="grid grid-cols-7 sm:grid-cols-10 md:grid-cols-15 lg:grid-cols-20 gap-1"></div>
       </div>
 
@@ -1359,7 +1360,7 @@
 
   <!-- ==================== ② LOBBY / MULTIPLAYER MODAL ==================== -->
   <div id="lobby-modal" class="hidden fixed inset-0 z-50 bg-slate-950 flex items-center justify-center p-4">
-    <div class="sc-panel rounded-2xl w-full max-w-xl p-5 sm:p-6 border-cyan-400/50 shadow-2xl">
+    <div class="sc-panel rounded-2xl w-full max-w-xl p-5 sm:p-6 border-cyan-400/50 shadow-2xl flex flex-col max-h-full min-h-0 overflow-y-auto">
       <div class="flex items-center justify-between mb-4">
         <div>
           <h1 class="font-sc font-extrabold text-xl sm:text-2xl text-cyan-300 tracking-wider">무작정 강화하기</h1>
@@ -1393,32 +1394,26 @@
         <div id="nickname-status-msg" class="w-full text-[11px] text-slate-400 empty:hidden"></div>
       </div>
 
-      <div id="lobby-room-area" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-        <div class="bg-slate-900/80 border border-cyan-500/30 rounded-xl p-3">
-          <div class="text-xs font-bold text-cyan-300 mb-2"><i data-ic="home"></i> 새 방 호스팅 (최대 4인)</div>
-          <p class="text-[11px] text-slate-400 mb-2.5">인원당 +15%</p>
-          <button onclick="createMultiplayerRoom()" class="w-full sc-btn sc-btn-cyan py-2 rounded-lg text-xs font-bold text-white">
-            방 만들기 (호스트)
-          </button>
+      <div id="lobby-room-area" class="grid grid-cols-2 gap-2 mb-3 shrink-0"><!-- 사용자 12-12: 방 만들기 · 코드 참가는 목록 위에 고정 · 높이 축소(나란히 2칸) -->
+        <div class="bg-slate-900/80 border border-cyan-500/30 rounded-xl p-2.5 flex flex-col gap-1.5">
+          <div class="text-xs font-bold text-cyan-300 truncate"><i data-ic="home"></i> 새 방 (최대 4인)</div>
+          <p class="text-[11px] text-slate-400 leading-tight">인원당 +15%</p>
+          <button onclick="createMultiplayerRoom()" class="mt-auto w-full sc-btn sc-btn-cyan py-1.5 rounded-lg text-xs font-bold text-white whitespace-nowrap">방 만들기</button>
         </div>
 
-        <div class="bg-slate-900/80 border border-amber-500/30 rounded-xl p-3">
-          <div class="text-xs font-bold text-amber-300 mb-2"><i data-ic="key"></i> 방 코드로 참가</div>
-          <div class="flex gap-1.5 mb-2">
-            <input id="join-room-code" type="text" maxlength="6" placeholder="예: A1B2" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs uppercase font-sc text-amber-300 focus:outline-none focus:border-amber-400" />
-          </div>
-          <button onclick="joinRoomByCode()" class="w-full sc-btn sc-btn-gold py-2 rounded-lg text-xs font-bold text-white">
-            방 참가하기
-          </button>
+        <div class="bg-slate-900/80 border border-amber-500/30 rounded-xl p-2.5 flex flex-col gap-1.5">
+          <div class="text-xs font-bold text-amber-300 truncate"><i data-ic="key"></i> 방 코드로 참가</div>
+          <input id="join-room-code" type="text" maxlength="6" placeholder="예: A1B2" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs uppercase font-sc text-amber-300 focus:outline-none focus:border-amber-400" />
+          <button onclick="joinRoomByCode()" class="w-full sc-btn sc-btn-gold py-1.5 rounded-lg text-xs font-bold text-white whitespace-nowrap">참가하기</button>
         </div>
       </div>
 
-      <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-3">
-        <div class="flex items-center justify-between mb-2">
+      <div id="lobby-room-box" class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-3 flex flex-col flex-auto min-h-[9rem]">
+        <div class="flex items-center justify-between mb-2 shrink-0">
           <span class="text-xs font-bold text-slate-300"><i data-ic="globe"></i> 열려있는 멀티플레이어 방 목록</span>
           <button onclick="refreshRoomList()" class="text-[11px] text-cyan-400 hover:underline">새로고침</button>
         </div>
-        <div id="lobby-room-list" class="max-h-32 overflow-y-auto space-y-1.5 text-xs text-slate-400">
+        <div id="lobby-room-list" class="flex-auto min-h-0 overflow-y-auto overscroll-contain space-y-1 text-xs text-slate-400">
           <div class="text-center py-3">방 목록을 불러오는 중...</div>
         </div>
       </div>
@@ -11884,6 +11879,7 @@
             code,
             host: String(data.host || "사령관").slice(0, 14),
             count: clampInt(data.count, 0, 4),
+            hostLv: Math.max(0, Math.floor(Number(data.hostLv) || 0)), // 방장 플레이어 Lv(구현 Cli 송신 · 표시 전용)
             members: Array.isArray(data.members) ? data.members.slice(0, 4).map((n) => String(n).slice(0, 14)) : [],
             seenAt: retained ? updatedAt : now
           };
@@ -13608,17 +13604,9 @@
           : isFull
             ? `<span class="px-2.5 py-1 rounded bg-slate-800 text-slate-500 text-[11px] font-bold shrink-0">만원</span>`
             : `<button type="button" onclick="joinRoomByCode('${r.code}')" class="px-2.5 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-bold shrink-0">참가</button>`;
-        return `
-          <div class="flex items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="truncate">
-              <span class="font-sc font-bold text-amber-300">[${r.code}]</span>
-              <span class="text-slate-200 ml-1.5">${r.host ? `${escapeHtml(r.host)}의 방` : "방"}</span>
-              <span class="text-cyan-400 ml-1.5 font-bold">(${r.count}/4)</span>
-              ${(r.members || []).filter(Boolean).length ? `<span class="text-[11px] text-slate-400 ml-2">${escapeHtml(r.members.filter(Boolean).join(", "))}</span>` : ""}
-            </div>
-            ${btn}
-          </div>
-        `;
+        // 사용자 12-12: 방 카드 한 줄(높이 축소) — 「Lv · 방장 닉네임 · 인원 n/4」 · 방 코드는 오른쪽 작게 · 방장 Lv는 구현 Cli가 hostLv로 보냄(없으면 칸 생략)
+        const lv = r.hostLv > 0 ? `<span class="font-sc font-bold text-emerald-300 shrink-0">Lv.${formatLvNum(r.hostLv)}</span>` : "";
+        return `<div class="lobby-room-card flex items-center gap-2 bg-slate-950/90 border border-slate-800 rounded-md px-2 h-8">${lv}<span class="min-w-0 flex-1 truncate font-bold text-slate-200">${escapeHtml(r.host || "사령관")}</span><span class="text-cyan-300 font-bold shrink-0">${r.count}/4</span><span class="font-sc text-[11px] text-slate-500 shrink-0">${r.code}</span>${btn}</div>`;
       }).join(""));
     };
 
@@ -21495,6 +21483,8 @@
         if (capEl) {
           const atCap = mLv < MASTERY_MAX && mLv >= masteryLevelCap(state.sca.level || 1);
           capEl.classList.toggle("hidden", !atCap);
+          const sw = document.getElementById("sell-cap-warn"); // 사용자 12-12: 자동 판매 탭 경고 한 줄(판매는 막지 않음) · 상한 해제 시 사라짐
+          if (sw) { sw.classList.toggle("hidden", !atCap); sw.classList.toggle("flex", atCap); }
           if (atCap) { const tip = `플레이어 Lv ${playerLvForMasteryCap(mLv).toLocaleString()} 달성 시 확장`; if (capEl.title !== tip) capEl.title = tip; }
         }
       }
@@ -22829,7 +22819,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.209";
+    const BUILD_ID = "2026-12-11.210";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
