@@ -5244,7 +5244,7 @@
     // 지시서 23 펫(불 · 물 · 번개) — 공격 없음 · 본진 안에서만 배회 · 스탯만 준다
     //  획득: 플레이어 Lv.10 불 · Lv.200 물 · Lv.1000 번개(도달 즉시 +0 증정, 로드 시 소급) · 알림 = 레드닷 + 토스트
     //  스탯: 효과(L) = 최대 × 0.9 × L/49 (L = 0~49), +50 = 최대
-    //  강화: L → L+1 에 펫 코어 L+1개. +0~+48 = 성공 50 · 유지 25 · −1 20 · −2 5(하한 +0) / +49 = 성공 50 · −1 25 · +0 초기화 25
+    //  강화: L → L+1 에 펫 코어 L+1개. 확률 = PET_ENH_BANDS(12-11 단계별 완화 · +49 = 성공 45 · −1 25 · +0 초기화 30)
     //  저장: sca.pets = { fire: { lv }, … }(없는 펫 = 미보유), sca.petCore = n
     // =========================================================================
     const PET_MAX_LV = 50;
@@ -5367,8 +5367,20 @@
     const PET_BY_ID = Object.fromEntries(PET_DEFS.map((d) => [d.id, d]));
     // 12-11 기획: 상점 유료 펫 효과 문구 = 펫 창과 같은 효과 표(PET_DEFS) 한 곳에서 읽는다(+50 최대값)
     for (const p of PAID_PETS) { const d = PET_BY_ID[p.id]; if (d) p.stats = d.stats.map((x) => `${x.label} +${x.max}${x.unit}`); }
-    const PET_ENH_ROWS = [["up", 50], ["keep", 25], ["d1", 20], ["d2", 5]];
-    const PET_ENH_ROWS_49 = [["up", 50], ["d1", 25], ["reset", 25]];
+    // 사용자 확정 12-11(라이브 피드백): 펫 강화 확률 단계별 완화 — 재료(펫 코어 L + 1개) 불변. 행 = 현재 강 L(L → L+1 시도) · 무료 · 유료 펫 공통
+    //  판정(rollWeighted) · 표시(petEnhanceRates)가 이 표 하나를 읽는다. 하한: 0에서 −1 · −2 = 0 유지 · 1에서 −2 = 0(petEnhanceOnce의 max(0, …))
+    const PET_ENH_BANDS = [
+      { to: 9, rows: [["up", 50], ["keep", 45], ["d1", 5]] },
+      { to: 19, rows: [["up", 50], ["keep", 40], ["d1", 5], ["d2", 5]] },
+      { to: 29, rows: [["up", 50], ["keep", 35], ["d1", 10], ["d2", 5]] },
+      { to: 39, rows: [["up", 50], ["keep", 30], ["d1", 15], ["d2", 5]] },
+      { to: 48, rows: [["up", 50], ["keep", 25], ["d1", 20], ["d2", 5]] },
+      { to: 49, rows: [["up", 45], ["d1", 25], ["reset", 30]] }
+    ];
+    function petEnhRows(L) {
+      for (const b of PET_ENH_BANDS) if (L <= b.to) return b.rows;
+      return PET_ENH_BANDS[PET_ENH_BANDS.length - 1].rows;
+    }
     const PET_CORE_DIV = 1; // v6b(보고_05 §7-6): 코어 확률 = 상자 드랍 확률(종전 ÷ 3) · 개인 보스 대박 코어 1% → 3%
     const MAP_PIECE_DIV = 3; // v6b: 맵 조각은 코어와 분리 — 상자 드랍 확률 ÷ 3 × 1.3 고정(수급 불변 · 사용자 확정)
     const PET_PARTY_CORE_PCT = 33.3;
@@ -6043,7 +6055,7 @@
       const cost = L + 1;
       if (petCoreCount() < cost) return null;
       state.sca.petCore = petCoreCount() - cost;
-      const r = rollWeighted(L >= 49 ? PET_ENH_ROWS_49 : PET_ENH_ROWS);
+      const r = rollWeighted(petEnhRows(L));
       const next = r === "up" ? L + 1 : r === "keep" ? L : r === "d1" ? Math.max(0, L - 1) : r === "d2" ? Math.max(0, L - 2) : 0;
       state.sca.pets[id].lv = next;
       if (next > L && next % 10 === 0) progFirst(`pet_${id}_${next}`); // 퍼널: +10 단위
@@ -6053,7 +6065,9 @@
       return { from: L, to: next, r, cost };
     }
     function petEnhanceRates(L) {
-      return L >= 49 ? { up: 50, keep: 0, d1: 25, d2: 0, reset: 25 } : { up: 50, keep: 25, d1: 20, d2: 5, reset: 0 };
+      const o = { up: 0, keep: 0, d1: 0, d2: 0, reset: 0 };
+      for (const [k, v] of petEnhRows(L)) o[k] = v;
+      return o;
     }
     function afterPetChange() {
       markJournalDirty();
@@ -6103,7 +6117,7 @@
     function openPetConfirm(id) {
       petConfirmId = id;
       const d = PET_BY_ID[id];
-      document.getElementById("pet-confirm-body").innerHTML = `<div class="text-center">${d.name} 펫 <b>+49 → +50</b> 강화</div><div>필요 코어 <b>50개</b> (보유 ${petCoreCount().toLocaleString()})</div><div>성공 50% · 실패 50%</div><div class="text-rose-300 font-bold">실패하면 50% 확률로 +0 초기화, 나머지는 −1</div>`;
+      document.getElementById("pet-confirm-body").innerHTML = `<div class="text-center">${d.name} 펫 <b>+49 → +50</b> 강화</div><div>필요 코어 <b>50개</b> (보유 ${petCoreCount().toLocaleString()})</div><div>성공 ${petEnhanceRates(49).up}% · 실패 ${100 - petEnhanceRates(49).up}%</div><div class="text-rose-300 font-bold">+0 초기화 ${petEnhanceRates(49).reset}% · −1 ${petEnhanceRates(49).d1}%</div>`; // 12-11: 확률 표(PET_ENH_BANDS)에서 읽음
       document.getElementById("pet-confirm-modal").classList.remove("hidden");
     }
     window.closePetConfirm = function () {
@@ -6453,7 +6467,7 @@
         const rt = petEnhanceRates(L);
         const rateLine = L >= PET_MAX_LV ? "최대 강화" : L >= 49
           ? `성공 ${rt.up}% · 실패 시 −1 ${rt.d1}% · <span class="text-rose-300 font-bold">+0 초기화 ${rt.reset}%</span>`
-          : `성공 ${rt.up}% · 유지 ${rt.keep}% · −1 ${rt.d1}% · −2 ${rt.d2}%`;
+          : [`성공 ${rt.up}%`, `유지 ${rt.keep}%`, `−1 ${rt.d1}%`, rt.d2 ? `−2 ${rt.d2}%` : ""].filter(Boolean).join(" · "); // 현재 강의 행(구간이 바뀌면 다음 렌더에서 바로 바뀜)
         const cost = L + 1;
         const can = L < PET_MAX_LV && coreN >= cost;
         const btn1 = L >= PET_MAX_LV ? "" : `<button type="button" onclick="petEnhanceClick('${d.id}')" ${can ? "" : "disabled"} class="sc-btn ${L >= 49 ? "bg-rose-700 border border-rose-300" : "sc-btn-emerald"} text-white px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap ${can ? "" : "opacity-40"}">${L >= 49 ? "+50 도전" : "강화 1회"} (코어 ${cost})</button>`;
@@ -22331,7 +22345,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.192";
+    const BUILD_ID = "2026-12-11.193";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
