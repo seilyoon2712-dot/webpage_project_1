@@ -8994,9 +8994,11 @@
     function dropFxMake(o, view) {
       const rs = o.rs || o.r, foot = o.foot != null ? o.foot : o.y + rs * 0.92;
       const sx = o.x + (Math.random() - 0.5) * rs * 0.3, sy = o.y - o.r * 0.25;
-      const lx = Math.max(8, Math.min(innerWidth - 8, o.x + (Math.random() * 2 - 1) * rs * 1.3));
+      // 12-11 기획: 착지 = 발밑 바깥 좌 · 우(몸 반폭 0.75r 밖). 몸 아래 한가운데 착지는 그림 윗부분이 몸통을 덮으므로 금지
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const lx = Math.max(8, Math.min(innerWidth - 8, o.x + side * rs * (0.8 + Math.random() * 0.6)));
       const ly = Math.min(innerHeight - 6, foot + Math.random() * rs * 0.45);
-      return { view, t0: dropFxNow(), sx, sy, lx, ly, h: o.r * (0.5 + Math.random() * 0.5) };
+      return { view, t0: dropFxNow(), sx, sy, lx, ly, side, h: o.r * (0.5 + Math.random() * 0.5) };
     }
     function dropFxEnsureLoop() {
       if (!dropFxRaf) dropFxRaf = requestAnimationFrame(drawDropFxLayer);
@@ -9011,8 +9013,9 @@
       { // 12-11 기획: 크기 = 정수 배율 · 이름표 위 금지 — 튀어 오른 꼭대기에서도 그림 윗변이 머리 위(중심 − 1.1 rs) 아래
         const rs = o.rs || o.r;
         f.s = dropGoldScale(tier, rs);
-        const sh = getDropGoldSprite(tier).height * f.s;
+        const sp = getDropGoldSprite(tier), sh = sp.height * f.s;
         f.h = Math.max(0, Math.min(f.h, Math.min(f.sy, f.ly) - (o.y - rs * 1.1) - sh));
+        f.lx = Math.max(8, Math.min(innerWidth - 8, f.lx + f.side * sp.width * f.s * 0.5)); // 그림 안쪽 끝도 몸 반폭 밖
       }
       dropFxList.push(f);
       dropFxStats.emitted++;
@@ -22226,7 +22229,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.190";
+    const BUILD_ID = "2026-12-11.191";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
