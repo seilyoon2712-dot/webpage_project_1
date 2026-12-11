@@ -695,7 +695,7 @@
     ];
 
     // 지시서 27-2: 최근 획득 50건(상자 · 티켓 · 펫 코어 · 크리스탈 1회 1만 개 이상) — 게임이 save.sca.gainLog 에 남긴다. 읽기 전용
-    const GAIN_SRC_LABEL = { hunt: "사냥(허수아비)", pboss: "개인 보스", zone: "파티 보스 존", supply: "보급 투하", bounty: "현상수배", roulette: "룰렛", shell: "구슬 찾기", quest: "일일 퀘스트", mail: "우편(관리자 지급 포함)", coupon: "쿠폰", admin: "관리자", gacha: "뽑기", sell: "유닛 판매", shop: "상점 구매" };
+    const GAIN_SRC_LABEL = { hunt: "사냥(허수아비)", pboss: "개인 보스", zone: "파티 보스 존", supply: "보급 투하", bounty: "현상수배", roulette: "룰렛", shell: "구슬 찾기", quest: "퀘스트", attend: "출석", daily: "일일 퀘스트 3/3", mail: "우편(관리자 지급 포함)", coupon: "쿠폰", admin: "관리자", gacha: "뽑기", sell: "유닛 판매", shop: "상점 구매" };
     function gainSrcText(src) {
       const [k, v] = String(src || "").split(":");
       const unit = k === "zone" ? "Lv." : "";

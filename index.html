@@ -962,6 +962,7 @@
             <button id="btn-sel-enhance" onclick="enhanceSelectedUnits()" class="sc-btn sc-btn-gold px-3 py-1.5 rounded-lg font-bold text-white text-xs whitespace-nowrap">
               <i data-ic="bolt"></i> <span class="sel-long">선택 유닛 </span>강화 (E)
             </button>
+            <button id="btn-sel-zone" type="button" onclick="sendSelectedToZone()" class="hidden sc-btn sc-btn-emerald px-3 py-1.5 rounded-lg font-bold text-white text-xs whitespace-nowrap" title="선택 중 가장 높은 강 1기를 파티 보스 존으로(이미 보낸 유닛은 본진으로 교체)"></button>
             <button id="btn-sell-selected" onclick="sellSelectedUnits()" class="hidden sc-btn sc-btn-crimson px-3 py-1.5 rounded-lg font-bold text-white text-xs whitespace-nowrap" title="선택한 유닛 중 판매 가능한 단계만 판매 → 숙련도 경험치">선택 유닛 판매</button>
           </div>
         </div>
@@ -5905,6 +5906,7 @@
       const next = r === "up" ? L + 1 : r === "keep" ? L : r === "d1" ? Math.max(0, L - 1) : r === "d2" ? Math.max(0, L - 2) : 0;
       state.sca.pets[id].lv = next;
       if (next > L && next % 10 === 0) progFirst(`pet_${id}_${next}`); // 퍼널: +10 단위
+      if (r === "up") countQuest("petUp"); // 44
       petVer++;
       invalidateDPSCache();
       return { from: L, to: next, r, cost };
@@ -6168,6 +6170,7 @@
       if (!state.sca.crystalStats || !state.sca.crystalStats[gid]) normalizeCrystalFields(state.sca);
       state.sca.crystalStats[gid][key] = k + 1;
       progFirst("st_cy_" + gid); // 퍼널: 첫 분배
+      countQuest("crystalStat"); // 44
       crystalChanged();
       renderModalBody("stats");
     };
@@ -6925,17 +6928,6 @@
     const DAILY_BUFF_REWARD_TYPE = { gold: "buffGold", dan: "buffDan", mastery: "buffMastery" };
     const KST_OFFSET_MS = 9 * 3600 * 1000;
     const SERVER_CLOCK_RESYNC_MS = 10 * 60 * 1000;
-    const DAILY_QUESTS = [
-      { id: "login", label: "접속", cond: "오늘 플레이 시간 누적 30분", cur: (d) => Math.min(DAILY_PLAY_SEC, d.playSec), max: DAILY_PLAY_SEC, fmt: (v) => `${Math.floor(v / 60)} / ${DAILY_PLAY_SEC / 60}분` },
-      { id: "roulette", label: "룰렛", cond: "오늘 룰렛 1회", cur: (d) => Math.min(1, d.roulette), max: 1, fmt: (v) => `${v} / 1회` },
-      { id: "shell", label: "구슬 찾기", cond: "오늘 구슬 찾기 1회", cur: (d) => Math.min(1, d.shell), max: 1, fmt: (v) => `${v} / 1회`, avail: () => (state.sca.level || 1) < MAX_LEVEL }, // 12-11 만렙은 구슬 찾기가 멈춘다 → 목록 · 전부 조건에서 뺀다
-      // 22-1-b: 긴급 현상수배 보상 수령 3회 → 카드 1~3등급 티켓 1장
-      { id: "bounty", label: "긴급 현상수배", cond: `오늘 ${DAILY_BOUNTY_N}회 완료(보상 받기)`, cur: (d) => Math.min(DAILY_BOUNTY_N, d.bounty || 0), max: DAILY_BOUNTY_N, fmt: (v) => `${v} / ${DAILY_BOUNTY_N}회`, ticket: "crt_card_low" }
-    ];
-    // 12-11(콘텐츠 01 §2-3-1): 지금 할 수 없는 퀘스트(avail false)는 목록 · 「전부 클리어」 조건에서 뺀다
-    function dailyQuestsActive() {
-      return DAILY_QUESTS.filter((q) => !q.avail || q.avail());
-    }
     let serverClock = null; // { ms: 서버 시각, perf: 그때의 performance.now() } — 기기 시계와 무관
     let serverClockBusy = false;
     function serverNowMs() {
@@ -7005,8 +6997,7 @@
         if (missedMs > 5000 && !accountReloading && !accountKicked) applyOfflineProgress(missedMs / 1000);
         serverClockRetryMs = SERVER_CLOCK_RETRY_MS;
         if (serverClockRetryTimer) { clearTimeout(serverClockRetryTimer); serverClockRetryTimer = null; }
-        ensureDailyDay();
-        if (first) mergeDailyUnsynced();
+        ensureQuestPeriods(true); // 44: 주기 경계 · 시각 확보 전 진행 옮김 · 출석
         syncDailyUI();
         return true;
       } finally {
@@ -7037,151 +7028,19 @@
         syncServerClock();
       }, wait);
     }
-    // 시각 확보 전에 쌓인 진행(이번 접속분). 시각을 받는 순간 날짜가 바뀌어 초기화돼도 오늘 진행으로 옮긴다
-    const dailyUnsynced = { playSec: 0, roulette: 0, shell: 0, bounty: 0 };
-    function mergeDailyUnsynced() {
-      const d = state.sca.daily;
-      if (!d) return;
-      for (const k of Object.keys(dailyUnsynced)) {
-        if (d.day && d._fresh) d[k] = (d[k] || 0) + dailyUnsynced[k];
-        dailyUnsynced[k] = 0;
-      }
-      delete d._fresh;
-      markJournalDirty();
-    }
-    function addDailyProgress(key, amount) {
-      if (!state.sca.daily) state.sca.daily = blankDaily("");
-      state.sca.daily[key] = (state.sca.daily[key] || 0) + amount;
-      if (!serverClock) dailyUnsynced[key] += amount;
-    }
-    function blankDaily(day) {
-      return { day, playSec: 0, roulette: 0, shell: 0, bounty: 0, claimed: { login: false, roulette: false, shell: false, bounty: false, all: false } };
-    }
-    // 서버 날짜가 확인되면 true. 날짜가 바뀌었으면 통째 초기화(받지 않은 보상은 소멸)
+    // 44: 일일 진행 · 주기 · 지급은 아래 퀘스트 모듈(countQuest · ensureQuestPeriods · questApi)로 옮겼다
     function ensureDailyDay() {
-      const now = serverNowMs();
-      if (now == null) return false;
-      const key = kstDayKey(now);
-      const d = state.sca.daily || (state.sca.daily = blankDaily(""));
-      if (d.day === "") d.day = key; // 새 계정·첫 동기화: 진행분 유지
-      else if (d.day !== key) {
-        state.sca.daily = blankDaily(key);
-        state.sca.daily._fresh = true; // 시각 확보 직후 초기화면 확보 전 진행분을 옮겨 담는다(mergeDailyUnsynced)
-        markJournalDirty();
-        syncDailyUI();
-      }
-      return true;
-    }
-    function dailyQuestDone(q, d = state.sca.daily) {
-      return q.cur(d) >= q.max;
-    }
-    function dailyClaimableCount() {
-      const d = state.sca.daily;
-      if (!d || !serverClock) return 0;
-      let n = dailyQuestsActive().reduce((acc, q) => acc + (dailyQuestDone(q, d) && !d.claimed[q.id] ? 1 : 0), 0);
-      if (!d.claimed.all && dailyQuestsActive().every((q) => d.claimed[q.id])) n++;
-      return n;
-    }
-    function countDailyAction(key) {
-      ensureDailyDay();
-      addDailyProgress(key, 1);
-      syncDailyUI();
+      return ensureQuestPeriods();
     }
     let lastDailyDotOn = null;
     function syncDailyUI() {
-      const on = (QUEST_V2_OPEN ? questClaimableCount() : dailyClaimableCount()) > 0;
+      const on = questClaimableCount() > 0;
       if (on !== lastDailyDotOn) {
         lastDailyDotOn = on;
         toggleHidden(document.getElementById("btn-daily-dot"), !on);
       }
-      if (activeModalType === "daily" && !document.getElementById("game-modal").classList.contains("hidden")) {
-        if (QUEST_V2_OPEN) renderQuestBody(document.getElementById("modal-content"));
-        else renderDailyBody(document.getElementById("modal-content"));
-      }
+      if (activeModalType === "daily" && !document.getElementById("game-modal").classList.contains("hidden")) renderQuestBody(document.getElementById("modal-content"));
     }
-    function renderDailyBody(el) {
-      if (!el) return;
-      const d = state.sca.daily || blankDaily("");
-      const now = serverNowMs();
-      const synced = now != null;
-      const left = synced ? msToNextKstDay(now) : 0;
-      const resetText = synced ? `초기화까지 ${Math.floor(left / 3600000)}시간 ${Math.floor((left % 3600000) / 60000)}분` : "시간 확인 중";
-      const btn = (id, ok, claimed) => claimed
-        ? `<span class="text-[11px] font-bold text-emerald-300 whitespace-nowrap">받기 완료</span>`
-        : `<button type="button" onclick="claimDailyQuest('${id}')" ${ok && synced ? "" : "disabled"} class="sc-btn ${ok && synced ? "sc-btn-emerald text-white" : "bg-slate-800 text-slate-500"} px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">${ok && !synced ? "시간 확인 중" : "받기"}</button>`;
-      const rows = dailyQuestsActive().map((q) => {
-        const v = q.cur(d);
-        const ok = v >= q.max;
-        const pct = Math.round((v / q.max) * 100);
-        return `<div class="rounded-xl px-3 py-2 border ${d.claimed[q.id] ? "bg-emerald-950/50 border-emerald-600/50" : ok ? "bg-slate-900/90 border-amber-400/60" : "bg-slate-900/80 border-slate-700"}">
-          <div class="flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-sm font-bold text-slate-100">${q.label} <span class="text-[11px] font-normal text-slate-400">${q.cond}</span></div>
-              <div class="text-[11px] text-cyan-200">${q.ticket ? `보상: ${CR_TICKETS[q.ticket].label} 1장` : "보상: 무작위 버프 ×3 (1분)"}</div>
-            </div>
-            ${btn(q.id, ok, d.claimed[q.id])}
-          </div>
-          <div class="mt-1.5 flex items-center gap-2">
-            <div class="flex-1 h-1.5 rounded bg-slate-800 overflow-hidden"><div class="h-full ${ok ? "bg-emerald-400" : "bg-cyan-500"}" style="width:${pct}%"></div></div>
-            <span class="text-[11px] text-slate-300 whitespace-nowrap">${q.fmt(Math.floor(v))}</span>
-          </div>
-        </div>`;
-      }).join("");
-      const allReady = dailyQuestsActive().every((q) => d.claimed[q.id]);
-      const allRow = `<div class="rounded-xl px-3 py-2.5 border ${d.claimed.all ? "bg-emerald-950/50 border-emerald-600/50" : allReady ? "bg-amber-950/40 border-amber-400/70" : "bg-slate-900/80 border-slate-700"} flex items-center justify-between gap-2">
-          <div>
-            <div class="text-sm font-bold text-amber-200">전부 클리어 <span class="text-[11px] font-normal text-slate-400">위 ${dailyQuestsActive().length}종 모두 받기</span></div>
-            <div class="text-[11px] text-amber-100">보상: 골드 획득 ×3 버프 3분 + 크레딧 ${DAILY_ALL_CREDITS}</div>
-          </div>
-          ${btn("all", allReady, d.claimed.all)}
-        </div>`;
-      setHtmlIfChanged(el, `
-        <div class="bg-slate-900/90 border border-cyan-500/40 rounded-xl p-2.5 text-[11px] text-slate-300 mb-2 flex items-center justify-between gap-2">
-          <span>매일 0시 초기화 · 안 받으면 사라져요</span>
-          <b class="text-cyan-200 whitespace-nowrap">${resetText}</b>
-        </div>
-        <div class="space-y-2">${rows}${allRow}</div>`);
-    }
-    window.claimDailyQuest = function (id) {
-      if (!accountProfile) return;
-      if (!ensureDailyDay()) {
-        showToast("서버 시각을 확인하는 중입니다. 잠시 후 다시 시도하세요.", "info");
-        syncServerClock();
-        return;
-      }
-      const d = state.sca.daily;
-      let title;
-      let items;
-      if (id === "all") {
-        if (d.claimed.all || !dailyQuestsActive().every((q) => d.claimed[q.id])) return;
-        d.claimed.all = true;
-        progFirst("u_dailyAll"); // 퍼널
-        state.sca.buffs.gold = (state.sca.buffs.gold || 0) + buffGainSec(DAILY_ALL_GOLD_BUFF_SEC, true);
-        crGain(DAILY_ALL_CREDITS, "daily");
-        title = "일일 퀘스트 전부 클리어";
-        items = [{ type: "buffGold", amount: DAILY_ALL_GOLD_BUFF_SEC / 60 }, { type: "credits", amount: DAILY_ALL_CREDITS }];
-      } else {
-        const q = dailyQuestsActive().find((x) => x.id === id);
-        if (!q || d.claimed[id] || !dailyQuestDone(q, d)) return;
-        d.claimed[id] = true;
-        title = `일일 퀘스트 「${q.label}」 보상`;
-        if (q.ticket) {
-          addInventoryItem(q.ticket, 1, "quest");
-          items = [{ type: q.ticket, amount: 1 }];
-        } else {
-          const t = rollWeighted(DAILY_BUFF_TYPES.map((x) => [x, 1]));
-          state.sca.buffs[t] = (state.sca.buffs[t] || 0) + buffGainSec(DAILY_BUFF_SEC, true);
-          items = [{ type: DAILY_BUFF_REWARD_TYPE[t], amount: DAILY_BUFF_SEC / 60 }];
-        }
-      }
-      invalidateDPSCache();
-      writeJournal();
-      saveCommanderRecord(null, true, true);
-      syncDailyUI();
-      syncRouletteUI();
-      updateHUD();
-      showRewardPopup(title, items);
-    };
 
 
     // =========================================================================
@@ -7190,7 +7049,7 @@
     //  카운터 · 저장 · 지급 · 출석 자동 지급은 구현 Cli가 window.questApi로 연결한다(요청서 P33)
     //  QUEST_V2_OPEN = false 동안: 상단 일일 아이콘은 종전 일일 창 · 출석 메뉴 숨김
     // =========================================================================
-    const QUEST_V2_OPEN = false;
+    const QUEST_V2_OPEN = true; // 44 연결 완료(구현 Cli)
     const QR = (k, n) => ({ k, n });
     const qBuffSvg = (fill, ring) => (s) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="${fill}" stroke="${ring}" stroke-width="1.6"/><text x="12" y="16" text-anchor="middle" font-size="10" font-weight="900" fill="#fff" font-family="system-ui">×3</text></svg>`;
     const QREW = {
@@ -7452,7 +7311,7 @@
       return `<svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><circle cx="20" cy="20" r="16.5" fill="rgba(225,29,72,.28)" stroke="#f43f5e" stroke-width="3"/><circle cx="20" cy="20" r="12.5" fill="none" stroke="#fb7185" stroke-width="1.3" stroke-dasharray="2 2"/><path d="M12.5 20.5l5.2 5.2 9.8-10.6" stroke="#fff1f2" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     }
     function renderAttendance(stampDay) {
-      const a = (state.sca && state.sca.attend) || { round: 1, count: 0, day: "" };
+      const a = attendViewState(); // 44: 저장 { day: 날짜 번호, count: 누계 } → 칸 · 바퀴 · 오늘
       const body = document.getElementById("attend-body");
       if (!body) return;
       const today = kstDayKey(serverNowMs() || Date.now()), gotToday = a.day === today;
@@ -7485,7 +7344,7 @@
         document.body.appendChild(m);
       }
       attendSheetDay = 0;
-      const a = (state.sca && state.sca.attend) || {};
+      const a = attendViewState();
       renderAttendance(opt.stamp ? a.count || 0 : 0);
       m.classList.remove("hidden");
     };
@@ -7500,6 +7359,359 @@
       const at = document.getElementById("btn-attend");
       if (at) at.classList.remove("hidden");
     })();
+    // =========================================================================
+    // 지시서 44 퀘스트 리뉴얼(콘텐츠 01c) · 출석(01b · 밸런스 05 §7-8) — 카운터 · 주기 · 지급 · 출석 자동 지급(구현 Cli)
+    //  화면은 위 UI 모듈(QUEST_TABS · questView · openAttendance). 연결 = window.questApi
+    //  저장(서버 Cli 통보):
+    //   sca.daily   = { day: "YYYY-MM-DD", n, c: {}, claimed: {}, gauge: { g1, g2, g3 } }
+    //   sca.weekly  = { wk: "w<그 주 월요일 날짜 번호>", n, c, claimed, gauge }
+    //   sca.monthly = { mo: "YYYY-MM", n, band 0~3, base: { boss, level, ms, dan, top }, c, claimed, gauge }
+    //   sca.attend  = { day: floor((서버 ms + 9h) / 하루), count: 누적 출석 수 }(서버 규칙 c82f0ce — 두 필드만 · 날짜가 바뀔 때만 +1)
+    //   sca.qMail   = [{ id, title, items: [{ type, amount }], t }] 주간 · 월간 미수령 → 퀘스트 우편(최대 10통)
+    //  n = 주기 시작에 고정한 분모(해금된 일반 퀘스트 수). 날짜 · 주 · 달은 전부 서버 시각(기기 시계 금지)
+    // =========================================================================
+    const Q_TABS3 = ["daily", "weekly", "monthly"];
+    const Q_PKEY = { daily: "day", weekly: "wk", monthly: "mo" };
+    const Q_NO_MONTHLY = { playSec: true }; // 01c §5: 접속 시간은 일일 · 주간만
+    const Q_TAB_LABEL = { daily: "일일", weekly: "주간", monthly: "월간" };
+    const Q_FUNNEL_TAB = { daily: "D", weekly: "W", monthly: "M" };
+    const Q_QMAIL_MAX = 10;
+    // 출석 지급 = 위 ATTEND_TABLE(UI attendReward와 같은 상수 한 곳)
+    const Q_BY_TAB_KEY = {};
+    for (const tab of Q_TABS3) {
+      Q_BY_TAB_KEY[tab] = {};
+      for (const q of QUEST_TABS[tab].list) (Q_BY_TAB_KEY[tab][q.key] || (Q_BY_TAB_KEY[tab][q.key] = [])).push(q);
+    }
+    const qDayNo = (ms) => Math.floor((ms + KST_OFFSET_MS) / 86400000);
+    function qWeekKey(ms) {
+      const d = qDayNo(ms);
+      return "w" + (d - ((d + 3) % 7)); // 날짜 번호 0 = 1970-01-01(목) → (d + 3) % 7 = 0 이 월요일
+    }
+    function qPeriodKeys(ms) {
+      const day = kstDayKey(ms);
+      return { daily: day, weekly: qWeekKey(ms), monthly: day.slice(0, 7) };
+    }
+    const qBandOf = (top) => (top <= 40 ? 0 : top <= 59 ? 1 : top <= 80 ? 2 : 3);
+    function qBlank(tab, key) {
+      const r = { n: 0, c: {}, claimed: {}, gauge: { g1: false, g2: false, g3: false } };
+      r[Q_PKEY[tab]] = key;
+      return r;
+    }
+    // ── 해금(전엔 목록 · 분모에서 빠짐)
+    function qHasBox() {
+      const pl = state.sca.progLog;
+      return !!(pl && pl.c && pl.c.box > 0) || Object.keys(state.sca.inventory || {}).some((k) => UNIT_BOX_BY_ID[k]);
+    }
+    // 개인 보스 해금 = 처치 기록이 있거나, 1단계 보스를 잡을 수 있는 전투력(보스 탭 안내와 같은 기준). 전투력 계산은 2초에 1회
+    let qPbossMemo = { at: -1e9, v: false };
+    function qPbossOpen() {
+      if ((state.sca.bossMax || 0) > 0) return true;
+      const p = performance.now();
+      if (p - qPbossMemo.at < 2000) return qPbossMemo.v;
+      let v = false;
+      try { v = !!PERSONAL_BOSSES[0] && personalBossDpsGrade(PERSONAL_BOSSES[0]) !== "low"; } catch (e) { v = false; }
+      qPbossMemo = { at: p, v };
+      return v;
+    }
+    const qHasMap = () => mapPieceCount() > 0 || Object.values((state.sca.maps && state.sca.maps.p) || {}).some((v) => v > 0);
+    const qHasCrystal = () => Object.values(state.sca.crystals || {}).some((v) => v > 0) || Object.values(state.sca.crystalStats || {}).some((g) => g && Object.keys(g).length);
+    function qUnlocked(id) {
+      const sca = state.sca;
+      switch (id) {
+        case "D3": case "W8": return (sca.level || 1) < MAX_LEVEL; // 만렙 구슬 찾기 정지
+        case "D6": case "W3": case "M3": return accountBestTier() >= 15;
+        case "D7": case "W6": return qHasBox();
+        case "D9": case "W4": case "M1": return qPbossOpen();
+        case "W10": case "M4": return qHasMap();
+        case "W11": case "M10": return qHasCrystal();
+        case "M5": return Object.keys(sca.pets || {}).length > 0;
+        case "M6": return Object.keys(sca.cards || {}).length + Object.keys(sca.runes || {}).length > 0;
+        default: return true;
+      }
+    }
+    function qDenomNow(tab) {
+      return QUEST_TABS[tab].list.filter((q) => !q.opt && questGoal(tab, q) != null && qUnlocked(q.id)).length;
+    }
+    function qBaseNow() {
+      const sca = state.sca;
+      return { boss: Math.floor(sca.bossMax || 0), level: Math.floor(sca.level || 1), ms: Math.floor(sca.masteryLevel || 1), dan: Math.floor(sca.danLevel || 0), top: accountBestTier() };
+    }
+    // 저장값 정리(불러오기). 구 일일 형식 { day, playSec, roulette, shell, bounty, claimed{login…all} }은 그날 진행 · 수령을 c · claimed로 옮긴다
+    function normalizeQuestRec(sca, tab) {
+      const src = sca[tab] && typeof sca[tab] === "object" && !Array.isArray(sca[tab]) ? sca[tab] : null;
+      const pk = Q_PKEY[tab];
+      if (!src) { sca[tab] = null; return; }
+      const num0 = (v) => Math.max(0, Number(v) || 0);
+      if (tab === "daily" && !src.c) {
+        const dc = src.claimed && typeof src.claimed === "object" ? src.claimed : {};
+        const r = qBlank("daily", typeof src.day === "string" ? src.day : "");
+        r.c = { playSec: num0(src.playSec), roulette: Math.floor(num0(src.roulette)), shell: Math.floor(num0(src.shell)), bounty: Math.floor(num0(src.bounty)) };
+        r.claimed = { D1: !!dc.login, D2: !!dc.roulette, D3: !!dc.shell, D4: !!dc.bounty };
+        if (dc.all) r.gauge.g3 = true; // 구 「전부 클리어」(골드 + 크레딧 2)를 받았으면 같은 날 3/3 상자는 받은 것으로(크레딧 이중 지급 방지)
+        r.legacy = 1; // 분모는 다음 시각 확보 때 채운다
+        sca[tab] = r;
+        return;
+      }
+      const r = qBlank(tab, typeof src[pk] === "string" ? src[pk].slice(0, 16) : "");
+      r.n = Math.max(0, Math.floor(Number(src.n) || 0));
+      for (const [k, v] of Object.entries(src.c && typeof src.c === "object" ? src.c : {})) if (QUEST_C_KEYS.includes(k)) r.c[k] = k === "playSec" ? num0(v) : Math.floor(num0(v));
+      const cl = src.claimed && typeof src.claimed === "object" ? src.claimed : {};
+      for (const q of QUEST_TABS[tab].list) if (cl[q.id] === true) r.claimed[q.id] = true;
+      const g = src.gauge && typeof src.gauge === "object" ? src.gauge : {};
+      r.gauge = { g1: g.g1 === true, g2: g.g2 === true, g3: g.g3 === true };
+      if (tab === "monthly") {
+        r.band = Math.max(0, Math.min(3, Math.floor(Number(src.band) || 0)));
+        const b = src.base && typeof src.base === "object" ? src.base : {};
+        r.base = { boss: Math.floor(num0(b.boss)), level: Math.max(1, Math.floor(num0(b.level))), ms: Math.max(1, Math.floor(num0(b.ms))), dan: Math.floor(num0(b.dan)), top: Math.max(1, Math.floor(num0(b.top))) };
+      }
+      if (src.legacy) r.legacy = 1;
+      sca[tab] = r;
+    }
+    const QUEST_C_KEYS = ["playSec", "roulette", "shell", "bounty", "enh", "sell", "box", "supply", "pboss", "stat", "gaugeD3", "mapPiece", "crystalStat", "zboss", "petUp", "crBreak", "gaugeW3", "attend"];
+    function normalizeQuestFields(sca) {
+      for (const tab of Q_TABS3) normalizeQuestRec(sca, tab);
+      const a = sca.attend && typeof sca.attend === "object" ? sca.attend : null;
+      if (a) sca.attend = { day: Math.max(0, Math.floor(Number(a.day) || 0)), count: Math.max(0, Math.floor(Number(a.count) || 0)) }; // 필드 삭제 · null 금지(없던 계정은 만들지 않음)
+      else delete sca.attend;
+      const qm = Array.isArray(sca.qMail) ? sca.qMail : [];
+      sca.qMail = qm.filter((m) => m && typeof m === "object" && typeof m.id === "string" && Array.isArray(m.items)).slice(-Q_QMAIL_MAX)
+        .map((m) => ({ id: m.id.slice(0, 40), title: String(m.title || "퀘스트 우편").slice(0, 60), t: Math.floor(Number(m.t) || 0), items: m.items.filter((it) => it && typeof it === "object" && typeof it.type === "string").map((it) => ({ type: it.type, amount: Math.max(0, Math.floor(Number(it.amount) || 0)) })) }));
+    }
+    // ── 시각 확보 전 진행(이번 접속분) — 확보 순간 새로 만든 주기 기록에만 옮긴다(같은 주기면 이미 들어가 있음)
+    const questUnsynced = {};
+    let qLastEnsureAt = -1e9;
+    // 주기 경계 확인(1초에 1회 이내 · 받기 · 시각 확보 때는 바로)
+    function ensureQuestPeriods(force = false) {
+      const now = serverNowMs();
+      if (now == null || !state.sca) return false;
+      const p = performance.now();
+      if (!force && p - qLastEnsureAt < 1000) return true;
+      qLastEnsureAt = p;
+      const sca = state.sca, keys = qPeriodKeys(now);
+      let changed = false;
+      for (const tab of Q_TABS3) {
+        const cur = sca[tab], pk = Q_PKEY[tab];
+        if (cur && cur.c && cur[pk] === keys[tab]) {
+          if (cur.legacy) { delete cur.legacy; cur.n = qDenomNow(tab); changed = true; }
+          continue;
+        }
+        if (cur && cur.c && cur[pk] && tab !== "daily") qMailUnclaimed(tab, cur, now); // 지난 주간 · 월간 미수령 → 퀘스트 우편 1통
+        const r = qBlank(tab, keys[tab]);
+        if (tab === "daily" && cur && cur.c && cur.day === "") { r.c = cur.c; r.claimed = cur.claimed; r.gauge = cur.gauge; } // 새 계정 첫 확보: 진행 유지
+        sca[tab] = r;
+        if (tab === "monthly") { r.band = qBandOf(accountBestTier()); r.base = qBaseNow(); }
+        r.n = qDenomNow(tab);
+        for (const [k, v] of Object.entries(questUnsynced)) if (!(tab === "monthly" && Q_NO_MONTHLY[k])) r.c[k] = (r.c[k] || 0) + v;
+        if (tab === "weekly") progFirst("u_weekly");
+        if (tab === "monthly") progFirst("u_monthly");
+        changed = true;
+      }
+      for (const k of Object.keys(questUnsynced)) delete questUnsynced[k];
+      attendCheck(now);
+      if (changed) { markJournalDirty(); syncDailyUI(); }
+      return true;
+    }
+    // ── 카운터: 하나로 일일 · 주간 · 월간 동시 가산(01b §7 · 01c §5)
+    let qDoneNames = [], qDoneTimer = null;
+    function countQuest(key, n = 1) {
+      if (!(n > 0) || !state.sca) return;
+      if (!serverClock) questUnsynced[key] = (questUnsynced[key] || 0) + n;
+      const sca = state.sca;
+      for (const tab of Q_TABS3) {
+        if (tab === "monthly" && Q_NO_MONTHLY[key]) continue;
+        const r = sca[tab];
+        if (!r || !r.c) continue;
+        const before = r.c[key] || 0;
+        r.c[key] = before + n;
+        const qs = Q_BY_TAB_KEY[tab][key];
+        if (!qs) continue;
+        for (const q of qs) {
+          const m = questGoal(tab, q);
+          if (m != null && before < m && before + n >= m && !r.claimed[q.id] && qUnlocked(q.id)) qDoneNames.push(`${Q_TAB_LABEL[tab]} ${q.name}`);
+        }
+      }
+      if (qDoneNames.length && !qDoneTimer) {
+        qDoneTimer = setTimeout(() => { // 같은 순간 여러 개 = 토스트 1줄
+          qDoneTimer = null;
+          const names = [...new Set(qDoneNames)];
+          qDoneNames = [];
+          if (QUEST_V2_OPEN) showToast(`퀘스트 완료 · ${names.slice(0, 3).join(" · ")}${names.length > 3 ? ` 외 ${names.length - 3}` : ""}`, "success");
+          syncDailyUI();
+        }, 0);
+      }
+    }
+    // ── 보상 확정(받는 순간 · 01b §0): 무작위 버프 굴림 · 상자 = 지금 사냥 단계 상자 표 굴림 후 계정 하향 · 맵 n피스 = 최저 번호 미완성 맵 피스당 조각 × n
+    function qLowestOpenMap() {
+      for (let n = 1; n <= MAP_COUNT; n++) if (mapProg(n) < MAP_PIECES) return n;
+      return MAP_COUNT;
+    }
+    const Q_TYPE = { buffGold: "buffGold", buffMs: "buffMastery", buffDan: "buffDan", core: "petCore", tCard: "crt_card_low", tRune: "crt_rune_low", rCard: "crt_card_rand", rRune: "crt_rune_rand", credit: "credits" };
+    function qResolve(rw) {
+      const out = {};
+      const add = (type, a) => { if (a > 0) out[type] = (out[type] || 0) + a; };
+      for (const r of rw || []) {
+        if (r.k === "buffRand") add(DAILY_BUFF_REWARD_TYPE[rollWeighted(DAILY_BUFF_TYPES.map((x) => [x, 1]))], r.n);
+        else if (r.k === "box") { const st = currentDummyStage(); for (let i = 0; i < r.n; i++) add(capBoxForAccount(rollHuntDropBox(st)), 1); }
+        else if (r.k === "piece") add("mapPiece", r.n * (MAP_PIECE_COST[qLowestOpenMap()] || 1));
+        else if (Q_TYPE[r.k]) add(Q_TYPE[r.k], r.n);
+      }
+      return Object.entries(out).map(([type, amount]) => ({ type, amount }));
+    }
+    // 지급: 버프 = buffGainSec(일일 퀘스트 버프 시간 효과 포함) · 크레딧 = crGain(출처 daily — 일일 3/3만) · 나머지 = grantRewardItems
+    function qGrant(items, src) {
+      const rest = [];
+      for (const it of items) {
+        const bk = it.type === "buffGold" ? "gold" : it.type === "buffMastery" ? "mastery" : it.type === "buffDan" ? "dan" : null;
+        if (bk) state.sca.buffs[bk] = (state.sca.buffs[bk] || 0) + buffGainSec(it.amount * 60, true);
+        else if (it.type === "credits") crGain(it.amount, "daily");
+        else rest.push(it);
+      }
+      if (rest.length) grantRewardItems(rest, src);
+    }
+    const qMerge = (a, b) => { const m = {}; for (const it of [...a, ...b]) m[it.type] = (m[it.type] || 0) + it.amount; return Object.entries(m).map(([type, amount]) => ({ type, amount })); };
+    // 한 탭에서 받을 수 있는 것 전부(퀘스트 → 구간 상자 반복) — collect = 지급 대신 모으기만(우편용)
+    function qTakeAll(tab, collect) {
+      let items = [], took = 0;
+      const rec = state.sca[tab];
+      if (!rec) return { items, took };
+      for (const row of questView(tab).rows) if (row.s === "ready") { const r = qTakeQuest(tab, row.q, collect); items = qMerge(items, r); took++; }
+      for (let i = 0; i < 3; i++) {
+        if (questView(tab).gs[i] !== "ready") continue;
+        items = qMerge(items, qTakeGauge(tab, i, collect)); took++;
+      }
+      return { items, took };
+    }
+    function qTakeQuest(tab, q, collect) {
+      state.sca[tab].claimed[q.id] = true;
+      const items = qResolve(q.rw);
+      if (!collect) qGrant(items, "quest");
+      return items;
+    }
+    function qTakeGauge(tab, i, collect) {
+      const rec = state.sca[tab];
+      rec.gauge["g" + (i + 1)] = true;
+      const items = qResolve(QUEST_TABS[tab].gauge[i]);
+      if (!collect) {
+        qGrant(items, "quest");
+        progFirst(tab === "monthly" ? `gM_${rec.band || 0}_${i + 1}` : `g${Q_FUNNEL_TAB[tab]}_${i + 1}`);
+        if (i === 2 && tab === "daily") countQuest("gaugeD3");
+        if (i === 2 && tab === "weekly") countQuest("gaugeW3");
+      }
+      return items;
+    }
+    function qMailUnclaimed(tab, rec, now) {
+      const sca = state.sca, keep = sca[tab];
+      sca[tab] = rec; // questView가 지난 기록을 읽게(지난 band · base 기준)
+      const { items } = qTakeAll(tab, true);
+      sca[tab] = keep;
+      if (!items.length) return;
+      if (!Array.isArray(sca.qMail)) sca.qMail = [];
+      const id = `q_${tab}_${rec[Q_PKEY[tab]]}`;
+      if (sca.qMail.some((m) => m.id === id)) return;
+      sca.qMail.push({ id, title: `지난 ${Q_TAB_LABEL[tab]} 퀘스트 미수령 보상`, items, t: Math.round(now) });
+      if (sca.qMail.length > Q_QMAIL_MAX) sca.qMail.splice(0, sca.qMail.length - Q_QMAIL_MAX);
+      updateMailBadge();
+    }
+    function qAfterClaim(title, items) {
+      invalidateDPSCache();
+      markJournalDirty();
+      writeJournal();
+      saveCommanderRecord(null, true, true);
+      syncDailyUI();
+      syncRouletteUI();
+      updateHUD();
+      if (items && items.length) showRewardPopup(title, items);
+    }
+    function qReadyCheck() {
+      if (!accountProfile || spectatingMemberKey) return false;
+      if (!ensureQuestPeriods(true)) { showToast("서버 시각을 확인하는 중입니다. 잠시 후 다시 시도하세요.", "info"); syncServerClock(); return false; }
+      return true;
+    }
+    window.questApi = {
+      claim(tab, id) {
+        if (!qReadyCheck()) return;
+        const row = questView(tab).rows.find((r) => r.q.id === id);
+        if (!row || row.s !== "ready") return;
+        const items = qTakeQuest(tab, row.q, false);
+        if (!items.length) showToast(`${Q_TAB_LABEL[tab]} 「${row.q.name}」 완료 · 게이지 +1`, "success");
+        qAfterClaim(`${Q_TAB_LABEL[tab]} 퀘스트 「${row.q.name}」 보상`, items);
+      },
+      claimGauge(tab, i) {
+        if (!qReadyCheck()) return;
+        if (questView(tab).gs[i] !== "ready") return;
+        qAfterClaim(`${Q_TAB_LABEL[tab]} 게이지 ${i + 1}/3 상자`, qTakeGauge(tab, i, false));
+      },
+      claimAll(tab) {
+        if (!qReadyCheck()) return;
+        const { items, took } = qTakeAll(tab, false);
+        if (!took) return;
+        if (!items.length) showToast(`${Q_TAB_LABEL[tab]} 퀘스트 ${took}개 완료 · 게이지 +${took}`, "success");
+        qAfterClaim(`${Q_TAB_LABEL[tab]} 퀘스트 모두 받기 (${took})`, items);
+      },
+      progress(tab, id) {
+        if (tab !== "monthly") return null;
+        const r = state.sca.monthly, sca = state.sca;
+        if (!r || !r.base) return null;
+        const b = r.base;
+        if (id === "M1") return Math.max(0, Math.floor(sca.bossMax || 0) - b.boss);
+        if (id === "M2") return Math.max(0, Math.floor(sca.level || 1) - b.level);
+        if (id === "M3") return Math.max(0, Math.floor(sca.masteryLevel || 1) - b.ms);
+        if (id === "M7") return accountBestTier() > b.top ? 1 : 0;
+        if (id === "M9") return Math.max(0, Math.floor(sca.danLevel || 0) - b.dan);
+        return null;
+      },
+      visible: (tab, id) => qUnlocked(id),
+      denom(tab) { const r = state.sca[tab]; return r && r.n > 0 ? r.n : undefined; }
+    };
+    // ── 퀘스트 우편(저장 안 · 우편함에 함께 표시)
+    window.claimQuestMail = function (id) {
+      if (!accountProfile || spectatingMemberKey) return;
+      const list = Array.isArray(state.sca.qMail) ? state.sca.qMail : [];
+      const targets = id === "all" ? list.slice() : list.filter((m) => m.id === id);
+      if (!targets.length) return;
+      let items = [];
+      for (const m of targets) { qGrant(m.items, "quest"); items = qMerge(items, m.items); }
+      state.sca.qMail = list.filter((m) => !targets.includes(m));
+      updateMailBadge();
+      qAfterClaim(`퀘스트 우편 ${targets.length}통 수령`, items);
+      if (activeModalType === "mail" && !document.getElementById("game-modal").classList.contains("hidden")) renderModalBody("mail");
+    };
+    // ── 출석: 그날 첫 인게임(서버 날짜) = 자동 지급 + 자동 표시(사용자 승인 예외) · 1일 1회 · 저장 즉시
+    //  기기 2대: 불러온 attend.day가 오늘이면 0 · 단일 접속(claimSession) · 서버 규칙(같은 날 count 재기록 거부)
+    let attendOpenOnGrant = true; // 로그인 직후 1회만 창을 연다(접속 중 자정을 넘기면 토스트만)
+    function attendCell(count) {
+      return count > 0 ? ((count - 1) % 28) + 1 : 0;
+    }
+    function attendCheck(now) {
+      const sca = state.sca;
+      if (!accountProfile || spectatingMemberKey || accountReloading || accountKicked || !sca) return;
+      const today = qDayNo(now), a = sca.attend;
+      if (a && a.day === today) { attendOpenOnGrant = false; return; }
+      const count = (a ? a.count : 0) + 1;
+      sca.attend = { day: today, count };
+      const cell = attendCell(count);
+      const items = qResolve([ATTEND_TABLE[cell - 1]]);
+      qGrant(items, "attend");
+      countQuest("attend");
+      invalidateDPSCache();
+      markJournalDirty();
+      writeJournal();
+      saveCommanderRecord(null, true, true); // 출석 처리 직후 즉시 저장(서버 규칙)
+      updateHUD();
+      const it = items[0];
+      showToast(`출석 ${cell}일차 보상 · ${it ? `${(REWARD_ITEM_DEFS[it.type] || INVENTORY_ITEMS[it.type] || {}).label || it.type} ×${it.amount}` : ""}`, "success");
+      const tutOn = !!tutData && tutData.main < TUTORIAL_MAIN.length;
+      if (QUEST_V2_OPEN && attendOpenOnGrant && !tutOn) setTimeout(() => window.openAttendance({ stamp: true }), 400);
+      attendOpenOnGrant = false;
+    }
+    // UI가 읽는 출석 보기 값: 칸(1~28) · 바퀴 · 오늘 받았는지(날짜 문자열 비교용)
+    function attendViewState() {
+      const a = state.sca && state.sca.attend;
+      const now = serverNowMs();
+      const count = a ? a.count : 0;
+      return { round: count > 0 ? Math.floor((count - 1) / 28) + 1 : 1, count: attendCell(count), day: a && now != null && a.day === qDayNo(now) ? kstDayKey(now) : "" };
+    }
+
 
     // =========================================================================
     // 인벤토리 · 버프 이용권 9종 · 유닛 상자 12종 (기획 지시서 05)
@@ -7820,7 +8032,7 @@
       for (const x of plan) {
         const e = bag && bag[x.id];
         if (!e) continue;
-        while (e.lb < x.to && e.n - 1 >= crBreakNeed(e.lb)) { e.n -= crBreakNeed(e.lb); e.lb += 1; }
+        while (e.lb < x.to && e.n - 1 >= crBreakNeed(e.lb)) { e.n -= crBreakNeed(e.lb); e.lb += 1; countQuest("crBreak"); } // 44 일괄 돌파 = 단계 수
       }
       crBulkKind = null;
       document.getElementById("cr-bulk-body").innerHTML = plan.length
@@ -7846,6 +8058,7 @@
       e.n -= need;
       e.lb += 1;
       progFirst("u_crBreak"); // 퍼널
+      countQuest("crBreak"); // 44
       showToast(`${d.name} 한계 돌파 ${e.lb}단계! (효과 ×${crLbMult(e.lb).toFixed(2)})`, "celebrate");
       afterCardRuneChange();
       renderCrDetail();
@@ -8292,7 +8505,7 @@
           lastBox = box;
           spawned.push([id, state.units[state.units.length - 1], lucky]);
         }
-        if (k > 0) { setInvCount(id, invCount(id) - k); progCount("box", k); } // 12-10 A
+        if (k > 0) { setInvCount(id, invCount(id) - k); progCount("box", k); countQuest("box", k); } // 12-10 A
         if (full) break;
       }
       const left = list.reduce((a, [id]) => a + (UNIT_BOX_BY_ID[id] ? invCount(id) : 0), 0);
@@ -10401,16 +10614,7 @@
       sca.bossMax = Math.max(0, Math.floor(Number(sca.bossMax) || 0));
       for (const a of ACHIEVEMENTS) if (a.boss && sca.achievements[a.id]) sca.bossMax = Math.max(sca.bossMax, a.boss);
       sca.achSeen = Math.max(0, Math.min(ACHIEVEMENTS.length, Math.floor(num(sca.achSeen))));
-      const dy = sca.daily && typeof sca.daily === "object" ? sca.daily : {};
-      const dc = dy.claimed && typeof dy.claimed === "object" ? dy.claimed : {};
-      sca.daily = {
-        day: typeof dy.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dy.day) ? dy.day : "",
-        playSec: num(dy.playSec),
-        roulette: Math.floor(num(dy.roulette)),
-        shell: Math.floor(num(dy.shell)),
-        bounty: Math.floor(num(dy.bounty)),
-        claimed: { login: !!dc.login, roulette: !!dc.roulette, shell: !!dc.shell, bounty: !!dc.bounty, all: !!dc.all }
-      };
+      normalizeQuestFields(sca); // 44 일일 · 주간 · 월간 · 출석 · 퀘스트 우편(구 일일 형식은 옮겨 담음)
       // 인벤토리: 정수 0~1,000,000. 모르는 id(이후 빌드의 아이템)도 버리지 않고 보존
       const inv = sca.inventory && typeof sca.inventory === "object" && !Array.isArray(sca.inventory) ? sca.inventory : {};
       sca.inventory = {};
@@ -11755,6 +11959,11 @@
           runes: JSON.parse(JSON.stringify(state.sca.runes || {})),
           runeSlots: [...(state.sca.runeSlots || [])],
           pets: JSON.parse(JSON.stringify(state.sca.pets || {})), // 23: { fire: { lv }, … }(중첩 배열 없음)
+          daily: state.sca.daily ? JSON.parse(JSON.stringify(state.sca.daily)) : null, // 44 { day, n, c, claimed, gauge }
+          weekly: state.sca.weekly ? JSON.parse(JSON.stringify(state.sca.weekly)) : null, // 44 { wk, n, c, claimed, gauge }
+          monthly: state.sca.monthly ? JSON.parse(JSON.stringify(state.sca.monthly)) : null, // 44 { mo, n, band, base, c, claimed, gauge }
+          attend: state.sca.attend ? { day: state.sca.attend.day, count: state.sca.attend.count } : undefined, // 44 { day, count }만(없는 계정은 필드 없음)
+          qMail: (state.sca.qMail || []).map((m) => ({ id: m.id, title: m.title, t: m.t, items: m.items.map((it) => ({ type: it.type, amount: it.amount })) })), // 44 퀘스트 우편(객체 배열)
           skins: { ...(state.sca.skins || {}) }, // 42 보유 스킨 { id: true }(true만 · 6종만 — normalizeSkinFields)
           petCore: Math.max(0, Math.floor(state.sca.petCore || 0)),
           maps: { cur: getEquippedMapNo(), p: { ...((state.sca.maps && state.sca.maps.p) || {}) } }, // 29 { cur, p: { "번호": 맞춘 수 } }(중첩 배열 없음)
@@ -11793,6 +12002,11 @@
         crOut: (payload.sca && payload.sca.crOut) || 0,
         evCr: (payload.sca && payload.sca.evCr) || null,
         skins: (payload.sca && payload.sca.skins) || {}, // 42 보유 스킨(이전 계정 값이 섞이지 않게)
+        daily: (payload.sca && payload.sca.daily) || null, // 44 퀘스트 · 출석(이전 계정 값이 섞이지 않게)
+        weekly: (payload.sca && payload.sca.weekly) || null,
+        monthly: (payload.sca && payload.sca.monthly) || null,
+        attend: (payload.sca && payload.sca.attend) || undefined,
+        qMail: (payload.sca && payload.sca.qMail) || [],
         adminUnit: !!(payload.sca && payload.sca.adminUnit), // 31-3
         stats: {
           ...state.sca.stats,
@@ -12590,8 +12804,9 @@
     function updateMailBadge() {
       const badge = document.getElementById("hud-mail-badge");
       if (!badge) return;
-      setText(badge, String(unclaimedMail.length));
-      toggleHidden(badge, unclaimedMail.length === 0);
+      const n = unclaimedMail.length + ((state.sca && state.sca.qMail) || []).length; // 44 퀘스트 우편 포함
+      setText(badge, String(n));
+      toggleHidden(badge, n === 0);
     }
 
     function renderMailBody(contentEl) {
@@ -12599,7 +12814,18 @@
         setHtmlIfChanged(contentEl, `<div class="text-slate-400 text-xs">로그인 후 이용할 수 있습니다.</div>`);
         return;
       }
-      const rows = unclaimedMail.map((m) => `
+      const qRows = ((state.sca && state.sca.qMail) || []).map((m) => `
+        <div class="bg-slate-900/90 border border-violet-400/40 rounded-xl p-3 space-y-1.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-sm font-bold text-violet-200">${escapeHtml(m.title)}</div>
+              <div class="text-[11px] text-slate-500">${m.t ? new Date(m.t).toLocaleString() : ""}</div>
+            </div>
+            <button type="button" onclick="claimQuestMail('${m.id}')" class="sc-btn sc-btn-emerald px-3 py-1.5 rounded-lg text-xs font-bold text-white whitespace-nowrap">받기</button>
+          </div>
+          <div class="flex flex-wrap gap-1">${rewardItemsInlineHtml(m.items)}</div>
+        </div>`).join(""); // 44 지난 주간 · 월간 미수령 보상
+      const rows = qRows + unclaimedMail.map((m) => `
         <div class="bg-slate-900/90 border border-cyan-500/30 rounded-xl p-3 space-y-1.5">
           <div class="flex items-start justify-between gap-2">
             <div>
@@ -12613,14 +12839,15 @@
         </div>`).join("");
       setHtmlIfChanged(contentEl, `
         <div class="flex items-center justify-between">
-          <span class="text-xs text-slate-400">받지 않은 우편 ${unclaimedMail.length}통 · 받은 우편은 목록에서 사라집니다</span>
-          ${unclaimedMail.length ? `<button type="button" onclick="claimMail('all')" class="sc-btn sc-btn-gold px-3 py-1.5 rounded-lg text-xs font-bold text-white">모두 받기</button>` : ""}
+          <span class="text-xs text-slate-400">받지 않은 우편 ${unclaimedMail.length + ((state.sca && state.sca.qMail) || []).length}통 · 받은 우편은 목록에서 사라집니다</span>
+          ${unclaimedMail.length + ((state.sca && state.sca.qMail) || []).length ? `<button type="button" onclick="claimMail('all')" class="sc-btn sc-btn-gold px-3 py-1.5 rounded-lg text-xs font-bold text-white">모두 받기</button>` : ""}
         </div>
         ${rows || `<div class="text-center text-slate-500 text-xs py-8">도착한 우편이 없습니다.</div>`}`);
     }
 
     window.claimMail = async function (mailId) {
       if (!accountProfile || mailClaimBusy) return;
+      if (mailId === "all" && state.sca.qMail && state.sca.qMail.length) window.claimQuestMail("all"); // 44 퀘스트 우편도 함께
       let targets = mailId === "all" ? unclaimedMail.slice() : unclaimedMail.filter((m) => m.id === mailId);
       if (!targets.length) return;
       // 31-3: 유닛 우편은 본진 빈자리가 모자라면 받지 않는다(우편 유지 · 일부 수령 없음). 「모두 받기」는 들어가지 못하는 유닛 우편만 건너뛴다
@@ -12973,7 +13200,8 @@
     }
     let zoneDailyToastAt = 0;
     function grantZoneReward(boss) {
-      progCount("zboss"); // 12-10 A 파티 보스 처치(보상을 받은 처치만)
+      progCount("zboss"); // 12-10 A
+      countQuest("zboss"); // 44 파티 보스 처치(보상을 받은 처치만)
       const gold = boss.rewardGold * getGoldBuffFactor();
       state.gold += gold;
       { const zp = ZONE_BOSS_POS(); dropFxGoldBurst(gold, zp.x, zp.y, getZoneBossRadius(boss.level), "zone"); } // 36 드랍 이펙트(UI)
@@ -13053,7 +13281,23 @@
         showToast("보낼 유닛이 없습니다.", "warn");
         return;
       }
-      const u = pickFrom.reduce((a, b) => (b.tier > a.tier ? b : a));
+      zoneSendUnit(pickFrom.reduce((a, b) => (b.tier > a.tier ? b : a)));
+    };
+    // 12-11 사용자: 선택 패널 「+n강 파티 보스 존으로」 — 선택 중 최고 강 1기(사령관 제외). 내 존 유닛이 있으면 본진으로 돌리고 교체(플레이어당 1기)
+    //  보내기 규칙(요구 DPS · 최소 피해) · 하트비트는 「유닛 보내기」와 같은 zoneSendUnit. 보낸 유닛만 선택에서 빠진다
+    function zoneSelBest() {
+      if (!state.roomCode || spectatingMemberKey) return null;
+      let best = null;
+      for (const u of state.units) if (u.selected && !u.inZone && (!best || u.tier > best.tier)) best = u;
+      return best;
+    }
+    window.sendSelectedToZone = function () {
+      const u = zoneSelBest();
+      if (!u) return;
+      if (getZoneUnit()) recallZoneUnitToBase(false);
+      zoneSendUnit(u);
+    };
+    function zoneSendUnit(u) {
       u.inZone = true;
       u.inHunt = false;
       u.selected = false;
@@ -13068,7 +13312,7 @@
       }
       netSendHeartbeat();
       updateHUD();
-    };
+    }
 
     window.recallZoneUnit = function () {
       if (!getZoneUnit()) {
@@ -13137,6 +13381,7 @@
       }
       if (!count) return { count: 0, exp: 0, cost: 0, want, short, cry };
       progCount("sell", count); // 12-10 A
+      countQuest("sell", count); // 44(판매는 15강 이상만)
       for (const gid in cry) addCrystals(gid, cry[gid], "sell"); // 27-2: 1회 1만 개 이상만 기록
       markJournalDirty();
       state.units = state.units.filter((u) => !ids.has(u.id));
@@ -13555,7 +13800,7 @@
       r.boxes.forEach((id) => { addInventoryItem(id, 1, "bounty"); cnt[id] = (cnt[id] || 0) + 1; });
       state.sca.bounty = { stage: 0, issuedAt: 0, done: false, nextAt: Math.round(now + bountyWaitMs()), seen: false };
       bountyShow = { stage: b.stage, exp: r.exp, mult: r.mult, cnt }; // 41-3 포스터 「완료」 도장 · 결과 표시용(지급과 무관)
-      countDailyAction("bounty"); // 22-1-b
+      countQuest("bounty"); // 22-1-b · 44
       progCount("bounty"); // 12-10 A
       if (auto) {
         showToast(`현상수배 완료 · 경험치 +${formatNum(r.exp)} (×${r.mult.toFixed(2)}) · 상자 ${r.boxes.length}개${r.boxes.length ? ` (${Object.entries(cnt).map(([id, n]) => `${INVENTORY_ITEMS[id].label}${n > 1 ? ` ×${n}` : ""}`).join(" · ")})` : ""} · 다음 의뢰까지 ${formatDuration(bountyWaitMs() / 1000)}`, "celebrate");
@@ -13720,7 +13965,7 @@
         {
           const cell = ROULETTE_CELLS[target];
           rouletteSpinning = false;
-          countDailyAction("roulette");
+          countQuest("roulette"); // 44
           progCount("roulette"); // 12-10 A
           if (cell.type === "crTicket") {
             addInventoryItem(cell.item, 1, "roulette");
@@ -14141,6 +14386,7 @@
       const c = all[i];
       const res = grantSupplyContents(c, stage);
       progCount("supply"); // 12-10 A
+      countQuest("supply"); // 44
       const got = supplyGotText(c, res);
       lastSupplyReveal = { picked: i, kinds: all.map((x) => x.kind), descs: all.map((x) => supplyContentsText(x)), got };
       writeJournal();
@@ -14454,7 +14700,7 @@
       const amount = crN ? 0 : Math.round(getExpNeeded(state.sca.level) * pct / 100);
       state.sca.shellReady = false;
       state.sca.shellCharge = 0;
-      countDailyAction("shell");
+      countQuest("shell"); // 44
       progCount("shell"); // 12-10 A
       if (amount > 0) addExp(amount);
       if (crN > 0) {
@@ -16096,6 +16342,7 @@
       if (roll.ok) {
         const prevTier = unit.tier;
         if (PROG_GATES[prevTier]) progGatePass(prevTier); // 퍼널: 관문 첫 통과
+        countQuest("enh"); // 44 강화 성공(대성공 포함)
         const step = tutForce ? 1 : rollGreatSuccess(prevTier);
         unit.tier = prevTier + step;
         markCodex(unit.tier); // [A]
@@ -16498,6 +16745,13 @@
           rateEl.classList.toggle("text-rose-300", state.gold < cost);
           rateEl.classList.toggle("text-amber-300", state.gold >= cost);
         }
+      }
+      // 12-11 「+n강 파티 보스 존으로」: 방 밖 · 보낼 유닛 없음이면 숨김(존 유닛은 선택 대상이 아니다)
+      const zBtn = document.getElementById("btn-sel-zone");
+      if (zBtn) {
+        const zb = zoneSelBest();
+        toggleHidden(zBtn, !zb);
+        if (zb) setText(zBtn, `+${zb.tier}강 파티 보스 존으로`);
       }
       // 선택 유닛 중 판매 가능(MASTERY_MIN_SELL_TIER강 이상, 존 제외)이 있으면 판매 버튼(사용자 2026-12-03)
       const sellBtn = document.getElementById("btn-sell-selected");
@@ -17134,7 +17388,8 @@
     function handleBossDefeated(boss) {
       const cfg = PERSONAL_BOSSES[boss.stage - 1] || boss;
       const golden = rollPct(GOLDEN_BOSS_PCT); // B6 대박 드롭(처치 시 판정)
-      progCount("pboss"); // 12-10 A
+      progCount("pboss"); // 12-10 A · 현상수배 처치 포함
+      countQuest("pboss"); // 44
       endPersonalBoss();
       const exp = Math.round(cfg.rewardExp * (golden ? GOLDEN_BOSS_EXP_MULT : 1) * (1 + crPoolEff("pbExp") / 100)); // 21-B 개인 보스 경험치 · 42 유료 펫
       state.sca.bossMax = Math.max(Number(state.sca.bossMax) || 0, cfg.stage); // 최고 처치 단계(업적 「n단계 이상」)
@@ -19309,9 +19564,7 @@
       // 일일 퀘스트 접속 시간: 로그인한 채 게임 시간이 흐른 만큼(백그라운드 워커 포함, 오프라인 정산은 simulate를 거치지 않아 제외)
       // 지시서 15-C: 시각 확보 여부와 무관하게 쌓는다(시각은 날짜 경계와 받기에만 쓴다)
       ensureDailyDay();
-      const beforePlay = state.sca.daily ? state.sca.daily.playSec : 0;
-      addDailyProgress("playSec", dt);
-      if (beforePlay < DAILY_PLAY_SEC && state.sca.daily.playSec >= DAILY_PLAY_SEC) syncDailyUI();
+      countQuest("playSec", dt); // 44 일일 · 주간(월간 제외)
 
       const currentFiveMinMark = Math.floor(state.sca.playTimeSec / 300);
       if (currentFiveMinMark > lastAutoSaveMark && (activeCommanderNickname || state.sca.nickname)) {
@@ -20539,9 +20792,8 @@
         return;
       }
       if (type === "daily") {
-        setText(titleEl, QUEST_V2_OPEN ? "퀘스트" : "일일 퀘스트");
-        if (QUEST_V2_OPEN) renderQuestBody(contentEl);
-        else renderDailyBody(contentEl);
+        setText(titleEl, "퀘스트");
+        renderQuestBody(contentEl);
         return;
       }
       if (type === "ach") {
@@ -20841,6 +21093,7 @@
       const r = mapPlace(state.sca, n, k);
       if (!r.placed) return;
       progFirst("u_mapPiece"); // 퍼널: 첫 사용
+      countQuest("mapPiece", r.placed); // 44 피스 맞추기
       const vis = Math.min(r.placed, 24);
       mapShown[n] = have + (r.placed - vis);
       mapDrawBoard(n, mapShown[n]);
@@ -21413,6 +21666,7 @@
       state.sca[pool.pointsKey] = pts - n;
       state.sca[pool.statsKey] = { ...(state.sca[pool.statsKey] || {}), [key]: cur + n };
       progFirst("st_" + poolKey); // 퍼널: 첫 분배
+      countQuest("stat"); // 44 능력치 분배 1회
       if (cur + n >= def.cap && depthBonusEligible(def)) showToast(`${def.line} ${lineDepthsDone(poolKey, def.line)}단계 완료 — 효과 +1%`, "success"); // 27-3: 팝업 없음
       onStatPointsChanged();
       scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
@@ -21465,7 +21719,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.166";
+    const BUILD_ID = "2026-12-11.167";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
