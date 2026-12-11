@@ -18268,31 +18268,49 @@
       const ds = unitBodyScale(), k = Math.max(0.05, canvasCssScale) * camera.zoom;
       ctx.save();
       ctx.font = "bold 11px Rajdhani, sans-serif";
-      const rectOf = (it, label) => {
+      // 기획 12-11 후속: 허수아비 이름표 상자 = 표지 금지 구역 — 위에 못 놓으면 발밑 아래(below)로 내린다
+      //  자리 순서: 0 위 → 1 발밑 아래 → 2 왼쪽 → 3 오른쪽(각각 「n강 ×m」 → 「n강」)
+      const rectOf = (it, label, pos = 0) => {
         const [px, py] = worldToCssPx(it.x, it.y);
-        const w = ctx.measureText(label).width + 11 * 0.5, h = 11 * 1.15;
-        const bottom = py - (it.r + 2) * ds * k;
+        const w = ctx.measureText(label).width + 11 * 0.5, h = 11 * 1.15, s = ds * k;
+        if (pos === 1) { const top = py + (it.r * UNIT_LABEL_FOOT + 2) * s; return [px - w / 2, top, px + w / 2, top + h]; }
+        if (pos >= 2) { const cy = py - it.r * UNIT_LABEL_SIDE_Y * s, ex = (it.r * UNIT_LABEL_SIDE_X + 2) * s; return pos === 2 ? [px - ex - w, cy - h / 2, px - ex, cy + h / 2] : [px + ex, cy - h / 2, px + ex + w, cy + h / 2]; }
+        const bottom = py - (it.r + 2) * s;
         return [px - w / 2, bottom - h, px + w / 2, bottom];
       };
-      const full = q.map((it) => rectOf(it, it.n > 1 ? `${it.tier}강 ×${it.n}` : `${it.tier}강`));
-      const short = q.map((it) => (it.n > 1 ? rectOf(it, `${it.tier}강`) : null));
+      const fullLabel = (it) => (it.n > 1 ? `${it.tier}강 ×${it.n}` : `${it.tier}강`);
+      const full = q.map((it) => rectOf(it, fullLabel(it)));
+      // 후보 상자(자리 4 × 전체/축약)는 표지 글꼴(11px)로 잰다 — ctx.restore() 전에
+      const cands = q.map((it) => {
+        const out = [];
+        for (let pos = 0; pos < 4; pos++) {
+          out.push({ pos, n: it.n, box: rectOf(it, fullLabel(it), pos) });
+          if (it.n > 1) out.push({ pos, n: 1, box: rectOf(it, `${it.tier}강`, pos) });
+        }
+        return out;
+      });
       ctx.restore();
       const GAP = 2;
       const hits = (a, b) => a[0] < b[2] + GAP && b[0] < a[2] + GAP && a[1] < b[3] + 1 && b[1] < a[3] + 1;
       const placed = [];
       const cmd = t ? cmdTagLayout(t, dBox ? full.concat([dBox]) : full) : null;
       if (cmd) placed.push(cmd.box);
+      if (dBox) placed.push(dBox); // 이름표는 맨 위 층 그대로 — 표지가 그 자리를 피한다
       const order = q.map((_, i) => i).sort((a, b) => (q[b].sel ? 1 : 0) - (q[a].sel ? 1 : 0) || q[b].tier - q[a].tier);
-      const mode = new Array(q.length).fill(0); // 0 생략 · 1 전체 · 2 축약
+      const pick = new Array(q.length).fill(null); // { pos, n, box } · null = 이번 프레임 생략
+      const free = (b) => !placed.some((p) => hits(p, b));
       for (const i of order) {
-        if (!placed.some((p) => hits(p, full[i]))) { mode[i] = 1; placed.push(full[i]); }
-        else if (short[i] && !placed.some((p) => hits(p, short[i]))) { mode[i] = 2; placed.push(short[i]); }
-        else if (q[i].sel) { mode[i] = short[i] ? 2 : 1; placed.push(short[i] || full[i]); } // 선택한 묶음은 항상 보인다
+        const it = q[i], cs = cands[i];
+        let c = cs.find((x) => free(x.box));
+        if (!c && it.sel) c = cs.find((x) => !dBox || !hits(dBox, x.box)) || cs[0]; // 선택한 묶음은 항상 보인다(이름표 자리는 피해서)
+        if (c) { pick[i] = c; placed.push(c.box); }
       }
-      q.forEach((it, i) => { if (mode[i]) drawUnitLabel(it.x, it.y, it.r, it.tier, it.color, mode[i] === 1 ? it.n : 1); });
+      q.forEach((it, i) => { const c = pick[i]; if (c) drawUnitLabel(it.x, it.y, it.r, it.tier, it.color, c.n, c.pos); });
       if (cmd) drawCommanderTag(t, null, cmd);
     }
-    function drawUnitLabel(x, y, r, tier, color, n = 1) {
+    const UNIT_LABEL_FOOT = 1.15; // 발밑 아래 표지: 선택 고리(중심 0.65r · 세로 반경 0.48r) 바로 아래
+    const UNIT_LABEL_SIDE_X = 0.85, UNIT_LABEL_SIDE_Y = 0.3; // 옆 표지: 몸 반폭 바깥 · 몸통 높이
+    function drawUnitLabel(x, y, r, tier, color, n = 1, pos = 0) {
       // 기획 12-10: 강 표지 = 화면 기준 고정 11px(카메라 배율 무관 · 위치만 월드) · 묶음은 「n강 ×m」 · 강 색상
       const ds = unitBodyScale();
       const fontPx = worldFontForScreenPx(11) / ds;
@@ -18305,11 +18323,13 @@
       const label = n > 1 ? `${tier}강 ×${n}` : `${tier}강`;
       const boxW = ctx.measureText(label).width + fontPx * 0.5;
       const boxH = fontPx * 1.15;
-      const boxTop = -r - boxH - 2;
+      const boxTop = pos === 1 ? r * UNIT_LABEL_FOOT + 2 : pos >= 2 ? -r * UNIT_LABEL_SIDE_Y - boxH / 2 : -r - boxH - 2;
+      const ex = r * UNIT_LABEL_SIDE_X + 2;
+      const boxX = pos === 2 ? -ex - boxW : pos === 3 ? ex : -boxW / 2;
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-boxW / 2, boxTop, boxW, boxH);
+      ctx.fillRect(boxX, boxTop, boxW, boxH);
       ctx.fillStyle = color;
-      ctx.fillText(label, 0, boxTop + boxH * 0.8);
+      ctx.fillText(label, boxX + boxW / 2, boxTop + boxH * 0.8);
       ctx.restore();
     }
 
@@ -22649,7 +22669,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.202";
+    const BUILD_ID = "2026-12-11.203";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
