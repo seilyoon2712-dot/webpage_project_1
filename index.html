@@ -1066,7 +1066,7 @@
         <div id="tier-buy-grid" class="grid grid-cols-4 sm:grid-cols-7 lg:grid-cols-14 gap-1.5"></div>
 
         <div class="flex flex-wrap items-center justify-between text-[11px] text-slate-400 pt-0.5">
-          <div id="autobuy-hint">자동 구매를 켜고 유닛을 누르면 <span data-auto-tick></span>초마다 계속 사요</div>
+          <span></span>
           <div class="flex items-center gap-3">
             <span id="base-unit-count" class="text-cyan-300 font-semibold">본진: 0기 | 전체: 0기</span>
             <span id="hud-max-tier" class="font-sc font-bold text-amber-300"></span>
@@ -1096,13 +1096,11 @@
       <div id="panel-sell" class="hidden flex-col gap-2">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2">
-            <span class="leading-tight"><span class="block font-bold text-violet-300 whitespace-nowrap">단계별 자동 판매</span><span class="block text-[11px] text-slate-400 whitespace-nowrap"><span data-mastery-min></span>강 이상 · 팔면 숙련도</span></span>
+            <span class="leading-tight"><span class="block font-bold text-violet-300 whitespace-nowrap">단계별 자동 판매</span><span class="block text-[11px] text-slate-400 whitespace-nowrap"><span data-mastery-min></span>강 이상</span></span>
             <button onclick="setAllAutoSell(false)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-semibold">모두 OFF</button>
             <button type="button" onclick="toggleAutoOrder('autoSellOrder')" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-600 hover:bg-slate-700 text-[11px] font-bold whitespace-nowrap" title="골드가 모자라면 그 순서에서 멈춥니다"><span class="text-slate-400 font-semibold">순서</span> <span id="auto-sell-order" class="text-cyan-300">낮은 등급 우선</span></button>
           </div>
-          <span class="text-[11px] text-slate-400">사냥터·파티 보스 존 유닛은 팔지 않습니다</span>
         </div>
-        <div class="text-[11px] text-amber-200 bg-amber-900/30 border border-amber-500/40 rounded px-2 py-1">같은 단계에 둘 다 켜면 <b>자동 판매가 먼저</b>예요.</div>
         <div id="auto-sell-grid" class="grid grid-cols-7 sm:grid-cols-10 md:grid-cols-15 lg:grid-cols-20 gap-1"></div>
       </div>
 
@@ -1371,13 +1369,13 @@
           <button id="btn-solo-start" onclick="startSoloMode()" class="sc-btn sc-btn-emerald px-4 py-2 rounded-xl text-sm font-bold text-white whitespace-nowrap">솔로 플레이 시작</button>
           <button onclick="logoutAccount()" class="sc-btn px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 border border-slate-600 text-slate-300 hover:bg-slate-700 whitespace-nowrap">로그아웃</button>
         </div>
-        <div id="nickname-status-msg" class="w-full text-[11px] text-slate-400">자동으로 저장돼요 · F9 바로 저장</div>
+        <div id="nickname-status-msg" class="w-full text-[11px] text-slate-400 empty:hidden"></div>
       </div>
 
       <div id="lobby-room-area" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
         <div class="bg-slate-900/80 border border-cyan-500/30 rounded-xl p-3">
           <div class="text-xs font-bold text-cyan-300 mb-2"><i data-ic="home"></i> 새 방 호스팅 (최대 4인)</div>
-          <p class="text-[11px] text-slate-400 mb-2.5">2~4인 · 인원당 +15% · 파티 보스 함께 잡기</p>
+          <p class="text-[11px] text-slate-400 mb-2.5">인원당 +15%</p>
           <button onclick="createMultiplayerRoom()" class="w-full sc-btn sc-btn-cyan py-2 rounded-lg text-xs font-bold text-white">
             방 만들기 (호스트)
           </button>
@@ -1418,7 +1416,6 @@
         <div id="roulette-wheel" class="relative w-full"></div>
         <div id="roulette-result" class="hidden"></div>
         <button type="button" id="roulette-spin-btn" onclick="spinRoulette()" class="w-full py-2.5 rounded-full text-sm font-extrabold text-white border-2 border-emerald-200/70 shadow-[0_4px_0_#14532d] active:translate-y-0.5 active:shadow-[0_2px_0_#14532d] disabled:opacity-60 disabled:shadow-none" style="background:linear-gradient(#4ade80,#16a34a 55%,#15803d)">무료 돌리기</button>
-        <div id="roulette-guide" class="text-[11px] text-slate-300 -mt-1"></div>
       </div>
       <div data-event-pane="supply" class="ev-plated hidden w-full flex-col items-center gap-2">
         <div id="supply-plate" class="w-full"></div>
@@ -1441,7 +1438,6 @@
         <div id="bounty-status" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
         <button type="button" id="bounty-summon-btn" onclick="summonBountyBoss()" class="hidden sc-btn sc-btn-crimson w-full py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50">의뢰 보스 소환</button>
         <button type="button" id="bounty-claim-btn" onclick="claimBounty()" class="hidden sc-btn sc-btn-gold w-full py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50">보상 받기</button>
-        <div class="text-[11px] text-slate-400 text-center">처치하면 바로 지급 · 5분 뒤 새 의뢰 · 초록 테두리 보스 중 1종</div>
       </div>
       <div data-event-pane="shell" class="ev-plated hidden w-full flex-col items-center gap-2">
         <div id="shell-plate" class="w-full"></div>
@@ -4457,7 +4453,7 @@
       const cr = state.sca.credits || 0;
       setHtmlIfChanged(document.getElementById("shop-tabs"), [["skin", "스킨"], ["pet", "펫"]].map(([k, l]) => `<button type="button" onclick="setShopTab('${k}')" class="sc-btn flex-1 px-2 py-1.5 rounded-lg text-xs font-bold ${shopTab === k ? "bg-amber-600 text-white border border-amber-300" : "bg-slate-800 text-slate-300 border border-slate-600"}">${l}</button>`).join(""));
       const list = shopTab === "skin" ? PAID_SKINS : PAID_PETS;
-      setHtmlIfChanged(document.getElementById("shop-list"), `<div class="text-[11px] text-slate-400">${shopTab === "skin" ? "보유만 해도 능력치 적용 · 장착은 옷장에서(보기만 바뀜)" : "보유하면 본진에 나와요 · 강화는 다른 펫과 같아요"}</div>` + list.map((d) => paidCardHtml(d)).join(""));
+      setHtmlIfChanged(document.getElementById("shop-list"), list.map((d) => paidCardHtml(d)).join(""));
       document.getElementById("shop-credits").textContent = `보유 크레딧 ${cr.toLocaleString()}`;
     }
     window.openShop = function (tab) {
@@ -5197,8 +5193,8 @@
       return STAT_POOLS[poolKey].defs.reduce((a, d) => a + (d.inf ? 0 : d.cap), 0);
     }
     function getStatGate(poolKey, def) {
-      if (def.inf) return poolFiniteMaxed(poolKey) ? { unlocked: true, reason: "" } : { unlocked: false, reason: "유한 스탯 전부 만렙 시 해금", short: "위 칸 전부 다 찍으면 열려요" };
-      if (def.topReq && atkTopEver() < def.topReq) return { unlocked: false, reason: `최고 ${def.topReq}강 도달 시 해금`, short: `${def.topReq}강 달성 시 열려요` }; // 43 v6b
+      if (def.inf) return poolFiniteMaxed(poolKey) ? { unlocked: true, reason: "" } : { unlocked: false, reason: "유한 스탯 전부 만렙 시 해금", short: "위 칸 전부 완료 필요" };
+      if (def.topReq && atkTopEver() < def.topReq) return { unlocked: false, reason: `최고 ${def.topReq}강 도달 시 해금`, short: `${def.topReq}강 달성 필요` }; // 43 v6b
       if (!def.req) return { unlocked: true, reason: "" };
       const reqDef = STAT_POOLS[poolKey].defs.find((d) => d.key === def.req);
       const cur = poolStat(poolKey, def.req);
@@ -5962,8 +5958,8 @@
         </div>`;
       }).join("");
       const paid = PAID_SKINS.map((d) => paidCardHtml(d, 56, true)).join("");
-      setHtmlIfChanged(el, `<div class="text-[11px] text-slate-400 mb-2">보기만 바뀌어요 · 능력치 변화 없음</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${cards}</div>
-        <div class="mt-3 mb-2 flex items-baseline gap-2"><span class="text-sm font-bold text-amber-300">상점 스킨</span><span class="text-[11px] text-slate-400">보유만 해도 능력치 적용 · 장착과 무관</span></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${paid}</div>`);
+      setHtmlIfChanged(el, `<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${cards}</div>
+        <div class="mt-3 mb-2 flex items-baseline gap-2"><span class="text-sm font-bold text-amber-300">상점 스킨</span></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${paid}</div>`);
     }
     function grantPetsByLevel(silent = false) {
       const sca = state.sca;
@@ -7001,7 +6997,6 @@
       const groups = ["개인 보스", "플레이어 레벨", "숙련도", "최초 강화"];
       setHtmlIfChanged(el, `
         <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-3 text-xs text-slate-300 mb-2 flex items-center justify-between gap-2">
-          <span>업적 1개마다 <b class="text-amber-200">사냥터 배치 +1</b></span>
           <b class="font-sc text-emerald-300 text-sm whitespace-nowrap">사냥터 ${cap} / ${HUNT_CAP_BASE + ACHIEVEMENTS.length}</b>
         </div>
         <div class="space-y-2 max-h-[60%] overflow-y-auto">
@@ -7345,7 +7340,7 @@
           <div class="absolute left-0 right-0 rounded-full bg-slate-800 border border-slate-700 overflow-hidden" style="top:22px;height:10px"><div class="q-gauge-fill h-full rounded-full" style="width:${(V.have / V.N) * 100}%"></div></div>
           <div class="absolute left-0 right-0" style="top:27px;height:0">${chests}</div>
         </div>
-        <div class="text-[11px] ${tipTxt ? "text-slate-100 rounded-lg bg-slate-800/80 py-1 px-2" : "text-slate-500"} text-center mt-1">${tipTxt || "받기까지 끝낸 퀘스트만 들어가요 · 상자를 눌러 보상 보기"}</div>
+        ${tipTxt ? `<div class="text-[11px] text-slate-100 rounded-lg bg-slate-800/80 py-1 px-2 text-center mt-1">${tipTxt}</div>` : ""}
       </div>`;
       const cards = V.rows.map((r) => {
         const { q, s } = r, pct = Math.min(100, (r.v / r.m) * 100);
@@ -7427,12 +7422,12 @@
           <div class="flex items-center justify-between mb-2"><b class="text-sm ${attendSheetDay % 7 === 0 ? "text-yellow-200" : "text-slate-100"}">${attendSheetDay}일차 보상</b><button type="button" onclick="attendSheet(0)" class="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center" aria-label="닫기">${uiIcon("close", 14, "#cbd5e1")}</button></div>
           <div class="grid grid-cols-2 gap-1.5">${attendReward(attendSheetDay).map((r) => `<div class="flex items-center gap-2 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1.5">${QREW[r.k].ic(22)}<span class="text-[11px] text-slate-200 leading-tight">${QREW[r.k].l}<b class="block text-amber-200">${qRewNum(r)}</b></span></div>`).join("")}</div>
         </div>` : "";
-      body.innerHTML = `<div class="rounded-2xl border border-cyan-400/40 bg-gradient-to-b from-slate-900 to-slate-950 px-3 py-2.5 mb-2.5 flex items-center gap-2">${qS(28, QACT.attend)}<span><b class="block text-sm text-slate-100">${a.count || 0}일째 출석 · ${a.round || 1}바퀴</b><span class="text-[11px] text-slate-400">하루 1칸 · 빠진 날은 다음 칸으로 이어져요</span></span></div>
+      body.innerHTML = `<div class="rounded-2xl border border-cyan-400/40 bg-gradient-to-b from-slate-900 to-slate-950 px-3 py-2.5 mb-2.5 flex items-center gap-2">${qS(28, QACT.attend)}<b class="text-sm text-slate-100">${a.count || 0}일째 출석 · ${a.round || 1}바퀴</b></div>
         <div class="grid grid-cols-7 gap-x-1.5 gap-y-2.5 mb-2.5">${attendCellsHtml(a, stampDay)}</div>
-        <div class="rounded-xl border ${gotToday ? "border-emerald-500/50 bg-emerald-950/30" : "border-slate-700 bg-slate-900/70"} px-3 py-2 text-[11px] text-slate-200 flex items-center justify-between gap-2">
-          <span>${gotToday ? `<b class="text-emerald-300">오늘 보상 지급 완료</b>` : "매일 처음 들어오면 자동으로 받아요"}</span>
-          <span class="shrink-0 text-slate-400">${gotToday && (a.count || 0) < 28 ? `내일 ${nextDay}일차` : ""}</span>
-        </div>${sheet}`;
+        ${gotToday ? `<div class="rounded-xl border border-emerald-500/50 bg-emerald-950/30 px-3 py-2 text-[11px] text-slate-200 flex items-center justify-between gap-2">
+          <b class="text-emerald-300">오늘 보상 지급 완료</b>
+          <span class="shrink-0 text-slate-400">${(a.count || 0) < 28 ? `내일 ${nextDay}일차` : ""}</span>
+        </div>` : ""}${sheet}`;
     }
     window.attendSheet = function (d) {
       attendSheetDay = d === attendSheetDay ? 0 : d;
@@ -8016,7 +8011,7 @@
         </button>`;
       }).join("");
       const bulk = crBulkPlan(kind); // 24-4
-      const head = `<div class="flex items-center justify-between gap-2 text-[11px] text-slate-400 mb-1.5"><span>보유 <b class="text-slate-200">${owned}</b> / ${list.length}종 · ${kind === "card" ? "보유만 해도 전부 적용" : `장착한 룬만 적용 (${(state.sca.runeSlots || []).length} / ${runeSlotCount()}칸)`}</span><span class="flex items-center gap-2 shrink-0"><button type="button" onclick="openCrBulk('${kind}')" ${bulk.length ? "" : "disabled"} class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">일괄 돌파</button><button type="button" onclick="openModal('buffs')" class="text-cyan-300 hover:underline">적용 효과 보기</button></span></div>`;
+      const head = `<div class="flex items-center justify-between gap-2 text-[11px] text-slate-400 mb-1.5"><span>보유 <b class="text-slate-200">${owned}</b> / ${list.length}종${kind === "card" ? "" : ` · 장착 ${(state.sca.runeSlots || []).length} / ${runeSlotCount()}칸`}</span><span class="flex items-center gap-2 shrink-0"><button type="button" onclick="openCrBulk('${kind}')" ${bulk.length ? "" : "disabled"} class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">일괄 돌파</button><button type="button" onclick="openModal('buffs')" class="text-cyan-300 hover:underline">적용 효과 보기</button></span></div>`;
       return head + (kind === "rune" ? runeSlotRingHtml() : "") + `<div class="grid gap-1.5" style="grid-template-columns:repeat(auto-fill,minmax(62px,1fr))">${cells}</div>`;
     }
     // 룬 장착 화면: 12칸 원형 배치, 잠긴 칸에는 해금 레벨
@@ -8470,7 +8465,7 @@
         grp.set(r.id, g0);
       }
       const rows = [...grp.values()].sort((a, b) => CR_DEFS[b.id].grade - CR_DEFS[a.id].grade || (a.id < b.id ? -1 : 1));
-      list.innerHTML = `<div class="text-[11px] text-slate-400 mb-1">결과 — 누르면 상세</div><div class="space-y-1">${rows.map((r) => {
+      list.innerHTML = `<div class="text-[11px] text-slate-400 mb-1">결과</div><div class="space-y-1">${rows.map((r) => {
         const d = CR_DEFS[r.id], gc = CR_GRADES[d.grade];
         return `<button type="button" onclick="openCrDetail('${d.id}')" class="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 bg-slate-900/90 border border-slate-700 hover:border-amber-300 text-left"><span class="text-xs font-bold truncate"><span style="color:${gc.color}">[${gc.name}]</span> <span class="text-slate-100">${escapeHtml(d.name)}</span></span><span class="text-[10px] font-black ${r.isNew ? "text-emerald-300" : "text-slate-500"} shrink-0">${r.n > 1 ? `×${r.n} ` : ""}${r.isNew ? "NEW" : "중복"}</span></button>`;
       }).join("")}</div>`;
@@ -13039,7 +13034,7 @@
         </div>`).join("");
       setHtmlIfChanged(contentEl, `
         <div class="flex items-center justify-between">
-          <span class="text-xs text-slate-400">받지 않은 우편 ${unclaimedMail.length + ((state.sca && state.sca.qMail) || []).length}통 · 받은 우편은 목록에서 사라집니다</span>
+          <span class="text-xs text-slate-400">받지 않은 우편 ${unclaimedMail.length + ((state.sca && state.sca.qMail) || []).length}통</span>
           ${unclaimedMail.length + ((state.sca && state.sca.qMail) || []).length ? `<button type="button" onclick="claimMail('all')" class="sc-btn sc-btn-gold shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold text-white">모두 받기</button>` : ""}
         </div>
         ${rows || `<div class="text-center text-slate-500 text-xs py-8">도착한 우편이 없습니다.</div>`}`);
@@ -13095,7 +13090,6 @@
       contentEl.__lastHtml = null;
       contentEl.innerHTML = `
         <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-4 space-y-3">
-          <div class="text-xs text-slate-300">쿠폰 번호를 넣어 주세요 · 계정당 1번</div>
           <form onsubmit="event.preventDefault(); redeemCoupon();" class="flex gap-2">
             <input id="coupon-code-input" type="text" maxlength="24" autocomplete="off" placeholder="쿠폰 번호" class="flex-1 bg-slate-950 border border-amber-500/40 rounded-xl px-3 py-2 text-sm uppercase font-sc text-amber-200 focus:outline-none focus:border-amber-400" />
             <button type="submit" class="sc-btn sc-btn-gold px-4 py-2 rounded-xl text-sm font-bold text-white whitespace-nowrap">사용</button>
@@ -14060,10 +14054,10 @@
         // 결과 전에는 범위만(§0)
         setHtmlIfChanged(reward, `<span class="inline-flex items-center gap-1">${uiIcon("star", 16, "#b45309")}경험치</span><span class="inline-flex items-center gap-1">${uiIcon("gift", 16, "#b45309")}상자 0~2개</span>`);
         toggleHidden(stamp, !b.done);
-        setText(document.getElementById("bounty-status"), b.done ? "처치 완료! 보상을 받으세요" : "보스 탭에서 잡으세요");
+        setText(document.getElementById("bounty-status"), b.done ? "처치 완료" : "");
       } else {
         setHtmlIfChanged(info, `<div>새 의뢰를 기다리는 중</div>`);
-        setHtmlIfChanged(reward, `<span class="opacity-70">보상은 의뢰가 오면 붙어요</span>`);
+        setHtmlIfChanged(reward, "");
         toggleHidden(stamp, true);
         setText(document.getElementById("bounty-status"), nextLine); // 포스터 아래 한 줄
       }
@@ -14208,7 +14202,6 @@
         spin.disabled = !ready || rouletteSpinning;
         setText(spin, rouletteSpinning ? "돌아가는 중..." : ready ? "무료 돌리기" : `다음 무료까지 ${formatDuration(rouletteIntervalSec() - state.sca.rouletteCharge)}`);
       }
-      setText(document.getElementById("roulette-guide"), `${Math.round(rouletteIntervalSec() / 60)}분마다 무료 1회`);
       syncRouletteHub();
       syncHudBuffChips(document.getElementById("hud-buffs"));
     }
@@ -14569,9 +14562,9 @@
       setText(document.getElementById("sp-timer-sub"), showTimer ? "다음 보급까지" : "");
       const ph = supplyRound && supplyRound.phase;
       setText(document.getElementById("supply-status"),
-        ph === "pick" ? `캡슐 하나를 고르세요 · 기준 강 ${Math.min(SUPPLY_MAX_TIER, supplyBaseTier())}강`
+        ph === "pick" ? `기준 ${Math.min(SUPPLY_MAX_TIER, supplyBaseTier())}강`
         : ph === "reveal" ? "여는 중…"
-        : ph === "done" ? "받기를 누르면 맵에 떨어집니다"
+        : ph === "done" ? ""
         : showTimer ? "" : `다음 보급까지 ${left}`); // 대기 화면은 하늘에 큰 시계
       toggleHidden(document.getElementById("supply-claim-btn"), !(ph === "done" && pendingSupply));
     }
@@ -20811,12 +20804,12 @@
     function statPoolHeader(poolKey) {
       const sca = state.sca;
       if (poolKey === "player") {
-        return { lv: sca.level >= MAX_LEVEL ? `Lv.${MAX_LEVEL} (MAX)` : `Lv.${sca.level.toLocaleString()}`, exp: sca.level >= MAX_LEVEL ? "MAX" : `${formatNum(sca.exp)} / ${formatNum(getExpNeeded(sca.level))}`, note: `레벨당 ${PLAYER_POINTS_PER_LEVEL}포인트 · 보스 처치로 경험치` };
+        return { lv: sca.level >= MAX_LEVEL ? `Lv.${MAX_LEVEL} (MAX)` : `Lv.${sca.level.toLocaleString()}`, exp: sca.level >= MAX_LEVEL ? "MAX" : `${formatNum(sca.exp)} / ${formatNum(getExpNeeded(sca.level))}`, note: "" };
       }
       if (poolKey === "dan") {
-        return { lv: `${(sca.danLevel || 0).toLocaleString()}단`, exp: sca.danLevel >= DAN_MAX ? "MAX" : `${formatNum(sca.danExp || 0)} / ${formatNum(getDanExpNeeded(sca.danLevel || 0))}`, note: `1단마다 1포인트 · 단수 허수아비 · 파티 보스로 경험치` };
+        return { lv: `${(sca.danLevel || 0).toLocaleString()}단`, exp: sca.danLevel >= DAN_MAX ? "MAX" : `${formatNum(sca.danExp || 0)} / ${formatNum(getDanExpNeeded(sca.danLevel || 0))}`, note: "" };
       }
-      return { lv: `Lv.${(sca.masteryLevel || 1).toLocaleString()}`, exp: sca.masteryLevel >= MASTERY_MAX ? "MAX" : `${formatNum(sca.masteryExp || 0)} / ${formatNum(getMasteryExpNeeded(sca.masteryLevel || 1))}`, note: `레벨당 ${MASTERY_POINTS_PER_LEVEL}포인트 · ${MASTERY_MIN_SELL_TIER}강 이상 판매로 경험치` };
+      return { lv: `Lv.${(sca.masteryLevel || 1).toLocaleString()}`, exp: sca.masteryLevel >= MASTERY_MAX ? "MAX" : `${formatNum(sca.masteryExp || 0)} / ${formatNum(getMasteryExpNeeded(sca.masteryLevel || 1))}`, note: "" };
     }
 
     function renderStatsBody(contentEl) {
@@ -20845,7 +20838,7 @@
       //  강화 확률은 1~59강 줄까지 한 묶음(시작 강 순) — 「60강부터만 강화 확률이 있다」는 오해 방지
       const lockText = (d, gate) => {
         const rq = d.req && pool.defs.find((x) => x.key === d.req);
-        return rq && rq.line !== d.line ? `「${rq.line}」 전 단계를 다 찍으면 열려요` : gate.short || gate.reason;
+        return rq && rq.line !== d.line ? `「${rq.line}」 완료 필요` : gate.short || gate.reason;
       };
       const lineCard = (defs) => {
         const total = poolLineTotal(poolKey, defs[0].line);
@@ -20886,12 +20879,12 @@
           <div class="flex items-baseline gap-1.5 mt-1 mb-1"><b class="text-xs ${cls}">${title}</b><span class="text-[11px] text-slate-500">${note}</span></div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${lines.map(lineCard).join("")}</div></div>` : "");
       const infOpen = poolFiniteMaxed(poolKey);
-      const body = sec("강화 확률", "괄호 안의 강을 강화할 때 더해져요", "text-purple-200", enhLines)
-        + sec("공격력", "적힌 강의 유닛만", "text-rose-200", atkLines)
+      const body = sec("강화 확률", "", "text-purple-200", enhLines)
+        + sec("공격력", "", "text-rose-200", atkLines)
         + sec("전투", "", "text-cyan-200", fightLines)
         + sec("성장 · 보상", "", "text-emerald-200", growLines)
-        + sec("대성공", "성공하면 이 확률로 +2강 · +3강", "text-amber-200", gsLines)
-        + (infLines.length ? (infOpen ? sec("무한 스탯", "상한 없음", "text-fuchsia-200", infLines) : `<div class="text-[11px] text-slate-500 mt-1">무한 스탯 · 유한 스탯을 전부 다 찍으면 열려요</div>`) : "");
+        + sec("대성공", "", "text-amber-200", gsLines)
+        + (infLines.length ? (infOpen ? sec("무한 스탯", "상한 없음", "text-fuchsia-200", infLines) : `<div class="text-[11px] text-amber-300 mt-1">무한 스탯 잠금 · 유한 스탯 전부 완료 필요</div>`) : "");
       const danExtra = poolKey === "dan"
         ? `<button type="button" onclick="toggleDanDummy()" class="sc-btn px-2.5 py-1 rounded-lg text-xs font-bold text-white ${onDan ? "bg-orange-600 border border-orange-300" : "bg-slate-800 border border-orange-500/60"}">${onDan ? "단수 수련 중 (해제)" : "단수 허수아비로 이동"}</button>`
         : "";
@@ -20904,11 +20897,10 @@
         <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-cyan-500/30 rounded-xl px-3 py-2">
           <div>
             <div class="font-bold text-sm text-cyan-200">${pool.title} ${head.lv} · 보유 ${pool.unitLabel} <span class="text-amber-300">${pts.toLocaleString()}</span></div>
-            <div class="text-[11px] text-slate-400">경험치 <span id="modal-pool-exp" class="text-slate-200 font-bold"></span> · ${head.note}</div>
+            <div class="text-[11px] text-slate-400">경험치 <span id="modal-pool-exp" class="text-slate-200 font-bold"></span>${head.note ? ` · ${head.note}` : ""}</div>
           </div>
           <div class="flex flex-wrap gap-1.5">${danExtra}${resetBtn}</div>
         </div>
-        <div class="text-[11px] text-slate-400">한 줄 = 한 카드 · 지금 단계를 다 찍으면 다음 단계로 넘어가요</div>
         ${body}
       `);
       setText(document.getElementById("modal-pool-exp"), head.exp);
@@ -20949,7 +20941,7 @@
             row("숙련도", `Lv.${(sca.masteryLevel || 1).toLocaleString()}`),
             row("단수", `${(sca.danLevel || 0).toLocaleString()}단`),
             row("지휘관 외형", cmdLookName(getCommanderLook())),
-            row("보유 스킨", `${SKIN_DEFS.filter((d) => skinOwned(d.id)).length} / ${SKIN_DEFS.length}`, Object.keys(SKIN_STAT_LABEL).filter((k) => skinEff(k) > 0).map((k) => `${SKIN_STAT_LABEL[k]} +${skinEff(k)}%`).join(" · ") || "보유 시 적용(장착 무관)", SKIN_DEFS.some((d) => skinOwned(d.id)) ? "text-amber-200" : "text-slate-500"), // 42
+            row("보유 스킨", `${SKIN_DEFS.filter((d) => skinOwned(d.id)).length} / ${SKIN_DEFS.length}`, Object.keys(SKIN_STAT_LABEL).filter((k) => skinEff(k) > 0).map((k) => `${SKIN_STAT_LABEL[k]} +${skinEff(k)}%`).join(" · ") || "", SKIN_DEFS.some((d) => skinOwned(d.id)) ? "text-amber-200" : "text-slate-500"), // 42
             row("사냥터 배치 상한", `${getHuntCap()}기`, `업적 ${getAchievedCount()}개${crEff("hunt") >= 1 ? ` · 카드·룬 +${Math.floor(crEff("hunt"))}` : ""}`),
             row("총 DPS", formatNum(getArmyDPS()), `강화 ${formatNum(getTotalDPS())} · 지휘관 ${formatNum(getCommanderDPS())}`, "text-rose-300")
           ].join(""))}
@@ -20959,12 +20951,12 @@
             segRows, gateRows,
             gsRanges,
             // 38 B3(기획 승인): 강별 고정 확률 목록(긴 한 줄)은 「i」를 눌러야 펼침
-            row("고정 확률 단계", `<span class="whitespace-nowrap">${Object.keys(FIXED_ENHANCE_RATES).length}단계<button type="button" onclick="toggleFixedRates()" class="buff-info-btn" aria-label="고정 확률 목록 보기" aria-expanded="${fixedRatesOpen}">i</button></span>`, "그 강 강화 확률만 더함 · 대성공 없음", "text-slate-300"),
+            row("고정 확률 단계", `<span class="whitespace-nowrap">${Object.keys(FIXED_ENHANCE_RATES).length}단계<button type="button" onclick="toggleFixedRates()" class="buff-info-btn" aria-label="고정 확률 목록 보기" aria-expanded="${fixedRatesOpen}">i</button></span>`, "", "text-slate-300"),
             `<div id="fixed-rates-list" class="${fixedRatesOpen ? "" : "hidden "}text-[11px] text-slate-300 leading-relaxed py-1 border-b border-slate-800/80">${fixed}</div>`
           ].join(""))}
           ${sec("전투", "border-rose-500/40 text-rose-200", [
             row("유닛 추가 데미지", `+${f2(getDanAtkBonusPct())}%`, "단수"),
-            ...ATK_SEGS.map((sg) => { const v = atkSegPcts()[sg.id] || 0; return row(atkSegLine(sg), `+${f2(v)}%`, "그 강 유닛만 · 따로 곱", v > 0 ? "text-rose-300" : "text-slate-500"); }), // 43
+            ...ATK_SEGS.map((sg) => { const v = atkSegPcts()[sg.id] || 0; return row(atkSegLine(sg), `+${f2(v)}%`, "", v > 0 ? "text-rose-300" : "text-slate-500"); }), // 43
             row("공격속도 보너스", `+${f2(getAspdBonusPct())}%`, src("공격속도")),
             row("치명타 확률", `${f2(getPlayerCritChance())}%`, `기본 ${CRIT_CHANCE_BASE}% · 대상 저항만큼 깎임 (현재 대상 저항 ${f2(currentTargetCritRes())}% → 최종 ${f2(getCritChance())}%)`),
             row("치명타 피해", `${(getCritMult() * 100).toFixed(0)}%`),
@@ -20976,7 +20968,7 @@
           ].join(""))}
         </div>
         <div class="grid grid-cols-1 gap-2 text-xs mt-2">
-          ${sec(`카드 · 룬 <span class="text-[10px] text-slate-400 font-normal">카드 ${CARD_LIST.filter((d) => crEntry(d.id).n > 0).length}/${CARD_LIST.length}종 보유 · 룬 ${(state.sca.runeSlots || []).length}/${runeSlotCount()}칸 장착</span>`, "border-fuchsia-500/40 text-fuchsia-200", crRows || `<div class="text-slate-500 py-1">적용 중인 카드 · 룬 없음 · 뽑기로 얻어요</div>`)}
+          ${sec(`카드 · 룬 <span class="text-[10px] text-slate-400 font-normal">카드 ${CARD_LIST.filter((d) => crEntry(d.id).n > 0).length}/${CARD_LIST.length}종 보유 · 룬 ${(state.sca.runeSlots || []).length}/${runeSlotCount()}칸 장착</span>`, "border-fuchsia-500/40 text-fuchsia-200", crRows || `<div class="text-slate-500 py-1">적용 중인 카드 · 룬 없음</div>`)}
         </div>
         <div class="text-xs font-bold text-slate-300 mt-1">현재 적용 중인 버프</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
@@ -21052,8 +21044,7 @@
         const tiers = Object.keys(groups).map(Number).sort((a, b) => b - a);
         setHtmlIfChanged(contentEl, `
           <div class="bg-slate-900/90 border border-violet-500/40 rounded-xl p-3 text-xs text-slate-300 space-y-1">
-            <div><b class="text-violet-200">${MASTERY_MIN_SELL_TIER}강 이상</b> 유닛을 팔면 <b class="text-violet-200">숙련도 경험치</b>를 얻습니다. 판매 비용은 그 단계 강화 비용과 같습니다.</div>
-            <div>숙련도 경험치 <span id="modal-mastery-exp" class="font-bold text-violet-200"></span> · 레벨당 ${MASTERY_POINTS_PER_LEVEL} 숙련 포인트 → 스탯(O) 창 「숙련도」 탭에서 분배 · 단계별 자동 판매는 하단 「자동 판매」 탭</div>
+              <div>숙련도 경험치 <span id="modal-mastery-exp" class="font-bold text-violet-200"></span></div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto">
             ${tiers.length === 0
@@ -21267,7 +21258,7 @@
             <button type="button" class="map-btn map-btn--all" id="map-useall" onclick="mapUse(${MAP_PIECES})">일괄 사용<small id="map-allsub"></small></button>
             <button type="button" class="map-btn map-btn--chg" id="map-chg" onclick="mapEquip()">변경<small id="map-chgsub"></small></button>
           </div>
-          <div class="map-pop__hint">버프는 완성한 맵 전부 합산 · 깔린 맵과 무관</div></div>
+</div>
         </div>`;
         for (const c of el.querySelectorAll(".map-card")) { const n = +c.dataset.map, cv = c.querySelector("canvas"), g = cv.getContext("2d"); const A = mapArt(n); g.drawImage(A, 0, (A.height - A.width * 80 / 128) / 2, A.width, A.width * 80 / 128, 0, 0, 128, 80); }
         mapPopRender(true);
@@ -21283,7 +21274,7 @@
       setText(document.getElementById("map-own"), mapFmt(mapPieceCount()));
       const MB = window.mapBuffBreakdown(); // 29-추가: 합계 + 맵별(디자인은 UI Cli)
       setHtmlIfChanged(document.getElementById("map-buff"), MB.rows.length ? `<b>적용 중인 맵 버프 · 합계 (완성 ${MB.rows.length}개)</b><br>${MB.text} <span class="s">(공격력은 허수아비 · 개인 · 파티 보스 공통 · 강화 확률은 비고정 강만 · 합 최대 +${MAP_ENH_SUM_CAP}%p)</span>
-        <div class="map-buff__rows">${MB.rows.map((r) => `<div class="map-buff__row"><span>${r.n}번 「${r.name}」</span> ${r.text}</div>`).join("")}</div>` : `<b>맵 버프 없음</b> · 퍼즐을 완성하면 생겨요`);
+        <div class="map-buff__rows">${MB.rows.map((r) => `<div class="map-buff__row"><span>${r.n}번 「${r.name}」</span> ${r.text}</div>`).join("")}</div>` : `<b>맵 버프 없음</b>`);
       const cur = getEquippedMapNo();
       for (const c of root.querySelectorAll(".map-card")) {
         const n = +c.dataset.map, pv = n ? mapProg(n) : MAP_PIECES;
@@ -21947,7 +21938,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.178";
+    const BUILD_ID = "2026-12-11.179";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
