@@ -3725,7 +3725,7 @@
           for (const d of Object.values(m.dummies || {})) getSpriteSheet(d.f);
           for (const d of Object.values(m.bosses || {})) getSpriteSheet(d.f); // U-4 보스 34종
           for (const d of Object.values(m.skins || {})) getSpriteSheet(d.f); // 지시서 42 상점 썸네일
-          for (const k of ["pet_paid1", "pet_paid2", "pet_paid3"]) if (m.pets && m.pets[k]) getSpriteSheet(m.pets[k].f);
+          for (const d of Object.values(m.pets || {})) getSpriteSheet(d.f); // 펫 창 탭 그림(기본 3 + 상점 3)
         })
         .catch(() => {})
         .finally(() => { spriteManifestDone = true; });
@@ -5048,20 +5048,20 @@
     // =========================================================================
     const PET_MAX_LV = 50;
     const PET_DEFS = [
-      { id: "fire", name: "불", unlock: 10, col: "#f97316", col2: "#ef4444", stats: [
+      { id: "fire", name: "불꽃 요정", unlock: 10, col: "#f97316", col2: "#ef4444", stats: [
         { key: "atk", label: "공격력", max: 100, unit: "%" },
         { key: "critDmg", label: "치명타 피해", max: 100, unit: "%" },
         { key: "boss", label: "보스 피해량", max: 100, unit: "%" },
         { key: "aspd", label: "공격속도", max: 20, unit: "%" },
         { key: "crit", label: "치명타 확률", max: 10, unit: "%p" }
       ] },
-      { id: "water", name: "물", unlock: 200, col: "#22d3ee", col2: "#3b82f6", stats: [
+      { id: "water", name: "물방울 요정", unlock: 200, col: "#22d3ee", col2: "#3b82f6", stats: [
         { key: "enh", label: "강화 확률", max: 10, unit: "%p" },
         { key: "gs2", label: "대성공 +2 확률(1~57강)", max: 5, unit: "%" },
         { key: "enhCost", label: "강화 비용 감소", max: 10, unit: "%" },
         { key: "mexp", label: "숙련도 경험치", max: 50, unit: "%" }
       ] },
-      { id: "bolt", name: "번개", unlock: 1000, col: "#facc15", col2: "#a855f7", stats: [
+      { id: "bolt", name: "번개 요정", unlock: 1000, col: "#facc15", col2: "#a855f7", stats: [
         { key: "gold", label: "골드 획득량", max: 100, unit: "%" },
         { key: "pierce", label: "방어 관통", max: 10, unit: "%" },
         { key: "cmd", label: "지휘관 공격력", max: 100, unit: "%" },
@@ -5821,6 +5821,12 @@
       const eyes = id === "bolt" ? "" : `<circle cx="20" cy="31" r="2.2" fill="#0b1020"/><circle cx="28" cy="31" r="2.2" fill="#0b1020"/>`;
       return `<svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true"><defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>${body}${eyes}</svg>`;
     }
+    // 펫 창 그림: 도트 첫 프레임(없거나 받는 중이면 종전 SVG)
+    function petPicHtml(id, size, locked) {
+      const spec = spriteManifest && spriteManifest.pets && spriteManifest.pets[id];
+      const pic = spec && spriteThumbHtml(spec, locked, size);
+      return pic ? `<span class="shrink-0 inline-flex items-end justify-center" style="width:${size}px;height:${size}px">${pic}</span>` : petIconSvg(id, size, locked);
+    }
     function petCoreIconSvg(size = 22) {
       return `<svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true"><path d="M24 4 L41 14 V34 L24 44 L7 34 V14 Z" fill="#312e81" stroke="#c7d2fe" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 L34 18 V30 L24 36 L14 30 V18 Z" fill="#6366f1" stroke="#e0e7ff" stroke-width="1.6"/><circle cx="24" cy="24" r="4.5" fill="#fef3c7"/></svg>`;
     }
@@ -6074,25 +6080,30 @@
     }
     function renderPetBody(el) {
       const coreN = petCoreCount();
-      const tabs = PET_DEFS.map((d) => {
-        const L = petLv(d.id);
-        const on = petSelected === d.id;
-        return `<button type="button" onclick="selectPet('${d.id}')" class="sc-btn flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-bold ${on ? "bg-slate-700 text-white border border-amber-300" : "bg-slate-800 text-slate-300 border border-slate-600"}">${petIconSvg(d.id, 20, L < 0)}<span>${d.name}</span><span class="text-[10px] ${L < 0 ? "text-slate-500" : "text-amber-300"}">${L < 0 ? `Lv.${d.unlock.toLocaleString()}` : `+${L}`}</span></button>`;
+      // 사용자 12-11: 탭 한 줄(기본 3 + 상점 3) · 그림만 · 미보유 = 잠금 아이콘 하나(조건은 누르면 본문에)
+      const tabIds = [...PET_DEFS.map((d) => d.id), ...PAID_PETS.filter((p) => !PET_BY_ID[p.id]).map((p) => p.id)];
+      const tabs = tabIds.map((id) => {
+        const L = PET_BY_ID[id] ? petLv(id) : -1;
+        const on = petSelected === id;
+        const nm = (PET_BY_ID[id] || PAID_BY_ID[id]).name;
+        const spec = spriteManifest && spriteManifest.pets && spriteManifest.pets[id];
+        const pic = (spec && spriteThumbHtml(spec, L < 0 && !PAID_BY_ID[id], 28)) || petIconSvg(id, 26, L < 0);
+        const badge = L < 0 ? `<span class="absolute top-0.5 right-0.5 leading-none">${uiIcon("lock", 12, "#94a3b8")}</span>` : `<span class="absolute bottom-0 right-0.5 text-[11px] leading-none font-bold text-amber-300">+${L}</span>`;
+        return `<button type="button" onclick="selectPet('${id}')" title="${nm}" aria-label="${nm}" class="sc-btn relative flex-1 min-w-0 h-11 flex items-center justify-center rounded-lg ${on ? "bg-slate-700 border border-amber-300" : "bg-slate-800 border border-slate-600"} ${L < 0 ? "opacity-70" : ""}">${pic}${badge}</button>`;
       }).join("");
-      const paidRow = `<div class="flex items-center gap-1.5 mb-3"><span class="text-[11px] font-bold text-amber-300 shrink-0">상점</span>${PAID_PETS.filter((p) => !PET_BY_ID[p.id]).map((p) => `<button type="button" onclick="selectPet('${p.id}')" class="sc-btn flex-1 min-w-0 flex items-center justify-center gap-1 px-1.5 py-1 rounded-lg text-[11px] font-bold ${petSelected === p.id ? "bg-slate-700 text-white border border-amber-300" : "bg-slate-800 text-slate-300 border border-slate-600"}"><span class="shrink-0 flex items-center" style="height:20px">${paidThumb(p.id, 20)}</span><span class="truncate">${p.name}</span></button>`).join("")}</div>`;
       if (!PET_BY_ID[petSelected]) {
         const p = PAID_BY_ID[petSelected];
         const body = `<div class="flex flex-col items-center gap-1 pt-1 pb-2"><span class="flex items-end justify-center" style="height:72px">${paidThumb(p.id, 72)}</span><div class="text-lg font-bold" style="color:${p.col}">${p.name} 펫</div><div class="text-[11px] text-slate-400">상점 ${p.cr} CR · 강화는 다른 펫과 같아요(펫 코어 · 최대 +50)</div></div>
           <div class="space-y-1 text-xs bg-slate-950/60 border border-slate-700 rounded-lg p-2">${p.stats.map((t) => { const i = t.lastIndexOf(" +"); return `<div class="flex justify-between gap-2"><span class="text-slate-300">${t.slice(0, i)}</span><b class="text-amber-200">최대${t.slice(i)}</b></div>`; }).join("")}</div>
           <div class="mt-2 flex justify-center">${PAID_SHOP_OPEN ? `<button type="button" onclick="askPaidBuy('${p.id}')" class="sc-btn sc-btn-gold text-white px-4 py-2 rounded-lg text-xs font-bold">구매 · ${p.cr} CR</button>` : `<button type="button" disabled class="sc-btn bg-slate-800 border border-slate-600 text-slate-400 px-4 py-2 rounded-lg text-xs font-bold">곧 열려요</button>`}</div>`;
-        setHtmlIfChanged(el, `<div class="flex items-center justify-between mb-2 text-xs"><span class="flex items-center gap-1.5 text-slate-200">${petCoreIconSvg(20)} 펫 코어 <b class="text-indigo-200">${coreN.toLocaleString()}</b>개</span></div><div class="flex gap-1.5 mb-1.5">${tabs}</div>${paidRow}${body}`);
+        setHtmlIfChanged(el, `<div class="flex items-center justify-between mb-2 text-xs"><span class="flex items-center gap-1.5 text-slate-200">${petCoreIconSvg(20)} 펫 코어 <b class="text-indigo-200">${coreN.toLocaleString()}</b>개</span></div><div class="flex gap-1 mb-3">${tabs}</div>${body}`);
         return;
       }
       const d = PET_BY_ID[petSelected];
       const L = petLv(d.id);
       let body;
       if (L < 0) {
-        body = `<div class="flex flex-col items-center gap-2 py-8 text-slate-400">${petIconSvg(d.id, 64, true)}<div class="text-sm font-bold">${d.name} 펫 — 플레이어 Lv.${d.unlock.toLocaleString()}에 획득</div><div class="text-xs">현재 Lv.${(state.sca.level || 1).toLocaleString()}</div></div>`;
+        body = `<div class="flex flex-col items-center gap-2 py-8 text-slate-400">${petPicHtml(d.id, 72, true)}<div class="text-sm font-bold">${d.name} 펫 — 플레이어 Lv.${d.unlock.toLocaleString()}에 획득</div><div class="text-xs">현재 Lv.${(state.sca.level || 1).toLocaleString()}</div></div>`;
       } else {
         const nextL = Math.min(PET_MAX_LV, L + 1);
         const rows = d.stats.map((s) => `<div class="flex justify-between gap-2"><span class="text-slate-300">${s.label}</span><span><b class="text-slate-100">${petStatText(s, L)}</b>${L < PET_MAX_LV ? ` <span class="text-slate-500">→</span> <b class="text-emerald-300">${petStatText(s, nextL)}</b>` : ""}</span></div>`).join("");
@@ -6104,12 +6115,12 @@
         const can = L < PET_MAX_LV && coreN >= cost;
         const btn1 = L >= PET_MAX_LV ? "" : `<button type="button" onclick="petEnhanceClick('${d.id}')" ${can ? "" : "disabled"} class="sc-btn ${L >= 49 ? "bg-rose-700 border border-rose-300" : "sc-btn-emerald"} text-white px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap ${can ? "" : "opacity-40"}">${L >= 49 ? "+50 도전" : "강화 1회"} (코어 ${cost})</button>`;
         const auto = L < 49 ? `<div class="flex items-center gap-1.5"><span class="text-[11px] text-slate-400">목표 +</span><input id="pet-target-input" type="number" min="1" max="49" value="${Math.min(49, L + 5)}" class="w-12 bg-slate-900 border border-cyan-500/50 rounded px-1 py-1 text-center text-cyan-300 text-xs font-bold" /><button type="button" onclick="petEnhanceAuto('${d.id}')" ${can ? "" : "disabled"} class="sc-btn bg-slate-800 border border-cyan-500/60 text-cyan-200 px-2.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap ${can ? "" : "opacity-40"}">연속 강화</button></div>` : "";
-        body = `<div class="flex items-center gap-3 mb-2">${petIconSvg(d.id, 56)}<div><div class="text-lg font-bold" style="color:${d.col}">${d.name} 펫 <span class="text-amber-300">+${L}</span></div><div class="text-[11px] text-slate-400">본진을 돌아다닙니다 · 공격하지 않음</div></div></div>
+        body = `<div class="flex items-center gap-3 mb-2">${petPicHtml(d.id, 56, false)}<div><div class="text-lg font-bold" style="color:${d.col}">${d.name} 펫 <span class="text-amber-300">+${L}</span></div><div class="text-[11px] text-slate-400">본진을 돌아다닙니다 · 공격하지 않음</div></div></div>
           <div class="space-y-1 text-xs bg-slate-950/60 border border-slate-700 rounded-lg p-2">${rows}</div>
           <div class="mt-2 text-[11px] text-slate-300 bg-slate-900/80 border border-slate-700 rounded-lg p-2">강화 확률 · ${rateLine}${L < PET_MAX_LV ? `<br>시도마다 펫 코어 ${cost}개 소모 · 연속 강화는 +49에서 멈춤(+49 → +50은 단건으로만)` : ""}</div>
           <div class="mt-2 flex flex-wrap items-center justify-between gap-2">${btn1}${auto}</div>`;
       }
-      setHtmlIfChanged(el, `<div class="flex items-center justify-between mb-2 text-xs"><span class="flex items-center gap-1.5 text-slate-200">${petCoreIconSvg(20)} 펫 코어 <b class="text-indigo-200">${coreN.toLocaleString()}</b>개</span></div><div class="flex gap-1.5 mb-1.5">${tabs}</div>${paidRow}${body}`);
+      setHtmlIfChanged(el, `<div class="flex items-center justify-between mb-2 text-xs"><span class="flex items-center gap-1.5 text-slate-200">${petCoreIconSvg(20)} 펫 코어 <b class="text-indigo-200">${coreN.toLocaleString()}</b>개</span></div><div class="flex gap-1 mb-3">${tabs}</div>${body}`);
     }
 
     // ── 본진 배회(연출 전용 · 충돌 없음 · 전투 계산과 무관)
@@ -19863,7 +19874,7 @@
           ].join(""))}
           ${sec("강화", "border-purple-500/40 text-purple-200", [
             row("강화 확률 보너스 (1~59강)", `+${f2(getEnhanceBonusPct())}%p`, enhSrc, "text-purple-300"),
-            row("공통 가산 (60강 이상 비고정 강)", `+${f2(EP.c)}%p`, "카드·룬 · 물 펫", EP.c > 0 ? "text-purple-300" : "text-slate-500"),
+            row("공통 가산 (60강 이상 비고정 강)", `+${f2(EP.c)}%p`, "카드·룬 · 물방울 요정 펫", EP.c > 0 ? "text-purple-300" : "text-slate-500"),
             segRows, gateRows,
             gsRanges,
             // 38 B3(기획 승인): 강별 고정 확률 목록(긴 한 줄)은 「i」를 눌러야 펼침
@@ -20850,7 +20861,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.161";
+    const BUILD_ID = "2026-12-10.162";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
