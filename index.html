@@ -10049,6 +10049,7 @@
         //  티켓 · 카드/룬 · 개인 보스 코어(coresBoss) = 기대값(봇은 이것들을 굴리지 않음 → 난수 흐름 불변 · 종전 덤프와 같은 시드로 대조 가능). 파티 보스는 봇이 돌지 않아 0
         const acq = { buyN: 0, buyMax: 0, sold: {}, dummyNow: 0, coresBoss: 0, boxHunt: 0, boxGolden: 0, boxBounty: 0, cores: 0, pieces: 0, tkLowHunt: 0, tkRandHunt: 0, tkLowBoss: 0, tkRandBoss: 0, cyLow: 0, cyMid: 0, cyHigh: 0, pbossKills: 0, msSell: 0, msFail: 0, msFailRaw: 0, buyGold: 0, fails: 0 };
         const acqAt = {};
+        let failBucket = 0; // 실패 숙련 상한 양동이(실게임 capFailMasteryExp와 같은 식)
         const ACQ_AT = [40, 49, 60, 70, 80]; // 12-11: 40 · 49 · 60 · 70 · 80강 첫 도달 시점
         const series10h = [];
         const acqSnap = (k) => {
@@ -10387,7 +10388,7 @@
               exp *= BT.expGain.mastery; // 보고 10 획득 배수
               { // 12-11 실패 숙련 임시 상한(실게임 capFailMasteryExp와 같은 식 · opts.noFailCap = 비교용)
                 let fe = failExp * BT.expGain.mastery;
-                if (!opts.noFailCap) fe = Math.min(fe, getMasteryExpNeeded(sim.masteryLevel) / BT.mastery.failCapSec * dt);
+                if (!opts.noFailCap) { const nd = getMasteryExpNeeded(sim.masteryLevel); failBucket = Math.min(nd, failBucket + nd / BT.mastery.failCapSec * dt); fe = Math.min(fe, failBucket); failBucket -= fe; }
                 acq.msSell += exp; acq.msFail += fe; acq.msFailRaw += failExp * BT.expGain.mastery;
                 exp += fe;
               }
@@ -17175,15 +17176,17 @@
       return Math.floor(sale / FAIL_MASTERY_DIV + 1e-9);
     }
     // 12-11 순환 고리 임시 상한(a): 실패 숙련 총량이 구매 물량에 비례해 폭증(구매 0.13초당 128기 → 초당 약 985기 파괴) → 초당 상한
-    //  게임 시간 1초 창마다 「현재 레벨 필요치 ÷ failCapSec」까지만 적립(넘는 몫은 버림)
-    let failMsWin = -1, failMsUsed = 0;
+    //  양동이 방식: 게임 시간 1초마다 「현재 레벨 필요치 ÷ failCapSec」씩 차고, 최대 「필요치 1레벨분」까지 모아 둔다(몰려 온 실패도 1레벨분까지는 그대로 적립)
+    //  → 지속 속도는 레벨당 failCapSec초보다 빠르지 않음. 넘는 몫은 버림
+    let failMsT = -1, failMsBucket = 0;
     function capFailMasteryExp(v) {
       if (!(v > 0)) return 0;
-      const sec = Math.floor(state.sca.playTimeSec || 0);
-      if (sec !== failMsWin) { failMsWin = sec; failMsUsed = 0; }
-      const cap = getMasteryExpNeeded(state.sca.masteryLevel) / BT.mastery.failCapSec;
-      const g = Math.max(0, Math.min(v, cap - failMsUsed)); // 소수 허용(낮은 레벨은 필요치가 1~수십이라 내림하면 0이 된다)
-      failMsUsed += g;
+      const need = getMasteryExpNeeded(state.sca.masteryLevel);
+      const now = state.sca.playTimeSec || 0;
+      failMsBucket = failMsT < 0 ? need : Math.min(need, failMsBucket + Math.max(0, now - failMsT) * need / BT.mastery.failCapSec);
+      failMsT = now;
+      const g = Math.max(0, Math.min(v, failMsBucket)); // 소수 허용(낮은 레벨은 필요치가 1~수십)
+      failMsBucket -= g;
       return g;
     }
     let failMasteryAcc = 0; // 일괄 · 자동 강화 중 실패 숙련 합계(토스트용)
@@ -22752,7 +22755,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.205";
+    const BUILD_ID = "2026-12-11.206";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
