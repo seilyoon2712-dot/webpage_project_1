@@ -393,6 +393,7 @@
     @keyframes crTearL { to { transform: translate(-70px, 14px) rotate(-18deg); opacity: 0; } }
     @keyframes crTearR { to { transform: translate(70px, -10px) rotate(16deg); opacity: 0; } }
     @keyframes crTearFlash { 0% { transform: translate(-50%,-50%) scale(0); opacity: 1; } 100% { transform: translate(-50%,-50%) scale(12); opacity: 0; } }
+    .stat-tab > .icon-reddot { top: 2px; right: 2px; }
     .icon-reddot {
       position: absolute;
       top: -3px;
@@ -21675,27 +21676,28 @@
       return { lv: `Lv.${formatLvNum(sca.masteryLevel || 1)}`, exp: sca.masteryLevel >= MASTERY_MAX ? "MAX" : `${formatNum(sca.masteryExp || 0)} / ${formatNum(getMasteryExpNeeded(sca.masteryLevel || 1))}`, note: "" };
     }
 
-    function renderStatsBody(contentEl) {
-      const cryTab = (gid) => {
-        const on = activeStatTab === gid;
-        return `<button type="button" onclick="setStatTab('${gid}')" class="relative flex-1 px-2 py-1.5 rounded-lg text-xs font-bold border transition ${on ? "bg-cyan-600 border-cyan-300 text-white" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-500"}">${CRYSTAL_GRADES.find((g) => g.id === gid).short}${statTabDot(gid)}</button>`;
+    // 사용자 12-12: 스탯 창 탭 한 줄(펫 탭과 같은 방식) — 포인트 3 + 크리스탈 등급 수(CRYSTAL_GRADES 구동 · 5단계 배포 시 자동 확장)
+    //  칸 = 아이콘 + 짧은 글자(레벨 · 숙련 · 단수 · 최하/하/중/상/최상) · 높이 44px · 같은 폭 · 선택 칸 강조 · 레드닷 = 찍을 포인트/크리스탈 있음
+    const STAT_TAB_POOL_UI = { player: { ic: "star", t: "레벨" }, mastery: { ic: "hammer", t: "숙련" }, dan: { ic: "belt", t: "단수" } };
+    function statTabsRow() {
+      const cell = (id, icon, label, title) => {
+        const on = activeStatTab === id;
+        return `<button type="button" onclick="setStatTab('${id}')" title="${title}" aria-label="${title}" aria-pressed="${on}" class="stat-tab relative min-w-0 h-11 flex flex-col items-center justify-center gap-0.5 rounded-lg border transition ${on ? "bg-cyan-600 border-cyan-300 text-white" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-500"}">${icon}<span class="text-[11px] font-bold leading-none whitespace-nowrap">${label}</span>${statTabDot(id)}</button>`;
       };
-      const cryTabs = `<div class="flex gap-1.5 mt-1.5"><span class="self-center text-[11px] text-slate-400 shrink-0">크리스탈</span>${CRYSTAL_GRADES.map((g) => cryTab(g.id)).join("")}</div>`;
+      const pools = ["player", "mastery", "dan"].map((k) => cell(k, uiIcon(STAT_TAB_POOL_UI[k].ic, 18), STAT_TAB_POOL_UI[k].t, STAT_POOLS[k].title));
+      const crys = CRYSTAL_GRADES.map((g) => cell(g.id, crystalIconSvg(g.id, 18), g.short.replace(/급$/, ""), g.label));
+      return `<div class="stat-tabs grid gap-1" style="grid-template-columns:repeat(${pools.length + crys.length},minmax(0,1fr))">${pools.join("")}${crys.join("")}</div>`;
+    }
+
+    function renderStatsBody(contentEl) {
       if (CRYSTAL_STAT_DEFS[activeStatTab]) { // 26-4 크리스탈 3탭
-        const tb = (k) => `<button type="button" onclick="setStatTab('${k}')" class="relative flex-1 px-2 py-1.5 rounded-lg text-xs font-bold border transition bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-500">${STAT_POOLS[k].title}${statTabDot(k)}</button>`;
-        setHtmlIfChanged(contentEl, `<div><div class="flex gap-1.5">${tb("player")}${tb("mastery")}${tb("dan")}</div>${cryTabs}</div>${renderCrystalStatsBody(activeStatTab)}`);
+        setHtmlIfChanged(contentEl, `${statTabsRow()}${renderCrystalStatsBody(activeStatTab)}`);
         return;
       }
       const poolKey = activeStatTab;
       const pool = STAT_POOLS[poolKey];
       const pts = Math.floor(state.sca[pool.pointsKey] || 0);
       const head = statPoolHeader(poolKey);
-      const tabBtn = (k) => {
-        const p = STAT_POOLS[k];
-        const n = Math.floor(state.sca[p.pointsKey] || 0);
-        const on = k === poolKey;
-        return `<button type="button" onclick="setStatTab('${k}')" class="relative flex-1 px-2 py-1.5 rounded-lg text-xs font-bold border transition ${on ? "bg-cyan-600 border-cyan-300 text-white" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-500"}">${p.title}${n > 0 ? ` <span class="text-amber-300">+${formatLvNum(n)}</span>` : ""}${statTabDot(k)}</button>`;
-      };
       const onDan = !!(DUMMIES[state.activeDummyIdx] && DUMMIES[state.activeDummyIdx].isDan);
       // 사용자 12-11(크리티컬): 스탯 창 전면 개편 — 줄(line) 하나 = 카드 하나(지금 찍는 단계만 버튼) · 분류별 묶음
       //  강화 확률은 1~59강 줄까지 한 묶음(시작 강 순) — 「60강부터만 강화 확률이 있다」는 오해 방지
@@ -21756,7 +21758,7 @@
       const canReset = (state.sca.credits || 0) >= STAT_RESET_COST && invested > 0;
       const resetBtn = `<button type="button" onclick="openStatReset('${poolKey}')" ${canReset ? "" : "disabled"} class="sc-btn px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-slate-800 border border-cyan-500/60 disabled:opacity-40">초기화 · ${STAT_RESET_COST} CR</button>`;
       setHtmlIfChanged(contentEl, `
-        <div><div class="flex gap-1.5">${tabBtn("player")}${tabBtn("mastery")}${tabBtn("dan")}</div>${cryTabs}</div>
+        ${statTabsRow()}
         <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-cyan-500/30 rounded-xl px-3 py-2">
           <div>
             <div class="font-bold text-sm text-cyan-200">${pool.title} ${head.lv} · 보유 ${pool.unitLabel} <span class="text-amber-300">${formatLvNum(pts)}</span></div>
@@ -22819,7 +22821,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.210";
+    const BUILD_ID = "2026-12-11.211";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
