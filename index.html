@@ -7196,7 +7196,7 @@
       attend: `<rect x="4" y="5" width="16" height="15" rx="2" fill="#1e293b" stroke="#a5f3fc" stroke-width="1.6"/><path d="M4 9h16M8 3v4M16 3v4" stroke="#a5f3fc" stroke-width="1.6"/><path d="M8.5 14l2.5 2.5 4.5-5" stroke="#6ee7b7" stroke-width="2" fill="none" stroke-linecap="round"/>`,
       gauge: `<rect x="3" y="9" width="18" height="6" rx="3" fill="#1e293b" stroke="#a78bfa" stroke-width="1.4"/><rect x="4.5" y="10.5" width="10" height="3" rx="1.5" fill="#a78bfa"/>`
     };
-    // 퀘스트 표 — m: 숫자 또는 월간 구간별 [~40, 41~59, 60~80, 81~](null = 그 구간 없음) · u: 회/개/기/분/시간/+(기준점형) · go: 바로 가기
+    // 퀘스트 표(밸런스 보고 06 §2~§4 rw · gauge + §7 조건 20% 완화 m · 12-11 승인) — m: 숫자 또는 구간별 [~40, 41~59, 60~79, 80~](null = 그 구간 없음 · 구간 = 이번 달 월간 band) · u: 회/개/기/분/시간/+(기준점형) · go: 바로 가기
     const Q_DAILY = [
       { id: "D1", name: "접속", cond: "플레이 30분", ic: "clock", key: "playSec", m: 1800, u: "분", rw: [QR("buffRand", 3)] },
       { id: "D2", name: "룰렛", cond: "룰렛 1회", ic: "roulette", key: "roulette", m: 1, u: "회", rw: [QR("buffRand", 3)], go: "roulette" },
@@ -7211,38 +7211,37 @@
       { id: "D11", name: "오래 접속", cond: "플레이 누적 2시간", ic: "clock", key: "playSec", m: 7200, u: "분", rw: [QR("tCard", 1), QR("tRune", 1)], opt: true }
     ];
     const Q_WEEKLY = [
-      { id: "W1", name: "꾸준히", cond: "일일 3/3 받기 5일", ic: "gauge", key: "gaugeD3", m: 5, u: "일", rw: [QR("tCard", 2), QR("tRune", 2)] },
-      { id: "W2", name: "강화", cond: "강화 성공 2,000회", ic: "hammer", key: "enh", m: 2000, u: "회", rw: [QR("core", 2), QR("tCard", 2)] },
-      { id: "W3", name: "판매", cond: "15강 이상 판매 70기", ic: "sell", key: "sell", m: 70, u: "기", rw: [QR("box", 5)] },
-      { id: "W4", name: "보스 사냥", cond: "개인 보스 처치 35회", ic: "boss", key: "pboss", m: 35, u: "회", rw: [QR("tCard", 5)], go: "boss" },
-      { id: "W5", name: "보급", cond: "보급 투하 7회", ic: "supply", key: "supply", m: 7, u: "회", rw: [QR("core", 2), QR("tCard", 2)], go: "supply" },
-      { id: "W6", name: "상자", cond: "상자 열기 140개", ic: "box", key: "box", m: 140, u: "개", rw: [QR("tRune", 5)], go: "inv" },
-      { id: "W7", name: "룰렛", cond: "룰렛 10회", ic: "roulette", key: "roulette", m: 10, u: "회", rw: [QR("box", 5)], go: "roulette" },
-      { id: "W8", name: "구슬 찾기", cond: "구슬 찾기 7회", ic: "shell", key: "shell", m: 7, u: "회", rw: [QR("box", 3)], go: "shell" },
-      { id: "W9", name: "현상수배", cond: "현상수배 20회", ic: "bounty", key: "bounty", m: 20, u: "회", rw: [QR("tCard", 3)], go: "bounty" },
-      { id: "W10", name: "맵 조각", cond: "피스 3개 맞추기", ic: "map", key: "mapPiece", m: 3, u: "개", rw: [QR("tRune", 3)], go: "map" },
-      { id: "W11", name: "크리스탈", cond: "크리스탈 능력치 분배 1회", ic: "crystal", key: "crystalStat", m: 1, u: "회", rw: [QR("box", 5)], go: "stats" },
-      { id: "W12", name: "파티", cond: "파티 보스 처치 3회", ic: "party", key: "zboss", m: 3, u: "회", rw: [QR("box", 5)], go: "lobby", opt: true },
-      { id: "W13", name: "오래 접속", cond: "플레이 누적 14시간", ic: "clock", key: "playSec", m: 50400, u: "시간", rw: [QR("tCard", 2), QR("tRune", 2)], opt: true }
+      { id: "W1",  name: "꾸준히",    cond: "일일 3/3 받기",        ic: "gauge",    key: "gaugeD3",     m: 4,                                   u: "일",   rw: [QR("tCard", 5), QR("tRune", 5)] },
+      { id: "W2",  name: "강화",      cond: "강화 성공",            ic: "hammer",   key: "enh",         m: [2400000, 8000000, 8000000, 8000000], u: "회", rw: [QR("core", 2), QR("tCard", 5)] },
+      { id: "W3",  name: "판매",      cond: "15강 이상 판매",       ic: "sell",     key: "sell",        m: [120, 200, 240, 240],                u: "기",   rw: [QR("box", 15)] },
+      { id: "W4",  name: "보스 사냥", cond: "개인 보스 처치",       ic: "boss",     key: "pboss",       m: 80,                                 u: "회",   rw: [QR("tCard", 10)], go: "boss" },
+      { id: "W5",  name: "보급",      cond: "보급 투하",            ic: "supply",   key: "supply",      m: 10,                                  u: "회",   rw: [QR("core", 2), QR("tRune", 5)], go: "supply" },
+      { id: "W6",  name: "상자",      cond: "상자 열기",            ic: "box",      key: "box",         m: 240,                                 u: "개",   rw: [QR("tRune", 10)], go: "inv" },
+      { id: "W7",  name: "룰렛",      cond: "룰렛",                 ic: "roulette", key: "roulette",    m: 24,                                  u: "회",   rw: [QR("box", 10)], go: "roulette" },
+      { id: "W8",  name: "구슬 찾기", cond: "구슬 찾기",            ic: "shell",    key: "shell",       m: 16,                                  u: "회",   rw: [QR("box", 10)], go: "shell" },
+      { id: "W9",  name: "현상수배",  cond: "현상수배",             ic: "bounty",   key: "bounty",      m: 48,                                  u: "회",   rw: [QR("tCard", 8)], go: "bounty" },
+      { id: "W10", name: "맵 조각",   cond: "피스 맞추기",          ic: "map",      key: "mapPiece",    m: [200, 40, 8, 8],                   u: "개",   rw: [QR("tRune", 8)], go: "map" },
+      { id: "W11", name: "크리스탈",  cond: "크리스탈 능력치 분배", ic: "crystal",  key: "crystalStat", m: [null, 2, 2, 2],                     u: "회",   rw: [QR("box", 10)], go: "stats" },
+      { id: "W12", name: "파티",      cond: "파티 보스 처치",       ic: "party",    key: "zboss",       m: 4,                                   u: "회",   rw: [QR("box", 10)], go: "lobby", opt: true }
     ];
     const Q_MONTHLY = [
-      { id: "M1", name: "보스 정복", cond: "개인 보스 최고 단계", ic: "boss", key: "bossMax", m: [10, 3, 1, 1], u: "+", go: "boss" },
-      { id: "M2", name: "레벨", cond: "플레이어 레벨", ic: "level", key: "level", m: [50, 80, 80, 80], u: "+", go: "stats" },
-      { id: "M3", name: "숙련", cond: "숙련도 레벨", ic: "level", key: "ms", m: [50, 100, 300, 300], u: "+", go: "stats" },
-      { id: "M4", name: "맵 조각", cond: "피스 맞추기", ic: "map", key: "mapPiece", m: [256, 128, 10, 10], u: "개", go: "map" },
-      { id: "M5", name: "펫", cond: "펫 강화 성공", ic: "pet", key: "petUp", m: [5, 3, 3, 3], u: "회", go: "pet" },
-      { id: "M6", name: "한계 돌파", cond: "카드 · 룬 한계 돌파", ic: "card", key: "crBreak", m: [2, 2, 2, 2], u: "회", go: "inv" },
-      { id: "M7", name: "최고 강 갱신", cond: "계정 최고 강 갱신", ic: "hammer", key: "top", m: [1, 1, null, null], u: "회" },
-      { id: "M8", name: "꾸준히", cond: "주간 3/3 받기", ic: "gauge", key: "gaugeW3", m: [3, 3, 3, 3], u: "주" },
-      { id: "M9", name: "단수", cond: "단수 레벨", ic: "level", key: "dan", m: [1, 3, 3, 3], u: "+", go: "stats" },
-      { id: "M10", name: "크리스탈", cond: "크리스탈 능력치 분배", ic: "crystal", key: "crystalStat", m: [null, 1, 3, 3], u: "회", go: "stats" },
-      { id: "M11", name: "출석", cond: "이번 달 출석", ic: "attend", key: "attend", m: [15, 15, 15, 15], u: "일", go: "attend" },
-      { id: "M12", name: "파티", cond: "파티 보스 처치", ic: "party", key: "zboss", m: [5, 5, 5, 5], u: "회", go: "lobby", opt: true }
+      { id: "M1",  name: "보스 정복",    cond: "개인 보스 최고 단계",   ic: "boss",    key: "bossMax",     m: [24, 2, 1, 1],            u: "+",  rw: [QR("core", 10), QR("box", 20)], go: "boss" },
+      { id: "M2",  name: "레벨",         cond: "플레이어 레벨",         ic: "level",   key: "level",       m: [96, 80, 64, 640],      u: "+",  rw: [QR("tCard", 15), QR("tRune", 15)], go: "stats" },
+      { id: "M3",  name: "숙련",         cond: "숙련도 레벨",           ic: "level",   key: "ms",          m: [80, 800, 960, 960],  u: "+",  rw: [QR("buffMs", 60), QR("box", 20)], go: "stats" },
+      { id: "M4",  name: "맵 조각",      cond: "피스 맞추기",           ic: "map",     key: "mapPiece",    m: [600, 160, 32, 32],       u: "개", rw: [QR("piece", 4), QR("tRune", 15)], go: "map" },
+      { id: "M5",  name: "펫",           cond: "펫 강화 성공",          ic: "pet",     key: "petUp",       m: [8, 6, 5, 5],            u: "회", rw: [QR("core", 10), QR("tCard", 10)], go: "pet" },
+      { id: "M6",  name: "한계 돌파",    cond: "카드 · 룬 한계 돌파",   ic: "card",    key: "crBreak",     m: [2, 2, 2, 2],             u: "회", rw: [QR("rCard", 1), QR("tRune", 10)], go: "inv" },
+      { id: "M7",  name: "최고 강 갱신", cond: "계정 최고 강 갱신",     ic: "hammer",  key: "top",         m: [12, 2, null, null],       u: "회", rw: [QR("tCard", 20), QR("buffGold", 30)] },
+      { id: "M8",  name: "꾸준히",       cond: "주간 3/3 받기",         ic: "gauge",   key: "gaugeW3",     m: [3, 3, 3, 3],             u: "주", rw: [QR("rCard", 1), QR("rRune", 1)] },
+      { id: "M9",  name: "단수",         cond: "단수 레벨",             ic: "level",   key: "dan",         m: [2, 5, 4, 40],            u: "+",  rw: [QR("buffDan", 60), QR("tRune", 15)], go: "stats" },
+      { id: "M10", name: "크리스탈",     cond: "크리스탈 능력치 분배",  ic: "crystal", key: "crystalStat", m: [null, 4, 6, 6],          u: "회", rw: [QR("box", 30), QR("tCard", 10)], go: "stats" },
+      { id: "M11", name: "출석",         cond: "이번 달 출석",          ic: "attend",  key: "attend",      m: [16, 16, 16, 16],         u: "일", rw: [QR("tCard", 15), QR("tRune", 15)], go: "attend" },
+      { id: "M12", name: "파티",         cond: "파티 보스 처치",        ic: "party",   key: "zboss",       m: [12, 12, 12, 12],         u: "회", rw: [QR("box", 20), QR("tCard", 10)], go: "lobby", opt: true }
     ];
     const QUEST_TABS = {
       daily: { label: "일일", list: Q_DAILY, gauge: [[QR("box", 3)], [QR("tCard", 1), QR("tRune", 1), QR("box", 2)], [QR("buffGold", 10), QR("credit", 2)]] },
-      weekly: { label: "주간", list: Q_WEEKLY, gauge: [[QR("box", 5), QR("buffGold", 10)], [QR("tCard", 3), QR("tRune", 3), QR("box", 5)], [QR("tCard", 5), QR("tRune", 5), QR("piece", 2), QR("rCard", 1)]] },
-      monthly: { label: "월간", list: Q_MONTHLY, gauge: [[QR("piece", 8), QR("tCard", 3), QR("tRune", 3)], [QR("core", 15), QR("tCard", 10), QR("tRune", 10), QR("box", 10)], [QR("rCard", 1), QR("rRune", 1), QR("core", 10), QR("buffGold", 30)]] }
+      weekly: { label: "주간", list: Q_WEEKLY, gauge: [[QR("box", 10), QR("buffGold", 20)], [QR("tCard", 5), QR("tRune", 5), QR("box", 10)], [QR("tCard", 10), QR("tRune", 10), QR("piece", 2), QR("rCard", 1)]] },
+      monthly: { label: "월간", list: Q_MONTHLY, gauge: [[QR("piece", 4), QR("box", 10)], [QR("core", 5), QR("tCard", 5), QR("tRune", 5)], [QR("rCard", 1), QR("rRune", 1), QR("buffGold", 30)]] }
     };
     // 출석 28칸 — 밸런스 05 §7-8(28일 정정: 카드 무작위 티켓 ×12) · 칸마다 1종(사용자 12-11 · 「+n」 금지)
     const ATTEND_TABLE = [
@@ -7358,7 +7357,7 @@
           <span class="shrink-0 w-10 h-10 rounded-xl bg-slate-800/90 border border-slate-600 flex items-center justify-center">${qS(26, QACT[q.ic])}</span>
           <span class="min-w-0 flex-1">
             <span class="flex items-center gap-1.5"><b class="text-sm text-slate-100 truncate">${q.name}</b></span>
-            <span class="block text-[11px] text-slate-400 truncate">${Array.isArray(q.m) ? `${q.cond} ${q.u === "+" ? "+" + r.m : r.m.toLocaleString() + q.u}` : q.cond}</span>
+            <span class="block text-[11px] text-slate-400 truncate">${Array.isArray(q.m) || tab !== "daily" ? `${q.cond} ${q.u === "+" ? "+" + r.m : q.u === "시간" ? r.m / 3600 + "시간" : q.u === "분" ? r.m / 60 + "분" : r.m.toLocaleString() + q.u}` : q.cond}</span>
             <span class="mt-1 flex items-center gap-1.5"><span class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden"><span class="block h-full rounded-full ${s === "prog" ? "bg-cyan-500" : "bg-emerald-400"}" style="width:${pct}%"></span></span><span class="text-[11px] font-bold ${s === "prog" ? "text-slate-300" : "text-emerald-300"} whitespace-nowrap">${questNumText(r)}</span></span>
           </span>
           <span class="shrink-0 flex flex-col items-center gap-1">${rw}${btn}</span>
@@ -7499,7 +7498,7 @@
       const day = kstDayKey(ms);
       return { daily: day, weekly: qWeekKey(ms), monthly: day.slice(0, 7) };
     }
-    const qBandOf = (top) => (top <= 40 ? 0 : top <= 59 ? 1 : top <= 80 ? 2 : 3);
+    const qBandOf = (top) => (top <= 40 ? 0 : top <= 59 ? 1 : top <= 79 ? 2 : 3); // 12-11 보고 06: [~40, 41~59, 60~79, 80~](80강 = 마지막 칸)
     function qBlank(tab, key) {
       const r = { n: 0, c: {}, claimed: {}, gauge: { g1: false, g2: false, g3: false } };
       r[Q_PKEY[tab]] = key;
@@ -7603,6 +7602,7 @@
         const cur = sca[tab], pk = Q_PKEY[tab];
         if (cur && cur.c && cur[pk] === keys[tab]) {
           if (cur.legacy) { delete cur.legacy; cur.n = qDenomNow(tab); changed = true; }
+          if (tab === "monthly" && cur.base && cur.base.top > 0) { const b = qBandOf(cur.base.top); if (cur.band !== b) { cur.band = b; changed = true; } } // 12-11: 진행 중인 달도 새 구간 경계로(이번 달 시작 최고 강 기준)
           continue;
         }
         if (cur && cur.c && cur[pk] && tab !== "daily") qMailUnclaimed(tab, cur, now); // 지난 주간 · 월간 미수령 → 퀘스트 우편 1통
@@ -21947,7 +21947,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.177";
+    const BUILD_ID = "2026-12-11.178";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
