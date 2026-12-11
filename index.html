@@ -7324,7 +7324,7 @@
         return `<div class="q-card ${s === "ready" ? "is-ready" : ""} rounded-xl px-2.5 py-2 border ${s === "ready" ? "border-amber-300/80 bg-gradient-to-r from-amber-950/50 to-slate-900/90" : s === "done" ? "border-slate-800 bg-slate-900/50 opacity-55" : "border-slate-700 bg-slate-900/85"} flex items-center gap-2.5">
           <span class="shrink-0 w-10 h-10 rounded-xl bg-slate-800/90 border border-slate-600 flex items-center justify-center">${qS(26, QACT[q.ic])}</span>
           <span class="min-w-0 flex-1">
-            <span class="flex items-center gap-1.5"><b class="text-sm text-slate-100 truncate">${q.name}</b>${q.opt ? `<span class="shrink-0 px-1.5 rounded bg-cyan-900/70 border border-cyan-500/60 text-[11px] leading-4 font-bold text-cyan-200">선택</span>` : ""}</span>
+            <span class="flex items-center gap-1.5"><b class="text-sm text-slate-100 truncate">${q.name}</b></span>
             <span class="block text-[11px] text-slate-400 truncate">${Array.isArray(q.m) ? `${q.cond} ${q.u === "+" ? "+" + r.m : r.m.toLocaleString() + q.u}` : q.cond}</span>
             <span class="mt-1 flex items-center gap-1.5"><span class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden"><span class="block h-full rounded-full ${s === "prog" ? "bg-cyan-500" : "bg-emerald-400"}" style="width:${pct}%"></span></span><span class="text-[11px] font-bold ${s === "prog" ? "text-slate-300" : "text-emerald-300"} whitespace-nowrap">${questNumText(r)}</span></span>
           </span>
@@ -21908,7 +21908,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.174";
+    const BUILD_ID = "2026-12-11.175";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
