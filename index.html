@@ -1377,10 +1377,9 @@
           <div id="bounty-stamp" class="bp-stamp hidden" aria-label="완료">완료</div>
         </div>
         <div id="bounty-status" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
-        <button type="button" id="bounty-ok-btn" onclick="ackBountyShow()" class="hidden w-full py-2.5 rounded-full text-sm font-extrabold text-white border-2 border-amber-200/70 shadow-[0_4px_0_#78350f] active:translate-y-0.5 active:shadow-[0_2px_0_#78350f]" style="background:linear-gradient(#fcd34d,#f59e0b 55%,#d97706)">받기</button>
         <button type="button" id="bounty-summon-btn" onclick="summonBountyBoss()" class="hidden sc-btn sc-btn-crimson w-full py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50">의뢰 보스 소환</button>
         <button type="button" id="bounty-claim-btn" onclick="claimBounty()" class="hidden sc-btn sc-btn-gold w-full py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50">보상 받기</button>
-        <div class="text-[10px] text-slate-400 text-center">받고 5분 뒤 새 의뢰 · 초록 테두리 보스 중 1종</div>
+        <div class="text-[11px] text-slate-400 text-center">처치하면 바로 지급 · 5분 뒤 새 의뢰 · 초록 테두리 보스 중 1종</div>
       </div>
       <div data-event-pane="shell" class="ev-plated hidden w-full flex-col items-center gap-2">
         <div id="shell-plate" class="w-full"></div>
@@ -9879,6 +9878,13 @@
         el.append(ic, tx);
       } else if (icon) setIconText(el, icon, msg);
       else el.textContent = msg;
+      // 동시에 뜬 토스트가 같은 자리에 겹치지 않게(12-11 현상수배 처치 = 처치 토스트 + 지급 토스트): 1.2초 안에 뜬 것 아래로 한 칸씩
+      const nowT = performance.now();
+      let off = 0;
+      for (const c of container.children) if (nowT - (c._t0 || 0) < 1200) off = Math.max(off, (c._off || 0) + c.offsetHeight + 6);
+      el._t0 = nowT;
+      el._off = off;
+      if (off) el.style.top = off + "px";
       container.appendChild(el);
       if (container.children.length > 4) {
         container.removeChild(container.firstChild);
@@ -12872,7 +12878,7 @@
     EVENT_TABS.push({
       id: "bounty", label: "현상수배",
       avail: () => true,
-      ready: () => { const b = state.sca.bounty; return (!!b && b.stage > 0 && (b.done || !b.seen)) || !!(bountyShow && !bountyShow.ack); },
+      ready: () => { const b = state.sca.bounty; return !!b && b.stage > 0 && (b.done || !b.seen); },
       remain: () => {
         const b = state.sca.bounty, now = serverNowMs();
         if (!b || b.stage > 0) return null; // 의뢰 진행 중 = 대기 시간 없음
@@ -12942,7 +12948,7 @@
       const cnt = {};
       r.boxes.forEach((id) => { addInventoryItem(id, 1, "bounty"); cnt[id] = (cnt[id] || 0) + 1; });
       state.sca.bounty = { stage: 0, issuedAt: 0, done: false, nextAt: Math.round(now + bountyWaitMs()), seen: false };
-      bountyShow = { stage: b.stage, exp: r.exp, mult: r.mult, cnt, ack: false }; // 41-3 포스터 「완료」 도장 · 결과 표시용(지급과 무관)
+      bountyShow = { stage: b.stage, exp: r.exp, mult: r.mult, cnt }; // 41-3 포스터 「완료」 도장 · 결과 표시용(지급과 무관)
       countDailyAction("bounty"); // 22-1-b
       progCount("bounty"); // 12-10 A
       if (auto) {
@@ -12964,12 +12970,8 @@
       window.summonPersonalBoss(b.stage);
     };
     // 41-3 현상수배 포스터 — 버튼은 고정 요소(속성만 바꾼다 · innerHTML 교체 금지)
-    let bountyShow = null; // { stage, exp, mult, cnt, ack } 마지막 완료(받기 전까지 도장 · 결과 표시)
-    window.ackBountyShow = function () {
-      if (bountyShow) bountyShow.ack = true;
-      syncBountyPane();
-      syncEventUI();
-    };
+    // 사용자 12-11 롤백: 받기 버튼 없음 — 처치 순간 자동 지급(grantBounty(true) · 보스 자리 드랍 연출) · 포스터는 다음 의뢰가 오기 전까지 「완료」 도장 기록만
+    let bountyShow = null; // { stage, exp, mult, cnt } 마지막 완료 기록(표시 전용 · 지급과 무관)
     function bountyPortraitCss(stage) {
       const spec = spriteManifest && spriteManifest.bosses && spriteManifest.bosses[bossSpriteKey("p", stage)];
       if (!spec) return "";
@@ -12988,8 +12990,7 @@
       const stamp = document.getElementById("bounty-stamp");
       const claim = document.getElementById("bounty-claim-btn");
       const go = document.getElementById("bounty-summon-btn");
-      const ok = document.getElementById("bounty-ok-btn");
-      const showDone = !!(bountyShow && !bountyShow.ack);
+      const showDone = !!(bountyShow && !(b.stage > 0)); // 새 의뢰가 오면 기록은 지운다
       const stage = showDone ? bountyShow.stage : b.stage;
       poster?.classList.toggle("is-empty", !stage);
       if (portrait) { const css = stage ? bountyPortraitCss(stage) : ""; if (portrait.getAttribute("style") !== css) portrait.setAttribute("style", css); }
@@ -13001,7 +13002,7 @@
         const boxes = Object.entries(bountyShow.cnt).map(([id, n]) => `<span class="inline-flex items-center gap-0.5">${INVENTORY_ITEMS[id] ? INVENTORY_ITEMS[id].icon(18) : ""}${n > 1 ? `×${n}` : ""}</span>`).join("");
         setHtmlIfChanged(reward, `<span class="inline-flex items-center gap-1">${uiIcon("star", 16, "#b45309")}경험치 +${formatNum(bountyShow.exp)} <span class="opacity-70">×${bountyShow.mult.toFixed(2)}</span></span>${boxes || `<span class="opacity-70">상자 없음</span>`}`);
         if (stamp && stamp.classList.contains("hidden")) { stamp.classList.remove("hidden"); stamp.style.animation = "none"; void stamp.offsetWidth; stamp.style.animation = ""; }
-        setText(document.getElementById("bounty-status"), "처치 완료! 보상이 들어왔어요");
+        setText(document.getElementById("bounty-status"), `보상 지급 완료 · ${nextLine}`);
       } else if (b.stage > 0) {
         const cfg = PERSONAL_BOSSES[b.stage - 1];
         setHtmlIfChanged(info, `<div>${cfg.name}</div><div class="text-[11px] font-bold opacity-80">목표 1마리 처치${b.done ? " · 완료" : " · 의뢰 중"}</div>`);
@@ -13017,7 +13018,6 @@
       }
       if (claim) { const on = b.stage > 0 && b.done; claim.disabled = !on; toggleHidden(claim, !on); }
       if (go) { const on = !showDone && b.stage > 0 && !b.done; go.disabled = !on; toggleHidden(go, !on); }
-      if (ok) toggleHidden(ok, !showDone);
     }
     let activeEventTab = null;
     function isEventModalOpen() {
@@ -20850,7 +20850,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.160";
+    const BUILD_ID = "2026-12-10.161";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
