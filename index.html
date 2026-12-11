@@ -7279,15 +7279,15 @@
       weekly: { label: "주간", list: Q_WEEKLY, gauge: [[QR("box", 5), QR("buffGold", 10)], [QR("tCard", 3), QR("tRune", 3), QR("box", 5)], [QR("tCard", 5), QR("tRune", 5), QR("piece", 2), QR("rCard", 1)]] },
       monthly: { label: "월간", list: Q_MONTHLY, gauge: [[QR("piece", 8), QR("tCard", 3), QR("tRune", 3)], [QR("core", 15), QR("tCard", 10), QR("tRune", 10), QR("box", 10)], [QR("rCard", 1), QR("rRune", 1), QR("core", 10), QR("buffGold", 30)]] }
     };
-    // 출석 28칸(§7-5 · §7-6) — 평일 24칸은 골드 → 상자 → 코어 → 티켓 순환
-    //  사용자 12-11: 하루 1종 · 칸 = 아이콘 1개 + ×수량(「+n」 금지). 밸런스 1종 표가 오면 칸마다 1개로 교체(지금 칸은 첫 보상만 그림 · 시트는 전체)
+    // 출석 28칸 — 밸런스 05 §7-8(28일 정정: 카드 무작위 티켓 ×12) · 칸마다 1종(사용자 12-11 · 「+n」 금지)
+    const ATTEND_TABLE = [
+      QR("buffGold", 5), QR("box", 3), QR("tCard", 1), QR("buffMs", 5), QR("tRune", 2), QR("core", 2), QR("tRune", 15),
+      QR("box", 4), QR("buffDan", 10), QR("core", 2), QR("tCard", 3), QR("buffGold", 10), QR("tRune", 3), QR("core", 20),
+      QR("tCard", 3), QR("buffMs", 15), QR("box", 6), QR("tRune", 4), QR("core", 3), QR("buffGold", 20), QR("tCard", 30),
+      QR("buffDan", 20), QR("box", 10), QR("tCard", 5), QR("core", 5), QR("tRune", 6), QR("buffGold", 30), QR("rCard", 12)
+    ];
     function attendReward(day) {
-      if (day === 7) return [QR("tCard", 10), QR("box", 10)];
-      if (day === 14) return [QR("tRune", 10), QR("box", 10), QR("buffGold", 30)];
-      if (day === 21) return [QR("core", 10), QR("tCard", 5), QR("tRune", 5), QR("rRune", 1), QR("box", 10)];
-      if (day === 28) return [QR("rCard", 2), QR("rRune", 2), QR("tCard", 10), QR("tRune", 10), QR("core", 10), QR("box", 10), QR("buffGold", 60)];
-      const c = day - Math.floor(day / 7);
-      return [[QR("buffGold", 10)], [QR("box", 5)], [QR("core", 2), QR("box", 2)], [QR("tCard", 1), QR("tRune", 1)]][(c - 1) % 4];
+      return [ATTEND_TABLE[Math.max(1, Math.min(28, day)) - 1]];
     }
 
     // ── 상태 읽기(01c §5 저장 모양). 구현 Cli가 questApi.progress / visible / goal / n 을 주면 그 값을 쓴다
@@ -21465,7 +21465,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.165";
+    const BUILD_ID = "2026-12-11.166";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
