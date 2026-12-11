@@ -7464,7 +7464,7 @@
       r.n = Math.max(0, Math.floor(Number(src.n) || 0));
       for (const [k, v] of Object.entries(src.c && typeof src.c === "object" ? src.c : {})) if (QUEST_C_KEYS.includes(k)) r.c[k] = k === "playSec" ? num0(v) : Math.floor(num0(v));
       const cl = src.claimed && typeof src.claimed === "object" ? src.claimed : {};
-      for (const q of QUEST_TABS[tab].list) if (cl[q.id] === true) r.claimed[q.id] = true;
+      for (const k of Object.keys(cl).slice(0, 40)) if (cl[k] === true) r.claimed[String(k).slice(0, 12)] = true; // S-1: 같은 주기 claimed 키 삭제 금지(모르는 키도 보존)
       const g = src.gauge && typeof src.gauge === "object" ? src.gauge : {};
       r.gauge = { g1: g.g1 === true, g2: g.g2 === true, g3: g.g3 === true };
       if (tab === "monthly") {
@@ -20652,44 +20652,57 @@
         return `<button type="button" onclick="setStatTab('${k}')" class="relative flex-1 px-2 py-1.5 rounded-lg text-xs font-bold border transition ${on ? "bg-cyan-600 border-cyan-300 text-white" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-500"}">${p.title}${n > 0 ? ` <span class="text-amber-300">+${n.toLocaleString()}</span>` : ""}${statTabDot(k)}</button>`;
       };
       const onDan = !!(DUMMIES[state.activeDummyIdx] && DUMMIES[state.activeDummyIdx].isDan);
-      const rowOf = (d) => {
-        const cur = poolStat(poolKey, d.key);
-        const gate = getStatGate(poolKey, d);
-        const can = pts > 0 && cur < d.cap && gate.unlocked;
-        const maxed = cur >= d.cap;
-        // 사용자 12-10: 뎁스 완료 별 표시 삭제 — 보너스(×1.01ⁿ)는 그대로, 「현재 +x」에 실제 적용 값으로 반영
-        const total = cur * d.per * (depthBonusEligible(d) ? Math.pow(DEPTH_DONE_MULT, lineDepthsDone(poolKey, d.line)) : 1);
-        const btn = (n, label) => `<button type="button" onclick="investPoolStat('${poolKey}','${d.key}',${n})" ${can ? "" : "disabled"} class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">${label}</button>`;
-        return `
-          <div class="flex items-center justify-between gap-2 bg-slate-900/90 border ${maxed ? "border-emerald-500/50" : gate.unlocked ? "border-slate-700/80" : "border-slate-800 opacity-70"} rounded-xl px-3 py-2">
-            <div class="min-w-0">
-              <div class="font-bold text-xs text-slate-100">${d.line} (+${Number(d.per.toPrecision(4))}${d.unit}/포인트)${d.line === "치명타 확률" && !d.req ? ` <span class="text-[10px] text-rose-300">· 기본 ${CRIT_CHANCE_BASE}% · 합계 ${Number(getPlayerCritChance().toFixed(2))}% · 대상 저항만큼 깎임</span>` : ""}${d.key === "gs2a" ? ` <span class="text-[10px] text-amber-300">· 기본 ${GREAT_SUCCESS_BASE_P2}%</span>` : d.key === "gs2b" ? ` <span class="text-[10px] text-amber-300">· 31~39강 기본 ${GREAT_SUCCESS_BASE_P2_31_39}%</span>` : ""}</div>
-              <div class="text-[11px] ${gate.unlocked ? "text-cyan-300" : "text-amber-300"}">${cur.toLocaleString()} / ${d.inf ? "∞" : d.cap.toLocaleString()} · 현재 +${Number(total.toFixed(2)).toLocaleString()}${d.unit}${maxed ? " · MAX" : ""}${gate.unlocked ? "" : gate.short ? ` · <span class="whitespace-nowrap">잠금 ${gate.short}</span>` : ` · 잠금: ${gate.reason}`}</div>
-            </div>
-            <div class="flex gap-1 shrink-0">${btn(1, "+1")}${btn(10, "+10")}${btn(-1, "MAX")}</div>
-          </div>`;
+      // 사용자 12-11(크리티컬): 스탯 창 전면 개편 — 줄(line) 하나 = 카드 하나(지금 찍는 단계만 버튼) · 분류별 묶음
+      //  강화 확률은 1~59강 줄까지 한 묶음(시작 강 순) — 「60강부터만 강화 확률이 있다」는 오해 방지
+      const lockText = (d, gate) => {
+        const rq = d.req && pool.defs.find((x) => x.key === d.req);
+        return rq && rq.line !== d.line ? `「${rq.line}」 전 단계를 다 찍으면 열려요` : gate.short || gate.reason;
       };
-      const rows = pool.defs.filter((d) => !d.group && !d.inf).map(rowOf).join("");
-      // 22-6 무한 스탯: 잠금이면 한 줄 안내
-      const infDefs = pool.defs.filter((d) => d.inf);
+      const lineCard = (defs) => {
+        const total = poolLineTotal(poolKey, defs[0].line);
+        const first = defs[0], unit = first.unit;
+        let i = defs.findIndex((d) => poolStat(poolKey, d.key) < d.cap);
+        const allMax = i < 0 && !first.inf;
+        if (i < 0) i = defs.length - 1;
+        const d = defs[i], cur = poolStat(poolKey, d.key), gate = getStatGate(poolKey, d);
+        const can = pts > 0 && !allMax && gate.unlocked;
+        const extra = d.line === "치명타 확률" ? ` · 기본 ${CRIT_CHANCE_BASE}% · 합계 ${Number(getPlayerCritChance().toFixed(2))}%` : d.key === "gs2a" ? ` · 기본 ${GREAT_SUCCESS_BASE_P2}%` : d.key === "gs2b" ? ` · 31~39강 기본 ${GREAT_SUCCESS_BASE_P2_31_39}%` : "";
+        const step = defs.length > 1 ? `${i + 1}/${defs.length}단계 · ` : "";
+        const pct = d.inf ? 0 : Math.min(100, (cur / d.cap) * 100);
+        const btn = (n, label) => `<button type="button" onclick="investPoolStat('${poolKey}','${d.key}',${n})" ${can ? "" : "disabled"} class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">${label}</button>`;
+        const sub = allMax ? `<span class="text-emerald-300 font-bold">전 단계 MAX</span>`
+          : !gate.unlocked ? `<span class="text-amber-300">잠금 · ${lockText(d, gate)}</span>`
+          : `${step}<b class="text-slate-100">+${Number(d.per.toPrecision(4))}${unit}</b>/포인트 · ${cur.toLocaleString()} / ${d.inf ? "∞" : d.cap.toLocaleString()}`;
+        return `<div class="st-line rounded-xl px-2.5 py-2 border ${allMax ? "border-emerald-600/50 bg-emerald-950/25" : gate.unlocked ? "border-slate-700 bg-slate-900/90" : "border-slate-800 bg-slate-900/60 opacity-75"}">
+          <div class="flex items-center justify-between gap-2">
+            <b class="text-[13px] text-slate-100 min-w-0 truncate">${d.line}</b>
+            <span class="shrink-0 text-[13px] font-extrabold ${total > 0 ? "text-amber-300" : "text-slate-500"}">+${Number(total.toFixed(2)).toLocaleString()}${unit}</span>
+          </div>
+          <div class="text-[11px] text-slate-400 mt-0.5">${sub}${extra && gate.unlocked ? `<span class="text-slate-500">${extra}</span>` : ""}</div>
+          ${allMax || !gate.unlocked ? "" : `<div class="flex items-center gap-2 mt-1"><div class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">${d.inf ? "" : `<div class="h-full bg-cyan-500 rounded-full" style="width:${pct}%"></div>`}</div><div class="flex gap-1 shrink-0">${btn(1, "+1")}${btn(10, "+10")}${btn(-1, "MAX")}</div></div>`}
+        </div>`;
+      };
+      const byLine = (list) => { const m = new Map(); for (const d of list) { if (!m.has(d.line)) m.set(d.line, []); m.get(d.line).push(d); } return [...m.values()]; };
+      const STAT_SEC_GROW = /골드|경험치|티켓|상자|오프라인|비용/;
+      const isEnh = (d) => String(d.line).includes("강화 확률") && !d.inf;
+      const enhStart = (d) => (d.group ? enhLineStart(d) : 1);
+      const enhLines = byLine(pool.defs.filter(isEnh)).sort((x, y) => enhStart(x[0]) - enhStart(y[0]));
+      const atkLines = byLine(pool.defs.filter((d) => d.group === "공격"));
+      const gsLines = byLine(pool.defs.filter((d) => d.group === "대성공"));
+      const restDefs = pool.defs.filter((d) => !d.inf && !d.group && !isEnh(d));
+      const growLines = byLine(restDefs.filter((d) => STAT_SEC_GROW.test(d.line)));
+      const fightLines = byLine(restDefs.filter((d) => !STAT_SEC_GROW.test(d.line)));
+      const infLines = byLine(pool.defs.filter((d) => d.inf));
+      const sec = (title, note, cls, lines) => (lines.length ? `<div class="st-sec">
+          <div class="flex items-baseline gap-1.5 mt-1 mb-1"><b class="text-xs ${cls}">${title}</b><span class="text-[11px] text-slate-500">${note}</span></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${lines.map(lineCard).join("")}</div></div>` : "");
       const infOpen = poolFiniteMaxed(poolKey);
-      const infRows = infDefs.length ? `
-        <div class="text-xs font-bold text-fuchsia-200 mt-1">무한 스탯 <span class="text-[11px] font-normal text-slate-400">· ${infOpen ? "상한 없음" : "유한 스탯 전부 만렙 시 해금"}</span></div>
-        ${infOpen ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${infDefs.map(rowOf).join("")}</div>` : ""}` : "";
-      const segDefs = pool.defs.filter((d) => d.group === "구간");
-      const gateDefs = pool.defs.filter((d) => d.group === "관문");
-      const enhDefs = sortEnhLines(segDefs.concat(gateDefs)); // 사용자 12-10: 「강화 확률」 한 묶음 · 시작 강 순
-      const segRowsHtml = enhDefs.length ? `
-        <div class="text-xs font-bold text-purple-200 mt-1">강화 확률 <span class="text-[11px] font-normal text-slate-400">· 적힌 강에만</span></div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${enhDefs.map(rowOf).join("")}</div>` : "";
-      const atkDefs = pool.defs.filter((d) => d.group === "공격"); // 43: 「공격력」 묶음 · 시작 강 순
-      const atkRowsHtml = atkDefs.length ? `
-        <div class="text-xs font-bold text-rose-200 mt-1">공격력 <span class="text-[11px] font-normal text-slate-400">· 적힌 강의 유닛만 · 다른 공격 배수와 따로 곱</span></div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${atkDefs.map(rowOf).join("")}</div>` : "";
-      const gsDefs = pool.defs.filter((d) => d.group === "대성공");
-      const gsRows = gsDefs.length ? `
-        <div class="text-xs font-bold text-amber-200 mt-1">대성공 <span class="text-[11px] font-normal text-slate-400">· 강화에 성공하면 이 확률로 +2강·+3강 (기준 = 강화 전 강)</span></div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${gsDefs.map(rowOf).join("")}</div>` : "";
+      const body = sec("강화 확률", "괄호 안의 강을 강화할 때 더해져요", "text-purple-200", enhLines)
+        + sec("공격력", "적힌 강의 유닛만", "text-rose-200", atkLines)
+        + sec("전투", "", "text-cyan-200", fightLines)
+        + sec("성장 · 보상", "", "text-emerald-200", growLines)
+        + sec("대성공", "성공하면 이 확률로 +2강 · +3강", "text-amber-200", gsLines)
+        + (infLines.length ? (infOpen ? sec("무한 스탯", "상한 없음", "text-fuchsia-200", infLines) : `<div class="text-[11px] text-slate-500 mt-1">무한 스탯 · 유한 스탯을 전부 다 찍으면 열려요</div>`) : "");
       const danExtra = poolKey === "dan"
         ? `<button type="button" onclick="toggleDanDummy()" class="sc-btn px-2.5 py-1 rounded-lg text-xs font-bold text-white ${onDan ? "bg-orange-600 border border-orange-300" : "bg-slate-800 border border-orange-500/60"}">${onDan ? "단수 수련 중 (해제)" : "단수 허수아비로 이동"}</button>`
         : "";
@@ -20706,8 +20719,8 @@
           </div>
           <div class="flex flex-wrap gap-1.5">${danExtra}${resetBtn}</div>
         </div>
-        <div class="text-[11px] text-slate-400">위 칸을 다 찍으면 다음 칸이 열려요</div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${rows}</div>${segRowsHtml}${atkRowsHtml}${gsRows}${infRows}
+        <div class="text-[11px] text-slate-400">한 줄 = 한 카드 · 지금 단계를 다 찍으면 다음 단계로 넘어가요</div>
+        ${body}
       `);
       setText(document.getElementById("modal-pool-exp"), head.exp);
     }
@@ -21745,7 +21758,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.168";
+    const BUILD_ID = "2026-12-11.169";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
