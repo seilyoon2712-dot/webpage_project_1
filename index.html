@@ -459,6 +459,23 @@
     #hud-more-pop > .more-item { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: auto !important; height: auto; min-height: 44px; padding: 0 12px 0 10px; flex: none !important; }
     #hud-more-pop .more-label { font-size: 13px; color: #e2e8f0; white-space: nowrap; }
     #hud-more-pop .icon-reddot, #hud-more-pop .icon-dot, #hud-more-pop .icon-badge { left: 26px; right: auto; }
+    /* 퀘스트 리뉴얼 · 출석(01c · 사용자 12-11) */
+    .q-gauge-fill { background: linear-gradient(90deg, #22d3ee, #a78bfa 60%, #fbbf24); }
+    .q-chest { position: absolute; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+    .q-chest.is-ready { animation: qGlow 2s ease-in-out infinite; }
+    .q-chest.is-done { opacity: .45; filter: saturate(.4); }
+    @keyframes qGlow { 0%, 100% { filter: drop-shadow(0 0 2px rgba(253,224,71,.5)); } 50% { filter: drop-shadow(0 0 9px rgba(253,224,71,.95)); } }
+    .q-dot { position: absolute; width: 8px; height: 8px; border-radius: 9999px; background: #f43f5e; box-shadow: 0 0 0 2px #0f172a; }
+    .q-card.is-ready { box-shadow: inset 0 0 0 1px rgba(253,224,71,.55), 0 0 12px -4px rgba(253,224,71,.6); }
+    .q-att.is-gold { background: linear-gradient(180deg, rgba(250,204,21,.22), rgba(250,204,21,.06)); border-color: #facc15; }
+    .q-att.is-28 { border-width: 3px; }
+    .q-att.is-next { border-color: #67e8f9; border-style: dashed; }
+    .q-att.is-today { box-shadow: 0 0 0 2px #fb7185, 0 0 14px -2px rgba(251,113,133,.8); }
+    .q-stamp { background: rgba(2,6,23,.5); }
+    .q-stamp.is-new { background: rgba(2,6,23,.25); }
+    .q-stamp.is-new { animation: qStamp .5s cubic-bezier(.2,1.6,.4,1) both; }
+    @keyframes qStamp { 0% { transform: scale(1.9) rotate(-14deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .q-chest.is-ready { animation: none; filter: drop-shadow(0 0 6px rgba(253,224,71,.9)); } .q-stamp.is-new { animation: none; } }
     .icon-dot {
       position: absolute;
       top: 3px;
@@ -826,7 +843,6 @@
       <span id="hud-toolbar-sep" class="w-px h-6 bg-slate-700 mx-0.5 shrink-0"></span>
       <!-- 팝업 버튼: 아이콘 하나 -->
       <div id="hud-icons" class="flex items-center gap-1.5">
-      <button id="btn-room-info" onclick="openLobbyModal()" class="icon-btn" title="멀티플레이어 방 / 로비" aria-label="멀티플레이어 방 / 로비"><i data-ic="globe" data-ic-size="22" data-ic-color="#67e8f9"></i><span class="icon-dot"></span><span id="hud-room-label" class="sr-only">솔로 모드</span></button>
       <button onclick="openEventModal()" id="btn-event" class="icon-btn" title="이벤트 (룰렛 · 구슬 찾기 · 보급 투하 · 현상수배)" aria-label="이벤트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="7" y="20" width="34" height="22" rx="3" fill="#be123c" stroke="#fecdd3" stroke-width="2.4"/><rect x="4" y="13" width="40" height="9" rx="2.5" fill="#e11d48" stroke="#fecdd3" stroke-width="2.4"/><path d="M24 13 V42" stroke="#fde68a" stroke-width="4.5"/><path d="M24 13 Q15 3 11 9 Q9 14 24 13 Q39 14 37 9 Q33 3 24 13 Z" fill="#fcd34d" stroke="#92400e" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="btn-event-sub" class="icon-sub hidden"></span><span id="btn-event-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('daily')" id="btn-daily" class="icon-btn" title="일일 퀘스트 (매일 00:00 한국 시간 초기화)" aria-label="일일 퀘스트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="9" y="7" width="30" height="36" rx="4" fill="#0e7490" stroke="#a5f3fc" stroke-width="2.4"/><rect x="17" y="4" width="14" height="7" rx="2" fill="#155e75" stroke="#a5f3fc" stroke-width="2.2"/><path d="M14 19 L17 22 L22 16 M14 29 L17 32 L22 26" fill="none" stroke="#6ee7b7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 19 H34 M26 29 H34 M14 37 H34" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/></svg><span id="btn-daily-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openGacha()" id="btn-gacha" class="icon-btn" title="뽑기 (카드 · 룬)" aria-label="뽑기"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="6" y="11" width="20" height="30" rx="3" transform="rotate(-12 16 26)" fill="#6d28d9" stroke="#e9d5ff" stroke-width="2.2"/><rect x="21" y="7" width="20" height="30" rx="3" transform="rotate(10 31 22)" fill="#db2777" stroke="#fbcfe8" stroke-width="2.2"/><path d="M31 15 L33.5 20.5 L39 21 L35 25 L36 30.5 L31 27.8 L26 30.5 L27 25 L23 21 L28.5 20.5 Z" transform="rotate(10 31 22)" fill="#fde047" stroke="#713f12" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
@@ -839,8 +855,11 @@
       <!-- 사용자 12-10: 저장은 중요 버튼이라 상단 바로 복귀(1뎁스) -->
       <button id="btn-save" onclick="manualSaveSCA()" class="icon-btn" title="데이터 수동 저장 (단축키 F9)" aria-label="저장"><i data-ic="save" data-ic-size="22" data-ic-color="#93c5fd"></i></button>
       <!-- 38 B1(기획 승인): 덜 쓰는 4개를 「더보기」로 — 묶인 것 중 알림이 있으면 더보기에 점 -->
-      <button id="btn-more" type="button" onclick="toggleHudMore()" class="icon-btn" title="더보기 (종합 스테이터스 · 업적 · 우편함 · 쿠폰)" aria-label="더보기" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="2.2" fill="#cbd5e1"/><circle cx="12" cy="12" r="2.2" fill="#cbd5e1"/><circle cx="19" cy="12" r="2.2" fill="#cbd5e1"/></svg><span id="btn-more-dot" class="icon-reddot hidden"></span></button>
+      <button id="btn-more" type="button" onclick="toggleHudMore()" class="icon-btn" title="더보기 (멀티플레이 · 종합 스테이터스 · 업적 · 우편함 · 쿠폰)" aria-label="더보기" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="2.2" fill="#cbd5e1"/><circle cx="12" cy="12" r="2.2" fill="#cbd5e1"/><circle cx="19" cy="12" r="2.2" fill="#cbd5e1"/></svg><span id="btn-more-dot" class="icon-reddot hidden"></span></button>
       <div id="hud-more-pop" class="hidden" role="menu">
+        <!-- 사용자 12-11: 멀티플레이 방/로비는 더보기로(상단 아이콘 1개 감소) · 출석 다시 보기 -->
+        <button id="btn-room-info" onclick="openLobbyModal()" class="icon-btn more-item" title="멀티플레이어 방 / 로비" aria-label="멀티플레이어 방 / 로비"><i data-ic="globe" data-ic-size="22" data-ic-color="#67e8f9"></i><span class="more-label">멀티플레이</span><span id="hud-room-label" class="sr-only">솔로 모드</span></button>
+        <button id="btn-attend" onclick="openAttendance()" class="icon-btn more-item hidden" title="출석" aria-label="출석"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" fill="#1e293b" stroke="#a5f3fc" stroke-width="1.6"/><path d="M4 9h16M8 3v4M16 3v4" stroke="#a5f3fc" stroke-width="1.6"/><path d="M8.5 14l2.5 2.5 4.5-5" stroke="#6ee7b7" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span class="more-label">출석</span></button>
         <button onclick="openModal('buffs')" id="btn-status" class="icon-btn more-item" title="종합 스테이터스 (단축키 P)" aria-label="종합 스테이터스"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="4" fill="#0f766e" stroke="#99f6e4" stroke-width="2.4"/><circle cx="17" cy="21" r="5" fill="#ccfbf1" stroke="#134e4a" stroke-width="1.6"/><path d="M9 34 Q9 27 17 27 Q25 27 25 34 Z" fill="#ccfbf1" stroke="#134e4a" stroke-width="1.6" stroke-linejoin="round"/><path d="M29 18 H38 M29 24 H38 M29 30 H35" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round"/></svg><span id="btn-status-dot" class="icon-reddot hidden"></span><span class="more-label">종합 스테이터스</span></button>
         <button onclick="openModal('ach')" id="btn-ach" class="icon-btn more-item" title="업적 (달성마다 사냥터 배치 +1)" aria-label="업적"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M15 7 H33 V20 Q33 30 24 31 Q15 30 15 20 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 11 H8 Q8 21 16 22 M33 11 H40 Q40 21 32 22" fill="none" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round"/><path d="M24 31 V37 M16 41 H32 M18 37 H30 V41 H18 Z" stroke="#fde68a" stroke-width="2.4" fill="#b45309" stroke-linejoin="round"/><path d="M20 13 L22 18" stroke="#fff7d6" stroke-width="2" stroke-linecap="round" opacity=".8"/></svg><span id="btn-ach-dot" class="icon-reddot hidden"></span><span class="more-label">업적</span></button>
         <button onclick="openModal('mail')" class="icon-btn more-item" title="우편함" aria-label="우편함"><i data-ic="mail" data-ic-size="22" data-ic-color="#fca5a5"></i><span id="hud-mail-badge" class="hidden icon-badge">0</span><span class="more-label">우편함</span></button>
@@ -6858,13 +6877,14 @@
     }
     let lastDailyDotOn = null;
     function syncDailyUI() {
-      const on = dailyClaimableCount() > 0;
+      const on = (QUEST_V2_OPEN ? questClaimableCount() : dailyClaimableCount()) > 0;
       if (on !== lastDailyDotOn) {
         lastDailyDotOn = on;
         toggleHidden(document.getElementById("btn-daily-dot"), !on);
       }
       if (activeModalType === "daily" && !document.getElementById("game-modal").classList.contains("hidden")) {
-        renderDailyBody(document.getElementById("modal-content"));
+        if (QUEST_V2_OPEN) renderQuestBody(document.getElementById("modal-content"));
+        else renderDailyBody(document.getElementById("modal-content"));
       }
     }
     function renderDailyBody(el) {
@@ -6950,6 +6970,324 @@
       updateHUD();
       showRewardPopup(title, items);
     };
+
+
+    // =========================================================================
+    // 퀘스트 리뉴얼(콘텐츠 01c) · 출석 별도 창(사용자 12-11) — 화면만(UI/UX Cli)
+    //  수치 = 밸런스 보고 05 §7-1 · §7-4 · §7-5 · §7-6 최종값
+    //  카운터 · 저장 · 지급 · 출석 자동 지급은 구현 Cli가 window.questApi로 연결한다(요청서 P33)
+    //  QUEST_V2_OPEN = false 동안: 상단 일일 아이콘은 종전 일일 창 · 출석 메뉴 숨김
+    // =========================================================================
+    const QUEST_V2_OPEN = false;
+    const QR = (k, n) => ({ k, n });
+    const qBuffSvg = (fill, ring) => (s) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="${fill}" stroke="${ring}" stroke-width="1.6"/><text x="12" y="16" text-anchor="middle" font-size="10" font-weight="900" fill="#fff" font-family="system-ui">×3</text></svg>`;
+    const QREW = {
+      buffRand: { l: "무작위 버프 ×3", u: "분", ic: qBuffSvg("#7c3aed", "#ddd6fe") },
+      buffGold: { l: "골드 ×3 버프", u: "분", ic: qBuffSvg("#ca8a04", "#fef08a") },
+      buffMs: { l: "숙련도 ×3 버프", u: "분", ic: qBuffSvg("#7e22ce", "#e9d5ff") },
+      buffDan: { l: "단수 ×3 버프", u: "분", ic: qBuffSvg("#c2410c", "#fed7aa") },
+      box: { l: "상자", u: "개", ic: (s) => boxIconSvg("#b45309", s) },
+      core: { l: "펫 코어", u: "개", ic: (s) => petCoreIconSvg(s) },
+      tCard: { l: "카드 1~3등급 티켓", u: "장", ic: (s) => crTicketIconSvg(CR_TICKETS.crt_card_low, s) },
+      tRune: { l: "룬 1~3등급 티켓", u: "장", ic: (s) => crTicketIconSvg(CR_TICKETS.crt_rune_low, s) },
+      rCard: { l: "카드 랜덤 티켓", u: "장", ic: (s) => crTicketIconSvg(CR_TICKETS.crt_card_rand, s) },
+      rRune: { l: "룬 랜덤 티켓", u: "장", ic: (s) => crTicketIconSvg(CR_TICKETS.crt_rune_rand, s) },
+      rAny: { l: "카드 · 룬 랜덤 티켓", u: "장", ic: (s) => `<span class="relative inline-flex" style="width:${s}px;height:${s}px">${crTicketIconSvg(CR_TICKETS.crt_card_rand, s)}<span class="absolute" style="left:${Math.round(s * 0.35)}px;top:${Math.round(s * 0.3)}px">${crTicketIconSvg(CR_TICKETS.crt_rune_rand, Math.round(s * 0.7))}</span></span>` },
+      credit: { l: "크레딧", u: "", ic: (s) => uiIcon("gem", s, "#67e8f9") },
+      piece: { l: "맵 조각", u: "피스 분량", ic: (s) => mapPieceIconSvg(s) }
+    };
+    const qRewNum = (r) => (QREW[r.k].u === "분" ? `${r.n}분` : r.k === "piece" ? `${r.n}피스` : `×${r.n}`);
+    const qRewText = (r) => `${QREW[r.k].l} ${QREW[r.k].u === "분" ? r.n + "분" : r.k === "piece" ? r.n + "피스 분량" : "×" + r.n}`;
+    // 행동 아이콘(SVG · 카테고리별 1개 재사용)
+    const qS = (s, body) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${body}</svg>`;
+    const QACT = {
+      clock: `<circle cx="12" cy="12" r="9" fill="#0e7490" stroke="#a5f3fc" stroke-width="1.8"/><path d="M12 7v5.5l3.5 2" stroke="#ecfeff" stroke-width="2" stroke-linecap="round" fill="none"/>`,
+      roulette: `<circle cx="12" cy="12" r="9" fill="#be123c" stroke="#fecdd3" stroke-width="1.8"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" stroke="#fda4af" stroke-width="1.1"/><circle cx="12" cy="12" r="3" fill="#fde68a" stroke="#92400e" stroke-width="1"/>`,
+      shell: `<path d="M6 19 L8 7 Q12 4 16 7 L18 19 Z" fill="#7c3aed" stroke="#ddd6fe" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="20" r="2.4" fill="#e0f2fe" stroke="#38bdf8" stroke-width="1"/>`,
+      bounty: `<rect x="5" y="3" width="14" height="18" rx="1.5" fill="#fde68a" stroke="#92400e" stroke-width="1.6"/><circle cx="12" cy="11" r="3.2" fill="#b45309"/><path d="M8 17h8" stroke="#92400e" stroke-width="1.6"/>`,
+      hammer: `<path d="M5 19 L13 11" stroke="#cbd5e1" stroke-width="2.6" stroke-linecap="round"/><rect x="11" y="4" width="9" height="6" rx="1.2" transform="rotate(45 15.5 7)" fill="#f59e0b" stroke="#fde68a" stroke-width="1.4"/><path d="M18 15l1.2 2.4 2.4 1.2-2.4 1.2L18 22l-1.2-2.2-2.4-1.2 2.4-1.2Z" fill="#fde047"/>`,
+      sell: `<circle cx="12" cy="12" r="8.5" fill="#ca8a04" stroke="#fef08a" stroke-width="1.8"/><path d="M12 7v10M9 9.5q0-1.6 3-1.6t3 1.6-3 2.4-3 2.4 3 1.6 3-1.6" stroke="#fef9c3" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
+      box: `<rect x="3.5" y="9" width="17" height="11" rx="1.5" fill="#92400e" stroke="#fde68a" stroke-width="1.6"/><path d="M3.5 9 Q12 2 20.5 9" fill="#b45309" stroke="#fde68a" stroke-width="1.6"/><rect x="10" y="11" width="4" height="4" rx=".8" fill="#fde047"/>`,
+      supply: `<path d="M4 9 Q12 0 20 9 Z" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.4"/><path d="M5 9l6 7M19 9l-6 7M12 9v7" stroke="#e0f2fe" stroke-width="1"/><rect x="8.5" y="15" width="7" height="6" rx="1" fill="#475569" stroke="#cbd5e1" stroke-width="1.3"/>`,
+      boss: `<path d="M4 9 L7 4 L10 8 L12 3 L14 8 L17 4 L20 9 V17 Q12 22 4 17 Z" fill="#7f1d1d" stroke="#fca5a5" stroke-width="1.6" stroke-linejoin="round"/><circle cx="9" cy="13" r="1.6" fill="#fde047"/><circle cx="15" cy="13" r="1.6" fill="#fde047"/>`,
+      stat: `<rect x="4" y="13" width="4" height="7" rx="1" fill="#22d3ee"/><rect x="10" y="9" width="4" height="11" rx="1" fill="#a78bfa"/><rect x="16" y="5" width="4" height="15" rx="1" fill="#fbbf24"/>`,
+      map: `<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2Z" fill="#0f766e" stroke="#99f6e4" stroke-width="1.5" stroke-linejoin="round"/><path d="M13 10h2a1.6 1.6 0 1 1 3 0h2v6h-7v-2a1.6 1.6 0 1 0 0-3Z" fill="#f59e0b" stroke="#fde68a" stroke-width="1"/>`,
+      crystal: `<path d="M12 2l6 7-6 13-6-13Z" fill="#7c3aed" stroke="#e9d5ff" stroke-width="1.5" stroke-linejoin="round"/><path d="M6 9h12M12 2l-2 7 2 13 2-13Z" stroke="#e9d5ff" stroke-width="1" fill="none"/>`,
+      pet: `<ellipse cx="12" cy="15" rx="5" ry="4.2" fill="#f97316" stroke="#fde68a" stroke-width="1.4"/><circle cx="6" cy="10" r="2.3" fill="#22d3ee"/><circle cx="10" cy="6.5" r="2.3" fill="#facc15"/><circle cx="14" cy="6.5" r="2.3" fill="#facc15"/><circle cx="18" cy="10" r="2.3" fill="#22d3ee"/>`,
+      card: `<rect x="4" y="5" width="10" height="15" rx="1.5" transform="rotate(-10 9 12)" fill="#6d28d9" stroke="#e9d5ff" stroke-width="1.4"/><rect x="10" y="4" width="10" height="15" rx="1.5" transform="rotate(8 15 11)" fill="#db2777" stroke="#fbcfe8" stroke-width="1.4"/>`,
+      level: `<path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.8Z" fill="#fbbf24" stroke="#78350f" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 8v6M9.5 10.5 12 8l2.5 2.5" stroke="#78350f" stroke-width="1.4" fill="none"/>`,
+      party: `<circle cx="8" cy="9" r="3" fill="#60a5fa"/><circle cx="16" cy="9" r="3" fill="#34d399"/><path d="M3 19q5-7 10 0M11 19q5-7 10 0" fill="#1e3a8a" stroke="#93c5fd" stroke-width="1.3"/>`,
+      attend: `<rect x="4" y="5" width="16" height="15" rx="2" fill="#1e293b" stroke="#a5f3fc" stroke-width="1.6"/><path d="M4 9h16M8 3v4M16 3v4" stroke="#a5f3fc" stroke-width="1.6"/><path d="M8.5 14l2.5 2.5 4.5-5" stroke="#6ee7b7" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+      gauge: `<rect x="3" y="9" width="18" height="6" rx="3" fill="#1e293b" stroke="#a78bfa" stroke-width="1.4"/><rect x="4.5" y="10.5" width="10" height="3" rx="1.5" fill="#a78bfa"/>`
+    };
+    // 퀘스트 표 — m: 숫자 또는 월간 구간별 [~40, 41~59, 60~80, 81~](null = 그 구간 없음) · u: 회/개/기/분/시간/+(기준점형) · go: 바로 가기
+    const Q_DAILY = [
+      { id: "D1", name: "접속", cond: "플레이 30분", ic: "clock", key: "playSec", m: 1800, u: "분", rw: [QR("buffRand", 3)] },
+      { id: "D2", name: "룰렛", cond: "룰렛 1회", ic: "roulette", key: "roulette", m: 1, u: "회", rw: [QR("buffRand", 3)], go: "roulette" },
+      { id: "D3", name: "구슬 찾기", cond: "구슬 찾기 1회", ic: "shell", key: "shell", m: 1, u: "회", rw: [QR("buffRand", 3)], go: "shell" },
+      { id: "D4", name: "긴급 현상수배", cond: "현상수배 3회", ic: "bounty", key: "bounty", m: 3, u: "회", rw: [QR("tCard", 2)], go: "bounty" },
+      { id: "D5", name: "강화", cond: "강화 성공 300회", ic: "hammer", key: "enh", m: 300, u: "회", rw: [QR("buffRand", 3)] },
+      { id: "D6", name: "판매", cond: "15강 이상 판매 10기", ic: "sell", key: "sell", m: 10, u: "기", rw: [QR("buffMs", 3)] },
+      { id: "D7", name: "상자", cond: "상자 열기 20개", ic: "box", key: "box", m: 20, u: "개", rw: [QR("core", 1), QR("box", 1)], go: "inv" },
+      { id: "D8", name: "보급", cond: "보급 투하 1회", ic: "supply", key: "supply", m: 1, u: "회", rw: [QR("buffRand", 3)], go: "supply" },
+      { id: "D9", name: "보스", cond: "개인 보스 처치 5회", ic: "boss", key: "pboss", m: 5, u: "회", rw: [QR("box", 3)], go: "boss" },
+      { id: "D10", name: "능력치", cond: "능력치 분배 1회", ic: "stat", key: "stat", m: 1, u: "회", rw: [QR("buffDan", 3)], go: "stats" },
+      { id: "D11", name: "오래 접속", cond: "플레이 누적 2시간", ic: "clock", key: "playSec", m: 7200, u: "분", rw: [QR("tCard", 1), QR("tRune", 1)], opt: true }
+    ];
+    const Q_WEEKLY = [
+      { id: "W1", name: "꾸준히", cond: "일일 3/3 받기 5일", ic: "gauge", key: "gaugeD3", m: 5, u: "일", rw: [QR("tCard", 2), QR("tRune", 2)] },
+      { id: "W2", name: "강화", cond: "강화 성공 2,000회", ic: "hammer", key: "enh", m: 2000, u: "회", rw: [QR("core", 2), QR("tCard", 2)] },
+      { id: "W3", name: "판매", cond: "15강 이상 판매 70기", ic: "sell", key: "sell", m: 70, u: "기", rw: [QR("box", 5)] },
+      { id: "W4", name: "보스 사냥", cond: "개인 보스 처치 35회", ic: "boss", key: "pboss", m: 35, u: "회", rw: [QR("tCard", 5)], go: "boss" },
+      { id: "W5", name: "보급", cond: "보급 투하 7회", ic: "supply", key: "supply", m: 7, u: "회", rw: [QR("core", 2), QR("tCard", 2)], go: "supply" },
+      { id: "W6", name: "상자", cond: "상자 열기 140개", ic: "box", key: "box", m: 140, u: "개", rw: [QR("tRune", 5)], go: "inv" },
+      { id: "W7", name: "룰렛", cond: "룰렛 10회", ic: "roulette", key: "roulette", m: 10, u: "회", rw: [QR("box", 5)], go: "roulette" },
+      { id: "W8", name: "구슬 찾기", cond: "구슬 찾기 7회", ic: "shell", key: "shell", m: 7, u: "회", rw: [QR("box", 3)], go: "shell" },
+      { id: "W9", name: "현상수배", cond: "현상수배 20회", ic: "bounty", key: "bounty", m: 20, u: "회", rw: [QR("tCard", 3)], go: "bounty" },
+      { id: "W10", name: "맵 조각", cond: "피스 3개 맞추기", ic: "map", key: "mapPiece", m: 3, u: "개", rw: [QR("tRune", 3)], go: "map" },
+      { id: "W11", name: "크리스탈", cond: "크리스탈 능력치 분배 1회", ic: "crystal", key: "crystalStat", m: 1, u: "회", rw: [QR("box", 5)], go: "stats" },
+      { id: "W12", name: "파티", cond: "파티 보스 처치 3회", ic: "party", key: "zboss", m: 3, u: "회", rw: [QR("box", 5)], go: "lobby", opt: true },
+      { id: "W13", name: "오래 접속", cond: "플레이 누적 14시간", ic: "clock", key: "playSec", m: 50400, u: "시간", rw: [QR("tCard", 2), QR("tRune", 2)], opt: true }
+    ];
+    const Q_MONTHLY = [
+      { id: "M1", name: "보스 정복", cond: "개인 보스 최고 단계", ic: "boss", key: "bossMax", m: [10, 3, 1, 1], u: "+", go: "boss" },
+      { id: "M2", name: "레벨", cond: "플레이어 레벨", ic: "level", key: "level", m: [50, 80, 80, 80], u: "+", go: "stats" },
+      { id: "M3", name: "숙련", cond: "숙련도 레벨", ic: "level", key: "ms", m: [50, 100, 300, 300], u: "+", go: "stats" },
+      { id: "M4", name: "맵 조각", cond: "피스 맞추기", ic: "map", key: "mapPiece", m: [256, 128, 10, 10], u: "개", go: "map" },
+      { id: "M5", name: "펫", cond: "펫 강화 성공", ic: "pet", key: "petUp", m: [5, 3, 3, 3], u: "회", go: "pet" },
+      { id: "M6", name: "한계 돌파", cond: "카드 · 룬 한계 돌파", ic: "card", key: "crBreak", m: [2, 2, 2, 2], u: "회", go: "inv" },
+      { id: "M7", name: "최고 강 갱신", cond: "계정 최고 강 갱신", ic: "hammer", key: "top", m: [1, 1, null, null], u: "회" },
+      { id: "M8", name: "꾸준히", cond: "주간 3/3 받기", ic: "gauge", key: "gaugeW3", m: [3, 3, 3, 3], u: "주" },
+      { id: "M9", name: "단수", cond: "단수 레벨", ic: "level", key: "dan", m: [1, 3, 3, 3], u: "+", go: "stats" },
+      { id: "M10", name: "크리스탈", cond: "크리스탈 능력치 분배", ic: "crystal", key: "crystalStat", m: [null, 1, 3, 3], u: "회", go: "stats" },
+      { id: "M11", name: "출석", cond: "이번 달 출석", ic: "attend", key: "attend", m: [15, 15, 15, 15], u: "일", go: "attend" },
+      { id: "M12", name: "파티", cond: "파티 보스 처치", ic: "party", key: "zboss", m: [5, 5, 5, 5], u: "회", go: "lobby", opt: true }
+    ];
+    const QUEST_TABS = {
+      daily: { label: "일일", list: Q_DAILY, gauge: [[QR("box", 3)], [QR("tCard", 1), QR("tRune", 1), QR("box", 2)], [QR("buffGold", 10), QR("credit", 2)]] },
+      weekly: { label: "주간", list: Q_WEEKLY, gauge: [[QR("box", 5), QR("buffGold", 10)], [QR("tCard", 3), QR("tRune", 3), QR("box", 5)], [QR("tCard", 5), QR("tRune", 5), QR("piece", 2), QR("rAny", 1)]] },
+      monthly: { label: "월간", list: Q_MONTHLY, gauge: [[QR("piece", 8), QR("tCard", 3), QR("tRune", 3)], [QR("core", 15), QR("tCard", 10), QR("tRune", 10), QR("box", 10)], [QR("rCard", 1), QR("rRune", 1), QR("core", 10), QR("buffGold", 30)]] }
+    };
+    // 출석 28칸(§7-5 · §7-6) — 평일 24칸은 골드 → 상자 → 코어 → 티켓 순환
+    function attendReward(day) {
+      if (day === 7) return [QR("tCard", 10), QR("box", 10)];
+      if (day === 14) return [QR("tRune", 10), QR("box", 10), QR("buffGold", 30)];
+      if (day === 21) return [QR("core", 10), QR("tCard", 5), QR("tRune", 5), QR("rAny", 1), QR("box", 10)];
+      if (day === 28) return [QR("rCard", 2), QR("rRune", 2), QR("tCard", 10), QR("tRune", 10), QR("core", 10), QR("box", 10), QR("buffGold", 60)];
+      const c = day - Math.floor(day / 7);
+      return [[QR("buffGold", 10)], [QR("box", 5)], [QR("core", 2), QR("box", 2)], [QR("tCard", 1), QR("tRune", 1)]][(c - 1) % 4];
+    }
+
+    // ── 상태 읽기(01c §5 저장 모양). 구현 Cli가 questApi.progress / visible / goal / n 을 주면 그 값을 쓴다
+    let questTab = "daily", questTip = null;
+    const questRec = (tab) => (state.sca && state.sca[tab]) || { c: {}, claimed: {}, gauge: {} };
+    function questBand(tab) {
+      const b = questRec("monthly").band;
+      return typeof b === "number" ? Math.max(0, Math.min(3, b)) : 0;
+    }
+    function questGoal(tab, q) {
+      const api = window.questApi;
+      if (api && api.goal) { const v = api.goal(tab, q.id); if (v !== undefined) return v; }
+      return Array.isArray(q.m) ? q.m[questBand(tab)] : q.m;
+    }
+    function questVisible(tab, q) {
+      const api = window.questApi;
+      if (questGoal(tab, q) == null) return false;
+      return api && api.visible ? api.visible(tab, q.id) !== false : true;
+    }
+    function questValue(tab, q) {
+      const api = window.questApi;
+      if (api && api.progress) { const v = api.progress(tab, q.id); if (v != null) return v; }
+      const c = questRec(tab).c || {};
+      return Number(c[q.key]) || 0;
+    }
+    function questView(tab) {
+      const T = QUEST_TABS[tab], rec = questRec(tab), claimed = rec.claimed || {};
+      const rows = T.list.filter((q) => questVisible(tab, q)).map((q) => {
+        const m = questGoal(tab, q), v = Math.min(questValue(tab, q), m);
+        return { q, m, v, s: claimed[q.id] ? "done" : v >= m ? "ready" : "prog" };
+      });
+      const api = window.questApi;
+      const nApi = api && api.denom ? api.denom(tab) : undefined;
+      const N = Math.max(1, nApi != null ? nApi : rec.n || rows.filter((r) => !r.q.opt).length);
+      const have = Math.min(N, rows.filter((r) => r.s === "done").length);
+      const th = [Math.ceil(N / 3), Math.ceil((2 * N) / 3), N];
+      const g = rec.gauge || {};
+      const gs = th.map((t, i) => (g["g" + (i + 1)] ? "done" : have >= t ? "ready" : "lock"));
+      const order = { ready: 0, prog: 1, done: 2 };
+      rows.sort((a, b) => order[a.s] - order[b.s] || T.list.indexOf(a.q) - T.list.indexOf(b.q));
+      return { rows, N, have, th, gs, ready: rows.filter((r) => r.s === "ready").length + gs.filter((s) => s === "ready").length };
+    }
+    function questClaimableCount() {
+      return ["daily", "weekly", "monthly"].reduce((a, t) => a + questView(t).ready, 0);
+    }
+    function questResetText(tab) {
+      const now = serverNowMs();
+      if (now == null) return "시간 확인 중";
+      let left;
+      if (tab === "daily") left = msToNextKstDay(now);
+      else {
+        const k = new Date(now + 9 * 3600000); // KST 달력
+        const dayStart = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - 9 * 3600000;
+        const end = tab === "weekly" ? dayStart + (((8 - k.getUTCDay()) % 7) || 7) * 86400000 : Date.UTC(k.getUTCFullYear(), k.getUTCMonth() + 1, 1) - 9 * 3600000;
+        left = end - now;
+      }
+      const d = Math.floor(left / 86400000), h = Math.floor((left % 86400000) / 3600000), mi = Math.floor((left % 3600000) / 60000);
+      return `초기화까지 ${d ? d + "일 " + h + "시간" : h + "시간 " + mi + "분"}`;
+    }
+    function questChestSvg(w, st, big) {
+      const [d, m, l] = st === "lock" ? ["#334155", "#64748b", "#94a3b8"] : big ? ["#b45309", "#f59e0b", "#fde68a"] : ["#6d28d9", "#a78bfa", "#ede9fe"];
+      const lid = st === "done" ? `<path d="M3 9.5 L5.5 3.5 H18.5 L21 9.5 Z" fill="${m}" stroke="${l}" stroke-width="1.3" transform="rotate(-18 4 9)"/>` : `<path d="M3 10 Q12 3 21 10 Z" fill="${m}" stroke="${l}" stroke-width="1.4"/>`;
+      const lock = st === "lock" ? `<rect x="10.3" y="11.3" width="3.4" height="3.6" rx=".6" fill="#cbd5e1"/>` : `<rect x="10" y="11" width="4" height="4" rx=".8" fill="${l}"/>`;
+      return qS(w, `<rect x="3" y="10" width="18" height="10" rx="1.6" fill="${d}" stroke="${l}" stroke-width="1.4"/>${lid}<path d="M3 13h18" stroke="${m}" stroke-width="1"/>${lock}${big && st !== "lock" ? `<path d="M12 15.5l1.4 1.6-1.4 1.6-1.4-1.6Z" fill="#fef3c7"/>` : ""}`);
+    }
+    const qDot = (pos) => `<span class="q-dot" style="${pos}"></span>`;
+    const qRewChip = (r, s = 22) => `<span class="inline-flex items-center gap-0.5">${QREW[r.k].ic(s)}<b class="text-[11px] text-amber-100 whitespace-nowrap">${qRewNum(r)}</b></span>`;
+    function questNumText(r) {
+      const u = r.q.u;
+      if (u === "+") return `+${r.v} / +${r.m}`;
+      if (u === "분") return `${Math.floor(r.v / 60)} / ${Math.floor(r.m / 60)}분`;
+      if (u === "시간") return `${(Math.floor(r.v / 360) / 10).toFixed(1)} / ${r.m / 3600}시간`;
+      return `${r.v.toLocaleString()} / ${r.m.toLocaleString()}`;
+    }
+    function renderQuestBody(el) {
+      if (!el) return;
+      const tab = questTab, T = QUEST_TABS[tab], V = questView(tab);
+      const tabs = Object.keys(QUEST_TABS).map((k) => `<button type="button" onclick="setQuestTab('${k}')" class="sc-btn relative flex-1 py-2 rounded-xl text-sm font-extrabold ${tab === k ? "bg-gradient-to-b from-cyan-500 to-cyan-700 text-white border border-cyan-200" : "bg-slate-800 text-slate-300 border border-slate-600"}">${QUEST_TABS[k].label}${questView(k).ready ? qDot("top:4px;right:6px") : ""}</button>`).join("");
+      const tipTxt = questTip != null && V.gs[questTip] !== "ready"
+        ? `<b class="text-amber-200">${questTip + 1}/3 상자${V.gs[questTip] === "done" ? "(받음)" : ""}</b> · ${T.gauge[questTip].map(qRewText).join(" + ")}` : "";
+      const chests = V.th.map((t, i) => {
+        const big = i === 2, s = V.gs[i], w = big ? 40 : 32, x = (t / V.N) * 100;
+        return `<button type="button" onclick="questChest(${i})" class="q-chest ${s === "ready" ? "is-ready" : s === "done" ? "is-done" : ""}" style="left:${x}%;width:${w + 6}px;height:${w + 6}px" aria-label="구간 ${i + 1}/3 상자">${questChestSvg(w, s, big)}${s === "ready" ? qDot("top:0;right:0") : ""}</button>
+          <span class="absolute text-[11px] font-bold ${V.have >= t ? "text-amber-200" : "text-slate-500"}" style="left:${x}%;top:24px;transform:translateX(-50%)">${t}</span>`;
+      }).join("");
+      const gauge = `<div class="rounded-2xl border border-violet-400/40 bg-gradient-to-b from-slate-900 to-slate-950 px-3 pt-2.5 pb-3 mb-2.5">
+        <div class="flex items-center justify-between text-[11px] mb-1"><span id="quest-reset" class="text-slate-400"></span><span class="font-bold text-slate-200">진행 <b class="text-base text-amber-300">${V.have}</b> / ${V.N}</span></div>
+        <div class="relative mx-5" style="height:70px">
+          <div class="absolute left-0 right-0 rounded-full bg-slate-800 border border-slate-700 overflow-hidden" style="top:22px;height:10px"><div class="q-gauge-fill h-full rounded-full" style="width:${(V.have / V.N) * 100}%"></div></div>
+          <div class="absolute left-0 right-0" style="top:27px;height:0">${chests}</div>
+        </div>
+        <div class="text-[11px] ${tipTxt ? "text-slate-100 rounded-lg bg-slate-800/80 py-1 px-2" : "text-slate-500"} text-center mt-1">${tipTxt || "받기까지 끝낸 퀘스트만 들어가요 · 상자를 눌러 보상 보기"}</div>
+      </div>`;
+      const cards = V.rows.map((r) => {
+        const { q, s } = r, pct = Math.min(100, (r.v / r.m) * 100);
+        const rw = q.rw ? q.rw.map((x) => qRewChip(x)).join("") : `<span class="text-[11px] font-bold text-violet-200 whitespace-nowrap">게이지 +1</span>`;
+        const btn = s === "ready" ? `<button type="button" onclick="questClaim('${tab}','${q.id}')" class="sc-btn sc-btn-gold w-[68px] py-1.5 rounded-lg text-xs font-extrabold text-white">받기</button>`
+          : s === "done" ? `<span class="w-[68px] flex justify-center" aria-label="받음">${uiIcon("check", 20, "#6ee7b7")}</span>`
+          : q.go ? `<button type="button" onclick="questGo('${q.go}')" class="sc-btn w-[68px] py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 border border-cyan-500/60 text-cyan-200">바로 가기</button>` : `<span class="w-[68px]"></span>`;
+        return `<div class="q-card ${s === "ready" ? "is-ready" : ""} rounded-xl px-2.5 py-2 border ${s === "ready" ? "border-amber-300/80 bg-gradient-to-r from-amber-950/50 to-slate-900/90" : s === "done" ? "border-slate-800 bg-slate-900/50 opacity-55" : "border-slate-700 bg-slate-900/85"} flex items-center gap-2.5">
+          <span class="shrink-0 w-10 h-10 rounded-xl bg-slate-800/90 border border-slate-600 flex items-center justify-center">${qS(26, QACT[q.ic])}</span>
+          <span class="min-w-0 flex-1">
+            <span class="flex items-center gap-1.5"><b class="text-sm text-slate-100 truncate">${q.name}</b>${q.opt ? `<span class="shrink-0 px-1.5 rounded bg-cyan-900/70 border border-cyan-500/60 text-[11px] leading-4 font-bold text-cyan-200">선택</span>` : ""}</span>
+            <span class="block text-[11px] text-slate-400 truncate">${Array.isArray(q.m) ? `${q.cond} ${q.u === "+" ? "+" + r.m : r.m.toLocaleString() + q.u}` : q.cond}</span>
+            <span class="mt-1 flex items-center gap-1.5"><span class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden"><span class="block h-full rounded-full ${s === "prog" ? "bg-cyan-500" : "bg-emerald-400"}" style="width:${pct}%"></span></span><span class="text-[11px] font-bold ${s === "prog" ? "text-slate-300" : "text-emerald-300"} whitespace-nowrap">${questNumText(r)}</span></span>
+          </span>
+          <span class="shrink-0 flex flex-col items-center gap-1">${rw}${btn}</span>
+        </div>`;
+      }).join("");
+      const n = V.ready;
+      const foot = `<div class="sticky bottom-0 pt-2.5 pb-0.5 bg-gradient-to-t from-[#0b1222] via-[#0b1222] to-transparent"><button type="button" onclick="questClaimAll('${tab}')" ${n ? "" : "disabled"} class="sc-btn ${n ? "sc-btn-gold text-white" : "bg-slate-800 text-slate-500 border border-slate-700"} w-full py-2.5 rounded-xl text-sm font-extrabold">모두 받기${n ? ` (${n})` : ""}</button></div>`;
+      setHtmlIfChanged(el, `<div class="flex gap-1.5 mb-2.5">${tabs}</div>${gauge}<div class="space-y-1.5">${cards}</div>${foot}`);
+      setText(document.getElementById("quest-reset"), questResetText(tab)); // 시각은 글자만 바꿈(버튼 영역 통째 교체 금지)
+    }
+    window.setQuestTab = function (t) {
+      questTab = t; questTip = null;
+      renderQuestBody(document.getElementById("modal-content"));
+    };
+    window.questChest = function (i) {
+      const V = questView(questTab);
+      if (V.gs[i] === "ready") return questCall("claimGauge", questTab, i);
+      questTip = questTip === i ? null : i;
+      renderQuestBody(document.getElementById("modal-content"));
+    };
+    function questCall(fn, ...args) {
+      const api = window.questApi;
+      if (!api || typeof api[fn] !== "function") { showToast("퀘스트 보상은 곧 열려요", "info"); return; }
+      api[fn](...args); // 지급 · 저장 · 결과 팝업(모두 받기 = 1장)은 구현 Cli
+      syncDailyUI();
+    }
+    window.questClaim = (tab, id) => questCall("claim", tab, id);
+    window.questClaimAll = (tab) => questCall("claimAll", tab);
+    window.questGo = function (where) {
+      closeModal();
+      if (["roulette", "shell", "supply", "bounty"].includes(where)) return window.openEventModal(where);
+      if (where === "attend") return openAttendance();
+      if (where === "lobby") return openLobbyModal();
+      if (where === "boss") { switchConsoleTab("boss"); return; }
+      openModal(where);
+    };
+
+    // ── 출석(별도 창) — sca.attend = { round, count, day }. 자동 표시 · 지급은 구현 Cli가 하루 첫 진입 때
+    //    questApi 지급 후 openAttendance({ stamp: true }) 를 부른다. 다시 보기 = 더보기 「출석」
+    let attendSheetDay = 0;
+    function attendCellsHtml(a, stampDay) {
+      const today = kstDayKey(serverNowMs() || Date.now());
+      const gotToday = a.day === today;
+      return Array.from({ length: 28 }, (_, i) => {
+        const d = i + 1, gold = d % 7 === 0, got = d <= (a.count || 0), next = !gotToday && d === (a.count || 0) + 1;
+        const rws = attendReward(d), main = rws[0];
+        return `<button type="button" onclick="attendSheet(${d})" class="q-att relative rounded-lg border ${gold ? "is-gold" : "border-slate-700 bg-slate-900/80"} ${d === 28 ? "is-28" : ""} ${d === stampDay ? "is-today" : ""} ${next ? "is-next" : ""} flex flex-col items-center justify-start pt-1 pb-1 min-w-0" style="aspect-ratio:3/4" aria-label="${d}일차 보상">
+          <span class="text-[11px] font-bold leading-none ${gold ? "text-yellow-200" : "text-slate-400"}">${d}일</span>
+          <span class="flex-1 flex items-center justify-center">${QREW[main.k].ic(22)}</span>
+          <span class="text-[11px] font-bold leading-none text-amber-100 whitespace-nowrap">${qRewNum(main)}${rws.length > 1 ? `<span class="text-yellow-300">+${rws.length - 1}</span>` : ""}</span>
+          ${d === 28 ? `<span class="absolute -top-2 left-1/2 -translate-x-1/2 px-1 rounded bg-yellow-400 text-[11px] leading-4 font-extrabold text-slate-900 whitespace-nowrap">4주</span>` : ""}
+          ${got ? `<span class="q-stamp ${d === stampDay ? "is-new" : ""} absolute inset-0 rounded-lg flex items-center justify-center">${attendStampSvg(d === stampDay)}</span>` : ""}
+        </button>`;
+      }).join("");
+    }
+    function attendStampSvg(isNew) {
+      if (!isNew) return `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#065f46" stroke="#6ee7b7" stroke-width="1.6"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#d1fae5" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      return `<svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><circle cx="20" cy="20" r="16.5" fill="rgba(225,29,72,.28)" stroke="#f43f5e" stroke-width="3"/><circle cx="20" cy="20" r="12.5" fill="none" stroke="#fb7185" stroke-width="1.3" stroke-dasharray="2 2"/><path d="M12.5 20.5l5.2 5.2 9.8-10.6" stroke="#fff1f2" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    }
+    function renderAttendance(stampDay) {
+      const a = (state.sca && state.sca.attend) || { round: 1, count: 0, day: "" };
+      const body = document.getElementById("attend-body");
+      if (!body) return;
+      const today = kstDayKey(serverNowMs() || Date.now()), gotToday = a.day === today;
+      const nextDay = Math.min(28, (a.count || 0) + 1);
+      const sheet = attendSheetDay ? `<div class="absolute inset-0 z-10 bg-slate-950/70" onclick="attendSheet(0)"></div><div class="absolute inset-x-0 bottom-0 z-20 rounded-t-2xl border-t-2 border-yellow-400/80 bg-slate-900 p-3 shadow-2xl">
+          <div class="flex items-center justify-between mb-2"><b class="text-sm ${attendSheetDay % 7 === 0 ? "text-yellow-200" : "text-slate-100"}">${attendSheetDay}일차 보상</b><button type="button" onclick="attendSheet(0)" class="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center" aria-label="닫기">${uiIcon("close", 14, "#cbd5e1")}</button></div>
+          <div class="grid grid-cols-2 gap-1.5">${attendReward(attendSheetDay).map((r) => `<div class="flex items-center gap-2 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1.5">${QREW[r.k].ic(22)}<span class="text-[11px] text-slate-200 leading-tight">${QREW[r.k].l}<b class="block text-amber-200">${qRewNum(r)}</b></span></div>`).join("")}</div>
+        </div>` : "";
+      body.innerHTML = `<div class="rounded-2xl border border-cyan-400/40 bg-gradient-to-b from-slate-900 to-slate-950 px-3 py-2.5 mb-2.5 flex items-center gap-2">${qS(28, QACT.attend)}<span><b class="block text-sm text-slate-100">${a.count || 0}일째 출석 · ${a.round || 1}바퀴</b><span class="text-[11px] text-slate-400">하루 1칸 · 빠진 날은 다음 칸으로 이어져요</span></span></div>
+        <div class="grid grid-cols-7 gap-1.5 mb-2.5">${attendCellsHtml(a, stampDay)}</div>
+        <div class="rounded-xl border ${gotToday ? "border-emerald-500/50 bg-emerald-950/30" : "border-slate-700 bg-slate-900/70"} px-3 py-2 text-[11px] text-slate-200 flex items-center justify-between gap-2">
+          <span>${gotToday ? `<b class="text-emerald-300">오늘 보상 지급 완료</b>` : "매일 처음 들어오면 자동으로 받아요"}</span>
+          <span class="shrink-0 text-slate-400">${gotToday && (a.count || 0) < 28 ? `내일 ${nextDay}일차` : ""}</span>
+        </div>${sheet}`;
+    }
+    window.attendSheet = function (d) {
+      attendSheetDay = d === attendSheetDay ? 0 : d;
+      renderAttendance(0);
+    };
+    window.openAttendance = function (opt = {}) {
+      let m = document.getElementById("attend-modal");
+      if (!m) {
+        m = document.createElement("div");
+        m.id = "attend-modal";
+        m.className = "hidden fixed inset-0 z-[58] bg-slate-950/85 flex items-center justify-center p-3";
+        m.innerHTML = `<div class="sc-panel relative overflow-hidden rounded-2xl w-full max-w-md p-3.5 border-cyan-400/60" style="max-height:92vh;overflow-y:auto">
+          <div class="flex items-center justify-between mb-2.5"><h2 class="font-sc font-extrabold text-lg text-cyan-200 flex items-center gap-2">${qS(22, QACT.attend)}출석</h2><button type="button" onclick="closeAttendance()" class="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center" aria-label="닫기">${uiIcon("close", 14, "#cbd5e1")}</button></div>
+          <div id="attend-body"></div></div>`;
+        m.addEventListener("click", (e) => { if (e.target === m) closeAttendance(); });
+        document.body.appendChild(m);
+      }
+      attendSheetDay = 0;
+      const a = (state.sca && state.sca.attend) || {};
+      renderAttendance(opt.stamp ? a.count || 0 : 0);
+      m.classList.remove("hidden");
+    };
+    window.closeAttendance = function () {
+      const m = document.getElementById("attend-modal");
+      if (m) m.classList.add("hidden");
+    };
+    (function initQuestV2() {
+      if (!QUEST_V2_OPEN) return;
+      const b = document.getElementById("btn-daily");
+      if (b) { b.title = "퀘스트 (일일 · 주간 · 월간)"; b.setAttribute("aria-label", "퀘스트"); }
+      const at = document.getElementById("btn-attend");
+      if (at) at.classList.remove("hidden");
+    })();
 
     // =========================================================================
     // 인벤토리 · 버프 이용권 9종 · 유닛 상자 12종 (기획 지시서 05)
@@ -19938,8 +20276,9 @@
         return;
       }
       if (type === "daily") {
-        setText(titleEl, "일일 퀘스트");
-        renderDailyBody(contentEl);
+        setText(titleEl, QUEST_V2_OPEN ? "퀘스트" : "일일 퀘스트");
+        if (QUEST_V2_OPEN) renderQuestBody(contentEl);
+        else renderDailyBody(contentEl);
         return;
       }
       if (type === "ach") {
@@ -20861,7 +21200,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.162";
+    const BUILD_ID = "2026-12-10.163";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
