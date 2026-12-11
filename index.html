@@ -11945,7 +11945,7 @@
             <span class="font-semibold min-w-0 flex items-baseline gap-1 overflow-hidden">
               <span class="shrink-0 text-[10px] text-amber-300">Lv.${formatLvNum(Number(m.level) || 1)}</span>
               <span class="min-w-0 truncate">${nick}</span>
-              <span class="shrink-0 text-[10px]">${isMe ? '<span class="text-cyan-300">(나)</span>' : ""}${(isMe ? !getZoneUnit() : !(m.zone && m.zone.t)) ? `${isMe ? " " : ""}<span class="text-slate-400">대기</span>` : ""}</span>
+              ${isMe ? '<span class="shrink-0 text-[10px] text-cyan-300">(나)</span>' : ""}
             </span>
             <span class="font-sc text-cyan-300 shrink-0 ml-1">${Number(m.maxTier) || 1}강 · ${formatNum(partyMemberDps(m, isMe))}</span>
           </button>
@@ -21978,7 +21978,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.184";
+    const BUILD_ID = "2026-12-11.185";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
