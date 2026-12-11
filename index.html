@@ -1659,6 +1659,45 @@
       zoneBoss: { maxLevel: 50, baseLevels: 20, grownStatMult: 50, sizeMult: 2, expPbCycleSec: 10, expShare: 0.5 }
     };
     const BT = BALANCE_TUNING;
+    // =========================================================================
+    // 12-11 드랍 튜닝 블록(밸런스 보고 12 대비) — 허수아비 · 개인 보스 · 파티 보스 드랍의 확률 · 양 · 최소 간격 · 단계 계수를 한곳에 모음(값 · 동작 불변 · 위치만)
+    //  아래 이름의 상수 · 식은 이 표를 읽는다: HUNT_DROP_* · DROP_BOOST_CHANCE · PET_CORE_DIV · MAP_PIECE_DIV · PET_PARTY_CORE_PCT · MAP_TUNING(dropMult · qtyBase)
+    //   · ticketDropPerHour · personalBossTicketPct · partyBossTicketPct · rollTicketKind · GOLDEN_BOSS_* · BOUNTY_*(상자 · 간격) · 파티 보스 코어 개수
+    //  표 모양으로 계산되는 데이터는 원래 자리가 정본: HUNT_DROP_TABLE 2~20단계(buildHuntDropRow) · goldenBossBoxTable · DUMMY_REF_TIERS
+    //  뽑기 등급표(GACHA_GRADE_ROWS · CR_TICKET_LOW_ROWS)는 일반 뽑기와 공용이라 원래 자리. 크리스탈은 드랍이 아니라 판매 지급(CRYSTAL_SELL)
+    //  주의: HUNT_DROP_TABLE(허수아비 상자 표)은 일일 퀘스트 상자 보상도 같이 쓴다
+    // =========================================================================
+    const DROP_TUNING = {
+      hunt: { // 허수아비(1~20단계) 상자 — intervalSec마다 p% × min(사냥 수, fullUnits)/fullUnits 추첨 · windowSec 안 maxDraws회 · cap개 상한
+        intervalSec: 20, fullUnits: 40, windowSec: 600, maxDraws: 10, pendMax: 3, boostChance: 0.9,
+        stage: {
+          1: { cap: 20, per: 2, p: 16.67 }, 2: { cap: 20, per: 2, p: 16.67 }, 3: { cap: 18, per: 2, p: 15.0 },
+          4: { cap: 16, per: 2, p: 13.33 }, 5: { cap: 14, per: 2, p: 11.67 }, 6: { cap: 12, per: 2, p: 10.0 },
+          7: { cap: 11, per: 2, p: 9.17 }, 8: { cap: 10, per: 1, p: 16.67 }, 9: { cap: 8, per: 1, p: 13.33 },
+          10: { cap: 6, per: 1, p: 10.0 }, 11: { cap: 5, per: 1, p: 8.33 }, 12: { cap: 4, per: 1, p: 6.67 }
+        },
+        stageLate: { from: 13, to: 20, cap: 4, per: 1, p: 6.67 }, // 22-5: 12단계 값 유지
+        countRows: { 2: [[1, 50], [2, 50]] }, // per 2 단계의 1회 개수(평균 1.5 → 확률을 per ÷ 평균배)
+        lowerPct: 15, upTail: [5, 1], gradeDown: [2], // 상자 등급 표 모양: 한 등급 아래 % · 위 꼬리 % · 한 등급 낮추는 단계
+        stage1Table: [["box_wood", 94], ["box_iron", 5], ["box_copper", 1]],
+        gradeLate: { base: 12, num: 3, den: 8 } // 13~20단계 등급 = base + round((단계 − base) × num ÷ den)
+      },
+      core: { div: 1, partyPct: 33.3, partyQtyPerLv: 10 }, // 펫 코어: 허수아비 = 상자 p ÷ div · 개인 보스 = 대박 % ÷ div · 파티 보스 = partyPct% × (1 + floor(Lv ÷ partyQtyPerLv))개
+      piece: { div: 3, dropMult: 1.3, qtyBase: 3 }, // 맵 조각: 상자 p ÷ div × dropMult · 개수 qtyBase^(단계 − 1)
+      ticket: { // 뽑기 티켓(카드 · 룬 cardPct : 나머지)
+        cardPct: 50,
+        hunt: { // 시간당 개수: 1~12단계 low = lowBase × lowGrowth^(s/span) · rand = randBase × randGrowth^(s/span)(s = 단계 − 1) / 13~20단계 = lateLow · lateRand × lateGrowth^((단계 − 12)/lateSpan)
+          lowBase: 0.5, lowGrowth: 6, randBase: 1 / 24, randGrowth: 4, span: 11,
+          lateFrom: 12, lateSpan: 8, lateLow: 3, lateRand: 1 / 6, lateGrowth: 2, maxStage: 20 },
+        boss: { // 처치당 %: 1~80단계 low = lowBase × lowGrowth^(s/span) · rand = randBase × (randEnd/randBase)^(s/span) / 81~120단계 = late*Start → late*End 기하
+          lowBase: 0.5, lowGrowth: 10, randBase: 0.008, randEnd: 0.07, span: 79,
+          lateFrom: 80, lateSpan: 40, lateLowStart: 5, lateLowEnd: 8, lateRandStart: 0.07, lateRandEnd: 0.12 },
+        party: { pow: 0.774, capPct: 15 } // 보상당 % = min(capPct, Lv^pow) · low 티켓 1장
+      },
+      golden: { pct: 3, countRows: [[0, 20], [1, 40], [2, 30], [3, 10]], boxRows: [[-1, 30], [0, 65], [1, 5]], expMult: 5 }, // 개인 보스 대박: 처치당 pct% · 상자 개수 · 등급(같은 급 허수아비 동급 상자 기준 ±)
+      bounty: { waitMin: 5, boxCountRows: [[0, 30], [1, 50], [2, 20]], pickSpan: 3, expMultMin: 1.5, expMultMax: 3 } // 현상수배(개인 보스 처치) 상자 = 대박 등급표
+    };
+    const DT = DROP_TUNING;
     // 30-2: 110 → 111 · 111 → 112는 「봉인 강」 — 고정 확률(어떤 보정도 없음 · 대성공 없음) · 자동/일괄 강화 제외 · 수동 단건 + 확인
     const ENH_SEALED_RATES = { 110: 0.5, 111: 0.08 };
     const AUTO_ENH_LAST_TIER = 109; // 자동 · 일괄 강화가 건드리는 마지막 강(109 → 110까지)
@@ -4975,15 +5014,15 @@
     const BOX_LUCKY_STEP = 3;
     const GREAT_SUCCESS_BASE_P2_31_39 = 1; // B5 31~39강 기본 +2 확률(스탯 아님)
     // 대박 드롭 상자 개수(사용자 피드백 12-04): 고정 3개 → 0~3개 무작위(평균 1.3개)
-    const GOLDEN_BOSS_BOX_COUNT_ROWS = [[0, 20], [1, 40], [2, 30], [3, 10]];
-    const GOLDEN_BOSS_PCT = 3;           // B6 대박 드롭: 개인 보스 처치 시 3%(사용자 피드백 12-04: 5 → 3) — 경험치 ×5 + 상자(아래 표)
+    const GOLDEN_BOSS_BOX_COUNT_ROWS = DT.golden.countRows;
+    const GOLDEN_BOSS_PCT = DT.golden.pct;           // B6 대박 드롭: 개인 보스 처치 시 3%(사용자 피드백 12-04: 5 → 3) — 경험치 ×5 + 상자(아래 표)
     // 대박 드롭 상자(사용자 피드백 12-04, 밸런스): 상자 등급은 「잡은 개인 보스 단계」로만 정한다(지금 세운 허수아비와 무관 —
     //  고단계 허수아비를 세워 두고 저단계 보스를 잡아 고급 상자를 받는 길을 막는다).
     //  보스 기준 강(getPersonalBossTargetTier)을 허수아비 기준 강(DUMMY_REF_TIERS)에 맞춰 「같은 급 허수아비」를 찾고,
     //  그 허수아비 주력 상자(드랍표 최대 비중)보다 2단계 아래 55% · 1단계 아래 43% · 주력 상자 2%. 주력보다 위 상자는 없다
     // 테스터 12-08: 대박 드롭 상자도 「잡은 보스와 같은 급 허수아비의 동급 상자」 중심으로(종전 −2 55 · −1 43 · 0 2 → 하급 위주였다)
-    const GOLDEN_BOSS_BOX_ROWS = [[-1, 30], [0, 65], [1, 5]];
-    const GOLDEN_BOSS_EXP_MULT = 5;
+    const GOLDEN_BOSS_BOX_ROWS = DT.golden.boxRows;
+    const GOLDEN_BOSS_EXP_MULT = DT.golden.expMult;
     const SUPPLY_INTERVAL_SEC = 2700;    // B3 보급 투하 45분
     function supplyIntervalSec() {
       return Math.round(SUPPLY_INTERVAL_SEC * crCut("pWait")); // 21-B 카드·룬 대기 시간 감소(상한 −50%)
@@ -5368,9 +5407,9 @@
       for (const b of PET_ENH_BANDS) if (L <= b.to) return b.rows;
       return PET_ENH_BANDS[PET_ENH_BANDS.length - 1].rows;
     }
-    const PET_CORE_DIV = 1; // v6b(보고_05 §7-6): 코어 확률 = 상자 드랍 확률(종전 ÷ 3) · 개인 보스 대박 코어 1% → 3%
-    const MAP_PIECE_DIV = 3; // v6b: 맵 조각은 코어와 분리 — 상자 드랍 확률 ÷ 3 × 1.3 고정(수급 불변 · 사용자 확정)
-    const PET_PARTY_CORE_PCT = 33.3;
+    const PET_CORE_DIV = DT.core.div; // v6b(보고_05 §7-6): 코어 확률 = 상자 드랍 확률(종전 ÷ 3) · 개인 보스 대박 코어 1% → 3%
+    const MAP_PIECE_DIV = DT.piece.div; // v6b: 맵 조각은 코어와 분리 — 상자 드랍 확률 ÷ 3 × 1.3 고정(수급 불변 · 사용자 확정)
+    const PET_PARTY_CORE_PCT = DT.core.partyPct;
     function petStatAt(max, L) {
       return L >= PET_MAX_LV ? max : (max * 0.9 * Math.max(0, L)) / 49;
     }
@@ -5680,7 +5719,7 @@
     // =========================================================================
     const MAP_COUNT = 20;
     const MAP_PIECES = 256;
-    const MAP_TUNING = { dropMult: 1.3, qtyBase: 3, costMult: 2.8 }; // 조정 상수 — 퍼널 로그의 허수아비 단계 진입 시각으로 재조정
+    const MAP_TUNING = { dropMult: DT.piece.dropMult, qtyBase: DT.piece.qtyBase, costMult: 2.8 }; // 조정 상수 — 퍼널 로그의 허수아비 단계 진입 시각으로 재조정
     const MAP_PIECE_COST = (() => {
       const sig2 = (v) => { if (v < 100) return Math.round(v); const e = Math.pow(10, Math.floor(Math.log10(v)) - 1); return Math.round(v / e) * e; };
       const a = [0, 1, 15, 60];
@@ -7988,32 +8027,34 @@
     }
     // ── 드랍(21-D): 허수아비 = 유효 사냥 1초마다 시간당 값 ÷ 3600, 개인 보스 = 처치 때, 파티 보스 = 보상 받을 때. 나오면 카드·룬 50:50
     function ticketDropPerHour(stage) {
-      const st = Math.max(1, Math.min(20, stage));
-      if (st > 12) { // 22-5: 12단계 시간당 3 · 6시간당 1 → 20단계 시간당 6 · 3시간당 1(단계당 ×2^(1/8) ≈ ×1.09)
-        const u = (st - 12) / 8;
-        return { low: 3 * Math.pow(2, u), rand: (1 / 6) * Math.pow(2, u) };
+      const T = DT.ticket.hunt;
+      const st = Math.max(1, Math.min(T.maxStage, stage));
+      if (st > T.lateFrom) { // 22-5: 12단계 시간당 3 · 6시간당 1 → 20단계 시간당 6 · 3시간당 1(단계당 ×2^(1/8) ≈ ×1.09)
+        const u = (st - T.lateFrom) / T.lateSpan;
+        return { low: T.lateLow * Math.pow(T.lateGrowth, u), rand: T.lateRand * Math.pow(T.lateGrowth, u) };
       }
       const s = st - 1;
-      return { low: 0.5 * Math.pow(6, s / 11), rand: (1 / 24) * Math.pow(4, s / 11) };
+      return { low: T.lowBase * Math.pow(T.lowGrowth, s / T.span), rand: T.randBase * Math.pow(T.randGrowth, s / T.span) };
     }
     function personalBossTicketPct(stage) {
       const st = Math.max(1, Math.min(PERSONAL_BOSS_COUNT, stage));
-      if (st > 80) { // 22-2: 80단계 5% · 0.07% → 120단계 8% · 0.12% 기하
-        const u = (st - 80) / 40;
-        return { low: 5 * Math.pow(8 / 5, u), rand: 0.07 * Math.pow(0.12 / 0.07, u) };
+      const B = DT.ticket.boss;
+      if (st > B.lateFrom) { // 22-2: 80단계 5% · 0.07% → 120단계 8% · 0.12% 기하
+        const u = (st - B.lateFrom) / B.lateSpan;
+        return { low: B.lateLowStart * Math.pow(B.lateLowEnd / B.lateLowStart, u), rand: B.lateRandStart * Math.pow(B.lateRandEnd / B.lateRandStart, u) };
       }
       const s = st - 1;
-      return { low: 0.5 * Math.pow(10, s / 79), rand: 0.008 * Math.pow(0.07 / 0.008, s / 79) };
+      return { low: B.lowBase * Math.pow(B.lowGrowth, s / B.span), rand: B.randBase * Math.pow(B.randEnd / B.randBase, s / B.span) };
     }
-    const PARTY_TICKET_CAP_PCT = 15; // 22-3: Lv^0.774 % 연장 · 상한 15%
+    const PARTY_TICKET_CAP_PCT = DT.ticket.party.capPct; // 22-3: Lv^0.774 % 연장 · 상한 15%
     function partyBossTicketPct(level) {
-      return Math.min(PARTY_TICKET_CAP_PCT, Math.pow(Math.max(1, level), 0.774));
+      return Math.min(PARTY_TICKET_CAP_PCT, Math.pow(Math.max(1, level), DT.ticket.party.pow));
     }
     function ticketDropMult() {
       return (1 + (crPoolEff("tDrop") + poolLineTotal("player", "티켓 획득 확률")) / 100) * getBmMult("tDrop"); // 42 유료 펫 // 카드·룬 「뽑기 티켓 드랍 확률」 + 22-6 플레이어 스탯
     }
     function rollTicketKind(low) {
-      const card = rollPct(50);
+      const card = rollPct(DT.ticket.cardPct);
       return low ? (card ? "crt_card_low" : "crt_rune_low") : (card ? "crt_card_rand" : "crt_rune_rand");
     }
     // 허수아비 1초 판정(게임·모의 공용 순수 함수): h = { acc }. 반환 = 이번에 나온 티켓 id 배열
@@ -9621,20 +9662,15 @@
     //  최근 10분(게임 시간) 드랍 10회 미만 그리고 받은 상자 수 < 그 허수아비 상한일 때만 추첨. 상한에 걸리면 개수를 상한까지만
     //  simulate(화면·백그라운드 워커)에서만 돈다 → 오프라인 정산에서는 쌓지도 추첨하지도 않는다
     // =========================================================================
-    const HUNT_DROP_INTERVAL_SEC = 20;
-    const HUNT_DROP_FULL_UNITS = 40;
-    const HUNT_DROP_WINDOW_SEC = 600;
-    const HUNT_DROP_MAX_DRAWS = 10; // 10분 드랍 횟수 상한(사용자값)
+    const HUNT_DROP_INTERVAL_SEC = DT.hunt.intervalSec;
+    const HUNT_DROP_FULL_UNITS = DT.hunt.fullUnits;
+    const HUNT_DROP_WINDOW_SEC = DT.hunt.windowSec;
+    const HUNT_DROP_MAX_DRAWS = DT.hunt.maxDraws; // 10분 드랍 횟수 상한(사용자값)
     // 허수아비 단계별: cap = 10분 상자 수 상한 · per = 1회 상자 수 · p = 20초당 확률(%, 사냥 40기 기준)
-    const HUNT_DROP_STAGE = {
-      1: { cap: 20, per: 2, p: 16.67 }, 2: { cap: 20, per: 2, p: 16.67 }, 3: { cap: 18, per: 2, p: 15.0 },
-      4: { cap: 16, per: 2, p: 13.33 }, 5: { cap: 14, per: 2, p: 11.67 }, 6: { cap: 12, per: 2, p: 10.0 },
-      7: { cap: 11, per: 2, p: 9.17 }, 8: { cap: 10, per: 1, p: 16.67 }, 9: { cap: 8, per: 1, p: 13.33 },
-      10: { cap: 6, per: 1, p: 10.0 }, 11: { cap: 5, per: 1, p: 8.33 }, 12: { cap: 4, per: 1, p: 6.67 }
-    };
-    for (let st = 13; st <= 20; st++) HUNT_DROP_STAGE[st] = { cap: 4, per: 1, p: 6.67 }; // 22-5: 12단계 값 유지
+    const HUNT_DROP_STAGE = Object.fromEntries(Object.entries(DT.hunt.stage).map(([k, v]) => [k, { ...v }]));
+    for (let st = DT.hunt.stageLate.from; st <= DT.hunt.stageLate.to; st++) HUNT_DROP_STAGE[st] = { cap: DT.hunt.stageLate.cap, per: DT.hunt.stageLate.per, p: DT.hunt.stageLate.p }; // 22-5: 12단계 값 유지
     // 관리자 테스트 버프: 서버 시각(04-D 방식) 기준 dropBoostUntil 전이면 추첨 1회 확률 90%. 게임 저장은 이 값을 쓰지 않는다
-    const DROP_BOOST_CHANCE = 0.9;
+    const DROP_BOOST_CHANCE = DT.hunt.boostChance;
     let dropBoostUntil = 0;
     function dropBoostActive() {
       const now = serverNowMs();
@@ -9646,13 +9682,14 @@
     //  12 + round((n−12)·3/8)로 배분. 표 = 한 등급 아래 15% · 동급(나머지) · 위 꼬리 5 · 1 · 0.35 · 0.12 · 0.04%(종전 모양).
     //  두 등급 이상 아래 상자는 0% — 종전 표는 단계가 오를수록 2~4등급 아래 상자가 주력이었다(12단계 루비 48% · 다이아 2%).
     //  동급 상자 내용의 평균 강은 그 허수아비 기준 강의 약 2/3라 플레이어 스펙을 넘지 않는다. 1단계는 종전 그대로
-    const HUNT_DROP_LOWER_PCT = 15;
-    const HUNT_DROP_UP_TAIL = [5, 1]; // 지시서 27-1: 위 꼬리는 2등급까지(종전 0.35 · 0.12 · 0.04 = 0.51은 동급 칸이 흡수) — 3단계에서 루비 상자가 나와 초반을 건너뛰던 것 방지
+    const HUNT_DROP_LOWER_PCT = DT.hunt.lowerPct;
+    const HUNT_DROP_UP_TAIL = DT.hunt.upTail; // 지시서 27-1: 위 꼬리는 2등급까지(종전 0.35 · 0.12 · 0.04 = 0.51은 동급 칸이 흡수) — 3단계에서 루비 상자가 나와 초반을 건너뛰던 것 방지
     // 12-08 「강화 > 구매」 덤프: 봇 표준 계정이 그 단계를 처음 잡을 때 계정 최고 강 ≤ 동급 상자 평균 강인 단계만 한 등급 낮춘다
     //  (2단계: 처음 처치 시 최고 8강 < 철 상자 평균 9.44강 → 나무). 1단계는 더 낮출 등급이 없다
-    const HUNT_DROP_GRADE_DOWN = new Set([2]);
+    const HUNT_DROP_GRADE_DOWN = new Set(DT.hunt.gradeDown);
     function huntDropGrade(stage) {
-      const g = stage <= 12 ? stage : Math.min(UNIT_BOXES.length, 12 + Math.round(((stage - 12) * 3) / 8));
+      const gl = DT.hunt.gradeLate;
+      const g = stage <= gl.base ? stage : Math.min(UNIT_BOXES.length, gl.base + Math.round(((stage - gl.base) * gl.num) / gl.den));
       return HUNT_DROP_GRADE_DOWN.has(stage) ? Math.max(1, g - 1) : g;
     }
     function buildHuntDropRow(stage) {
@@ -9665,7 +9702,7 @@
       main[1] = Number((100 - rows.reduce((a, r) => a + r[1], 0)).toFixed(2));
       return rows;
     }
-    const HUNT_DROP_TABLE = { 1: [["box_wood", 94], ["box_iron", 5], ["box_copper", 1]] }; // 27-1: 1단계도 같은 규칙
+    const HUNT_DROP_TABLE = { 1: DT.hunt.stage1Table.map((r) => r.slice()) }; // 27-1: 1단계도 같은 규칙
     for (let st = 2; st <= 20; st++) HUNT_DROP_TABLE[st] = buildHuntDropRow(st);
     for (const k of Object.keys(HUNT_DROP_TABLE)) {
       const sum = HUNT_DROP_TABLE[k].reduce((a, r) => a + r[1], 0);
@@ -9715,7 +9752,7 @@
     // chance 를 주면(관리자 테스트 버프) 유닛 수 비례 대신 그 확률로 추첨. 간격·상한·피해 조건은 그대로
     // 1회 상자 수(사용자 피드백 12-04): per 2 단계는 「무조건 2개」 대신 1개 50% · 2개 50%로 굴린다.
     //  평균 개수가 2 → 1.5로 줄어드는 만큼 추첨 확률을 per ÷ 평균(= 4/3)배로 올려 10분 기대 상자 수는 그대로
-    const HUNT_DROP_COUNT_ROWS = { 2: [[1, 50], [2, 50]] };
+    const HUNT_DROP_COUNT_ROWS = DT.hunt.countRows;
     function huntDropCountMean(per) {
       const rows = HUNT_DROP_COUNT_ROWS[per];
       return rows ? rows.reduce((a, [n, w]) => a + n * w, 0) / rows.reduce((a, [, w]) => a + w, 0) : per;
@@ -9725,7 +9762,7 @@
     }
     // 12-10 점검: 실계정 추첨 기록(메모리만 · 저장 안 함 · 최근 120회). 콘솔 ganghwaDropLog() — 추첨 시각 · 창 안 횟수 · 상자 수 · 결과(drop n / miss / gap = 당첨 보관 중 / window / cap)
     const HUNT_DROP_LOG = [];
-    const HUNT_DROP_PEND_MAX = 3;
+    const HUNT_DROP_PEND_MAX = DT.hunt.pendMax;
     window.ganghwaDropLog = function () {
       const rows = HUNT_DROP_LOG.map((e) => ({ 시각: e.t.toFixed(1), 창: e.w, 상자: e.b, 확률: e.p, 결과: e.r }));
       console.table(rows);
@@ -9993,6 +10030,26 @@
         const evMul = PL ? 1 / Math.max(0.05, PL.evRate) : 1; // 이벤트 참여율(1 = 쿨마다)
         let plOnline = 0, plDay = -1, plSessionOn = 0, plOffTot = 0, plQuestDays = 0, plPetUps = 0, plCores = 0;
         let mapPcs = 0; const mapAt = {}; // 29: 받은 조각 누계 · 맵 n 해금 시각(h)
+        // 12-11 밸런스 보고 12 기준선: 획득 누적(받은 그대로 · 소비 전). 상자 · 코어 · 조각 · 크리스탈 = 실제 추첨 결과,
+        //  티켓 · 카드/룬 · 개인 보스 코어(coresBoss) = 기대값(봇은 이것들을 굴리지 않음 → 난수 흐름 불변 · 종전 덤프와 같은 시드로 대조 가능). 파티 보스는 봇이 돌지 않아 0
+        const acq = { buyN: 0, buyMax: 0, sold: {}, dummyNow: 0, coresBoss: 0, boxHunt: 0, boxGolden: 0, boxBounty: 0, cores: 0, pieces: 0, tkLowHunt: 0, tkRandHunt: 0, tkLowBoss: 0, tkRandBoss: 0, cyLow: 0, cyMid: 0, cyHigh: 0, pbossKills: 0 };
+        const acqAt = {};
+        const acqSnap = (k) => {
+          if (acqAt[k]) return;
+          const r3 = (v) => +v.toFixed(3), tk = acq.tkLowHunt + acq.tkRandHunt + acq.tkLowBoss + acq.tkRandBoss;
+          acqAt[k] = { h: +(t / 3600).toFixed(2), boxes: acq.boxHunt + acq.boxGolden + acq.boxBounty, boxHunt: acq.boxHunt, boxGolden: acq.boxGolden, boxBounty: acq.boxBounty,
+            cores: acq.cores, coresBoss: r3(acq.coresBoss), pieces: acq.pieces, tickets: r3(tk), ticketsLow: r3(acq.tkLowHunt + acq.tkLowBoss), ticketsRand: r3(acq.tkRandHunt + acq.tkRandBoss), ticketsHunt: r3(acq.tkLowHunt + acq.tkRandHunt), ticketsBoss: r3(acq.tkLowBoss + acq.tkRandBoss),
+            cards: r3(tk / 2), runes: r3(tk / 2), cardsFixed: opts.cards || 0, crystals: { low: acq.cyLow, mid: acq.cyMid, high: acq.cyHigh }, pbossKills: acq.pbossKills, zboss: 0,
+            // 보고 12 §6: 시점 상태
+            dummy: acq.dummyNow, bossBest: bestBoss, level: sim.level, mastery: sim.masteryLevel, dan: sim.danLevel,
+            pets: Object.fromEntries(PET_DEFS.filter((d) => !d.paid).map((d) => [d.id, sim.pets[d.id] ? sim.pets[d.id].lv : -1])),
+            mapsDone: (() => { let c = 0; for (let n = 1; n <= MAP_COUNT; n++) if (mapDone(n, sim)) c++; return c; })(),
+            piecesPlaced: (() => { let c = 0; for (let n = 1; n <= MAP_COUNT; n++) c += mapProg(n, sim); return c; })(),
+            buyN: acq.buyN, buyMax: acq.buyMax, sold: { ...acq.sold },
+            crCard: (() => { const c = crTotals().card, o = {}; for (const k of ["atk", "gold", "critDmg", "pbDmg", "pexp", "mexp", "dexp"]) if (c[k]) o[k] = r3(c[k]); return o; })(),
+            crRune: (() => { const c = crTotals().rune, o = {}; for (const k of ["atk", "gold", "critDmg", "pbDmg", "pexp", "mexp", "dexp"]) if (c[k]) o[k] = r3(c[k]); return o; })(),
+            petFx: (() => { const o = {}; for (const k of ["atk", "gold", "critDmg", "boss", "pexp", "mexp", "dexp", "aspd"]) { const v = petEff(k); if (v) o[k] = r3(v); } return o; })() };
+        };
         const topReach = {}; // 계정 최고 보유 강을 처음 넘긴 시각(초) — progLog.tiers 와 같은 정의
         // v6c 측정: 60강 첫 도달 뒤 0 · 50 · 100 · 200 · 400h 시점 60~80 구간 합 · 실제 확률(그 강 유닛을 강화할 때) · 포인트 · 사냥 군단 최저 강
         const P60_H = [0, 50, 100, 200, 265, 400], post60 = [], topAt = {};
@@ -10093,6 +10150,7 @@
               const v = Math.max(0, dpsVs(dummyCritResist(d)) - d.defenseDPS) * d.goldPerDmg;
               if (v > income) { income = v; dummy = d; }
             }
+            acq.dummyNow = dummy ? dummy.stage : 0;
             income *= getGoldMult(LUCK); // 행운 모드는 골드 버프(룰렛·이용권) 반영
             const danEx = danShare > 0 && DAN_D ? Math.max(0, dpsVs(dummyCritResist(DAN_D)) - dummyDefense(DAN_D)) : 0; // 12-10 ① 단수 허수아비 초과 DPS
             income *= 1 - danShare;
@@ -10112,7 +10170,8 @@
               while (bossExpAcc >= 1) {
                 bossExpAcc -= 1; kills++;
                 const golden = LUCK && rollPct(GOLDEN_BOSS_PCT);
-                if (golden) { L.goldenBoss++; pend.push(...rollGoldenBossBoxes(pick.b.stage)); }
+                if (golden) { L.goldenBoss++; const gb = rollGoldenBossBoxes(pick.b.stage); acq.boxGolden += gb.length; pend.push(...gb); }
+                { const tp = personalBossTicketPct(pick.b.stage), tm = ticketDropMult(); acq.tkLowBoss += Math.min(100, tp.low * tm) / 100; acq.tkRandBoss += Math.min(100, tp.rand * tm) / 100; acq.pbossKills++; acq.coresBoss += Math.min(100, GOLDEN_BOSS_PCT / PET_CORE_DIV * (1 + petEff("coreDrop") / 100) * getBmMult("coreDrop")) / 100; }
                 sim.exp += pick.b.rewardExp * (opts.expMult || 1) * BT.expGain.player * (golden ? GOLDEN_BOSS_EXP_MULT : 1);
               }
             } else if (pick && !PL) {
@@ -10123,7 +10182,8 @@
               while (bossExpAcc >= 1) {
                 bossExpAcc -= 1; kills++;
                 const golden = LUCK && rollPct(GOLDEN_BOSS_PCT); // B6
-                if (golden) { L.goldenBoss++; pend.push(...rollGoldenBossBoxes(pick.b.stage)); }
+                if (golden) { L.goldenBoss++; const gb = rollGoldenBossBoxes(pick.b.stage); acq.boxGolden += gb.length; pend.push(...gb); }
+                { const tp = personalBossTicketPct(pick.b.stage), tm = ticketDropMult(); acq.tkLowBoss += Math.min(100, tp.low * tm) / 100; acq.tkRandBoss += Math.min(100, tp.rand * tm) / 100; acq.pbossKills++; acq.coresBoss += Math.min(100, GOLDEN_BOSS_PCT / PET_CORE_DIV * (1 + petEff("coreDrop") / 100) * getBmMult("coreDrop")) / 100; }
                 sim.exp += pick.b.rewardExp * (opts.expMult || 1) * BT.expGain.player * (golden ? GOLDEN_BOSS_EXP_MULT : 1);
               }
             } else {
@@ -10231,7 +10291,7 @@
               if (richTier > 0) {
                 const pr = BUY_BASE_PRICES[richTier] * (1 + 0.5 * Math.log2(richMult));
                 const n = Math.min(Math.floor(gold / pr), Math.floor((richMult * dt) / AUTO_TICK_SEC), MAX_TOTAL_UNITS - total0);
-                if (n > 0) { gold -= n * pr; cnt[richTier] += n; base[richTier] += n; srcAt[richTier] = "buy"; }
+                if (n > 0) { gold -= n * pr; cnt[richTier] += n; base[richTier] += n; srcAt[richTier] = "buy"; acq.buyN += n; acq.buyMax = Math.max(acq.buyMax, richTier); }
               }
             }
             // 구매: 강화할 본진 유닛이 없으면 1강(유리한 고단계가 있으면 그 단계)
@@ -10244,7 +10304,7 @@
               const pBulk = BUY_BASE_PRICES[1] * (1 + 0.5 * Math.log2(128));
               const n = gold >= room * pBulk ? room : Math.min(room, Math.floor(gold / BUY_BASE_PRICES[1]), Math.floor(dt / AUTO_TICK_SEC));
               const unit = n === room && gold >= room * pBulk ? pBulk : BUY_BASE_PRICES[1];
-              if (n > 0) { gold -= n * unit; cnt[1] += n; srcAt[1] = "buy"; }
+              if (n > 0) { gold -= n * unit; cnt[1] += n; srcAt[1] = "buy"; acq.buyN += n; acq.buyMax = Math.max(acq.buyMax, 1); }
             }
             // 15-A 상자 드랍(보스 시간 제외 · 허수아비 처치 가능할 때) → 즉시 개봉
             //  판매(기획 결정 라): 상자 유닛 중 15강↑ · 사냥 최저 강 −4 이하만 판다. 나머지 상자 유닛은 생산에 쓴다
@@ -10255,7 +10315,10 @@
               const dropIds = [];
               if (dummy && A.n > 0) {
                 const got = huntDropStep(hd, dropDt, A.n, tDrop, dummy.stage);
-                for (const ids of got) dropIds.push(...ids);
+                for (const ids of got) { dropIds.push(...ids); acq.boxHunt += ids.length; }
+                if (got.cores) acq.cores += got.cores;
+                if (got.pieces) acq.pieces += got.pieces;
+                if (!dummy.isDan && dropDt > 0) { const tr = ticketDropPerHour(dummy.stage), tm = ticketDropMult(); acq.tkLowHunt += tr.low * tm * dropDt / 3600; acq.tkRandHunt += tr.rand * tm * dropDt / 3600; }
                 if (PL && got.cores) { sim.petCore += got.cores; plCores += got.cores; } // 23-5 펫 코어(표준 봇은 펫 없음)
                 if (got.pieces) { // 29 맵 퍼즐: 받자마자 아직 안 연 가장 낮은 번호 맵에(실제 mapPlace)
                   sim.mapPiece += got.pieces; mapPcs += got.pieces;
@@ -10276,9 +10339,9 @@
                 if (full && tier >= MASTERY_MIN_SELL_TIER && tier <= minT - 4) {
                   const sc = opts.sellFree ? 0 : Math.max(1, Math.round(UNITS_DB[tier - 1].enhanceCost * enhPay)); // 12-08 판매 비용 = 강화비(골드 부족이면 팔지 않고 보유) · opts.sellFree = 대조군
                   if (gold >= sc) {
-                    gold -= sc; sellGold += sc; sold++; exp += UNITS_DB[tier - 1].masteryExp;
+                    gold -= sc; sellGold += sc; sold++; exp += UNITS_DB[tier - 1].masteryExp; acq.sold[tier] = (acq.sold[tier] || 0) + 1;
                     const cg = crystalGradeOfTier(tier); // 12-10 ① = sellUnitsInternal 크리스탈 지급
-                    if (cg) { sim.crystals[cg.id] = Math.min(CRYSTAL_MAX_COUNT, sim.crystals[cg.id] + CRYSTAL_SELL[tier]); cyGot = true; }
+                    if (cg) { sim.crystals[cg.id] = Math.min(CRYSTAL_MAX_COUNT, sim.crystals[cg.id] + CRYSTAL_SELL[tier]); cyGot = true; acq[cg.id === "low" ? "cyLow" : cg.id === "mid" ? "cyMid" : "cyHigh"] += CRYSTAL_SELL[tier]; }
                     continue;
                   }
                   sellShort++;
@@ -10354,6 +10417,7 @@
                 const st = pickBountyStage((b) => dpsVs(bossCritResist(b)) * getBossDmgMult() >= b.minRequiredDPS); // 12-08: 최고 초록 단계와 아래 2단계 중 균등
                 const r = rollBountyReward(st);
                 sim.exp += r.exp * (opts.expMult || 1) * BT.expGain.player;
+                acq.boxBounty += r.boxes.length;
                 pend.push(...r.boxes);
               }
             }
@@ -10362,7 +10426,7 @@
             {
               let tp = 1;
               for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { tp = k; break; }
-              for (let k = 1; k <= tp; k++) if (topReach[k] == null) { topReach[k] = t; if (k === 40 || (k >= 58 && k <= 82)) topAt[k] = { h: +(t / 3600).toFixed(1), low: A.low, cap: A.cap, src: srcAt[k] || "", lv: sim.level, ms: sim.masteryLevel, dan: sim.danLevel || 0, left: [sim.statPoints, sim.masteryPoints, sim.danPoints], cy: { ...sim.crystals }, g5859: (sim.crystalStats.low || {}).g5859 || 0, g7980: (sim.crystalStats.mid || {}).g7980 || 0 }; } // 보고 10 §5: 시점 Lv · 숙련 · 단수 · 남은 포인트 · 크리스탈 · 관문 줄 회수
+              for (let k = 1; k <= tp; k++) if (topReach[k] == null) { topReach[k] = t; if (k === 40 || k === 60 || k === 80) acqSnap(k); if (k === 40 || (k >= 58 && k <= 82)) topAt[k] = { h: +(t / 3600).toFixed(1), low: A.low, cap: A.cap, src: srcAt[k] || "", lv: sim.level, ms: sim.masteryLevel, dan: sim.danLevel || 0, left: [sim.statPoints, sim.masteryPoints, sim.danPoints], cy: { ...sim.crystals }, g5859: (sim.crystalStats.low || {}).g5859 || 0, g7980: (sim.crystalStats.mid || {}).g7980 || 0 }; } // 보고 10 §5: 시점 Lv · 숙련 · 단수 · 남은 포인트 · 크리스탈 · 관문 줄 회수
               blTop(tp);
             }
             blGph = income * (1 - bossFrac) * 3600; // 봇의 시간당 골드 = 그 시점 초당 수익 × 3600
@@ -10392,7 +10456,7 @@
                   t += off; plOffTot += off;
                   let tp = 1;
                   for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { tp = k; break; }
-                  for (let k = 1; k <= tp; k++) if (topReach[k] == null) topReach[k] = t;
+                  for (let k = 1; k <= tp; k++) if (topReach[k] == null) { topReach[k] = t; if (k === 40 || k === 60 || k === 80) acqSnap(k); }
                   blTop(tp);
                 }
               }
@@ -10441,6 +10505,7 @@
           snaps, recTimes,
           topReach, // 12-10 D: 계정 최고 강 k를 처음 손에 넣은 시각(초, 오프라인 정산 포함)
           post60, topAt, // v6c 측정 덤프
+          acqAt, acqEnd: (acqSnap("end"), acqAt.end), // 12-11 밸런스 보고 12: 40 · 60 · 80강 첫 도달 시점 획득 누적(+ 끝)
           progLog: (() => {
             // 일자별 접속: 플레이어형 = 하루 sessions × minutes 접속 · 표준 = 하루 24시간 연속(최근 30일, 기준일 2026-01-01)
             BL.c = blCounters();
@@ -11032,17 +11097,20 @@
       try { low = dropFxCovered(); } catch (e) {}
       const box = low ? toastLowContainer() : container;
       if (low) while (box.firstChild) box.removeChild(box.firstChild); // 한 줄만(창을 덜 가리게)
-      // 동시에 뜬 토스트가 같은 자리에 겹치지 않게(12-11 현상수배 처치 = 처치 토스트 + 지급 토스트): 1.2초 안에 뜬 것 아래로(아래 줄은 위로) 한 칸씩
+      // 동시에 뜬 토스트가 같은 자리에 겹치지 않게: 1.2초 안에 뜬 것은 2줄까지만 쌓고(0줄 · 1줄), 그 이상은 가장 오래된 것을 바꾼다(밀림 누적 금지 · 12-11)
       const nowT = performance.now();
-      let off = 0;
-      for (const c of box.children) if (nowT - (c._t0 || 0) < 1200) off = Math.max(off, (c._off || 0) + c.offsetHeight + 6);
-      el._t0 = nowT;
-      el._off = off;
-      if (off && !low) el.style.top = off + "px";
-      box.appendChild(el);
-      if (box.children.length > 4) {
-        box.removeChild(box.firstChild);
+      if (!low) {
+        const live = [...box.children].filter((c) => nowT - (c._t0 || 0) < 1200);
+        for (const c of [...box.children]) if (!live.includes(c)) c.remove(); // 오래된 것(떠오르며 사라지는 중)은 새 줄과 겹치지 않게 정리
+        let slot = 0;
+        if (live.length >= 2) { const old = live[0]; slot = old._slot || 0; old.remove(); }
+        else if (live.length === 1) slot = (live[0]._slot || 0) === 0 ? 1 : 0;
+        const rowH = live.reduce((m, c) => Math.max(m, c.offsetHeight), 0) || 32;
+        el._slot = slot;
+        if (slot) el.style.top = slot * (rowH + 6) + "px";
       }
+      el._t0 = nowT;
+      box.appendChild(el);
       setTimeout(() => {
         if (el.parentNode) el.parentNode.removeChild(el);
       }, TOAST_LIFE_MS);
@@ -13586,7 +13654,7 @@
       { const zp = ZONE_BOSS_POS(); dropFxGoldBurst(gold, zp.x, zp.y, getZoneBossRadius(boss.level), "zone"); } // 36 드랍 이펙트(UI)
       addExp(boss.rewardExp);
       addDanExp(boss.rewardDanExp);
-      if (rollPct(Math.min(100, PET_PARTY_CORE_PCT * (1 + petEff("coreDrop") / 100) * getBmMult("coreDrop")))) addPetCore(1 + Math.floor(boss.level / 10), `zone:${boss.level}`); // 23-5: 참가자 각각 33.3% · (1 + floor(Lv/10))개
+      if (rollPct(Math.min(100, PET_PARTY_CORE_PCT * (1 + petEff("coreDrop") / 100) * getBmMult("coreDrop")))) addPetCore(1 + Math.floor(boss.level / DT.core.partyQtyPerLv), `zone:${boss.level}`); // 23-5: 참가자 각각 33.3% · (1 + floor(Lv/10))개
       const tk = rollPartyBossTickets(boss.level); // 21-D 보상 받는 사람마다
       for (const id of tk) addInventoryItem(id, 1, `zone:${boss.level}`);
       if (tk.length) setTimeout(() => showToast(`${ticketsText(tk)} 획득 (파티 보스)`, "success"), 400);
@@ -14127,16 +14195,16 @@
       busy: () => false,
       show: () => { if (state.sca.bounty && state.sca.bounty.stage > 0 && !state.sca.bounty.seen) { state.sca.bounty.seen = true; scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname); } syncBountyPane(); syncEventUI(); }
     });
-    const BOUNTY_WAIT_MS = 5 * 60 * 1000;
+    const BOUNTY_WAIT_MS = DT.bounty.waitMin * 60 * 1000;
     function bountyWaitMs() {
       return Math.round(BOUNTY_WAIT_MS * crCut("bWait")); // 21-B 카드·룬
     }
-    const BOUNTY_EXP_MULT_MIN = 1.5;
-    const BOUNTY_EXP_MULT_MAX = 3;
-    const BOUNTY_BOX_COUNT_ROWS = [[0, 30], [1, 50], [2, 20]];
+    const BOUNTY_EXP_MULT_MIN = DT.bounty.expMultMin;
+    const BOUNTY_EXP_MULT_MAX = DT.bounty.expMultMax;
+    const BOUNTY_BOX_COUNT_ROWS = DT.bounty.boxCountRows;
     // 발주 대상(테스터 12-08 개정): 초록 테두리(권장 DPS 이상) 중 가장 높은 단계 G와 그 아래 두 단계(G, G−1, G−2) 중 균등 1종.
     //  1단계 ~ G 전체에서 고르던 종전 방식은 대부분 너무 쉬운 보스가 걸려 보상이 무의미했다. 초록이 없으면 1단계
-    const BOUNTY_PICK_SPAN = 3;
+    const BOUNTY_PICK_SPAN = DT.bounty.pickSpan;
     function pickBountyStage(isGreen) {
       let top = 0;
       for (const b of PERSONAL_BOSSES) if (b.stage > top && isGreen(b)) top = b.stage;
@@ -15561,17 +15629,14 @@
     }
 
     // 토스트 출발점 = 게임 영역 상단 + 80px(이전 위치와 같음). 세로는 body(프레임) 기준 좌표
+    // 12-11 사용자 이슈(토스트가 간헐적으로 화면 아래): 위치 계산은 layoutStageHud(상단 HUD 아래 띠) 한 곳만.
+    //  종전엔 여기서 「맵 위 + 80px」로 따로 덮어써 실행 순서에 따라 위치가 바뀌었다(세로 상단 두 줄 뒤 아래로 내려감)
     function positionToastContainer() {
-      const tc = document.getElementById("toast-container");
-      if (!tc || !stageContainer) return;
-      const sr = stageContainer.getBoundingClientRect();
-      const base = isPortrait ? document.body.getBoundingClientRect().top : 0;
-      tc.style.top = `${Math.round(sr.top - base + 80)}px`;
+      if (typeof layoutStageHud === "function") try { layoutStageHud(); } catch (e) {}
     }
     const SEL_COMPACT_STAGE_W = 560;
     let cameraPlaced = false; // 처음 한 번 · 화면 회전 때 전체 보기로
     function resizeCanvas() {
-      positionToastContainer();
       // 가로에서 맵이 좁으면(창 모드 등) 선택 창 압축: 수치 요약·「선택 유닛」 앞말 숨김
       const selBox = document.getElementById("selection-info");
       if (selBox && selBox.parentElement) selBox.classList.toggle("is-compact", !isPortrait && selBox.parentElement.getBoundingClientRect().width < SEL_COMPACT_STAGE_W);
@@ -16152,6 +16217,10 @@
       fitPortraitFrame();
       setConsoleCollapsed(isPortrait);
       resizeCanvas();
+      { // 12-11 기획: 방향 전환 = 유닛 크기(unitBodyR) 변경 → 사냥 진형도 새 크기로 다시 잡는다(본진은 resizeCanvas 쪽에서 이미 재정렬)
+        const hs = state.units.filter((u) => u.inHunt && !u.inZone);
+        if (hs.length) try { layoutHuntStacks(hs); } catch (e) {}
+      }
       showToast(isPortrait ? "세로(9:16) 화면으로 전환했습니다." : "가로(16:9) 화면으로 전환했습니다.", "info", isPortrait ? "phone" : "monitor");
     };
     // 세로 9:16 프레임: 실제로 보이는 영역(visualViewport) − 안전 영역 안에서 가장 큰 9:16, 가운데 정렬. 100vh 미사용
@@ -17084,7 +17153,7 @@
         unit.tier = prevTier + step;
         markCodex(unit.tier); // [A]
         onEnhanceSuccessAchievement(unit.tier, prevTier);
-        if (!unit.inZone) spawnEnhanceFx(unit.x, unit.y, unit.tier, true, step > 1 ? 1.5 : 1);
+        if (!unit.inZone) spawnEnhanceFx(unit.x, unit.y, unit.tier, true, step > 1 ? 1.5 : 1, !silent);
         invalidateDPSCache();
         for (let t = prevTier + 1; t <= unit.tier; t++) checkMilestone(t);
         if (tutForce) tutAfterStep6();
@@ -17097,7 +17166,7 @@
         return true;
       } else {
         const idx = state.units.findIndex((item) => item.id === unit.id);
-        if (!unit.inZone) spawnEnhanceFx(unit.x, unit.y, unit.tier, false);
+        if (!unit.inZone) spawnEnhanceFx(unit.x, unit.y, unit.tier, false, 1, !silent);
         if (idx !== -1) state.units.splice(idx, 1);
         const fExp = failMasteryExp(unit.tier);
         if (fExp > 0) addMasteryExp(fExp, true, true);
@@ -18755,17 +18824,28 @@
       const x = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453;
       return x - Math.floor(x);
     }
-    function spawnEnhanceFx(x, y, tier, success, scale = 1) {
-      if (document.visibilityState !== "visible") return;
+    // 12-11 사용자 이슈(실패 이펙트 미출력 · 성공 간헐): 자동 강화는 초당 1,000회 넘게 요청해 상한이 늘 찬다.
+    //  종전 = 같은 구간이면 가장 오래된 것을 지우고 새것을 넣음 → 이펙트마다 수십 ms만 살고 밀려나 사실상 안 보였다.
+    //  지금 = 우선순위(수동 강화 > 자동 · 일괄, 그다음 구간 — 성공 · 실패 같음)가 더 높을 때만 밀어내고, 같거나 낮으면 새 요청을 버린다(재생 중인 것은 끝까지)
+    const enhFxStats = { req: 0, done: 0, spawned: 0, dropped: 0, evicted: 0, drawn: 0, reqFail: 0, drawnFail: 0, hidden: 0 };
+    window.ganghwaFxDebug = (reset) => { const o = { ...enhFxStats, live: enhanceFx.length }; if (reset) for (const k in enhFxStats) enhFxStats[k] = 0; return o; };
+    const enhFxPrio = (f) => (f.manual ? 100 : 0) + f.band;
+    function spawnEnhanceFx(x, y, tier, success, scale = 1, manual = false) {
+      enhFxStats.req++;
+      if (!success) enhFxStats.reqFail++;
+      if (document.visibilityState !== "visible") { enhFxStats.hidden++; return; }
       const band = enhanceBand(tier);
+      const pr = (manual ? 100 : 0) + band;
       if (enhanceFx.length >= ENH_FX_MAX) {
         let li = 0;
-        for (let i = 1; i < enhanceFx.length; i++) if (enhanceFx[i].band < enhanceFx[li].band) li = i;
-        if (enhanceFx[li].band > band) return;
+        for (let i = 1; i < enhanceFx.length; i++) if (enhFxPrio(enhanceFx[i]) < enhFxPrio(enhanceFx[li])) li = i; // 가장 낮은 것 중 가장 오래된 것
+        if (enhFxPrio(enhanceFx[li]) >= pr) { enhFxStats.dropped++; return; }
         enhanceFx.splice(li, 1);
+        enhFxStats.evicted++;
       }
+      enhFxStats.spawned++;
       const now = performance.now() / 1000;
-      enhanceFx.push({ x, y, tier, success, band, scale, start: now, dur: ENH_FX_DUR[band], seed: ++enhFxSeq });
+      enhanceFx.push({ x, y, tier, success, band, scale, manual, start: now, dur: ENH_FX_DUR[band], seed: ++enhFxSeq });
       // 61강~: 화면 가장자리 섬광(성공 = 레벨색, 실패 = 붉은색). 내 화면에서만, 1초에 1회. 카메라 흔들림은 쓰지 않는다(사용자 확정)
       if (band >= 4 && currentViewOwner() === "self" && performance.now() - lastScreenFxAt >= 1000) {
         lastScreenFxAt = performance.now();
@@ -18970,8 +19050,11 @@
       }
       g.restore();
     }
+    // 12-11 사용자 이슈(실패 이펙트 미출력 · 성공 간헐): 크기가 월드 단위로만 정해져 맵 확장 뒤 축소 시점에서 화면 몇 px로 줄었다
+    //  → 화면 최소 크기(CSS px) 보장: 구간 0 = 22px · 구간마다 +6px. 확대해서 보면 종전 월드 크기가 그대로 크다
+    const ENH_FX_MIN_PX = [22, 28, 34, 40, 46, 52];
     function enhanceFxSize(band) {
-      return (22 + band * 10) * unitDrawScale();
+      return Math.max((22 + band * 10) * unitDrawScale(), worldFontForScreenPx(ENH_FX_MIN_PX[band] || 22));
     }
     // 내 화면(self)에만 그린다. 관전·존 화면에서는 그리지 않는다
     function drawEnhanceFxWorld() {
@@ -18981,8 +19064,10 @@
         const p = (now - f.start) / f.dur;
         if (p >= 1) {
           enhanceFx.splice(i, 1);
+          enhFxStats.done++; // 끝까지 재생
           continue;
         }
+        if (!f.drawn) { f.drawn = true; enhFxStats.drawn++; if (!f.success) enhFxStats.drawnFail++; }
         ctx.save();
         ctx.translate(f.x, f.y);
         uprightRotate();
@@ -22564,7 +22649,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.201";
+    const BUILD_ID = "2026-12-11.202";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
