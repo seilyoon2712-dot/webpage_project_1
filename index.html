@@ -3765,6 +3765,9 @@
     //  시트 = 1행 대기(가로 프레임). 원본 캔버스 한 변 = 반경 지름 × SPRITE_K, 최근접 확대(도트 보존)
     //  목록·그림을 못 받거나 실패하면 절차 그림(MODEL_DRAW)으로 그린다 — 깨진 화면 없음
     const SPRITE_BASE = "assets/sprites/";
+    // 스프라이트 캐시 무효화: 그림 파일을 바꾸면 이 값을 올린다(파일 이름이 같아 브라우저가 옛 그림을 쓰는 것 방지 · 12-11 스킨 5종 반전)
+    const SPRITE_VER = "1211c";
+    const spriteUrl = (f) => SPRITE_BASE + f + "?v=" + SPRITE_VER;
     const SPRITE_K = 1.1;
     const SPRITE_FOOT_Y = 0.8; // 발끝 = 그림자 타원(0.72r) 살짝 아래
     const SPRITE_LUNGE = 0.18; // 공격 때 앞으로 내미는 폭(반경 비)
@@ -3793,7 +3796,7 @@
         s = { img: new Image(), ok: false, bad: false };
         s.img.onload = () => { s.ok = s.img.naturalWidth > 0; };
         s.img.onerror = () => { s.bad = true; };
-        s.img.src = SPRITE_BASE + file;
+        s.img.src = spriteUrl(file);
         spriteSheets.set(file, s);
       }
       return s.ok ? s.img : null;
@@ -4005,6 +4008,20 @@
       }
       g.restore();
     }
+    // 12-11 사용자: 허수아비 · 개인 보스 · 파티 보스 방향 통일 — 가로 화면 = 전부 왼쪽 · 세로 화면 = 전부 오른쪽
+    //  원본 첫 프레임을 한 장씩 얼굴 기준으로 판정한 표(R 오른쪽 · L 왼쪽 · F 정면). 파일은 그대로 두고 그릴 때만 좌우 반전
+    //  (uprightRotate 뒤라 그림 x축 = 화면 가로). 그림자 · 오라 · 착지 띠 · 데미지 숫자는 가운데 대칭이라 그대로 맞는다
+    const DUMMY_FACING = "RRRRRRFRFFRFRFRFRRRFR"; // D0~D20 (= 1~21단계)
+    const PBOSS_FACING = "RRRRRRRRRRRRRRRRRRRRRRRR"; // p0~p23
+    const ZBOSS_FACING = "RRRRRRRRRR"; // z0~z9
+    function spriteFaceSign(src) {
+      const want = isPortrait ? "R" : "L";
+      return !src || src === "F" || src === want ? 1 : -1;
+    }
+    function bossFacingOf(key) {
+      const n = Number(String(key).slice(1));
+      return (key[0] === "z" ? ZBOSS_FACING : PBOSS_FACING)[n] || "R";
+    }
     function drawBossSpriteModel(g, key, x, y, r, time, alpha, label, labelColor) {
       const spec = spriteManifest && spriteManifest.bosses && spriteManifest.bosses[key];
       if (!spec) return false;
@@ -4025,7 +4042,7 @@
       g.beginPath();
       g.ellipse(0, r * 0.9, r * 0.55, r * 0.14, 0, 0, Math.PI * 2);
       g.fill();
-      g.scale(-1, 1);
+      g.scale(spriteFaceSign(bossFacingOf(key)), 1);
       const prev = g.imageSmoothingEnabled;
       g.imageSmoothingEnabled = false;
       g.drawImage(img, col * spec.w, 0, spec.w, spec.h, -ww / 2, r * 0.92 - hh, ww, hh);
@@ -4060,8 +4077,11 @@
       const col = spec.idle > 1 ? Math.floor(((time || 0) * 2.5 + idx * 0.7) % spec.idle) : 0;
       const hh = r * 2.15, ww = hh * spec.w / spec.h;
       const prev = g.imageSmoothingEnabled;
+      g.save();
+      g.scale(spriteFaceSign(DUMMY_FACING[idx]), 1);
       g.imageSmoothingEnabled = false;
       g.drawImage(img, col * spec.w, 0, spec.w, spec.h, -ww / 2, r * 0.92 - hh, ww, hh);
+      g.restore();
       g.imageSmoothingEnabled = prev;
       return true;
     }
@@ -6255,13 +6275,16 @@
         const maxed = k >= d.K;
         const cost = maxed ? 0 : crystalCost(d, k + 1);
         const can = !maxed && have >= cost;
+        // 12-11 UI: 스탯 창 일반 탭과 같은 카드 규칙(제목 줄 오른쪽 = 현재 효과 · 회색 보조 줄 · 진행 막대 + 버튼)
+        const pct = Math.min(100, (k / d.K) * 100);
         return `
-          <div class="flex items-center justify-between gap-2 bg-slate-900/90 border ${maxed ? "border-emerald-500/50" : "border-slate-700/80"} rounded-xl px-3 py-2">
-            <div class="min-w-0">
-              <div class="font-bold text-xs text-slate-100">${d.label} (${d.minus ? "−" : "+"}${d.per}${d.unit}/회)</div>
-              <div class="text-[11px] text-cyan-300">${k.toLocaleString()} / ${d.K.toLocaleString()} · 현재 ${crystalValText(d, k)}${maxed ? " · MAX" : ` · 다음 ${cost.toLocaleString()}개`}</div>
+          <div class="rounded-xl px-2.5 py-2 border ${maxed ? "border-emerald-600/50 bg-emerald-950/25" : "border-slate-700 bg-slate-900/90"}">
+            <div class="flex items-center justify-between gap-2">
+              <b class="text-[13px] text-slate-100 min-w-0 truncate">${d.label}</b>
+              <span class="shrink-0 text-[13px] font-extrabold ${k > 0 ? "text-amber-300" : "text-slate-500"}">${crystalValText(d, k)}</span>
             </div>
-            <button type="button" onclick="investCrystalStat('${gid}','${d.key}')" ${can ? "" : "disabled"} class="sc-btn sc-btn-gold shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">1회 분배</button>
+            <div class="text-[11px] text-slate-400 mt-0.5">${maxed ? `<span class="text-emerald-300 font-bold">MAX</span> · ` : ""}<b class="text-slate-100">${d.minus ? "−" : "+"}${d.per}${d.unit}</b>/회 · ${k.toLocaleString()} / ${d.K.toLocaleString()}${maxed ? "" : ` · <span class="whitespace-nowrap">다음 <b class="${can ? "text-cyan-300" : "text-rose-300"}">${cost.toLocaleString()}개</b></span>`}</div>
+            ${maxed ? "" : `<div class="flex items-center gap-2 mt-1"><div class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-cyan-500 rounded-full" style="width:${pct}%"></div></div><button type="button" onclick="investCrystalStat('${gid}','${d.key}')" ${can ? "" : "disabled"} class="sc-btn sc-btn-gold shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">1회 분배</button></div>`}
           </div>`;
       };
       // 28: 일반 스탯 / 강화 확률(시작 강 순 한 묶음 · 사용자 12-10 용어 통일)
@@ -6446,7 +6469,7 @@
         dustCandidate(hv, p.x, p.y, 1, R, R * 0.95, timeSec, DUST_GAP_PET, false, false); // 펫은 상시 이동이라 0.3초 간격
         hoverShadow(ctx, hv, R * 0.95, R * 0.7, R * 0.25);
         const tilt = hoverBody(ctx, hv, R, R * 0.95, timeSec, 0, true, false);
-        ctx.scale(R * p.face, R);
+        ctx.scale(R * screenFacing(p, p.x, p.y, p.face), R);
         hoverTilt(ctx, tilt, 0.95);
         drawPetModel(ctx, d.id, L, timeSec);
         ctx.restore();
@@ -13857,7 +13880,7 @@
       const spec = spriteManifest && spriteManifest.bosses && spriteManifest.bosses[bossSpriteKey("p", stage)];
       if (!spec) return "";
       const h = 104, w = Math.round(spec.w * h / spec.h); // 대기 첫 프레임만 · 원본 도트 그대로 확대
-      return `background-image:url('${SPRITE_BASE}${spec.f}');background-size:${w * (spec.idle || 1)}px ${h}px;background-position:0 bottom;left:${Math.round((142 - w) / 2)}px;width:${w}px;`;
+      return `background-image:url('${spriteUrl(spec.f)}');background-size:${w * (spec.idle || 1)}px ${h}px;background-position:0 bottom;left:${Math.round((142 - w) / 2)}px;width:${w}px;`;
     }
     function syncBountyPane() {
       const b = state.sca.bounty;
@@ -15063,6 +15086,18 @@
     // 현재 원점에서 화면 기준으로 똑바로 서도록 회전(스프라이트·글자용)
     function uprightRotate() {
       if (isPortrait) ctx.rotate(Math.PI / 2);
+    }
+    // 12-11 방향: 세로 화면은 월드가 90° 돌아 화면 가로 = 월드 y. 월드 x로 정한 facing은 화면에선 위·아래 이동으로 뒤집혀
+    //  오른쪽으로 걷는데 왼쪽을 보는 일이 생긴다 → 그릴 때만 화면 가로 이동으로 다시 정한다(멈추면 마지막 방향 · 처음 = 오른쪽). 가로 화면은 그대로
+    const screenFaceMem = new WeakMap();
+    function screenFacing(k, x, y, f) {
+      if (!isPortrait) return f === -1 ? -1 : 1;
+      let m = screenFaceMem.get(k);
+      if (!m) { m = { x, y, f: 1 }; screenFaceMem.set(k, m); }
+      const dy = y - m.y;
+      if (Math.abs(dy) > 2) { m.f = dy > 0 ? 1 : -1; m.x = x; m.y = y; }
+      else if (Math.abs(x - m.x) > 2) { m.x = x; m.y = y; }
+      return m.f;
     }
 
     // 월드 좌표 (x, y)에 글자를 화면 기준으로 똑바로 그린다. dx·dy는 화면 기준 오프셋
@@ -17632,7 +17667,8 @@
       const r = cfg.radius;
       const tier = cfg.tier;
       const bob = Math.sin(u.walkPhase) * 1.4;
-      const recoilOff = -u.recoil * 5 * u.facing;
+      const uf = screenFacing(u.hk || u, u.x, u.y, u.facing);
+      const recoilOff = -u.recoil * 5 * uf;
       const hv = hoverOf(u.hk || u, u.x, u.y, time); // 관전 · 존은 매 프레임 새 객체 → 원본 sim(hk)으로 이어 잰다
 
       ctx.save();
@@ -17654,7 +17690,7 @@
       }
 
       const tilt = hoverBody(ctx, hv, r, r * 0.72, time, bob, tier < 112, u.recoil > 0); // 112강(빛의 구체)은 떠오름만
-      ctx.scale(u.facing, 1);
+      ctx.scale(uf, 1);
       hoverTilt(ctx, tilt, r * 0.72);
       drawUnitModel(ctx, tier, r, r * canvasDpr * canvasCssScale * camera.zoom * drawScale, time, u.recoil || 0);
 
@@ -17675,7 +17711,8 @@
       if (s !== 1) ctx.scale(s, s);
       const hv = hoverOf(c, c.x, c.y, time);
       dustCandidate(hv, c.x, c.y, s, r, r * 0.78, time, DUST_GAP, !!c.selected, false);
-      ctx.translate(-c.recoil * 5 * c.facing, 0);
+      const cf = screenFacing(c, c.x, c.y, c.facing);
+      ctx.translate(-c.recoil * 5 * cf, 0);
       hoverShadow(ctx, hv, r * 0.78, r * 0.9, r * 0.36);
       ctx.strokeStyle = c.selected ? "#34d399" : "rgba(253, 224, 71, 0.55)";
       ctx.lineWidth = c.selected ? 2.4 : 1.6;
@@ -17683,7 +17720,7 @@
       ctx.ellipse(0, r * 0.72, r * 1.05, r * 0.42, 0, 0, Math.PI * 2);
       ctx.stroke();
       const tilt = hoverBody(ctx, hv, r, r * 0.78, time, Math.sin(c.walkPhase) * 1.4, true, c.recoil > 0);
-      ctx.scale(c.facing, 1);
+      ctx.scale(cf, 1);
       hoverTilt(ctx, tilt, r * 0.78);
       const s2 = unitDrawScale();
       if (!drawCommanderSpriteModel(ctx, look, r, r * canvasDpr * canvasCssScale * camera.zoom * s2, time, c.recoil || 0)) {
@@ -21762,7 +21799,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.171";
+    const BUILD_ID = "2026-12-11.172";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
