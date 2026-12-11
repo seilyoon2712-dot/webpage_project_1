@@ -4314,9 +4314,9 @@
       { id: "skin_c500", name: "달빛 여제", cr: 500, stats: ["공격력 +25%", "골드 획득량 +25%", "경험치 3종 +15%"] }
     ];
     const PAID_PETS = [
-      { id: "pet_paid1", name: "꼬마 흑룡", cr: 80, col: "#fb923c", stats: ["개인 보스 피해 +125%", "개인 보스 경험치 +125%", "파티 보스 피해 +125%"] },
-      { id: "pet_paid2", name: "달토끼", cr: 80, col: "#c4b5fd", stats: ["퀘스트 버프 시간 +125%", "버프 지속 시간 +125%", "오프라인 효율 +50%"] },
-      { id: "pet_paid3", name: "보물 여우", cr: 80, col: "#fbbf24", stats: ["맵 조각 확률 +50%", "펫 코어 확률 +50%", "티켓 확률 +50%"] }
+      { id: "pet_paid1", name: "꼬마 흑룡", cr: 80, col: "#fb923c", stats: [] }, // 효과 문구 = PET_DEFS 효과 표에서 채움(아래 PET_BY_ID 뒤)
+      { id: "pet_paid2", name: "달토끼", cr: 80, col: "#c4b5fd", stats: [] },
+      { id: "pet_paid3", name: "보물 여우", cr: 80, col: "#fbbf24", stats: [] }
     ];
     const PAID_BY_ID = Object.fromEntries([...PAID_SKINS, ...PAID_PETS].map((d) => [d.id, d]));
     function isPaidOwned(id) {
@@ -5252,6 +5252,8 @@
       return ok;
     };
     const PET_BY_ID = Object.fromEntries(PET_DEFS.map((d) => [d.id, d]));
+    // 12-11 기획: 상점 유료 펫 효과 문구 = 펫 창과 같은 효과 표(PET_DEFS) 한 곳에서 읽는다(+50 최대값)
+    for (const p of PAID_PETS) { const d = PET_BY_ID[p.id]; if (d) p.stats = d.stats.map((x) => `${x.label} +${x.max}${x.unit}`); }
     const PET_ENH_ROWS = [["up", 50], ["keep", 25], ["d1", 20], ["d2", 5]];
     const PET_ENH_ROWS_49 = [["up", 50], ["d1", 25], ["reset", 25]];
     const PET_CORE_DIV = 1; // v6b(보고_05 §7-6): 코어 확률 = 상자 드랍 확률(종전 ÷ 3) · 개인 보스 대박 코어 1% → 3%
@@ -21760,7 +21762,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.170";
+    const BUILD_ID = "2026-12-11.171";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
