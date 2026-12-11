@@ -830,6 +830,7 @@
       <button onclick="openEventModal()" id="btn-event" class="icon-btn" title="이벤트 (룰렛 · 구슬 찾기 · 보급 투하 · 현상수배)" aria-label="이벤트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="7" y="20" width="34" height="22" rx="3" fill="#be123c" stroke="#fecdd3" stroke-width="2.4"/><rect x="4" y="13" width="40" height="9" rx="2.5" fill="#e11d48" stroke="#fecdd3" stroke-width="2.4"/><path d="M24 13 V42" stroke="#fde68a" stroke-width="4.5"/><path d="M24 13 Q15 3 11 9 Q9 14 24 13 Q39 14 37 9 Q33 3 24 13 Z" fill="#fcd34d" stroke="#92400e" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="btn-event-sub" class="icon-sub hidden"></span><span id="btn-event-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('daily')" id="btn-daily" class="icon-btn" title="일일 퀘스트 (매일 00:00 한국 시간 초기화)" aria-label="일일 퀘스트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="9" y="7" width="30" height="36" rx="4" fill="#0e7490" stroke="#a5f3fc" stroke-width="2.4"/><rect x="17" y="4" width="14" height="7" rx="2" fill="#155e75" stroke="#a5f3fc" stroke-width="2.2"/><path d="M14 19 L17 22 L22 16 M14 29 L17 32 L22 26" fill="none" stroke="#6ee7b7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 19 H34 M26 29 H34 M14 37 H34" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/></svg><span id="btn-daily-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openGacha()" id="btn-gacha" class="icon-btn" title="뽑기 (카드 · 룬)" aria-label="뽑기"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="6" y="11" width="20" height="30" rx="3" transform="rotate(-12 16 26)" fill="#6d28d9" stroke="#e9d5ff" stroke-width="2.2"/><rect x="21" y="7" width="20" height="30" rx="3" transform="rotate(10 31 22)" fill="#db2777" stroke="#fbcfe8" stroke-width="2.2"/><path d="M31 15 L33.5 20.5 L39 21 L35 25 L36 30.5 L31 27.8 L26 30.5 L27 25 L23 21 L28.5 20.5 Z" transform="rotate(10 31 22)" fill="#fde047" stroke="#713f12" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
+      <button onclick="openShop()" id="btn-shop" class="icon-btn" title="상점 (크레딧 · 스킨 · 펫)" aria-label="상점"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="8" y="21" width="32" height="21" rx="2" fill="#78350f" stroke="#fde68a" stroke-width="2.2"/><rect x="20" y="29" width="8" height="13" fill="#451a03" stroke="#fde68a" stroke-width="1.8"/><path d="M5 12 L9 6 H39 L43 12 V17 Q43 22 38.5 22 Q34 22 34 17 Q34 22 29 22 Q24 22 24 17 Q24 22 19 22 Q14 22 14 17 Q14 22 9.5 22 Q5 22 5 17 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.2" stroke-linejoin="round"/><path d="M14 12 V17 M24 12 V17 M34 12 V17" stroke="#fef3c7" stroke-width="1.6"/><rect x="11" y="26" width="6" height="6" rx="1" fill="#67e8f9" stroke="#fde68a" stroke-width="1.4"/><rect x="31" y="26" width="6" height="6" rx="1" fill="#67e8f9" stroke="#fde68a" stroke-width="1.4"/></svg></button>
       <button onclick="openModal('inv')" id="btn-inv" class="icon-btn" title="인벤토리" aria-label="인벤토리"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M17 12 Q17 5 24 5 Q31 5 31 12" fill="none" stroke="#fde68a" stroke-width="2.6" stroke-linecap="round"/><path d="M10 20 Q10 12 18 12 H30 Q38 12 38 20 V39 Q38 43 34 43 H14 Q10 43 10 39 Z" fill="#92400e" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M10 24 H38" stroke="#fcd34d" stroke-width="2.2"/><rect x="17" y="27" width="14" height="9" rx="2" fill="#b45309" stroke="#fde68a" stroke-width="2"/><path d="M24 27 V31" stroke="#fde68a" stroke-width="2.2" stroke-linecap="round"/></svg><span id="btn-inv-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('pet')" id="btn-pet" class="icon-btn" title="펫" aria-label="펫"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5" fill="#f97316" stroke="#fde68a" stroke-width="2.2"/><circle cx="12" cy="20" r="4.6" fill="#22d3ee" stroke="#e0f2fe" stroke-width="2"/><circle cx="20" cy="12.5" r="4.6" fill="#facc15" stroke="#fef9c3" stroke-width="2"/><circle cx="28" cy="12.5" r="4.6" fill="#facc15" stroke="#fef9c3" stroke-width="2"/><circle cx="36" cy="20" r="4.6" fill="#22d3ee" stroke="#e0f2fe" stroke-width="2"/></svg><span id="btn-pet-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('map')" id="btn-map" class="icon-btn" title="맵" aria-label="맵"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M5 11 L16 7 L31 11 L43 7 V37 L31 41 L16 37 L5 41 Z" fill="#0f766e" stroke="#99f6e4" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 7 V37 L31 41 V11 Z" fill="#14b8a6"/><path d="M16 7 V37 M31 11 V41" stroke="#99f6e4" stroke-width="2" fill="none"/><path d="M27 26 H31 A3 3 0 1 1 37 26 H42 V45 H27 V40 A3 3 0 1 0 27 34 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.2" stroke-linejoin="round"/></svg><span id="btn-map-dot" class="icon-reddot hidden"></span></button>
@@ -1233,6 +1234,27 @@
       <div class="flex gap-2">
         <button type="button" onclick="closeGachaConfirm()" class="flex-1 sc-btn py-2 rounded-xl text-sm font-bold bg-slate-700 border border-slate-500 text-slate-100">취소</button>
         <button type="button" onclick="confirmGacha()" class="flex-1 sc-btn sc-btn-gold py-2 rounded-xl text-sm font-bold text-white">뽑기</button>
+      </div>
+    </div>
+  </div>
+  <div id="shop-modal" class="hidden fixed inset-0 z-[55] bg-slate-950/85 flex items-center justify-center p-3" onclick="if(event.target===this)closeShop()">
+    <div class="sc-panel rounded-2xl w-full max-w-sm p-4 border-amber-400/60 flex flex-col gap-3 max-h-full">
+      <div class="flex w-full items-center justify-between">
+        <h2 class="font-sc font-bold text-base text-amber-300">상점</h2>
+        <button type="button" onclick="closeShop()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white font-bold transition" aria-label="닫기"><i data-ic="close" data-ic-size="16"></i></button>
+      </div>
+      <div id="shop-tabs" class="flex gap-1.5 w-full"></div>
+      <div id="shop-list" class="w-full space-y-1.5 overflow-y-auto min-h-0"></div>
+      <div id="shop-credits" class="text-xs font-bold text-cyan-200 text-center"></div>
+    </div>
+  </div>
+  <div id="paid-confirm" class="hidden fixed inset-0 z-[60] bg-slate-950/85 flex items-center justify-center p-4">
+    <div class="sc-panel rounded-2xl w-full max-w-xs p-5 border-amber-400/70 shadow-2xl space-y-3">
+      <h2 class="font-sc font-bold text-base text-amber-300 text-center">크레딧으로 구매할까요?</h2>
+      <div id="paid-confirm-body" class="text-xs text-slate-200 space-y-1.5"></div>
+      <div class="flex gap-2">
+        <button type="button" onclick="closePaidConfirm()" class="flex-1 sc-btn py-2 rounded-xl text-sm font-bold bg-slate-700 border border-slate-500 text-slate-100">취소</button>
+        <button type="button" id="paid-confirm-ok" onclick="confirmPaidBuy()" class="flex-1 sc-btn sc-btn-gold py-2 rounded-xl text-sm font-bold text-white disabled:opacity-40">구매</button>
       </div>
     </div>
   </div>
@@ -3703,6 +3725,8 @@
           // 허수아비는 단계를 바꾸는 순간 바로 보여야 하므로 21종 시트를 미리 받는다(절차 그림 깜빡임 방지)
           for (const d of Object.values(m.dummies || {})) getSpriteSheet(d.f);
           for (const d of Object.values(m.bosses || {})) getSpriteSheet(d.f); // U-4 보스 34종
+          for (const d of Object.values(m.skins || {})) getSpriteSheet(d.f); // 지시서 42 상점 썸네일
+          for (const k of ["pet_paid1", "pet_paid2", "pet_paid3"]) if (m.pets && m.pets[k]) getSpriteSheet(m.pets[k].f);
         })
         .catch(() => {})
         .finally(() => { spriteManifestDone = true; });
@@ -4123,6 +4147,7 @@
     // U-2 지휘관 외형 10종 · 펫 3종: manifest.cmd[외형] · manifest.pets[id] = { f, w, h, idle, foot } (1행 대기 4프레임)
     //  지휘관 반경 = 외형 1(시작) 25.5(1강 × 1.5) → 외형 10 57(≈ r(105)) 등간격. 그림이 없으면 절차 그림
     function getCommanderRadius(look) {
+      if (typeof look === "string") look = cmdTopLevelLook(); // 유료 스킨 = 지금 레벨 외형과 같은 크기(스킨은 보기만)
       const i = Math.max(0, Math.min(CMD_LOOK_LEVELS.length - 1, Math.floor(Number(look) || 0)));
       return 25.5 + ((57 - 25.5) * i) / (CMD_LOOK_LEVELS.length - 1);
     }
@@ -4143,8 +4168,14 @@
       return cv;
     }
     // 지휘관: 원점 = 발 그림자 중심 위(유닛과 같은 규약) · atk = 반동(1 → 0) 동안 앞으로 내밀기
+    // 지휘관 외형 spec: 숫자 = 레벨 외형(manifest.cmd) · 문자열 = 유료 스킨 id(manifest.skins, 지시서 42)
+    function cmdSpecOf(look) {
+      if (!spriteManifest) return null;
+      if (typeof look === "string") return (spriteManifest.skins && spriteManifest.skins[look]) || null;
+      return (spriteManifest.cmd && spriteManifest.cmd[look]) || null;
+    }
     function drawCommanderSpriteModel(g, look, r, pxRadius, time, atk) {
-      const spec = spriteManifest && spriteManifest.cmd && spriteManifest.cmd[look];
+      const spec = cmdSpecOf(look);
       if (!spec) return false;
       const col = atk > 0 ? 0 : Math.floor(((time || 0) * 5) % spec.idle);
       const qr = Math.max(4, Math.ceil(pxRadius / 2) * 2);
@@ -4153,10 +4184,14 @@
       const e = r * SPRITE_K;
       const dy = SPRITE_FOOT_Y * r - (spec.foot - 0.5) * 2 * e;
       const dx = atk > 0 ? 5 * atk + r * SPRITE_LUNGE * Math.sin(Math.min(1, atk) * Math.PI * 0.5) : 0;
+      const aura = look === "skin_c500";
+      const aR = e * 0.84, aY = SPRITE_FOOT_Y * r - aR;
+      if (aura) { g.save(); g.translate(dx, aY); drawSkinAura500(g, aR, time, aR, false, uiReducedMotion()); g.restore(); }
       const sm = g.imageSmoothingEnabled;
       g.imageSmoothingEnabled = false;
       g.drawImage(cv, -e + dx, -e + dy, e * 2, e * 2);
       g.imageSmoothingEnabled = sm;
+      if (aura) { g.save(); g.translate(dx, aY); drawSkinAura500(g, aR, time, aR, true, uiReducedMotion()); g.restore(); }
       return true;
     }
     // 펫: drawPetModel 좌표(반경 1) 안에 그린다. 오라 · 테두리(강 구간)는 기존 그림 그대로
@@ -4176,11 +4211,14 @@
     }
     // 옷장 칸 그림: 외형 첫 프레임을 그림 영역으로 잘라 56px 안에 정수 배율 · 잠김 = 검은 실루엣. 받는 중이면 ""
     const cmdLookThumbCache = new Map();
-    function getCmdLookThumb(look, locked) {
-      const key = look + (locked ? "L" : "");
+    function getCmdLookThumb(look, locked, cell = 56) {
+      return spriteThumbHtml(cmdSpecOf(look), locked, cell);
+    }
+    function spriteThumbHtml(spec, locked, cell = 56) {
+      if (!spec) return "";
+      const key = spec.f + "|" + cell + (locked ? "L" : "");
       if (cmdLookThumbCache.has(key)) return cmdLookThumbCache.get(key);
-      const spec = spriteManifest && spriteManifest.cmd && spriteManifest.cmd[look];
-      const img = spec && getSpriteSheet(spec.f);
+      const img = getSpriteSheet(spec.f);
       if (!img) return "";
       const src = document.createElement("canvas");
       src.width = spec.w; src.height = spec.h;
@@ -4193,9 +4231,9 @@
         if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       }
       if (x1 < x0) return "";
-      const bw = x1 - x0 + 1, bh = y1 - y0 + 1, cell = 56;
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
       const fit = Math.min(cell / bw, cell / bh);
-      const k = fit >= 1 ? Math.floor(fit) : fit;
+      const k = fit >= 1 ? Math.floor(spec.w <= 32 ? fit + 0.3 : fit) : fit; // 32px 펫은 칸을 조금 넘더라도 한 단계 크게
       const cv = document.createElement("canvas");
       cv.width = Math.max(1, Math.round(bw * k)); cv.height = Math.max(1, Math.round(bh * k));
       const g = cv.getContext("2d");
@@ -4205,6 +4243,145 @@
       const out = `<img src="${cv.toDataURL()}" width="${cv.width}" height="${cv.height}" alt="" draggable="false" style="image-rendering:pixelated;${locked ? "filter:drop-shadow(0 0 1px #64748b)" : ""}" />`;
       cmdLookThumbCache.set(key, out);
       return out;
+    }
+    // =========================================================================
+    // 지시서 42 유료 스킨 6 · 유료 펫 3 — 화면 전용(UI Cli). 보유 · 구매 · 효과는 구현 Cli(v6b)
+    //  보유 읽기: 스킨 = sca.skins[id] === true · 펫 = sca.pets[id] 존재. 구매 열림 = PAID_SHOP_OPEN + window.buyPaidItem(id)
+    //  스탯 문구는 밸런스 C2 v6b(×2.5) · 펫은 +50 기준 최대치
+    // =========================================================================
+    const PAID_SHOP_OPEN = false;
+    const PAID_SKINS = [
+      { id: "skin_c50a", name: "견습 상인", cr: 50, stats: ["골드 획득량 +5%"] },
+      { id: "skin_c50b", name: "견습 학자", cr: 50, stats: ["경험치 3종 +5%"] },
+      { id: "skin_c100a", name: "홍련 검객", cr: 100, stats: ["공격력 +10%"] },
+      { id: "skin_c100b", name: "괴수 사냥꾼", cr: 100, stats: ["골드 획득량 +5%", "개인 보스 피해 +25%"] },
+      { id: "skin_c300", name: "창공 발키리", cr: 300, stats: ["공격력 +15%", "골드 획득량 +15%", "경험치 3종 +5%"] },
+      { id: "skin_c500", name: "달빛 여제", cr: 500, stats: ["공격력 +25%", "골드 획득량 +25%", "경험치 3종 +15%"] }
+    ];
+    const PAID_PETS = [
+      { id: "pet_paid1", name: "꼬마 흑룡", cr: 80, col: "#fb923c", stats: ["개인 보스 피해 +125%", "개인 보스 경험치 +125%", "파티 보스 피해 +125%"] },
+      { id: "pet_paid2", name: "달토끼", cr: 80, col: "#c4b5fd", stats: ["퀘스트 버프 시간 +125%", "버프 지속 시간 +125%", "오프라인 효율 +50%"] },
+      { id: "pet_paid3", name: "보물 여우", cr: 80, col: "#fbbf24", stats: ["맵 조각 확률 +50%", "펫 코어 확률 +50%", "티켓 확률 +50%"] }
+    ];
+    const PAID_BY_ID = Object.fromEntries([...PAID_SKINS, ...PAID_PETS].map((d) => [d.id, d]));
+    function isPaidOwned(id) {
+      const sca = state.sca || {};
+      if (id.indexOf("skin_") === 0) return !!(sca.skins && sca.skins[id] === true);
+      return !!(sca.pets && sca.pets[id]);
+    }
+    function paidThumb(id, cell = 56) {
+      const spec = id.indexOf("skin_") === 0 ? cmdSpecOf(id) : (spriteManifest && spriteManifest.pets && spriteManifest.pets[id]);
+      return spriteThumbHtml(spec, false, cell);
+    }
+    let uiReducedMotionMq = null;
+    function uiReducedMotion() {
+      if (!uiReducedMotionMq && window.matchMedia) uiReducedMotionMq = window.matchMedia("(prefers-reduced-motion: reduce)");
+      return !!(uiReducedMotionMq && uiReducedMotionMq.matches);
+    }
+    function cmdTopLevelLook() {
+      let top = 0;
+      for (let i = 0; i < CMD_LOOK_LEVELS.length; i++) if (isCmdLookUnlocked(i)) top = i;
+      return top;
+    }
+    // 카드 1장(상점 · 옷장 · 펫 창 공용). 버튼: 보유 = 「보유 중」 · 잠금 = 「곧 열려요」 · 열림 = 「구매」
+    function paidCardHtml(d, cell = 56) {
+      const own = isPaidOwned(d.id);
+      const btn = own
+        ? `<span class="shrink-0 text-xs font-bold text-emerald-300 px-2">보유 중</span>`
+        : PAID_SHOP_OPEN
+          ? `<button type="button" onclick="askPaidBuy('${d.id}')" class="sc-btn sc-btn-gold shrink-0 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold">구매</button>`
+          : `<button type="button" disabled class="sc-btn shrink-0 bg-slate-800 border border-slate-600 text-slate-400 px-2 py-1.5 rounded-lg text-xs font-bold">곧 열려요</button>`;
+      return `<div class="rounded-xl px-2.5 py-2 border ${own ? "bg-emerald-950/40 border-emerald-500/60" : "bg-slate-900/85 border-slate-700"} flex items-center gap-2" data-paid="${d.id}">
+        <span class="shrink-0 flex items-end justify-center" style="width:${cell}px;height:${cell}px">${paidThumb(d.id, cell)}</span>
+        <span class="min-w-0 flex-1"><span class="flex items-center gap-1.5"><span class="text-sm font-bold text-slate-100">${d.name}</span><span class="text-[11px] font-bold text-cyan-300 whitespace-nowrap">${d.cr} CR</span></span><span class="block text-[11px] leading-snug text-amber-200/90">${d.stats.map((t) => `<span class="whitespace-nowrap">${t}</span>`).join(" · ")}</span>${d.id.indexOf("pet_") === 0 ? `<span class="block text-[11px] text-slate-500">+50 강화 기준 최대치</span>` : ""}</span>
+        ${btn}
+      </div>`;
+    }
+    let shopTab = "skin";
+    function renderShop() {
+      const cr = state.sca.credits || 0;
+      setHtmlIfChanged(document.getElementById("shop-tabs"), [["skin", "스킨"], ["pet", "펫"]].map(([k, l]) => `<button type="button" onclick="setShopTab('${k}')" class="sc-btn flex-1 px-2 py-1.5 rounded-lg text-xs font-bold ${shopTab === k ? "bg-amber-600 text-white border border-amber-300" : "bg-slate-800 text-slate-300 border border-slate-600"}">${l}</button>`).join(""));
+      const list = shopTab === "skin" ? PAID_SKINS : PAID_PETS;
+      setHtmlIfChanged(document.getElementById("shop-list"), `<div class="text-[11px] text-slate-400">${shopTab === "skin" ? "보유만 해도 능력치 적용 · 장착은 옷장에서(보기만 바뀜)" : "보유하면 본진에 나와요 · 강화는 다른 펫과 같아요"}</div>` + list.map((d) => paidCardHtml(d)).join(""));
+      document.getElementById("shop-credits").textContent = `보유 크레딧 ${cr.toLocaleString()}`;
+    }
+    window.openShop = function (tab) {
+      if (spectatingMemberKey) return;
+      if (tab === "skin" || tab === "pet") shopTab = tab;
+      renderShop();
+      document.getElementById("shop-modal").classList.remove("hidden");
+    };
+    window.closeShop = function () {
+      document.getElementById("shop-modal").classList.add("hidden");
+    };
+    window.setShopTab = function (k) {
+      shopTab = k;
+      renderShop();
+    };
+    window.askPaidBuy = function (id) {
+      const d = PAID_BY_ID[id];
+      if (!d || !PAID_SHOP_OPEN || isPaidOwned(id) || spectatingMemberKey) return;
+      const cr = state.sca.credits || 0;
+      const row = (k, v) => `<div class="flex justify-between gap-3"><span class="text-slate-400">${k}</span><b>${v}</b></div>`;
+      document.getElementById("paid-confirm-body").innerHTML =
+        `<div class="flex justify-center">${paidThumb(id, 72)}</div><div class="text-center text-sm"><b>${d.name}</b>을(를) <b class="text-cyan-300">${d.cr} CR</b>로 구매합니다</div>` +
+        row("보유 크레딧", `${cr.toLocaleString()} → ${(cr - d.cr).toLocaleString()}`) +
+        (cr < d.cr ? `<div class="text-center text-rose-300 font-bold">크레딧이 모자라요</div>` : "");
+      const ok = document.getElementById("paid-confirm-ok");
+      ok.disabled = cr < d.cr;
+      ok.dataset.id = id;
+      document.getElementById("paid-confirm").classList.remove("hidden");
+    };
+    window.closePaidConfirm = function () {
+      document.getElementById("paid-confirm").classList.add("hidden");
+    };
+    window.confirmPaidBuy = function () {
+      const id = document.getElementById("paid-confirm-ok").dataset.id;
+      window.closePaidConfirm();
+      if (id && typeof window.buyPaidItem === "function") window.buyPaidItem(id); // 구현 Cli: 차감 + 보유 기록 한 트랜잭션
+    };
+    // 500 CR 스킨 전용 오라 — 원점 기준 반경 r · 발 = footY. front=false: 몸 뒤, true: 몸 앞
+    //  입자 8(별) · 깜빡임 주기 1.6초 · 흔들림 없음 · reduced = 정지 그림
+    function drawSkinAura500(g, r, t, footY, front, reduced) {
+      const T = reduced ? 0 : (t || 0);
+      g.save();
+      if (!front) {
+        // 1) 뒤 광륜: 남보라 → 투명, 2.4초 숨쉬기
+        const br = 0.85 + 0.15 * Math.sin(T * Math.PI * 2 / 2.4);
+        const gr = g.createRadialGradient(0, -r * 0.15, r * 0.1, 0, -r * 0.15, r * 1.25);
+        gr.addColorStop(0, "rgba(165,180,252," + (0.62 * br).toFixed(3) + ")");
+        gr.addColorStop(0.55, "rgba(99,102,241," + (0.3 * br).toFixed(3) + ")");
+        gr.addColorStop(1, "rgba(49,46,129,0)");
+        g.fillStyle = gr;
+        g.beginPath(); g.ellipse(0, -r * 0.15, r * 0.95, r * 1.25, 0, 0, Math.PI * 2); g.fill();
+        // 2) 발밑 별자리 고리: 두 겹 타원 · 점선 천천히 회전(8초/바퀴)
+        g.lineWidth = Math.max(1.5, r * 0.045);
+        g.strokeStyle = "rgba(103,232,249,0.55)";
+        g.beginPath(); g.ellipse(0, footY, r * 0.78, r * 0.2, 0, 0, Math.PI * 2); g.stroke();
+        g.setLineDash([r * 0.12, r * 0.09]);
+        g.lineDashOffset = -T * r * 0.25;
+        g.strokeStyle = "rgba(196,181,253,0.7)";
+        g.beginPath(); g.ellipse(0, footY, r * 0.62, r * 0.15, 0, 0, Math.PI * 2); g.stroke();
+        g.setLineDash([]);
+      }
+      // 3) 궤도 별 8개: 기울어진 타원 궤도(10초/바퀴) · 뒤쪽 반은 몸 뒤, 앞쪽 반은 몸 앞
+      const N = 8;
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2 + T * Math.PI * 2 / 10;
+        const z = Math.sin(a);            // >0 = 앞
+        if ((z > 0) !== !!front) continue;
+        const x = Math.cos(a) * r * 0.9;
+        const y = -r * 0.25 + z * r * 0.22 + Math.cos(a) * r * 0.18;
+        const tw = 0.55 + 0.45 * Math.sin(T * Math.PI * 2 / 1.6 + i * 1.7);
+        const s = r * (0.065 + 0.04 * tw) * (z > 0 ? 1 : 0.75);
+        g.globalAlpha = (z > 0 ? 0.95 : 0.5) * (0.5 + 0.5 * tw);
+        g.fillStyle = i % 2 ? "#e0e7ff" : "#a5f3fc";
+        g.beginPath();
+        g.moveTo(x, y - s * 2); g.lineTo(x + s * 0.5, y - s * 0.5); g.lineTo(x + s * 2, y);
+        g.lineTo(x + s * 0.5, y + s * 0.5); g.lineTo(x, y + s * 2); g.lineTo(x - s * 0.5, y + s * 0.5);
+        g.lineTo(x - s * 2, y); g.lineTo(x - s * 0.5, y - s * 0.5); g.closePath(); g.fill();
+      }
+      g.restore();
     }
     // === UI-SPRITES 끝 ===
 
@@ -5495,7 +5672,9 @@
           ${on ? `<span class="shrink-0 text-xs font-bold text-cyan-300 px-2">장착 중</span>` : `<button type="button" onclick="equipCmdLook(${i})" ${open ? "" : "disabled"} class="sc-btn sc-btn-emerald shrink-0 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold disabled:opacity-40">장착</button>`}
         </div>`;
       }).join("");
-      setHtmlIfChanged(el, `<div class="text-[11px] text-slate-400 mb-2">보기만 바뀌어요 · 능력치 변화 없음</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${cards}</div>`);
+      const paid = PAID_SKINS.map((d) => paidCardHtml(d)).join("");
+      setHtmlIfChanged(el, `<div class="text-[11px] text-slate-400 mb-2">보기만 바뀌어요 · 능력치 변화 없음</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${cards}</div>
+        <div class="mt-3 mb-2 flex items-baseline gap-2"><span class="text-sm font-bold text-amber-300">상점 스킨</span><span class="text-[11px] text-slate-400">보유만 해도 능력치 적용 · 장착과 무관</span></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${paid}</div>`);
     }
     function grantPetsByLevel(silent = false) {
       const sca = state.sca;
@@ -5557,7 +5736,7 @@
     const PET_RESULT_TEXT = { up: "성공", keep: "실패 · 유지", d1: "실패 · −1", d2: "실패 · −2", reset: "실패 · +0 초기화" };
     let petSelected = "fire";
     window.selectPet = function (id) {
-      if (!PET_BY_ID[id]) return;
+      if (!PET_BY_ID[id] && !PAID_BY_ID[id]) return;
       petSelected = id;
       renderModalBody("pet");
     };
@@ -5632,6 +5811,7 @@
     }
     // 펫 아이콘(SVG · UI용)
     function petIconSvg(id, size = 28, locked = false) {
+      if (PAID_BY_ID[id]) return `<span class="inline-flex items-end justify-center" style="width:${size}px;height:${size}px">${paidThumb(id, size)}</span>`;
       const d = PET_BY_ID[id];
       const c1 = locked ? "#475569" : d.col, c2 = locked ? "#334155" : d.col2;
       const u = `pg${id}${size}`;
@@ -5900,6 +6080,15 @@
         const on = petSelected === d.id;
         return `<button type="button" onclick="selectPet('${d.id}')" class="sc-btn flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-bold ${on ? "bg-slate-700 text-white border border-amber-300" : "bg-slate-800 text-slate-300 border border-slate-600"}">${petIconSvg(d.id, 20, L < 0)}<span>${d.name}</span><span class="text-[10px] ${L < 0 ? "text-slate-500" : "text-amber-300"}">${L < 0 ? `Lv.${d.unlock.toLocaleString()}` : `+${L}`}</span></button>`;
       }).join("");
+      const paidRow = `<div class="flex items-center gap-1.5 mb-3"><span class="text-[11px] font-bold text-amber-300 shrink-0">상점</span>${PAID_PETS.filter((p) => !PET_BY_ID[p.id]).map((p) => `<button type="button" onclick="selectPet('${p.id}')" class="sc-btn flex-1 min-w-0 flex items-center justify-center gap-1 px-1.5 py-1 rounded-lg text-[11px] font-bold ${petSelected === p.id ? "bg-slate-700 text-white border border-amber-300" : "bg-slate-800 text-slate-300 border border-slate-600"}"><span class="shrink-0 flex items-center" style="height:20px">${paidThumb(p.id, 20)}</span><span class="truncate">${p.name}</span></button>`).join("")}</div>`;
+      if (!PET_BY_ID[petSelected]) {
+        const p = PAID_BY_ID[petSelected];
+        const body = `<div class="flex flex-col items-center gap-1 pt-1 pb-2"><span class="flex items-end justify-center" style="height:72px">${paidThumb(p.id, 72)}</span><div class="text-lg font-bold" style="color:${p.col}">${p.name} 펫</div><div class="text-[11px] text-slate-400">상점 ${p.cr} CR · 강화는 다른 펫과 같아요(펫 코어 · 최대 +50)</div></div>
+          <div class="space-y-1 text-xs bg-slate-950/60 border border-slate-700 rounded-lg p-2">${p.stats.map((t) => { const i = t.lastIndexOf(" +"); return `<div class="flex justify-between gap-2"><span class="text-slate-300">${t.slice(0, i)}</span><b class="text-amber-200">최대${t.slice(i)}</b></div>`; }).join("")}</div>
+          <div class="mt-2 flex justify-center">${PAID_SHOP_OPEN ? `<button type="button" onclick="askPaidBuy('${p.id}')" class="sc-btn sc-btn-gold text-white px-4 py-2 rounded-lg text-xs font-bold">구매 · ${p.cr} CR</button>` : `<button type="button" disabled class="sc-btn bg-slate-800 border border-slate-600 text-slate-400 px-4 py-2 rounded-lg text-xs font-bold">곧 열려요</button>`}</div>`;
+        setHtmlIfChanged(el, `<div class="flex items-center justify-between mb-2 text-xs"><span class="flex items-center gap-1.5 text-slate-200">${petCoreIconSvg(20)} 펫 코어 <b class="text-indigo-200">${coreN.toLocaleString()}</b>개</span></div><div class="flex gap-1.5 mb-1.5">${tabs}</div>${paidRow}${body}`);
+        return;
+      }
       const d = PET_BY_ID[petSelected];
       const L = petLv(d.id);
       let body;
@@ -5921,7 +6110,7 @@
           <div class="mt-2 text-[11px] text-slate-300 bg-slate-900/80 border border-slate-700 rounded-lg p-2">강화 확률 · ${rateLine}${L < PET_MAX_LV ? `<br>시도마다 펫 코어 ${cost}개 소모 · 연속 강화는 +49에서 멈춤(+49 → +50은 단건으로만)` : ""}</div>
           <div class="mt-2 flex flex-wrap items-center justify-between gap-2">${btn1}${auto}</div>`;
       }
-      setHtmlIfChanged(el, `<div class="flex items-center justify-between mb-2 text-xs"><span class="flex items-center gap-1.5 text-slate-200">${petCoreIconSvg(20)} 펫 코어 <b class="text-indigo-200">${coreN.toLocaleString()}</b>개</span></div><div class="flex gap-1.5 mb-3">${tabs}</div>${body}`);
+      setHtmlIfChanged(el, `<div class="flex items-center justify-between mb-2 text-xs"><span class="flex items-center gap-1.5 text-slate-200">${petCoreIconSvg(20)} 펫 코어 <b class="text-indigo-200">${coreN.toLocaleString()}</b>개</span></div><div class="flex gap-1.5 mb-1.5">${tabs}</div>${paidRow}${body}`);
     }
 
     // ── 본진 배회(연출 전용 · 충돌 없음 · 전투 계산과 무관)
@@ -20661,7 +20850,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.159";
+    const BUILD_ID = "2026-12-10.160";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
