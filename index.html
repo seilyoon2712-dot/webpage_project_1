@@ -1119,6 +1119,7 @@
         <input id="auth-signup-pw2" type="password" maxlength="64" autocomplete="new-password" placeholder="비밀번호 확인" class="w-full bg-slate-900 border border-cyan-500/40 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400" />
         <input id="auth-signup-nick" type="text" maxlength="14" placeholder="사령관 닉네임 (2~14자 · 중복 불가)" class="w-full bg-slate-900 border border-emerald-500/40 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
         <button type="submit" data-auth-submit class="w-full sc-btn sc-btn-emerald py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-50">회원가입 후 시작</button>
+        <div class="text-[11px] text-slate-400 text-center">통계용으로 방문 경로 · 언어 · 기기 종류를 기록합니다</div>
         <p class="text-[10px] text-slate-500 leading-relaxed">이 게임 전용 비밀번호를 쓰세요 · 찾기 기능 없음</p>
       </form>
       <div id="auth-status-msg" class="text-xs font-semibold min-h-[1rem] text-slate-400"></div>
@@ -2328,6 +2329,38 @@
           if (gt.pool !== pk) continue;
           const gd = gt.depths || [[gt.pts, gt.per]]; // v5: 관문 줄도 뎁스 가능(첫 뎁스 키 = gk 그대로 · 이후 gk_2 …)
           gd.forEach(([pts, per], i) => add.push({ key: i ? `${gk}_${i + 1}` : gk, group: "관문", gate: gk, line: enhGateLine(gk), per, unit: "%p", cap: pts, req: i ? (i > 1 ? `${gk}_${i}` : gk) : gt.req }));
+        }
+        const at = defs.findIndex((d) => d.inf);
+        defs.splice(at < 0 ? defs.length : at, 0, ...add);
+      }
+    })();
+    // =========================================================================
+    // 지시서 43 · C-2 개정 v6/v6b: 구간별 유닛 공격력 줄 「공격력 (○~○강)」 — 값은 전부 이 한 곳(ATK_SEG_TUNING)
+    //  효과: 그 강 범위 유닛 자신의 공격력 × (1 + 그 구간 줄 합 ÷ 100) — 구간 줄끼리 합 · 기존 공격 배수(getAtkMult)와 별도 곱 · 지휘관 · 펫 제외
+    //  뎁스 = [포인트, 포인트당 %] · 앞 뎁스 만렙 시 다음 뎁스 · 같은 갈래 앞 구간 4뎁스 만렙 시 다음 구간(강화 확률 구간 줄과 같은 틀)
+    //  「공격력 (1~59강)」 첫 뎁스는 최고 도달 30강에 해금(v6b). 크리스탈 줄 = 1회 1% · b · r은 임시(같은 등급 골드 줄 · 상급은 같은 구간 강화 확률 줄)
+    // =========================================================================
+    const ATK_SEGS = [{ id: 1, from: 1, to: 59 }, { id: 60, from: 60, to: 80 }, { id: 81, from: 81, to: 90 }, { id: 91, from: 91, to: 101 }, { id: 102, from: 102, to: 112 }];
+    const ATK_SEG_TUNING = {
+      unlockTop: 30, // v6b: 1~59강 줄 해금 = 최고 도달 30강
+      player: { 1: [[3, 5], [17, 1], [60, 0.2], [120, 0.05]], 60: [[7, 5], [15, 2], [43, 0.5], [135, 0.1]], 81: [[7, 5], [31, 1], [106, 0.2], [256, 0.05]], 91: [[70, 0.5], [153, 0.2], [211, 0.1], [266, 0.05]], 102: [[7, 5], [157, 0.2], [211, 0.1], [625, 0.02]] },
+      mastery: { 1: [[3, 5], [57, 0.2], [420, 0.02], [520, 0.01]], 60: [[14, 2], [125, 0.2], [839, 0.02], [1022, 0.01]], 81: [[28, 1], [50, 0.5], [826, 0.02], [2096, 0.005]], 91: [[139, 0.2], [247, 0.1], [339, 0.05], [5275, 0.002]], 102: [[14, 2], [1254, 0.02], [1682, 0.01], [5050, 0.002]] },
+      dan: { 1: [[1, 10], [2, 5], [3, 2], [4, 1]], 60: [[2, 10], [4, 5], [6, 2], [8, 1]], 81: [[2, 10], [4, 5], [6, 2], [8, 1]], 91: [[2, 10], [4, 5], [14, 1], [30, 0.2]], 102: [[1, 20], [10, 2], [61, 0.2], [78, 0.1]] },
+      // 크리스탈: 등급 → [구간, 회(K)] · 1회 +1%
+      crystal: { low: [[1, 15], [60, 30]], mid: [[60, 30], [81, 30]], high: [[81, 30], [91, 30], [102, 30]] },
+      crystalPer: 1
+    };
+    const atkSegLine = (sg) => `공격력 (${sg.from}~${sg.to}강)`;
+    const atkSegOfTier = (tier) => (tier >= 102 ? 102 : tier >= 91 ? 91 : tier >= 81 ? 81 : tier >= 60 ? 60 : 1);
+    (function buildAtkSegStatDefs() {
+      const T = ATK_SEG_TUNING;
+      for (const [pk, defs] of [["player", PLAYER_STAT_DEFS], ["dan", DAN_STAT_DEFS], ["mastery", MASTERY_STAT_DEFS]]) {
+        const add = [];
+        let prevLast = null;
+        for (const sg of ATK_SEGS) {
+          const depths = T[pk][sg.id];
+          depths.forEach(([pts, per], i) => add.push({ key: `satk${sg.id}_${i + 1}`, group: "공격", atkSeg: sg.id, line: atkSegLine(sg), per, unit: "%", cap: pts, req: i ? `satk${sg.id}_${i}` : prevLast || undefined, topReq: !i && !prevLast ? T.unlockTop : undefined }));
+          prevLast = `satk${sg.id}_${depths.length}`;
         }
         const at = defs.findIndex((d) => d.inf);
         defs.splice(at < 0 ? defs.length : at, 0, ...add);
@@ -4267,7 +4300,7 @@
     //  보유 읽기: 스킨 = sca.skins[id] === true · 펫 = sca.pets[id] 존재. 구매 열림 = PAID_SHOP_OPEN + window.buyPaidItem(id)
     //  스탯 문구는 밸런스 C2 v6b(×2.5) · 펫은 +50 기준 최대치
     // =========================================================================
-    const PAID_SHOP_OPEN = false;
+    const PAID_SHOP_OPEN = true; // 12-11 사용자 결정: 결제 연동 전 · 크레딧 = 관리자 지급뿐 → 클라이언트 즉시 구매 허용(밸런스 확인용)
     const PAID_SKINS = [
       { id: "skin_c50a", name: "견습 상인", cr: 50, stats: ["골드 획득량 +5%"] },
       { id: "skin_c50b", name: "견습 학자", cr: 50, stats: ["경험치 3종 +5%"] },
@@ -4302,9 +4335,11 @@
       return top;
     }
     // 카드 1장(상점 · 옷장 · 펫 창 공용). 버튼: 보유 = 「보유 중」 · 잠금 = 「곧 열려요」 · 열림 = 「구매」
-    function paidCardHtml(d, cell = 56) {
+    function paidCardHtml(d, cell = 56, wardrobe = false) {
       const own = isPaidOwned(d.id);
-      const btn = own
+      const btn = own && wardrobe && d.id.indexOf("skin_") === 0 // 구현 Cli 42: 옷장에서 보유 스킨 장착(보기만)
+        ? (getCommanderLook() === d.id ? `<span class="shrink-0 text-xs font-bold text-cyan-300 px-2">장착 중</span>` : `<button type="button" onclick="equipPaidSkin('${d.id}')" class="sc-btn sc-btn-emerald shrink-0 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold">장착</button>`)
+        : own
         ? `<span class="shrink-0 text-xs font-bold text-emerald-300 px-2">보유 중</span>`
         : PAID_SHOP_OPEN
           ? `<button type="button" onclick="askPaidBuy('${d.id}')" class="sc-btn sc-btn-gold shrink-0 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold">구매</button>`
@@ -4532,12 +4567,35 @@
     // 28-4(C-2 §4-c): 기준 군단 「110강 20기」 → 「101강 20기」(BALANCE_ANCHOR_TIER). 기준 계정 = 유한 스탯 전부 만렙 · 카드 · 룬 · 펫 · 크리스탈 없음.
     //  값은 그 계정의 측정값(종전 2.8445e24). 로드 직후 같은 정의로 다시 재서 5% 넘게 어긋나면 콘솔 경고(checkBalanceAnchors)
     const BALANCE_ANCHOR_TIER = 101;
-    const DUMMY20_E = 7.2873e22;
+    // v6b(12-11): 기준 계정 = 유한 만렙 · 101강 + 「공격력 (91~101강)」 50%(+135%) → E20 재측정값. 방어는 아래 8.4배 식이라 이 값은 점검용 기준
+    const DUMMY20_E = 1.7125e23;
+    const DUMMY20_E_V5 = 7.2873e22; // 종전(v5) 기준 — 13~19단계 종전 방어 계산(보스 배수 산출)에만 쓴다
+    const DUMMY_DEF_STEP = 8.4; // v6b: 11~20단계 방어 = 10단계 방어 × 8.4^(단계 − 10)
+    const DUMMY_DEF_MULT = {}; // 단계 → 새 방어 ÷ 종전 방어(11~20)
     (() => {
+      const old = {};
       const d12 = DUMMIES[12].defenseDPS;
-      const d20 = 0.85 * DUMMY20_E;
-      for (let n = 13; n <= 20; n++) DUMMIES[n].defenseDPS = d12 * Math.pow(d20 / d12, (n - 12) / 8);
+      old[11] = DUMMIES[11].defenseDPS; old[12] = d12;
+      for (let n = 13; n <= 20; n++) old[n] = d12 * Math.pow((0.85 * DUMMY20_E_V5) / d12, (n - 12) / 8);
+      const d10 = DUMMIES.find((d) => !d.isDan && parseInt(d.stageLabel, 10) === 10).defenseDPS;
+      for (let n = 11; n <= 20; n++) {
+        DUMMIES[n].defenseDPS = d10 * Math.pow(DUMMY_DEF_STEP, n - 10);
+        DUMMY_DEF_MULT[n] = DUMMIES[n].defenseDPS / old[n];
+      }
     })();
+    // 대응 단계 배수: 기준 강 T가 허수아비 n단계 기준 강(refTier) 사이면 로그 보간 · 10단계(77강) 이하 = 1 · 20단계(110강) 이상 = 20단계 배수
+    function dummyDefMultAtTier(T) {
+      const pts = [[DUMMIES[9].refTier, 1]];
+      for (let n = 11; n <= 20; n++) pts.push([DUMMIES[n].refTier, DUMMY_DEF_MULT[n]]);
+      if (T <= pts[0][0]) return 1;
+      for (let i = 1; i < pts.length; i++) {
+        if (T <= pts[i][0]) {
+          const [a, ma] = pts[i - 1], [b, mb] = pts[i];
+          return ma * Math.pow(mb / ma, (T - a) / (b - a));
+        }
+      }
+      return pts[pts.length - 1][1];
+    }
     for (const d of DUMMIES) d.stage = d.isDan ? 0 : parseInt(d.stageLabel, 10); // 단계 번호(1~20), 단수 = 0
     // 순환 순서 = 단계 순서(1→20), 단수 제외
     const NORMAL_DUMMY_ORDER = DUMMIES.map((d, i) => i).filter((i) => !DUMMIES[i].isDan).sort((a, b) => DUMMIES[a].stage - DUMMIES[b].stage);
@@ -4682,7 +4740,7 @@
         const fightWindowSec = 30;
         // 체력은 종전 식 그대로(기준 강 1기 DPS × 0.95 × 30초)
         const hp = Math.max(1000, Math.round(Math.round(refDPS * 0.95) * fightWindowSec));
-        const defenseDPS = refDPS * getPersonalBossDefenseCoef(stage);
+        const defenseDPS = refDPS * getPersonalBossDefenseCoef(stage) * dummyDefMultAtTier(targetTier); // v6b: 허수아비 대응 단계 배수
         // 권장 DPS = 방어 + 체력 ÷ 30 (30초 안 처치에 필요한 보스 피해 기준 사냥 DPS)
         const minRequiredDPS = Math.round(defenseDPS + hp / fightWindowSec);
         // 보상은 경험치만(기획 지시서 04-A1 · 골드·크레딧 드랍 없음)
@@ -4751,7 +4809,7 @@
     //  Lv.21~49 = Lv.20 → Lv.50 기하 보간 · tierF(L) = 76 + (L − 20) × 50/30 (Lv.50 = 126강 · 저항 76%)
     //  값은 봇의 가상 계정 측정값을 고정해 둔다(로드 시 계정 상태에 의존하지 않게). 검증: ganghwaSim.zoneE110()
     // 28-4(C-2 §4-c): 기준을 「101강 4인 약 6시간」으로(이름은 호환용으로 그대로 · 종전 110강 5.0436e24). 저항은 Lv.50 그대로(126강 상당 76%)
-    const ZONE_E110 = 1.1314e23;
+    const ZONE_E110 = 2.6589e23; // v6b(12-11): 기준 계정에 「공격력 (91~101강)」 50% 포함 재측정(종전 1.1314e23)
     const ZONE_PLAYER_UNITS = 1;
     (() => {
       const a = ZONE_BOSSES[ZONE_BASE_LEVELS - 2], b = ZONE_BOSSES[ZONE_BASE_LEVELS - 1];
@@ -4915,6 +4973,7 @@
         exp: 0,
         statPoints: 0,
         credits: 0,
+        skins: {}, // 42 보유 스킨 { id: true }
         crIn: 0, // 12-10 크레딧 누계(얻음) — 서버 규칙 대조용 · 감소 없음
         crOut: 0, // 12-10 크레딧 누계(씀)
         playTimeSec: 0,
@@ -4924,7 +4983,7 @@
         danStatVer: 2,
         goldStatVer: 2,
         masteryStatVer: 5,
-        enhSegStatVer: 3,
+        enhSegStatVer: 4,
         enhSegCryVer: 1,
         danStats: {},
         masteryLevel: 1,
@@ -5037,6 +5096,7 @@
     }
     function getStatGate(poolKey, def) {
       if (def.inf) return poolFiniteMaxed(poolKey) ? { unlocked: true, reason: "" } : { unlocked: false, reason: "유한 스탯 전부 만렙 시 해금", short: "위 칸 전부 다 찍으면 열려요" };
+      if (def.topReq && atkTopEver() < def.topReq) return { unlocked: false, reason: `최고 ${def.topReq}강 도달 시 해금`, short: `${def.topReq}강 달성 시 열려요` }; // 43 v6b
       if (!def.req) return { unlocked: true, reason: "" };
       const reqDef = STAT_POOLS[poolKey].defs.find((d) => d.key === def.req);
       const cur = poolStat(poolKey, def.req);
@@ -5087,12 +5147,106 @@
         { key: "pexp", label: "플레이어 경험치", max: 50, unit: "%" },
         { key: "dexp", label: "단수 경험치", max: 50, unit: "%" },
         { key: "drop", label: "사냥 상자 드랍 확률", max: 20, unit: "%" }
+      ] },
+      // 지시서 42-2 유료 펫(80 CR · 레벨 해금 없음 · 구매 · 관리자 직접 편집으로만 보유) — 값 = C-2 v6b(+50 최대 · 성장식 공통)
+      //  키가 카드 효과와 같으면 같은 풀에 합(pbDmg · pbExp · zbDmg · dailyBuff · buffDur · offEff · tDrop). 그림은 UI Cli(지금은 번개 펫 모양 · 고유 색)
+      { id: "pet_paid1", name: "꼬마 흑룡", paid: true, price: 80, unlock: Infinity, col: "#fb7185", col2: "#be123c", stats: [
+        { key: "pbDmg", label: "개인 보스 피해", max: 125, unit: "%" },
+        { key: "pbExp", label: "개인 보스 경험치", max: 125, unit: "%" },
+        { key: "zbDmg", label: "파티 보스 피해", max: 125, unit: "%" }
+      ] },
+      { id: "pet_paid2", name: "달토끼", paid: true, price: 80, unlock: Infinity, col: "#a3e635", col2: "#15803d", stats: [
+        { key: "dailyBuff", label: "일일 퀘스트 버프 시간", max: 125, unit: "%" },
+        { key: "buffDur", label: "버프 지속 시간", max: 125, unit: "%" },
+        { key: "offEff", label: "오프라인 효율", max: 50, unit: "%" }
+      ] },
+      { id: "pet_paid3", name: "보물 여우", paid: true, price: 80, unlock: Infinity, col: "#e9d5ff", col2: "#7c3aed", stats: [
+        { key: "pieceDrop", label: "맵 조각 드랍 확률", max: 50, unit: "%" },
+        { key: "coreDrop", label: "펫 코어 드랍 확률", max: 50, unit: "%" },
+        { key: "tDrop", label: "티켓 획득 확률", max: 50, unit: "%" }
       ] }
     ];
+    // 지시서 42-1 유료 스킨 6종(보유만 해도 적용 · 장착 무관) — 값 = C-2 v6b. 스킨끼리 합 → 공격 · 골드 · 경험치 3종은 「스킨」 별도 곱, 개인 보스 피해는 카드와 같은 풀
+    //  저장: sca.skins = { id: true }(true만 · 본인 삭제 없음). 구매 = 서버 함수(S-2) 배포 전까지 잠금 · 관리자 직접 편집으로만 지급
+    const SKIN_DEFS = [
+      { id: "skin_c50a", name: "견습 상인", price: 50, stats: { gold: 5 } },
+      { id: "skin_c50b", name: "견습 학자", price: 50, stats: { exp: 5 } },
+      { id: "skin_c100a", name: "홍련 검객", price: 100, stats: { atk: 10 } },
+      { id: "skin_c100b", name: "괴수 사냥꾼", price: 100, stats: { gold: 5, pbDmg: 25 } },
+      { id: "skin_c300", name: "창공 발키리", price: 300, stats: { atk: 15, gold: 15, exp: 5 } },
+      { id: "skin_c500", name: "달빛 여제", price: 500, stats: { atk: 25, gold: 25, exp: 15 } }
+    ];
+    const SKIN_STAT_LABEL = { atk: "공격력", gold: "골드 획득량", exp: "경험치 3종", pbDmg: "개인 보스 피해" };
+    let skinVer = 0;
+    let skinCache = { sca: null, ver: -1, v: {} };
+    function skinOwned(id) {
+      return !!(state.sca.skins && state.sca.skins[id] === true);
+    }
+    function skinEff(key) {
+      if (skinCache.sca !== state.sca || skinCache.ver !== skinVer) {
+        const v = {};
+        for (const d of SKIN_DEFS) if (skinOwned(d.id)) for (const k in d.stats) v[k] = (v[k] || 0) + d.stats[k];
+        skinCache = { sca: state.sca, ver: skinVer, v };
+      }
+      return skinCache.v[key] || 0;
+    }
+    function normalizeSkinFields(sca) {
+      const src = sca.skins && typeof sca.skins === "object" && !Array.isArray(sca.skins) ? sca.skins : {};
+      const out = {};
+      for (const d of SKIN_DEFS) if (src[d.id] === true) out[d.id] = true;
+      sca.skins = out;
+      skinVer++;
+    }
+    // 카드 · 룬 효과와 같은 이름의 풀(카드 + 펫 + 스킨) — 상한 없는 항목만 여기로 합친다
+    function crPoolEff(key) {
+      return crEff(key) + petEff(key) + skinEff(key);
+    }
+    // 42 · 12-11: 유료 구매 — 함수 하나(paidBuy)로 모은다. S-2 때 이 함수 본문만 서버 호출(잔액 확인 · 차감 · 보유 기록 한 트랜잭션)로 바꿔 끼운다
+    //  지금(결제 연동 전 · 크레딧 = 관리자 지급뿐): 클라이언트 즉시 구매 — 잔액 확인 → crSpend(가격, "shop") + 보유 기록 → 즉시 저장(한 저장 단위)
+    function paidBuy(id) {
+      const d = PAID_BY_ID[id];
+      const isSkin = id.indexOf("skin_") === 0;
+      const def = isSkin ? SKIN_DEFS.find((x) => x.id === id) : PET_BY_ID[id];
+      if (!d || !def || (!isSkin && !def.paid)) return false;
+      if (isPaidOwned(id)) { showToast("이미 보유 중이에요", "info"); return false; } // 재구매 차단
+      const price = def.price; // 가격 = 효과 표(SKIN_DEFS · PET_DEFS) 기준
+      if (Math.floor(state.sca.credits || 0) < price) { showToast(`크레딧이 모자라요 (필요 ${price} CR · 보유 ${Math.floor(state.sca.credits || 0)} CR)`, "warn"); return false; }
+      if (!crSpend(price, "shop")) return false;
+      if (isSkin) { if (!state.sca.skins || typeof state.sca.skins !== "object") state.sca.skins = {}; state.sca.skins[id] = true; skinVer++; }
+      else { if (!state.sca.pets || typeof state.sca.pets !== "object") state.sca.pets = {}; state.sca.pets[id] = { lv: 0 }; petVer++; }
+      logGain("creditsOut", price, "shop");
+      logGain(id, 1, "shop");
+      progFirst("buy_" + id); // 퍼널 buy_skin_c… / buy_pet_paid…
+      invalidateDPSCache();
+      if (typeof markJournalDirty === "function") markJournalDirty();
+      paidSaveNow(); // 차감 + 보유 기록이 같은 저장 1회에 실린다(메모리에서 함께 바뀐 뒤 저장)
+      showToast(`${d.name} 구매 완료 · −${price} CR`, "ok");
+      return true;
+    }
+    // 즉시 저장. 직전 저장과 5초 안이면(S-1 규칙 R4 간격) 그 뒤 1회로 미룬다 — 연속 구매 2건도 한 저장에 함께 실린다
+    let paidSaveTimer = null;
+    function paidSaveNow() {
+      const gap = 5500 - (Date.now() - lastCloudSaveAt);
+      if (gap <= 0) { saveCommanderRecord(null, true, true); return; }
+      if (paidSaveTimer) return;
+      paidSaveTimer = setTimeout(() => { paidSaveTimer = null; saveCommanderRecord(null, true, true); }, gap);
+    }
+    window.buyPaidItem = function (id) {
+      if (spectatingMemberKey) return false;
+      if (!PAID_SHOP_OPEN) { showToast("곧 열려요 — 구매는 서버 준비 뒤 열립니다", "info"); return false; }
+      const ok = paidBuy(id);
+      if (ok) {
+        if (!document.getElementById("shop-modal")?.classList.contains("hidden")) renderShop();
+        if (activeModalType && !document.getElementById("game-modal").classList.contains("hidden")) renderModalBody(activeModalType); // 옷장 · 펫 창에서 산 경우 즉시 갱신
+        updateHUD();
+      }
+      return ok;
+    };
     const PET_BY_ID = Object.fromEntries(PET_DEFS.map((d) => [d.id, d]));
     const PET_ENH_ROWS = [["up", 50], ["keep", 25], ["d1", 20], ["d2", 5]];
     const PET_ENH_ROWS_49 = [["up", 50], ["d1", 25], ["reset", 25]];
-    const PET_CORE_DIV = 3; // 상자 확률 ÷ 3
+    const PET_CORE_DIV = 1; // v6b(보고_05 §7-6): 코어 확률 = 상자 드랍 확률(종전 ÷ 3) · 개인 보스 대박 코어 1% → 3%
+    const MAP_PIECE_DIV = 3; // v6b: 맵 조각은 코어와 분리 — 상자 드랍 확률 ÷ 3 × 1.3 고정(수급 불변 · 사용자 확정)
     const PET_PARTY_CORE_PCT = 33.3;
     function petStatAt(max, L) {
       return L >= PET_MAX_LV ? max : (max * 0.9 * Math.max(0, L)) / 49;
@@ -5614,10 +5768,14 @@
     // =========================================================================
     const CMD_LOOK_LEVELS = [1, 50, 100, 300, 600, 1000, 5000, 10000, 50000, 100000];
     function cmdLookName(i) {
+      if (typeof i === "string") { const d = SKIN_DEFS.find((x) => x.id === i); return d ? d.name : "기본 외형"; } // 42 유료 스킨
       return i === 0 ? "기본 외형" : `외형 ${i + 1}`;
     }
+    // 42: 유료 스킨 장착 = sca.cmdLooks.skin = "skin_c…"(보유한 것만 · 빈값 = 레벨 외형). 보유 = 스탯, 장착 = 보기만
+    //  반환: 유료 스킨 장착 중이면 그 id 문자열, 아니면 레벨 외형 번호. 레벨 외형 자동 장착(해금 순간)은 스킨 장착을 풀지 않는다
     function getCommanderLook() {
       const L = state.sca.cmdLooks;
+      if (L && L.skin && skinOwned(L.skin)) return L.skin;
       const e = L ? Math.floor(Number(L.equip) || 0) : 0;
       return L && L.unlocked && L.unlocked[e] ? e : 0;
     }
@@ -5630,7 +5788,8 @@
       const unlocked = { 0: true };
       for (let i = 1; i < CMD_LOOK_LEVELS.length; i++) if (un[i] === true) unlocked[i] = true;
       const eq = Math.floor(Number(src.equip) || 0);
-      sca.cmdLooks = { unlocked, equip: unlocked[eq] ? eq : 0 };
+      const sk = typeof src.skin === "string" && SKIN_DEFS.some((d) => d.id === src.skin) && sca.skins && sca.skins[src.skin] === true ? src.skin : "";
+      sca.cmdLooks = { unlocked, equip: unlocked[eq] ? eq : 0, skin: sk };
       sca.cmdLookNew = !!sca.cmdLookNew;
     }
     // 레벨 기준 해금. retro = 기존 계정 소급(토스트·레드닷 없음, 장착 = 최고 해금)
@@ -5672,6 +5831,14 @@
     window.equipCmdLook = function (i) {
       if (spectatingMemberKey || !isCmdLookUnlocked(i)) return;
       state.sca.cmdLooks.equip = i;
+      state.sca.cmdLooks.skin = ""; // 레벨 외형을 고르면 유료 스킨 장착 해제
+      if (typeof markJournalDirty === "function") markJournalDirty();
+      scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
+      renderModalBody("wardrobe");
+    };
+    window.equipPaidSkin = function (id) {
+      if (spectatingMemberKey || !skinOwned(id)) return;
+      state.sca.cmdLooks.skin = id;
       if (typeof markJournalDirty === "function") markJournalDirty();
       scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
       renderModalBody("wardrobe");
@@ -5690,7 +5857,7 @@
           ${on ? `<span class="shrink-0 text-xs font-bold text-cyan-300 px-2">장착 중</span>` : `<button type="button" onclick="equipCmdLook(${i})" ${open ? "" : "disabled"} class="sc-btn sc-btn-emerald shrink-0 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold disabled:opacity-40">장착</button>`}
         </div>`;
       }).join("");
-      const paid = PAID_SKINS.map((d) => paidCardHtml(d)).join("");
+      const paid = PAID_SKINS.map((d) => paidCardHtml(d, 56, true)).join("");
       setHtmlIfChanged(el, `<div class="text-[11px] text-slate-400 mb-2">보기만 바뀌어요 · 능력치 변화 없음</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${cards}</div>
         <div class="mt-3 mb-2 flex items-baseline gap-2"><span class="text-sm font-bold text-amber-300">상점 스킨</span><span class="text-[11px] text-slate-400">보유만 해도 능력치 적용 · 장착과 무관</span></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${paid}</div>`);
     }
@@ -5903,6 +6070,14 @@
       for (const gk of Object.keys(T.gates)) {
         const gt = T.gates[gk];
         if (gt.g) CRYSTAL_STAT_DEFS[gt.g].push({ key: gk, eff: gk, enhGate: gk, label: enhGateLine(gk), per: gt.per, unit: "%p", K: gt.K, b: gt.b, b0: gt.b, r: gt.r });
+      }
+      // 43: 공격력 구간 크리스탈 줄(1회 +1%) — b · r 임시: 하급 · 중급 = 같은 등급 골드 줄 / 상급 = 같은 구간 강화 확률 크리스탈 줄(상급엔 골드 줄 없음)
+      for (const gid of Object.keys(ATK_SEG_TUNING.crystal)) for (const [sid, K] of ATK_SEG_TUNING.crystal[gid]) {
+        const sg = ATK_SEGS.find((x) => x.id === sid);
+        const gl = CRYSTAL_STAT_DEFS[gid].find((d) => d.key === "gold");
+        const ec = gl ? null : T.crystal[sid];
+        const b = gl ? gl.b : ec.b * (T.mult[sid] || 1), r = gl ? gl.r : ec.r;
+        CRYSTAL_STAT_DEFS[gid].push({ key: "satk" + sid, eff: "satk" + sid, atkSeg: sid, label: atkSegLine(sg), per: ATK_SEG_TUNING.crystalPer, unit: "%", K, b, b0: b, r });
       }
       for (const sg of ENH_SEGS) {
         const c = T.crystal[sg.id];
@@ -6121,7 +6296,9 @@
       const d = PET_BY_ID[petSelected];
       const L = petLv(d.id);
       let body;
-      if (L < 0) {
+      if (L < 0 && d.paid) {
+        body = `<div class="flex flex-col items-center gap-2 py-8 text-slate-400"><span class="flex items-end justify-center" style="height:72px">${paidThumb(d.id, 72)}</span><div class="text-sm font-bold">${d.name} — ${d.price} CR</div><div class="text-xs text-slate-300">${d.stats.map((x) => `${x.label} 최대 +${x.max}${x.unit}`).join(" · ")}</div>${PAID_SHOP_OPEN ? `<button type="button" onclick="askPaidBuy('${d.id}')" class="sc-btn sc-btn-gold text-white px-4 py-2 rounded-lg text-xs font-bold">구매 · ${d.price} CR</button>` : `<button type="button" disabled class="sc-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 bg-slate-800 border border-slate-600">곧 열려요</button>`}</div>`;
+      } else if (L < 0) {
         body = `<div class="flex flex-col items-center gap-2 py-8 text-slate-400">${petPicHtml(d.id, 72, true)}<div class="text-sm font-bold">${d.name} 펫 — 플레이어 Lv.${d.unlock.toLocaleString()}에 획득</div><div class="text-xs">현재 Lv.${(state.sca.level || 1).toLocaleString()}</div></div>`;
       } else {
         const nextL = Math.min(PET_MAX_LV, L + 1);
@@ -6263,8 +6440,38 @@
       }
     }
 
+    // 43: 최고 도달 강(해금 판정) — 봇은 모의 계정에 __simTop을 둔다
+    function atkTopEver() {
+      const s = state.sca;
+      if (s && s.__simTop != null) return s.__simTop;
+      return Math.max(accountBestTier(), codexBestTierEver());
+    }
+    // 43: 구간별 공격력 %(세 갈래 포인트 줄 + 크리스탈 줄). 캐시 = 계정 · atkVer · cryVer
+    let atkVer = 0;
+    let atkSegCache = { sca: null, ver: -1, cv: -1, v: null };
+    function atkSegPcts() {
+      const sca = state.sca;
+      if (atkSegCache.sca === sca && atkSegCache.ver === atkVer && atkSegCache.cv === cryVer && atkSegCache.v) return atkSegCache.v;
+      const v = { 1: 0, 60: 0, 81: 0, 91: 0, 102: 0 };
+      for (const pk of ["player", "dan", "mastery"]) for (const d of STAT_POOLS[pk].defs) {
+        if (d.atkSeg == null) continue;
+        const n = poolStat(pk, d.key);
+        if (n > 0) v[d.atkSeg] += Math.min(d.cap, n) * d.per;
+      }
+      for (const sg of ATK_SEGS) v[sg.id] += crystalEff("satk" + sg.id);
+      if (sca && sca.__atkOver) for (const k in sca.__atkOver) v[k] = sca.__atkOver[k]; // 기준 계정(봇 _vacc) 전용
+      atkSegCache = { sca, ver: atkVer, cv: cryVer, v };
+      return v;
+    }
+    function atkSegPct(tier) {
+      return atkSegPcts()[atkSegOfTier(tier)] || 0;
+    }
+    // 그 강 유닛 자신의 공격력 배수(구간 줄)
+    function unitAtkSegMult(tier) {
+      return 1 + atkSegPct(tier) / 100;
+    }
     function getAtkMult() {
-      return getPartyBuffMult() * (1 + (getDanAtkBonusPct() + crEff("atk") + infStatPct("공격력 (무한)") + petEff("atk") + mapEff("atk")) / 100) * (1 + crystalEff("finalDmg") / 100); // 29-추가 맵 공격력(합 · 종전 별도 곱) · 21-B 카드·룬 · 22-6 무한 · 23 불 펫 · 26-4 최종 피해 증폭(별도 곱, 최대 ×1.3)
+      return (1 + skinEff("atk") / 100) * getPartyBuffMult() * (1 + (getDanAtkBonusPct() + crEff("atk") + infStatPct("공격력 (무한)") + petEff("atk") + mapEff("atk")) / 100) * (1 + crystalEff("finalDmg") / 100); // 29-추가 맵 공격력(합 · 종전 별도 곱) · 21-B 카드·룬 · 22-6 무한 · 23 불 펫 · 26-4 최종 피해 증폭(별도 곱, 최대 ×1.3)
     }
 
     function getAspdBonusPct() {
@@ -6277,7 +6484,7 @@
 
     // 21-B: 버프를 얻을 때 시간 × (1 + 버프 지속 시간%) — 일일 퀘스트 버프는 일일 퀘스트 버프 시간%도 더한다
     function buffGainSec(sec, daily = false) {
-      return Math.round(sec * (1 + (crEff("buffDur") + (daily ? crEff("dailyBuff") : 0)) / 100));
+      return Math.round(sec * (1 + (crPoolEff("buffDur") + (daily ? crPoolEff("dailyBuff") : 0)) / 100)); // 42 유료 펫
     }
     function isBuffActive(type) {
       return ((state.sca.buffs && state.sca.buffs[type]) || 0) > 0;
@@ -6287,7 +6494,7 @@
     function getGoldMult(withBuff = true) {
       const player = 1 + poolLineTotal("player", "골드 획득량") / 100;
       const extra = 1 + (poolLineTotal("dan", "골드 획득량") + poolLineTotal("mastery", "골드 획득량") + crEff("gold") + infStatPct("골드 획득량 (무한)") + petEff("gold") + crystalEff("gold") + mapEff("gold")) / 100; // 29-추가 맵 골드(합) // 26-4 크리스탈 // 21-B 카드·룬 · 22-6 무한 · 23 번개 펫
-      return player * extra * getPartyBuffMult() * (withBuff && isBuffActive("gold") ? BUFF_MULT : 1);
+      return player * extra * (1 + skinEff("gold") / 100) * getPartyBuffMult() * (withBuff && isBuffActive("gold") ? BUFF_MULT : 1); // 42 스킨 골드(별도 곱)
     }
 
     // 지시서 28-1 강화 확률 구성(%p)
@@ -6491,10 +6698,10 @@
     }
     // 21-B: 개인 보스 · 파티 보스 피해(카드·룬)는 보스 종류별로 곱한다
     function getPersonalBossDmgMult() {
-      return getBossDmgMult() * (1 + crEff("pbDmg") / 100);
+      return getBossDmgMult() * (1 + crPoolEff("pbDmg") / 100); // 42 유료 펫 · 스킨(카드와 같은 풀)
     }
     function getZoneBossDmgMult() {
-      return getBossDmgMult() * (1 + crEff("zbDmg") / 100) * (1 + crystalEff("zoneBoss") / 100); // 26-4 상급 파티 보스 피해량
+      return getBossDmgMult() * (1 + crPoolEff("zbDmg") / 100) * (1 + crystalEff("zoneBoss") / 100); // 26-4 상급 파티 보스 피해량
     }
     // 21-B 방어 무시(카드·룬): 허수아비 · 개인 보스 방어 × (1 − 무시%)
     // 22-6: 단수 「방어 관통」은 카드 방어 무시와 합산, 합산 상한 50%
@@ -6517,7 +6724,7 @@
       const cfg = UNITS_DB[tier - 1];
       if (!cfg) return 0;
       const critChance = getCritChance(res) / 100;
-      return cfg.atk * getAtkMult() * cfg.aspd * getAspdMult() * (1 + critChance * (getCritMult() - 1));
+      return cfg.atk * getAtkMult() * unitAtkSegMult(tier) * cfg.aspd * getAspdMult() * (1 + critChance * (getCritMult() - 1)); // 43 구간 공격력(별도 곱)
     }
 
     // 22-7: 치명 평균 배율은 대상마다 다르다 → 치명 전 합(캐시) × 대상별 배율
@@ -6542,7 +6749,7 @@
         if (!u.inHunt || u.inZone) continue;
         const cfg = UNITS_DB[u.tier - 1];
         if (cfg) {
-          sum += cfg.atk * atkMult * (cfg.aspd * aspdMult) * avgCritFactor;
+          sum += cfg.atk * atkMult * unitAtkSegMult(u.tier) * (cfg.aspd * aspdMult) * avgCritFactor; // 43
         }
       }
       cachedTotalDPS = sum;
@@ -6552,6 +6759,7 @@
 
     function invalidateDPSCache() {
       cachedDpsTimestamp = -1;
+      atkVer++; // 43 구간 공격력 캐시
     }
 
     function getMaxUnitTier() {
@@ -6720,10 +6928,14 @@
     const DAILY_QUESTS = [
       { id: "login", label: "접속", cond: "오늘 플레이 시간 누적 30분", cur: (d) => Math.min(DAILY_PLAY_SEC, d.playSec), max: DAILY_PLAY_SEC, fmt: (v) => `${Math.floor(v / 60)} / ${DAILY_PLAY_SEC / 60}분` },
       { id: "roulette", label: "룰렛", cond: "오늘 룰렛 1회", cur: (d) => Math.min(1, d.roulette), max: 1, fmt: (v) => `${v} / 1회` },
-      { id: "shell", label: "구슬 찾기", cond: "오늘 구슬 찾기 1회", cur: (d) => Math.min(1, d.shell), max: 1, fmt: (v) => `${v} / 1회` },
+      { id: "shell", label: "구슬 찾기", cond: "오늘 구슬 찾기 1회", cur: (d) => Math.min(1, d.shell), max: 1, fmt: (v) => `${v} / 1회`, avail: () => (state.sca.level || 1) < MAX_LEVEL }, // 12-11 만렙은 구슬 찾기가 멈춘다 → 목록 · 전부 조건에서 뺀다
       // 22-1-b: 긴급 현상수배 보상 수령 3회 → 카드 1~3등급 티켓 1장
       { id: "bounty", label: "긴급 현상수배", cond: `오늘 ${DAILY_BOUNTY_N}회 완료(보상 받기)`, cur: (d) => Math.min(DAILY_BOUNTY_N, d.bounty || 0), max: DAILY_BOUNTY_N, fmt: (v) => `${v} / ${DAILY_BOUNTY_N}회`, ticket: "crt_card_low" }
     ];
+    // 12-11(콘텐츠 01 §2-3-1): 지금 할 수 없는 퀘스트(avail false)는 목록 · 「전부 클리어」 조건에서 뺀다
+    function dailyQuestsActive() {
+      return DAILY_QUESTS.filter((q) => !q.avail || q.avail());
+    }
     let serverClock = null; // { ms: 서버 시각, perf: 그때의 performance.now() } — 기기 시계와 무관
     let serverClockBusy = false;
     function serverNowMs() {
@@ -6866,8 +7078,8 @@
     function dailyClaimableCount() {
       const d = state.sca.daily;
       if (!d || !serverClock) return 0;
-      let n = DAILY_QUESTS.reduce((acc, q) => acc + (dailyQuestDone(q, d) && !d.claimed[q.id] ? 1 : 0), 0);
-      if (!d.claimed.all && DAILY_QUESTS.every((q) => d.claimed[q.id])) n++;
+      let n = dailyQuestsActive().reduce((acc, q) => acc + (dailyQuestDone(q, d) && !d.claimed[q.id] ? 1 : 0), 0);
+      if (!d.claimed.all && dailyQuestsActive().every((q) => d.claimed[q.id])) n++;
       return n;
     }
     function countDailyAction(key) {
@@ -6897,7 +7109,7 @@
       const btn = (id, ok, claimed) => claimed
         ? `<span class="text-[11px] font-bold text-emerald-300 whitespace-nowrap">받기 완료</span>`
         : `<button type="button" onclick="claimDailyQuest('${id}')" ${ok && synced ? "" : "disabled"} class="sc-btn ${ok && synced ? "sc-btn-emerald text-white" : "bg-slate-800 text-slate-500"} px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">${ok && !synced ? "시간 확인 중" : "받기"}</button>`;
-      const rows = DAILY_QUESTS.map((q) => {
+      const rows = dailyQuestsActive().map((q) => {
         const v = q.cur(d);
         const ok = v >= q.max;
         const pct = Math.round((v / q.max) * 100);
@@ -6915,10 +7127,10 @@
           </div>
         </div>`;
       }).join("");
-      const allReady = DAILY_QUESTS.every((q) => d.claimed[q.id]);
+      const allReady = dailyQuestsActive().every((q) => d.claimed[q.id]);
       const allRow = `<div class="rounded-xl px-3 py-2.5 border ${d.claimed.all ? "bg-emerald-950/50 border-emerald-600/50" : allReady ? "bg-amber-950/40 border-amber-400/70" : "bg-slate-900/80 border-slate-700"} flex items-center justify-between gap-2">
           <div>
-            <div class="text-sm font-bold text-amber-200">전부 클리어 <span class="text-[11px] font-normal text-slate-400">위 ${DAILY_QUESTS.length}종 모두 받기</span></div>
+            <div class="text-sm font-bold text-amber-200">전부 클리어 <span class="text-[11px] font-normal text-slate-400">위 ${dailyQuestsActive().length}종 모두 받기</span></div>
             <div class="text-[11px] text-amber-100">보상: 골드 획득 ×3 버프 3분 + 크레딧 ${DAILY_ALL_CREDITS}</div>
           </div>
           ${btn("all", allReady, d.claimed.all)}
@@ -6941,7 +7153,7 @@
       let title;
       let items;
       if (id === "all") {
-        if (d.claimed.all || !DAILY_QUESTS.every((q) => d.claimed[q.id])) return;
+        if (d.claimed.all || !dailyQuestsActive().every((q) => d.claimed[q.id])) return;
         d.claimed.all = true;
         progFirst("u_dailyAll"); // 퍼널
         state.sca.buffs.gold = (state.sca.buffs.gold || 0) + buffGainSec(DAILY_ALL_GOLD_BUFF_SEC, true);
@@ -6949,7 +7161,7 @@
         title = "일일 퀘스트 전부 클리어";
         items = [{ type: "buffGold", amount: DAILY_ALL_GOLD_BUFF_SEC / 60 }, { type: "credits", amount: DAILY_ALL_CREDITS }];
       } else {
-        const q = DAILY_QUESTS.find((x) => x.id === id);
+        const q = dailyQuestsActive().find((x) => x.id === id);
         if (!q || d.claimed[id] || !dailyQuestDone(q, d)) return;
         d.claimed[id] = true;
         title = `일일 퀘스트 「${q.label}」 보상`;
@@ -7426,7 +7638,7 @@
       return Math.min(PARTY_TICKET_CAP_PCT, Math.pow(Math.max(1, level), 0.774));
     }
     function ticketDropMult() {
-      return 1 + (crEff("tDrop") + poolLineTotal("player", "티켓 획득 확률")) / 100; // 카드·룬 「뽑기 티켓 드랍 확률」 + 22-6 플레이어 스탯
+      return 1 + (crPoolEff("tDrop") + poolLineTotal("player", "티켓 획득 확률")) / 100; // 42 유료 펫 // 카드·룬 「뽑기 티켓 드랍 확률」 + 22-6 플레이어 스탯
     }
     function rollTicketKind(low) {
       const card = rollPct(50);
@@ -9041,9 +9253,9 @@
         const t = now - h.acc; // 이 추첨이 일어난 게임 시각
         const pScale = cfg.per / huntDropCountMean(cfg.per);
         const p = chance != null ? chance : Math.min(1, (cfg.p / 100) * pScale * Math.min(hunters, HUNT_DROP_FULL_UNITS) / HUNT_DROP_FULL_UNITS * huntDropBonusMult()); // 21-B 카드·룬 · 22-6 단수 · 23 번개 펫
-        // 23-5 펫 코어: 상자 판정과 같은 시점에 독립 판정 · 확률 = 상자 p ÷ 3(사냥 유닛 수 · 드랍 효과 동일) · 상자 10분 상한과 무관
-        if (rollPct(p * 100 / PET_CORE_DIV)) out.cores = (out.cores || 0) + 1;
-        if (rollPct(p * 100 / PET_CORE_DIV * MAP_TUNING.dropMult)) out.pieces = (out.pieces || 0) + mapPieceQty(stage); // 29 맵 퍼즐 조각(코어 확률 × 1.3 · 독립 · 수량 3^(단계−1))
+        // 23-5 펫 코어: 상자 판정과 같은 시점에 독립 판정 · 확률 = 상자 p ÷ PET_CORE_DIV(v6b 1)(사냥 유닛 수 · 드랍 효과 동일) · 상자 10분 상한과 무관
+        if (rollPct(p * 100 / PET_CORE_DIV * (1 + petEff("coreDrop") / 100))) out.cores = (out.cores || 0) + 1; // 42 유료 펫 3
+        if (rollPct(p * 100 / MAP_PIECE_DIV * MAP_TUNING.dropMult * (1 + petEff("pieceDrop") / 100))) out.pieces = (out.pieces || 0) + mapPieceQty(stage); // 29 맵 퍼즐 조각(코어 확률 × 1.3 · 독립 · 수량 3^(단계−1))
         h.recent = h.recent.filter((x) => t - x[0] < HUNT_DROP_WINDOW_SEC);
         const boxes = h.recent.reduce((a, x) => a + x[1], 0);
         const lg = log ? { t, w: h.recent.length, b: boxes, p: +(p * 100).toFixed(2), r: "" } : null;
@@ -9131,9 +9343,10 @@
         const BUY_PER_SEC = Math.floor(128 / AUTO_TICK_SEC);
         let enhPay = 1 - Math.min(CR_EFFECTS.enhCost.cap, opts.enhCut || 0) / 100; // 21 보정: 카드·룬 강화 비용 감소% 가정(시뮬 계정엔 카드가 없다)
         const sim = {
-          level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5, enhSegStatVer: 3, enhSegCryVer: 1,
+          level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5, enhSegStatVer: 4, enhSegCryVer: 1,
           masteryLevel: 1, masteryExp: 0, masteryPoints: 0, masteryStats: {}, buffs: { gold: 0, dan: 0, mastery: 0 }, achievements: {},
           pets: {}, petCore: 0,
+          skins: opts.skins ? Object.fromEntries(SKIN_DEFS.map((d) => [d.id, true])) : {}, // 42 v6b 측정: 스킨 전부 보유 프로필
           crystals: { low: 0, mid: 0, high: 0 }, crystalStats: { low: {}, mid: {}, high: {} }, cards: {}, runes: {}, runeSlots: [], // 12-10 ① 봇 크리스탈 · 카드
           maps: { cur: 0, p: {} }, mapPiece: 0 // 29 맵 퍼즐(표준 · 플레이어형 공통 — 조각은 받자마자 낮은 번호 맵부터 순서대로 사용 = 보고 04 경로 A)
         };
@@ -9146,8 +9359,19 @@
         const reach = {};
         // 12-10 v5b: 최고 강이 속한 구간의 강화 확률 줄(+ 그 줄 해금에 필요한 앞 구간 줄)이 만렙이 아니면 플레이어 · 단수 포인트를 거기에 최우선.
         //  최고 강이 99(플레이어 g99) · 100(단수 g100)에 닿았으면 그 관문 줄도 같다(관문 강 자체면 관문 줄이 맨 앞). opts.topFirst === false면 끈다
+        // 43(v6b): 공격력 구간 줄 — 최고 강이 속한 구간까지(앞 구간 포함) 각 구간 「1뎁스」만 강화 확률 우선 줄 바로 뒤(숙련도는 맨 앞),
+        //  2~4뎁스는 기본 순서 맨 뒤(atkRestKeys). 전 뎁스를 앞에 두면 1→40강에서 강화 확률 · 골드 줄을 밀어내 50h로 느려졌다(v6b M1 1차)
+        const atkSegKeys = (poolKey, depths) => {
+          if (opts.atkLines === false) return [];
+          const sid = atkSegOfTier(BL.top), keys = [];
+          for (const x of ATK_SEGS) { if (x.id > sid) break; for (const i of depths) keys.push(`satk${x.id}_${i}`); }
+          return keys.filter((k) => STAT_POOLS[poolKey].defs.some((d) => d.key === k));
+        };
+        const atkFirstKeys = (poolKey) => (opts.topFirst === false ? [] : atkSegKeys(poolKey, [1]));
+        const atkRestKeys = (poolKey) => atkSegKeys(poolKey, opts.topFirst === false ? [1, 2, 3, 4] : [2, 3, 4]);
         const topFirstKeys = (poolKey) => {
-          if (opts.topFirst === false || (poolKey !== "player" && poolKey !== "dan")) return [];
+          if (opts.topFirst === false) return [];
+          if (poolKey !== "player" && poolKey !== "dan") return atkFirstKeys(poolKey);
           const top = BL.top;
           const sg = ENH_SEGS.find((x) => top >= x.from && top <= x.to);
           const keys = [];
@@ -9161,20 +9385,21 @@
           }
           const atGate = gks.length && Object.values(ENH_SEG_TUNING.gates).some((gt) => gt.pool === poolKey && gt.tiers.includes(top));
           const all = atGate ? [...gks, ...keys] : [...keys, ...gks];
-          return all.filter((k) => STAT_POOLS[poolKey].defs.some((d) => d.key === k));
+          return all.filter((k) => STAT_POOLS[poolKey].defs.some((d) => d.key === k)).concat(atkFirstKeys(poolKey));
         };
         const spend = (poolKey, order0) => {
           const pool = STAT_POOLS[poolKey];
           const bag = sim[pool.statsKey];
           const tf = topFirstKeys(poolKey);
-          const order = tf.length ? [...tf, ...order0] : order0;
+          const ar = atkRestKeys(poolKey);
+          const order = tf.length || ar.length ? [...tf, ...order0, ...ar] : order0;
           while (sim[pool.pointsKey] > 0) {
             const d = order.map((k) => pool.defs.find((x) => x.key === k)).find((x) => (bag[x.key] || 0) < x.cap && getStatGate(poolKey, x).unlocked);
             if (!d) break;
             const n = Math.min(sim[pool.pointsKey], d.cap - (bag[d.key] || 0));
             bag[d.key] = (bag[d.key] || 0) + n;
             sim[pool.pointsKey] -= n;
-            if (n > 0) simStatVer++;
+            if (n > 0) { simStatVer++; atkVer++; }
           }
         };
         // 기획 12-10 봇 가속: 확률 · 치명 · 보스 배율은 스탯이 바뀔 때만 달라진다 → 스탯 버전별로 캐시(난수 순서 · 횟수는 그대로 = 같은 시드면 결과 동일)
@@ -9208,7 +9433,7 @@
         // 12-10 ① 단수 포인트 순서(플레이어형 = 플레이어 순서와 같은 원칙): 1~59강 강화 확률 → 골드 1~3 → 구간 줄 앞 9뎁스 → 100강 관문 → 나머지 구간 → 공격 · 골드 4~6 · 단수 경험치 · 관통 · 드랍 → 무한
         const D_ORDER = ["enh1", "enh2", "enh3", "gold1", "gold2", "gold3", ...SEG_ORDER.slice(0, 9), "g100", "g100_2", ...SEG_ORDER.slice(9), "atk1", "atk2", "gold4", "gold5", "gold6", "dexp1", "dexp2", "dexp3", "dexp4", "pierce1", "pierce2", "pierce3", "drop1", "drop2", "drop3", "infAtk", "infGold"].filter((k) => DAN_STAT_DEFS.some((d) => d.key === k));
         // 12-10 ① 크리스탈 분배(등급별 · 받는 즉시): 구간 줄 → 관문 줄 → 나머지(정의 순서 = 골드 · 보스 …). 앞 줄을 다 채우기 전엔 뒤 줄에 쓰지 않는다(모은다)
-        const CY_ORDER = Object.fromEntries(CRYSTAL_GRADES.map((g) => { const L0 = CRYSTAL_STAT_DEFS[g.id]; return [g.id, [...L0.filter((d) => d.enhSeg != null), ...L0.filter((d) => d.enhGate), ...L0.filter((d) => d.enhSeg == null && !d.enhGate)]]; }));
+        const CY_ORDER = Object.fromEntries(CRYSTAL_GRADES.map((g) => { const L0 = CRYSTAL_STAT_DEFS[g.id]; return [g.id, [...L0.filter((d) => d.enhSeg != null), ...L0.filter((d) => d.enhGate), ...(opts.atkLines === false ? [] : L0.filter((d) => d.atkSeg != null)), ...L0.filter((d) => d.enhSeg == null && !d.enhGate && d.atkSeg == null)]]; })); // 43: 공격력 구간 크리스탈 줄은 강화 확률 줄 뒤
         let cyGot = false, cyUps = 0;
         const spendCrystals = () => {
           let up = false;
@@ -9230,14 +9455,14 @@
               if (k < d.K) break;
             }
           }
-          if (up) { cryVer++; petVer++; crInvalidate(); simStatVer++; }
+          if (up) { cryVer++; petVer++; crInvalidate(); simStatVer++; atkVer++; }
         };
         // 12-10 ① 단수: 사냥(보스 제외) 시간의 DAN_SHARE를 단수 허수아비에(그동안 골드 · 상자 없음 = 실제 huntDropStep 규칙)
         const DAN_D = DUMMIES.find((d) => d.isDan);
         let danShare = 0, blDn = 0, simCardEff = null;
         const danGain = (amount) => {
           if (!(amount > 0) || sim.danLevel >= DAN_MAX) return;
-          sim.danExp += amount * (LUCK && isBuffActive("dan") ? BUFF_MULT : 1) * (1 + (crEff("dexp") + poolLineTotal("dan", "단수 경험치 획득량") + petEff("dexp") + mapEff("exp")) / 100); // = addDanExp
+          sim.danExp += amount * (LUCK && isBuffActive("dan") ? BUFF_MULT : 1) * (1 + (crEff("dexp") + poolLineTotal("dan", "단수 경험치 획득량") + petEff("dexp") + mapEff("exp")) / 100) * (1 + skinEff("exp") / 100); // = addDanExp
           let got = 0;
           while (sim.danLevel < DAN_MAX && sim.danExp >= getDanExpNeeded(sim.danLevel)) { sim.danExp -= getDanExpNeeded(sim.danLevel); sim.danLevel++; sim.danPoints++; got++; }
           if (got) { spend("dan", D_ORDER); syncCache(); if (sim.danLevel !== blDn) { blDn = sim.danLevel; bLv("dn", blDn); } }
@@ -9290,6 +9515,7 @@
           const len = p - BL.lt;
           if (len > 0 && (BL.st.length < 3 || len > BL.st[BL.st.length - 1].l)) { BL.st.push({ k: BL.top, p: BL.lt, l: len }); BL.st.sort((a, b) => b.l - a.l); if (BL.st.length > 3) BL.st.length = 3; }
           BL.lt = p; BL.top = tp;
+          sim.__simTop = tp; // 43 공격력 줄 해금 판정
         };
         const blCounters = () => ({ enhM: 0, enhA: allTries, buy: 0, sell: sold, box: boxes, roulette: L.roulette, shell: L.shell, supply: L.supply, bounty: L.bounty, pboss: kills, zboss: 0, buffSec: 0, offSec: Math.round(plOffTot) });
         const blSnap = (h) => {
@@ -9901,9 +10127,11 @@
           for (const pk of ["player", "dan", "mastery"]) {
             const P = STAT_POOLS[pk];
             const bag = {};
-            for (const d of P.defs) bag[d.key] = d.inf ? 0 : d.cap;
+            for (const d of P.defs) bag[d.key] = d.inf || d.atkSeg != null ? 0 : d.cap; // 43: 구간 공격 줄은 아래 __atkOver로
             sca[P.statsKey] = bag;
           }
+          sca.__atkOver = { 1: 0, 60: 0, 81: 0, 91: 135, 102: 0 }; // v6b 기준 계정: 91~101강 공격 줄 50%(270 × 0.5)
+          atkVer++;
           sca.cards = {};
           sca.runes = {};
           sca.runeSlots = [];
@@ -9911,6 +10139,8 @@
           return fn();
         } finally {
           Object.assign(sca, keep);
+          delete sca.__atkOver;
+          atkVer++;
           crVer++;
         }
       },
@@ -9980,7 +10210,7 @@
 
     function addExp(amount) {
       if (!(amount > 0)) return;
-      amount *= 1 + (crEff("pexp") + poolLineTotal("player", "플레이어 경험치 획득량") + petEff("pexp") + crystalEff("pexp") + mapEff("exp")) / 100; // 29 맵 경험치(10번~) // 21-B 카드·룬 · 22-6 · 23 번개 펫
+      amount *= (1 + (crEff("pexp") + poolLineTotal("player", "플레이어 경험치 획득량") + petEff("pexp") + crystalEff("pexp") + mapEff("exp")) / 100) * (1 + skinEff("exp") / 100); // 42 스킨 경험치(별도 곱) // 29 맵 경험치(10번~) // 21-B 카드·룬 · 22-6 · 23 번개 펫
       if (state.sca.level >= MAX_LEVEL) {
         state.sca.level = MAX_LEVEL;
         state.sca.exp = 0;
@@ -10014,7 +10244,7 @@
         sca.danExp = 0;
         return;
       }
-      sca.danExp += amount * (!noBuff && isBuffActive("dan") ? BUFF_MULT : 1) * (1 + (crEff("dexp") + poolLineTotal("dan", "단수 경험치 획득량") + petEff("dexp") + mapEff("exp")) / 100); // 29 // 21-B 카드·룬 · 22-6 · 23 번개 펫
+      sca.danExp += amount * (!noBuff && isBuffActive("dan") ? BUFF_MULT : 1) * (1 + (crEff("dexp") + poolLineTotal("dan", "단수 경험치 획득량") + petEff("dexp") + mapEff("exp")) / 100) * (1 + skinEff("exp") / 100); // 29 // 21-B 카드·룬 · 22-6 · 23 번개 펫
       let gained = 0;
       while (sca.danLevel < DAN_MAX && sca.danExp >= getDanExpNeeded(sca.danLevel)) {
         sca.danExp -= getDanExpNeeded(sca.danLevel);
@@ -10032,7 +10262,7 @@
     }
 
     function masteryExpMult() {
-      return 1 + (crEff("mexp") + poolLineTotal("mastery", "숙련도 경험치 획득량") + petEff("mexp") + crystalEff("mexp") + mapEff("exp")) / 100; // 29 // 23 물 펫 · 26-4
+      return (1 + (crEff("mexp") + poolLineTotal("mastery", "숙련도 경험치 획득량") + petEff("mexp") + crystalEff("mexp") + mapEff("exp")) / 100) * (1 + skinEff("exp") / 100); // 42 스킨 // 29 // 23 물 펫 · 26-4
     }
     function addMasteryExp(amount, noBuff = false, raw = false) {
       if (!(amount > 0)) return 0;
@@ -10069,6 +10299,7 @@
       normalizeCardRuneFields(sca); // 21-B(대기 시간·상한 계산보다 먼저)
       normalizePetFields(sca); // 23
       normalizeMapFields(sca); // 29
+      normalizeSkinFields(sca); // 42
       sca.credits = Math.floor(num(sca.credits)); // 12-10 크레딧 · 누계는 0 이상 정수(기존 계정 = 0에서 시작)
       sca.crIn = Math.floor(num(sca.crIn));
       sca.crOut = Math.floor(num(sca.crOut));
@@ -10103,7 +10334,7 @@
         sca.masteryStatVer = 5;
         if (back > 0) setTimeout(() => showToast(`숙련도 스탯이 재조정되어 투자한 숙련 포인트를 무료로 돌려드렸습니다 (숙련 포인트 +${back.toLocaleString()})`, "info"), 1500);
       }
-      if (sca.enhSegStatVer !== 3) {
+      if (sca.enhSegStatVer !== 4) {
         // 지시서 28-2: 구간 · 관문 줄 추가 · 숙련 gold6 상한 75,222 → 5,222 · 유한 합 변경 → 플레이어 · 단수 · 숙련 스탯 1회 무료 반환(레벨 · 경험치 그대로)
         //  28 v4(12-10): 구간 줄 뎁스 표 · g101 23,600pt · gold6 1,622 → 버전 2로 한 번 더 반환
         //  v5(12-10): 플레이어 · 단수 구간 줄 포인트 축소 · g99 · g100 2뎁스 → 버전 3으로 한 번 더 반환
@@ -10115,8 +10346,11 @@
           sca[ptk] = Math.floor(num(sca[ptk])) + back[pk];
           sca[sk] = {};
         }
-        sca.enhSegStatVer = 3;
-        if (back.player + back.dan + back.mastery > 0) setTimeout(() => showToast(`강화 확률 스탯이 강별 줄로 개편되어 투자한 포인트를 무료로 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 단수 +${back.dan.toLocaleString()} · 숙련 +${back.mastery.toLocaleString()})`, "info"), 1600);
+        //  v6b(12-11 지시서 43): 구간별 공격력 줄 추가 · 유한 합 변경 → 버전 4로 한 번 더 반환
+        const v6 = sca.enhSegStatVer === 3;
+        sca.enhSegStatVer = 4;
+        if (v6 && back.player + back.dan + back.mastery > 0) setTimeout(() => showToast(`구간별 「공격력」 스탯이 추가되어 투자한 포인트를 무료로 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 단수 +${back.dan.toLocaleString()} · 숙련 +${back.mastery.toLocaleString()})`, "info"), 1500);
+        else if (back.player + back.dan + back.mastery > 0) setTimeout(() => showToast(`강화 확률 스탯이 강별 줄로 개편되어 투자한 포인트를 무료로 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 단수 +${back.dan.toLocaleString()} · 숙련 +${back.mastery.toLocaleString()})`, "info"), 1600);
       }
       normalizeCrystalFields(sca); // 26-3 · 26-4
       if (sca.enhSegCryVer !== 1) {
@@ -10948,7 +11182,7 @@
         dps: clampNum(d.dps, 0, 1e30),
         cmd: d.cmd === 1 ? 1 : 0,
         // 지휘관 외형(변경 시에만 옴): 없으면 직전 값 유지
-        look: Number.isFinite(Number(d.look)) ? Math.max(0, Math.min(CMD_LOOK_LEVELS.length - 1, Math.floor(Number(d.look)))) : (prevMember ? prevMember.look || 0 : 0),
+        look: typeof d.look === "string" && SKIN_DEFS.some((x) => x.id === d.look) ? d.look : Number.isFinite(Number(d.look)) ? Math.max(0, Math.min(CMD_LOOK_LEVELS.length - 1, Math.floor(Number(d.look)))) : (prevMember ? prevMember.look || 0 : 0),
         pet: Object.fromEntries(PET_DEFS.map((pd) => [pd.id, d.pet && typeof d.pet === "object" && Number.isFinite(Number(d.pet[pd.id])) ? Math.max(-1, Math.min(PET_MAX_LV, Math.floor(Number(d.pet[pd.id])))) : -1])),
         dan: clampInt(d.dan, 0, 1e6),
         ml: clampInt(d.ml, 1, 1e6),
@@ -11521,6 +11755,7 @@
           runes: JSON.parse(JSON.stringify(state.sca.runes || {})),
           runeSlots: [...(state.sca.runeSlots || [])],
           pets: JSON.parse(JSON.stringify(state.sca.pets || {})), // 23: { fire: { lv }, … }(중첩 배열 없음)
+          skins: { ...(state.sca.skins || {}) }, // 42 보유 스킨 { id: true }(true만 · 6종만 — normalizeSkinFields)
           petCore: Math.max(0, Math.floor(state.sca.petCore || 0)),
           maps: { cur: getEquippedMapNo(), p: { ...((state.sca.maps && state.sca.maps.p) || {}) } }, // 29 { cur, p: { "번호": 맞춘 수 } }(중첩 배열 없음)
           mapPiece: mapPieceCount(),
@@ -11534,7 +11769,7 @@
           crystalStats: JSON.parse(JSON.stringify(state.sca.crystalStats || {})), // 26-4 { low: { key: k } }
           petNew: !!state.sca.petNew,
           codex: { ...(state.sca.codex || {}) }, // [A] { "1": true, … }
-          cmdLooks: { unlocked: { ...((state.sca.cmdLooks && state.sca.cmdLooks.unlocked) || { 0: true }) }, equip: getCommanderLook() }, // [B]
+          cmdLooks: { unlocked: { ...((state.sca.cmdLooks && state.sca.cmdLooks.unlocked) || { 0: true }) }, equip: (state.sca.cmdLooks && Math.floor(Number(state.sca.cmdLooks.equip) || 0)) || 0, skin: (state.sca.cmdLooks && state.sca.cmdLooks.skin) || "" }, // [B] · 42 skin = 장착 유료 스킨 id(빈값 = 레벨 외형)
           cmdLookNew: !!state.sca.cmdLookNew,
           // Firestore는 배열 안의 배열을 받지 않는다 → [시각, 상자 수] 쌍을 {t, n} 객체로 저장(불러올 때 둘 다 읽는다)
           huntDrop: {
@@ -11556,7 +11791,8 @@
         measure: !!(payload.sca && payload.sca.measure), // 퍼널 4) 측정 계정
         crIn: (payload.sca && payload.sca.crIn) || 0, // 12-10 크레딧 누계(이전 계정 값이 섞이지 않게)
         crOut: (payload.sca && payload.sca.crOut) || 0,
-        evCr: (payload.sca && payload.sca.evCr) || null, // 12-10 이벤트 크레딧 오늘 · 누계
+        evCr: (payload.sca && payload.sca.evCr) || null,
+        skins: (payload.sca && payload.sca.skins) || {}, // 42 보유 스킨(이전 계정 값이 섞이지 않게)
         adminUnit: !!(payload.sca && payload.sca.adminUnit), // 31-3
         stats: {
           ...state.sca.stats,
@@ -12132,13 +12368,34 @@
       }
       // 37: 새 계정 튜토리얼 시작값(가입 트랜잭션 밖 · 실패해도 이 세션은 새 계정으로 본다)
       tutNewSignupUid = cred.user.uid;
-      try { await updateDoc(doc(db, "users", cred.user.uid), { tut: { v: TUT_V, main: 0, done: {} } }); } catch (e) { console.warn("[튜토리얼] 시작값 저장 실패", e); }
+      try { await updateDoc(doc(db, "users", cred.user.uid), { tut: { v: TUT_V, main: 0, done: {} }, first_visit: firstVisitInfo() }); } catch (e) { console.warn("[튜토리얼] 시작값 저장 실패", e); } // 12-11 first_visit = 같은 쓰기에 얹음(추가 쓰기 0)
       setAuthStatus("가입 완료! 접속 중…", "ok");
       const ok = await enterAccount(cred.user);
       if (!ok) await signOut(auth);
       setAuthBusy(false);
     };
 
+    // 12-11 마케팅 지표: 가입 1회 users/{uid}.first_visit = { d: 날짜 번호 floor((ms + 9h) / 하루), src: utm_source(화이트리스트 · 목록 밖 · 없음 = 빈값), lang, dev: m|p }
+    //  세션 · 하루 활동 = 서버 Cli S-1 ③ sessLog(SERVER-API 구역 · 여기서 기록하지 않음) · first_visit은 가입 1회 · 이후 수정 없음 · 기존 계정은 만들지 않음
+    // 12-11 유입 경로 화이트리스트(공용 상수 — 서버 규칙과 같은 값). 허용 = 목록 이름 그대로 또는 「이름-숫자(1~99)」 · 목록 밖 · 없음 = ""
+    const FIRST_VISIT_SRC = ["dc-idle", "dc-indie", "arca", "ruliweb", "inven", "naver-cafe", "yt-shorts", "tiktok", "x-post", "itch", "crazygames", "streamer", "share", "meta-ad", "google-ad"];
+    function firstVisitSrcOk(v) {
+      const m = /^(.+?)(?:-([1-9][0-9]?))?$/.exec(v);
+      return !!m && FIRST_VISIT_SRC.includes(m[1]) && v.length <= 32;
+    }
+    const FIRST_VISIT_URL = (() => { try { return new URL(location.href); } catch (e) { return null; } })(); // 페이지를 연 순간의 주소(가입 전에 주소가 바뀌어도 유지)
+    function firstVisitInfo() {
+      let src = "";
+      try {
+        const raw = FIRST_VISIT_URL && FIRST_VISIT_URL.searchParams.get("utm_source");
+        const v = raw ? String(raw).trim().toLowerCase() : "";
+        if (firstVisitSrcOk(v)) src = v;
+      } catch (e) {}
+      const sv = serverNowMs();
+      const lang = String((navigator.language || "").slice(0, 16)).replace(/[^A-Za-z0-9-]/g, "");
+      const dev = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || "") || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || "")) ? "m" : "p";
+      return { d: Math.floor(((sv != null ? sv : Date.now()) + KST_OFFSET_MS) / 86400000), src, lang, dev }; // d = 날짜 번호(서버 Cli 규약)
+    }
     window.logoutAccount = async function () {
       if (!accountProfile) return;
       if (!confirm("로그아웃할까요? 현재 진행 정보를 저장한 뒤 로그인 화면으로 돌아갑니다.")) return;
@@ -12722,7 +12979,7 @@
       { const zp = ZONE_BOSS_POS(); dropFxGoldBurst(gold, zp.x, zp.y, getZoneBossRadius(boss.level), "zone"); } // 36 드랍 이펙트(UI)
       addExp(boss.rewardExp);
       addDanExp(boss.rewardDanExp);
-      if (rollPct(PET_PARTY_CORE_PCT)) addPetCore(1 + Math.floor(boss.level / 10), `zone:${boss.level}`); // 23-5: 참가자 각각 33.3% · (1 + floor(Lv/10))개
+      if (rollPct(Math.min(100, PET_PARTY_CORE_PCT * (1 + petEff("coreDrop") / 100)))) addPetCore(1 + Math.floor(boss.level / 10), `zone:${boss.level}`); // 23-5: 참가자 각각 33.3% · (1 + floor(Lv/10))개
       const tk = rollPartyBossTickets(boss.level); // 21-D 보상 받는 사람마다
       for (const id of tk) addInventoryItem(id, 1, `zone:${boss.level}`);
       if (tk.length) setTimeout(() => showToast(`${ticketsText(tk)} 획득 (파티 보스)`, "success"), 400);
@@ -16205,7 +16462,7 @@
         box.classList.remove("hidden");
         const strongestUnit = [...selected].sort((a, b) => b.tier - a.tier)[0];
         const cfg = UNITS_DB[strongestUnit.tier - 1];
-        const effAtk = cfg.atk * getAtkMult();
+        const effAtk = cfg.atk * getAtkMult() * unitAtkSegMult(strongestUnit.tier); // 43
         const effAspd = cfg.aspd * getAspdMult();
         const critChance = getCritChance() / 100;
         const critMult = getCritMult();
@@ -16879,13 +17136,13 @@
       const golden = rollPct(GOLDEN_BOSS_PCT); // B6 대박 드롭(처치 시 판정)
       progCount("pboss"); // 12-10 A
       endPersonalBoss();
-      const exp = Math.round(cfg.rewardExp * (golden ? GOLDEN_BOSS_EXP_MULT : 1) * (1 + crEff("pbExp") / 100)); // 21-B 개인 보스 경험치
+      const exp = Math.round(cfg.rewardExp * (golden ? GOLDEN_BOSS_EXP_MULT : 1) * (1 + crPoolEff("pbExp") / 100)); // 21-B 개인 보스 경험치 · 42 유료 펫
       state.sca.bossMax = Math.max(Number(state.sca.bossMax) || 0, cfg.stage); // 최고 처치 단계(업적 「n단계 이상」)
       progStep5("pb", state.sca.bossMax); // 퍼널
       addExp(exp);
       checkAchievements(boss.stage);
       bountyOnBossDefeated(cfg.stage);
-      if (rollPct(GOLDEN_BOSS_PCT / PET_CORE_DIV)) addPetCore(1, `pboss:${cfg.stage}`); // 23-5: 대박 드롭 3% ÷ 3 = 1%(독립)
+      if (rollPct(GOLDEN_BOSS_PCT / PET_CORE_DIV * (1 + petEff("coreDrop") / 100))) addPetCore(1, `pboss:${cfg.stage}`); // 23-5: 대박 드롭 3% ÷ PET_CORE_DIV(v6b 1 → 3%)(독립)
       const bossTickets = rollPersonalBossTickets(cfg.stage); // 21-D
       for (const id of bossTickets) addInventoryItem(id, 1, `pboss:${cfg.stage}`);
       const tkNote = bossTickets.length ? ` · ${ticketsText(bossTickets)}` : "";
@@ -17124,7 +17381,7 @@
 
     // 18-C 지휘관 외형: 1.3배 · 붉은 망토 + 금색 깃발 + 은빛 투구(강화 유닛과 다른 실루엣)
     function drawCommanderSprite(ctx, c, time) {
-      const look = c === state.commander ? getCommanderLook() : Math.floor(Number(c.look) || 0); // 관전 화면은 받은 외형(없으면 기본)
+      const look = c === state.commander ? getCommanderLook() : typeof c.look === "string" && SKIN_DEFS.some((d) => d.id === c.look) ? c.look : Math.floor(Number(c.look) || 0); // 관전 화면은 받은 외형(없으면 기본 · 42 유료 스킨 id 허용)
       const r = getCommanderRadius(look);
       ctx.save();
       ctx.translate(c.x, c.y);
@@ -19128,7 +19385,7 @@
             u.recoil = 1.0;
 
             const isCrit = rollPct(critPct);
-            const rawDmg = cfg.atk * atkMult * (isCrit ? critMult : 1);
+            const rawDmg = cfg.atk * atkMult * unitAtkSegMult(u.tier) * (isCrit ? critMult : 1); // 43 구간 공격력
 
             if (state.personalBoss) {
               const bx = getPersonalBossPos().x;
@@ -19198,7 +19455,7 @@
     }
     function applyOfflineProgress(gapSec) {
       const gap = Math.min(offlineCapSec(), gapSec);
-      const offMult = 1 + (crEff("offEff") + poolLineTotal("dan", "오프라인 정산 효율")) / 100; // 21-B 오프라인 효율 · 22-6 단수
+      const offMult = 1 + (crPoolEff("offEff") + poolLineTotal("dan", "오프라인 정산 효율")) / 100; // 21-B 오프라인 효율 · 22-6 단수
       const buffSec = (type) => Math.min(gap, (state.sca.buffs && state.sca.buffs[type]) || 0);
       const goldBuff = buffSec("gold");
       const danBuff = buffSec("dan");
@@ -20146,6 +20403,10 @@
       const segRowsHtml = enhDefs.length ? `
         <div class="text-xs font-bold text-purple-200 mt-1">강화 확률 <span class="text-[11px] font-normal text-slate-400">· 적힌 강에만</span></div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${enhDefs.map(rowOf).join("")}</div>` : "";
+      const atkDefs = pool.defs.filter((d) => d.group === "공격"); // 43: 「공격력」 묶음 · 시작 강 순
+      const atkRowsHtml = atkDefs.length ? `
+        <div class="text-xs font-bold text-rose-200 mt-1">공격력 <span class="text-[11px] font-normal text-slate-400">· 적힌 강의 유닛만 · 다른 공격 배수와 따로 곱</span></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${atkDefs.map(rowOf).join("")}</div>` : "";
       const gsDefs = pool.defs.filter((d) => d.group === "대성공");
       const gsRows = gsDefs.length ? `
         <div class="text-xs font-bold text-amber-200 mt-1">대성공 <span class="text-[11px] font-normal text-slate-400">· 강화에 성공하면 이 확률로 +2강·+3강 (기준 = 강화 전 강)</span></div>
@@ -20167,7 +20428,7 @@
           <div class="flex flex-wrap gap-1.5">${danExtra}${resetBtn}</div>
         </div>
         <div class="text-[11px] text-slate-400">위 칸을 다 찍으면 다음 칸이 열려요</div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${rows}</div>${segRowsHtml}${gsRows}${infRows}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${rows}</div>${segRowsHtml}${atkRowsHtml}${gsRows}${infRows}
       `);
       setText(document.getElementById("modal-pool-exp"), head.exp);
     }
@@ -20207,6 +20468,7 @@
             row("숙련도", `Lv.${(sca.masteryLevel || 1).toLocaleString()}`),
             row("단수", `${(sca.danLevel || 0).toLocaleString()}단`),
             row("지휘관 외형", cmdLookName(getCommanderLook())),
+            row("보유 스킨", `${SKIN_DEFS.filter((d) => skinOwned(d.id)).length} / ${SKIN_DEFS.length}`, Object.keys(SKIN_STAT_LABEL).filter((k) => skinEff(k) > 0).map((k) => `${SKIN_STAT_LABEL[k]} +${skinEff(k)}%`).join(" · ") || "보유 시 적용(장착 무관)", SKIN_DEFS.some((d) => skinOwned(d.id)) ? "text-amber-200" : "text-slate-500"), // 42
             row("사냥터 배치 상한", `${getHuntCap()}기`, `업적 ${getAchievedCount()}개${crEff("hunt") >= 1 ? ` · 카드·룬 +${Math.floor(crEff("hunt"))}` : ""}`),
             row("총 DPS", formatNum(getArmyDPS()), `강화 ${formatNum(getTotalDPS())} · 지휘관 ${formatNum(getCommanderDPS())}`, "text-rose-300")
           ].join(""))}
@@ -20221,6 +20483,7 @@
           ].join(""))}
           ${sec("전투", "border-rose-500/40 text-rose-200", [
             row("유닛 추가 데미지", `+${f2(getDanAtkBonusPct())}%`, "단수"),
+            ...ATK_SEGS.map((sg) => { const v = atkSegPcts()[sg.id] || 0; return row(atkSegLine(sg), `+${f2(v)}%`, "그 강 유닛만 · 따로 곱", v > 0 ? "text-rose-300" : "text-slate-500"); }), // 43
             row("공격속도 보너스", `+${f2(getAspdBonusPct())}%`, src("공격속도")),
             row("치명타 확률", `${f2(getPlayerCritChance())}%`, `기본 ${CRIT_CHANCE_BASE}% · 대상 저항만큼 깎임 (현재 대상 저항 ${f2(currentTargetCritRes())}% → 최종 ${f2(getCritChance())}%)`),
             row("치명타 피해", `${(getCritMult() * 100).toFixed(0)}%`),
@@ -20386,6 +20649,7 @@
               const cg = crystalGradeOfTier(u.tier);
               const st = (k, v) => `<span class="whitespace-nowrap">${k} <b class="text-slate-200">${v}</b></span>`;
               const stats = [st("공격력", formatNum(u.atk)), st("공속", `${u.aspd}/s`), st("DPS", formatNum(u.baseDPS))];
+              if (atkSegPct(u.tier) > 0) stats.push(st("구간 공격력", `+${Number(atkSegPct(u.tier).toFixed(2))}%`)); // 43
               if (u.tier >= 61) {
                 stats.push(st("판매", cg && CRYSTAL_SELL[u.tier] ? `${cg.short} ${formatNum(CRYSTAL_SELL[u.tier])}` : "-"));
                 stats.push(`<span class="whitespace-nowrap">강화 <b class="text-amber-300">${u.tier < MAX_UNIT_TIER ? fmtTierRate(u.tier) : "MAX"}</b></span>`);
@@ -21080,6 +21344,7 @@
     // 포인트가 바뀌면(레벨업·투자) 열린 스탯 창을 즉시 다시 그린다
     function onStatPointsChanged() {
       invalidateDPSCache();
+      atkVer++;
       if (activeModalType === "stats" && !document.getElementById("game-modal").classList.contains("hidden")) renderModalBody("stats");
     }
 
@@ -21200,7 +21465,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-10.163";
+    const BUILD_ID = "2026-12-11.164";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;

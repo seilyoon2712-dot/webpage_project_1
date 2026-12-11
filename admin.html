@@ -62,6 +62,7 @@
         <button id="btn-bulk-delete" class="btn bg-rose-800 text-white">삭제</button>
         <span id="bulk-msg" class="text-xs text-slate-300"></span>
       </div>
+      <div id="metrics-summary" class="text-xs"></div>
       <div id="prog-summary" class="text-xs"></div>
       <div class="overflow-x-auto">
         <table class="w-full text-xs">
@@ -318,6 +319,85 @@
       renderAccounts();
     }
 
+    // ---- 12-11 지표 요약(마케팅) + CSV — 읽기 전용 · 이미 불러온 users 문서만 쓴다(추가 읽기 0)
+    //  가입 일별(createdAt · KST) · 최근 7일 활동(progLog.d 접속 초 > 0, 기록 없으면 updatedAt) · 튜토리얼 tut_m1~m12 도달 인원(progLog.f)
+    //  강별 첫 도달 계정 수(max(topTier, progLog.top) ≥ 강) · first_visit src별 가입 수(필드 없는 기존 계정 = 「기록 없음」)
+    const KST_MS = 9 * 3600 * 1000;
+    const kstDay = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
+    const METRIC_TIERS = [10, 20, 30, 40, 42, 50, 60, 70, 80, 90, 100, 110];
+    function metricsOf(list) {
+      const now = Date.now();
+      const days7 = new Set(Array.from({ length: 7 }, (_, i) => kstDay(now - i * 86400000).replace(/-/g, "")));
+      const signup = {}, src = {}, tut = {}, tier = {};
+      let active7 = 0;
+      for (const a of list) {
+        if (a.createdAt) { const d = kstDay(a.createdAt); signup[d] = (signup[d] || 0) + 1; }
+        const fv = a.first_visit && typeof a.first_visit === "object" ? a.first_visit : null;
+        const sk = fv ? (fv.src ? String(fv.src).slice(0, 32) : "(경로 없음)") : "(기록 없음)";
+        src[sk] = (src[sk] || 0) + 1;
+        const pl = a.save && a.save.sca && a.save.sca.progLog;
+        const dd = pl && pl.d && typeof pl.d === "object" ? pl.d : null;
+        const today = Math.floor((now + KST_MS) / 86400000), ac = actOf(a); // 12-11 sessLog(S-1 ③) 우선 → progLog.d → updatedAt
+        const act = ac.length ? ac.some((e) => e.d > today - 7 && (e.n > 0 || e.t > 0)) : dd ? Object.keys(dd).some((k) => days7.has(k) && ((dd[k].s || 0) > 0 || (dd[k].n || 0) > 0)) : (a.updatedAt || 0) >= now - 7 * 86400000;
+        if (act) active7++;
+        const f = pl && pl.f && typeof pl.f === "object" ? pl.f : {};
+        for (let k = 1; k <= 12; k++) if (f["tut_m" + k]) tut[k] = (tut[k] || 0) + 1;
+        const top = Math.max(Number(a.topTier) || 0, Number(pl && pl.top) || 0);
+        for (const t of METRIC_TIERS) if (top >= t) tier[t] = (tier[t] || 0) + 1;
+      }
+      return { total: list.length, active7, signup, src, tut, tier };
+    }
+    function metricsSummaryHtml(list) {
+      const m = metricsOf(list);
+      const days = Object.keys(m.signup).sort().slice(-14);
+      const cell = (k, v) => `<span class="mr-2 whitespace-nowrap">${esc(k)} <b class="text-slate-200">${Number(v || 0).toLocaleString()}</b></span>`;
+      return `<div class="mt-2 mb-2 border border-slate-800 rounded-lg p-2 leading-5">
+        <div class="flex items-center justify-between gap-2"><span class="font-bold text-slate-200">지표 요약 <span class="font-normal text-slate-500">(전체 ${m.total.toLocaleString()}개 계정 · 최근 7일 활동 ${m.active7.toLocaleString()})</span></span><button class="btn bg-slate-700 text-slate-100" onclick="exportMetricsCsv()">CSV 내보내기</button></div>
+        <div class="text-slate-400">가입(일별 · 최근 14일) ${days.map((d) => cell(d.slice(5), m.signup[d])).join("") || "-"}</div>
+        <div class="text-slate-400">튜토리얼 단계 도달 ${Array.from({ length: 12 }, (_, i) => cell(`m${i + 1}`, m.tut[i + 1])).join("")}</div>
+        <div class="text-slate-400">강별 도달 계정 ${METRIC_TIERS.map((t) => cell(`${t}강`, m.tier[t])).join("")}</div>
+        <div class="text-slate-400">유입(first_visit src) ${Object.keys(m.src).sort((a, b) => m.src[b] - m.src[a]).map((k) => cell(k, m.src[k])).join("")}</div>
+      </div>`;
+    }
+    // 12-11 CSV = 계정 1행 — 계정 id · 가입일 · src · 언어 · 기기 · 활동 날짜(YYYYMMDD) · 날짜별 세션 수/플레이 초 · tut 최종 단계 · 최고 강
+    //  활동 = users/{uid}.sessLog { "<KST 날짜 번호>": { n, d, r, t, h } }(35일 · 서버 Cli S-1 ③). 들어오기 전엔 빈칸
+    //  날짜 번호 → YYYYMMDD = (번호 × 하루)를 UTC로 읽은 날짜(번호가 이미 +9h 기준)
+    //  first_visit 없는 기존 계정은 src · 언어 · 기기 빈칸
+    const dayNoToYmd = (d) => new Date(d * 86400000).toISOString().slice(0, 10).replace(/-/g, "");
+    const actOf = (a) => { const m = a.sessLog; return m && typeof m === "object" && !Array.isArray(m) ? Object.keys(m).map(Number).filter((d) => d > 0).sort((x, y) => x - y).map((d) => ({ d, n: Number(m[d].n) || 0, t: Number(m[d].t) || 0 })) : []; };
+    function tutLastStage(a) {
+      const f = (a.save && a.save.sca && a.save.sca.progLog && a.save.sca.progLog.f) || {};
+      let k = 0;
+      for (let i = 1; i <= 12; i++) if (f["tut_m" + i]) k = i;
+      const m = a.tut && Number(a.tut.main);
+      return Math.max(k, Number.isFinite(m) ? m : 0);
+    }
+    window.exportMetricsCsv = function () {
+      const rows = [["계정 id", "가입일", "src", "언어", "기기", "활동 날짜", "날짜별 세션/플레이 초", "tut 최종 단계", "최고 강"]];
+      for (const a of accounts) {
+        const fv = a.first_visit && typeof a.first_visit === "object" ? a.first_visit : {};
+        const pl = a.save && a.save.sca && a.save.sca.progLog;
+        const act = actOf(a);
+        rows.push([
+          a.loginId || a.uid,
+          a.createdAt ? kstDay(a.createdAt).replace(/-/g, "") : "",
+          fv.src || "",
+          fv.lang || "",
+          fv.dev || "",
+          act.map((e) => dayNoToYmd(e.d)).join(";"),
+          act.map((e) => `${dayNoToYmd(e.d)}:${Math.floor(e.n)}/${Math.round(e.t)}`).join(";"),
+          tutLastStage(a),
+          Math.max(Number(a.topTier) || 0, Number(pl && pl.top) || 0)
+        ]);
+      }
+      const csv = "\uFEFF" + rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+      const el = document.createElement("a");
+      el.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      el.download = `지표_계정별_${kstDay(Date.now())}.csv`;
+      document.body.appendChild(el); el.click(); el.remove();
+      setTimeout(() => URL.revokeObjectURL(el.href), 1000);
+    };
+
     // ---- 기획 12-10 B: 진행 기록(save.sca.progLog) — 계정 상세 표 + 전체 요약. 읽기 전용 ----
     //  유효 표본 = 기록이 생긴 뒤(base 강 초과) 처음 도달했고, 진행에 영향 준 첫 우편(mailFx)보다 앞선 도달
     const PROG_SUMMARY_TIERS = [10, 20, 30, 40, 42];
@@ -481,6 +561,7 @@
       const q = $("acc-search").value.trim().toLowerCase();
       const list = accounts.filter((a) => !q || (a.loginId || "").includes(q) || (a.nicknameLower || "").includes(q));
       $("acc-count").textContent = `${list.length} / 전체 ${accounts.length}개 계정`;
+      $("metrics-summary").innerHTML = metricsSummaryHtml(accounts); // 12-11 지표 요약(전체 계정 · 검색 무관)
       $("prog-summary").innerHTML = progSummaryHtml(accounts) + funnelSummaryHtml(accounts); // 12-10 B(검색과 무관하게 전체 계정) · 퍼널
       $("acc-tbody").innerHTML = list.map((a) => `
         <tr>
@@ -592,9 +673,19 @@
       else if (btn.dataset.act === "delete") deleteAccount(a);
     };
 
+    const PAID_ITEMS = [["skin_c50a", "견습 상인", "skin"], ["skin_c50b", "견습 학자", "skin"], ["skin_c100a", "홍련 검객", "skin"], ["skin_c100b", "괴수 사냥꾼", "skin"], ["skin_c300", "창공 발키리", "skin"], ["skin_c500", "달빛 여제", "skin"], ["pet_paid1", "꼬마 흑룡", "pet"], ["pet_paid2", "달토끼", "pet"], ["pet_paid3", "보물 여우", "pet"]];
     const EDIT_FIELDS = [
       ["gold", "골드", (s) => s.gold, (s, v) => { s.gold = v; }],
-      ["credits", "크레딧", (s) => s.sca.credits, (s, v) => { s.sca.credits = Math.floor(v); }],
+      ["credits", "크레딧", (s) => s.sca.credits, (s, v) => { // 12-11 누계 등식 유지: 차이만큼 crIn(늘림) / crOut(줄임) · gainLog src admin
+        const old = Math.max(0, Math.floor(Number(s.sca.credits) || 0)), nv = Math.floor(v), d = nv - old;
+        s.sca.credits = nv;
+        if (!d) return;
+        if (d > 0) s.sca.crIn = Math.max(0, Math.floor(Number(s.sca.crIn) || 0)) + d;
+        else s.sca.crOut = Math.max(0, Math.floor(Number(s.sca.crOut) || 0)) - d;
+        if (!Array.isArray(s.sca.gainLog)) s.sca.gainLog = [];
+        s.sca.gainLog.push({ t: Date.now(), id: d > 0 ? "credits" : "creditsOut", n: Math.abs(d), src: "admin" });
+        if (s.sca.gainLog.length > 50) s.sca.gainLog.splice(0, s.sca.gainLog.length - 50);
+      }],
       ["level", "플레이어 레벨", (s) => s.sca.level, (s, v) => { s.sca.level = Math.max(1, Math.floor(v)); s.sca.exp = 0; }],
       ["statPoints", "플레이어 스탯 포인트(미사용)", (s) => s.sca.statPoints, (s, v) => { s.sca.statPoints = Math.max(0, Math.floor(v)); }],
       ["danLevel", "단수", (s) => s.sca.danLevel, (s, v) => { s.sca.danLevel = Math.max(0, Math.floor(v)); s.sca.danExp = 0; }],
@@ -604,7 +695,7 @@
     ];
 
     // 지시서 27-2: 최근 획득 50건(상자 · 티켓 · 펫 코어 · 크리스탈 1회 1만 개 이상) — 게임이 save.sca.gainLog 에 남긴다. 읽기 전용
-    const GAIN_SRC_LABEL = { hunt: "사냥(허수아비)", pboss: "개인 보스", zone: "파티 보스 존", supply: "보급 투하", bounty: "현상수배", roulette: "룰렛", shell: "구슬 찾기", quest: "일일 퀘스트", mail: "우편(관리자 지급 포함)", coupon: "쿠폰", admin: "관리자", gacha: "뽑기", sell: "유닛 판매" };
+    const GAIN_SRC_LABEL = { hunt: "사냥(허수아비)", pboss: "개인 보스", zone: "파티 보스 존", supply: "보급 투하", bounty: "현상수배", roulette: "룰렛", shell: "구슬 찾기", quest: "일일 퀘스트", mail: "우편(관리자 지급 포함)", coupon: "쿠폰", admin: "관리자", gacha: "뽑기", sell: "유닛 판매", shop: "상점 구매" };
     function gainSrcText(src) {
       const [k, v] = String(src || "").split(":");
       const unit = k === "zone" ? "Lv." : "";
@@ -612,7 +703,7 @@
     }
     function gainLogHtml(log) {
       const rows = (Array.isArray(log) ? log : []).filter((e) => e && typeof e === "object").slice(-50).reverse();
-      const body = rows.map((e) => `<tr class="border-t border-slate-800"><td class="py-0.5 pr-2 whitespace-nowrap text-slate-400">${esc(fmtTime(e.t))}</td><td class="pr-2">${esc(REWARD_ITEM_DEFS[e.id] || (/^unit_(\d+)$/.test(e.id) ? `${e.id.slice(5)}강 유닛` : e.id))}</td><td class="pr-2 text-right">${esc(Math.floor(Number(e.n) || 0).toLocaleString())}</td><td class="whitespace-nowrap">${esc(gainSrcText(e.src))}</td></tr>`).join("");
+      const body = rows.map((e) => `<tr class="border-t border-slate-800"><td class="py-0.5 pr-2 whitespace-nowrap text-slate-400">${esc(fmtTime(e.t))}</td><td class="pr-2">${esc((e.id === "creditsOut" ? (e.src === "shop" ? "크레딧 사용" : "크레딧 회수") : "") || (PAID_ITEMS.find((x) => x[0] === e.id) || [])[1] || REWARD_ITEM_DEFS[e.id] || (/^unit_(\d+)$/.test(e.id) ? `${e.id.slice(5)}강 유닛` : e.id))}</td><td class="pr-2 text-right">${esc(Math.floor(Number(e.n) || 0).toLocaleString())}</td><td class="whitespace-nowrap">${esc(gainSrcText(e.src))}</td></tr>`).join("");
       return `<div class="mt-2 text-xs font-bold text-slate-200">최근 획득 ${rows.length}건 <span class="font-normal text-slate-500">(최대 50 · 상자 · 티켓 · 펫 코어 · 크리스탈 1회 1만 개 이상)</span></div>
         <div id="gain-log" class="max-h-56 overflow-auto border border-slate-800 rounded-lg p-1.5"><table class="w-full text-[11px]"><thead><tr class="text-left text-slate-500"><th class="pr-2">시각</th><th class="pr-2">아이템</th><th class="pr-2 text-right">수량</th><th>출처</th></tr></thead><tbody>${body || `<tr><td colspan="4" class="py-2 text-center text-slate-500">기록 없음</td></tr>`}</tbody></table></div>`;
     }
@@ -625,7 +716,9 @@
       save.sca = save.sca || {};
       const html = `
         <div class="text-xs text-slate-400">${esc(a.loginId)} · ${esc(a.nickname)} — 저장하면 접속 중인 게임이 즉시 다시 불러옵니다.</div>
-        ${EDIT_FIELDS.map(([k, label, get]) => `<label class="flex items-center justify-between gap-2 text-xs"><span>${label}</span><input id="ed-${k}" class="inp w-44" value="${esc(get(save) ?? "")}" /></label>`).join("")}`;
+        ${EDIT_FIELDS.map(([k, label, get]) => `<label class="flex items-center justify-between gap-2 text-xs"><span>${label}</span><input id="ed-${k}" class="inp w-44" value="${esc(get(save) ?? "")}" /></label>`).join("")}
+        <div class="text-xs font-bold text-amber-200 mt-2">유료 스킨 · 유료 펫 (지시서 42 · 관리자 직접 지급 — 테스트용)</div>
+        <div class="grid grid-cols-3 gap-1 text-xs">${PAID_ITEMS.map(([k, label, kind]) => `<label class="flex items-center gap-1"><input type="checkbox" id="ed-paid-${k}" ${kind === "skin" ? (save.sca.skins && save.sca.skins[k] === true ? "checked" : "") : (save.sca.pets && save.sca.pets[k] ? "checked" : "")} /> ${label}</label>`).join("")}</div>`;
       if (!(await dialog("계정 편집", html + progLogHtml(save.sca.progLog) + gainLogHtml(save.sca.gainLog), "저장"))) return;
       try {
         const changed = [];
@@ -636,6 +729,19 @@
           if (!Number.isFinite(v) || v < 0) throw new Error(`${label} 값이 올바르지 않습니다.`);
           if (Number(get(save)) !== v) changed.push(`${k}:${v}`);
           set(save, v);
+        }
+        // 42: 유료 스킨(sca.skins = { id: true }) · 유료 펫(sca.pets[id] = { lv: 0 }, 해제하면 삭제)
+        for (const [k, label, kind] of PAID_ITEMS) {
+          const on = $(`ed-paid-${k}`).checked;
+          if (kind === "skin") {
+            const bag = (save.sca.skins = save.sca.skins && typeof save.sca.skins === "object" ? save.sca.skins : {});
+            if (on && bag[k] !== true) { bag[k] = true; changed.push(`${k}:1`); }
+            else if (!on && bag[k]) { delete bag[k]; changed.push(`${k}:0`); }
+          } else {
+            const bag = (save.sca.pets = save.sca.pets && typeof save.sca.pets === "object" ? save.sca.pets : {});
+            if (on && !bag[k]) { bag[k] = { lv: 0 }; changed.push(`${k}:1`); }
+            else if (!on && bag[k]) { delete bag[k]; changed.push(`${k}:0`); }
+          }
         }
         // 12-10 B: 관리자 직접 편집도 진행에 영향 → 우편과 같이 표시하고 그 뒤 도달 강은 통계에서 뺀다
         const pl = save.sca.progLog;
