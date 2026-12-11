@@ -9065,6 +9065,16 @@
     function dropFxEnsureLoop() {
       if (!dropFxRaf) dropFxRaf = requestAnimationFrame(drawDropFxLayer);
     }
+    // 골드 착지 쪽: 무작위 좌 · 우, 같은 쪽이 2번 이어졌으면 다음은 반대쪽(화면별)
+    const dropGoldSide = {};
+    function dropGoldSidePick(view) {
+      const st = dropGoldSide[view] || (dropGoldSide[view] = { last: 0, run: 0 });
+      let side = Math.random() < 0.5 ? -1 : 1;
+      if (st.run >= 2 && side === st.last) side = -side;
+      st.run = side === st.last ? st.run + 1 : 1;
+      st.last = side;
+      return side;
+    }
     function dropFxLaunchGold(amount, o, view) {
       if (dropFxReduced() || !(amount > 0)) return;
       let ng = 0;
@@ -9082,7 +9092,20 @@
         f.s = dropGoldScale(tier, rs);
         const sp = getDropGoldSprite(tier), sh = sp.height * f.s;
         f.h = Math.max(0, Math.min(f.h, Math.min(f.sy, f.ly) - (o.y - rs * 1.1) - sh));
-        f.lx = Math.max(8, Math.min(innerWidth - 8, f.lx + f.side * sp.width * f.s * 0.5)); // 그림 안쪽 끝도 몸 반폭 밖
+        // 12-11 기획: 좌 · 우 균등(같은 쪽 연속 3닢 금지) · 같은 자리 겹침 최소 간격 = 동전 폭 1개(보스 처치 골드 공통 — 이 함수 하나)
+        const w = sp.width * f.s, side = dropGoldSidePick(view);
+        //  자리가 차면 바깥으로 넓힌다(시도 k마다 가로 + 동전 폭 0.5 · 세로 띠 + 그림 높이 0.25) — 몸 쪽으로는 들이지 않는다
+        const foot = o.foot != null ? o.foot : o.y + rs * 0.92;
+        const cand = (k) => ({ x: Math.max(8, Math.min(innerWidth - 8, o.x + side * (rs * (0.8 + Math.random() * 0.6) + w * (0.5 + 0.5 * k)))), y: Math.min(innerHeight - 6, foot + Math.random() * (rs * 0.45 + sh * 0.25 * k)) });
+        let best = null, bestD = -1;
+        for (let k = 0; k < 16; k++) {
+          const c = cand(k);
+          let d = Infinity;
+          for (const g of dropFxList) if (g.kind === "gold" && g.view === view) d = Math.min(d, Math.max(Math.abs(g.lx - c.x) / w, Math.abs(g.ly - c.y) / (sh * 0.6)));
+          if (d >= 1) { best = c; break; }
+          if (d > bestD) { bestD = d; best = c; }
+        }
+        f.side = side; f.lx = best.x; f.ly = best.y;
       }
       f.kind = "gold";
       f.tier = tier;
@@ -22487,7 +22510,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.197";
+    const BUILD_ID = "2026-12-11.198";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
