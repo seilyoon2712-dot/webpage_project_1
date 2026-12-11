@@ -5808,8 +5808,26 @@
     // UI Cli용: 지금 화면에 그릴 맵 번호(관전 중이면 그 사람의 장착 맵 · 하트비트 map)
     window.getViewMapNo = function () {
       if (spectatingMemberKey && net.members[spectatingMemberKey]) return net.members[spectatingMemberKey].map || 0;
+      if (!mapCurLoaded) return mapCurRemembered(); // 12-11 맵 표시 ③: 저장 로드 전 = 이 기기에 기억한 마지막 맵(첫 프레임부터)
       return getEquippedMapNo();
     };
+    // 12-11 맵 표시 ③: 마지막 장착 맵을 기기에 기억 — 계정별 키 + 마지막 계정 키(로그인 전 첫 화면용). 저장 로드 뒤 값이 다르면 그때 한 번만 바뀐다
+    let mapCurLoaded = false;
+    const MAP_CUR_KEY = "mapCurV1:", MAP_CUR_LAST = "mapCurV1:lastUid";
+    function mapCurRemembered() {
+      try {
+        const uid = (accountProfile && accountProfile.uid) || localStorage.getItem(MAP_CUR_LAST);
+        const v = uid ? Math.floor(Number(localStorage.getItem(MAP_CUR_KEY + uid)) || 0) : 0;
+        return v >= 1 && v <= MAP_COUNT ? v : 0;
+      } catch (e) { return 0; }
+    }
+    function mapCurRemember() {
+      try {
+        if (!accountProfile || !accountProfile.uid) return;
+        localStorage.setItem(MAP_CUR_KEY + accountProfile.uid, String(getEquippedMapNo()));
+        localStorage.setItem(MAP_CUR_LAST, accountProfile.uid);
+      } catch (e) {}
+    }
     window.getEquippedMapNo = getEquippedMapNo;
     function addMapPieces(n, src) {
       if (!(n > 0)) return;
@@ -12266,6 +12284,8 @@
       syncPetUI();
       syncMapUI(); // 29
       mapSel = null;
+      mapCurLoaded = true; // 12-11 맵 표시 ③: 이제부터 저장 값(기억 값과 같으면 배경 교체 0)
+      mapCurRemember();
       invalidateDPSCache();
       // 지시서 14 §5: 개인 보스 전투는 저장하지 않는다. 로드 때 진행 중이던 전투는 쿨타임 없이 취소(단계 번호 체계가 바뀌었으므로)
       state.personalBoss = null;
@@ -12630,6 +12650,7 @@
       stopAccountWatchers();
       netLeaveRoom();
       accountProfile = null;
+      mapCurLoaded = false; // 12-11 맵 표시 ③: 로그아웃 → 다음 로그인 전까지 기억 값
       // 같은 브라우저의 다른 탭이 가져간 경우에는 로그인 정보(공유됨)를 지우지 않는다
       let sameBrowser = false;
       try { sameBrowser = !!uid && localStorage.getItem(activeSidKey(uid)) !== SESSION_ID; } catch (e) {}
@@ -12694,6 +12715,7 @@
         lastAutoSaveMark = Math.floor((state.sca.playTimeSec || 0) / 300);
         await saveCommanderRecord(null, true, true);
       }
+      mapCurLoaded = true; mapCurRemember(); // 12-11 맵 표시 ③: 새 계정(저장 없음)도 여기서 확정
       lastSimWall = performance.now();
       lastSimDev = Date.now();
       watchAccount(user.uid);
@@ -15419,6 +15441,10 @@
       if (isPortrait) bctx.setTransform(0, -d, d, 0, 0, MAP_W * d);
       else bctx.setTransform(d, 0, 0, d, 0, 0);
       if (drawMapFloor(bctx)) return; // 29: 장착(관전 = 상대) 맵 지형
+      drawDefaultFloor(bctx);
+    }
+    // 맵 0(기본 전장) 바닥 — 실제 배경 · 맵 목록 미리보기 · 퍼즐 그림이 모두 이 함수 하나로 그린다(12-11 맵 표시 ①)
+    function drawDefaultFloor(bctx) {
       const baseGrad = bctx.createLinearGradient(0, 0, dividerX, ch);
       baseGrad.addColorStop(0, "#081224");
       baseGrad.addColorStop(1, "#0b1930");
@@ -15501,11 +15527,10 @@
       g.globalCompositeOperation = "source-over";
       return k;
     }
-    function mapFloorBuild(n) {
-      if (mapFloorPending[n]) return mapFloorPending[n];
-      mapFloorLog(`build ${n} 시작`);
+    // 지형 1장 만들기(보관 안 함) — 실제 배경(mapFloorBuild) · 미리보기(mapThumbPump)가 같은 함수 · 같은 조합(세트 · 장식 · 프로필 · 시드 = 맵 번호)
+    function mapFloorMake(n) {
       const dir = `assets/maps/m${String(n).padStart(2, "0")}/`;
-      const p = mapFloorLoadScripts().then(async (man) => {
+      return mapFloorLoadScripts().then(async (man) => {
         const m = man[String(n)], prof = window.MAP_PROFILES && window.MAP_PROFILES[n];
         if (!m || !prof || typeof window.buildTerrain2 !== "function") throw new Error(`map ${n}`);
         const sets = {};
@@ -15518,6 +15543,13 @@
         for (let i = 0; i < m.decos.length; i++) if (!drop.has(i)) decos.push({ img: await mapFloorLoadImg(dir + m.decos[i]), w: MAP_DECO_W[i] || 26 });
         const cv = window.buildTerrain2({ cols: MAP_FLOOR_COLS, rows: MAP_FLOOR_ROWS, seed: n, divFrac: 0.44, sets, layers: prof.layers, decos, deco: prof.deco, shade: prof.shade, noRotate: prof.noRotate });
         cv.__k = mapFloorContrast(cv);
+        return cv;
+      });
+    }
+    function mapFloorBuild(n) {
+      if (mapFloorPending[n]) return mapFloorPending[n];
+      mapFloorLog(`build ${n} 시작`);
+      const p = mapFloorMake(n).then((cv) => {
         mapFloorCache.set(n, cv);
         while (mapFloorCache.size > 2) mapFloorCache.delete(mapFloorCache.keys().next().value);
         return cv;
@@ -15526,7 +15558,7 @@
       p.then(() => {
         delete mapFloorPending[n];
         if (window.getViewMapNo() === n) rebuildStageBackground();
-        if (mapSel === n && activeModalType === "map" && !document.getElementById("game-modal").classList.contains("hidden")) mapPopRender(true); // 퍼즐 판을 그 맵 그림으로
+        if (mapSel === n && activeModalType === "map" && !document.getElementById("game-modal").classList.contains("hidden")) { mapPopRender(true); mapCardDraw(n); } // 퍼즐 판을 그 맵 그림으로
         delete mapFloorFail[n];
         mapFloorLog(`build ${n} 완료 · view ${window.getViewMapNo()}`);
       }, (e) => {
@@ -15554,7 +15586,13 @@
       const was = mapFloorShown;
       mapFloorShown = cv ? n : 0;
       if (was !== mapFloorShown || (!cv && n >= 1)) mapFloorLog(`draw view ${n} → shown ${mapFloorShown}${cv ? "" : " (준비 전 · 기본 바닥)"} · cur ${getEquippedMapNo()}`);
-      if (!cv) return false;
+      if (!cv) {
+        if (n < 1) return false;
+        // 12-11 맵 표시 ③: 그림 준비 전 = 기본 맵이 아니라 빈 배경(준비되면 mapFloorBuild가 한 번에 다시 그린다)
+        bctx.fillStyle = "#070d18";
+        bctx.fillRect(0, 0, cw, ch);
+        return true;
+      }
       bctx.imageSmoothingEnabled = false;
       bctx.drawImage(cv, 0, 0, cw, ch);
       bctx.strokeStyle = "rgba(226, 232, 240, 0.12)";
@@ -15579,17 +15617,63 @@
     // 퍼즐 그림: 그 맵 지형에서 사냥터 쪽 정사각을 잘라 680px로(준비 전이면 null → 기본 대체 그림)
     //  새로 만드는 것은 고른 맵 · 보고 있는 맵만(목록 썸네일 20장이 지형 20장을 한꺼번에 만들지 않게) · 보관은 최근 4장
     const mapPuzzleCache = new Map();
-    window.mapPuzzleArt = function (n) {
-      if (mapPuzzleCache.has(n)) return mapPuzzleCache.get(n);
-      if (n !== mapSel && n !== window.getViewMapNo() && !mapFloorCache.has(n)) return null;
-      const src = getMapFloor(n);
-      if (!src) return null;
+    // 지형(또는 기본 바닥) 캔버스 → 퍼즐 정사각 680px: 사냥터 쪽 정사각. 미리보기 카드도 이 그림의 가운데 띠를 쓴다(12-11 맵 표시 ① — 그림 경로 하나)
+    function mapPuzzleCrop(src) {
       const S = 680, c = document.createElement("canvas");
       c.width = c.height = S;
       const g = c.getContext("2d");
       g.imageSmoothingEnabled = false;
       const side = src.height, sx = Math.round(Math.min(src.width - side, src.width * 0.62 - side / 2));
       g.drawImage(src, sx, 0, side, side, 0, 0, S, S);
+      return c;
+    }
+    // 맵 목록 미리보기(카드 128×80, 2배 저장): 맵 1~20 = 같은 지형 함수로 1장씩 차례로 만든다(한꺼번에 20장 금지 · 지형은 보관하지 않고 작은 그림만)
+    const MAP_THUMB_W = 256, MAP_THUMB_H = 160;
+    const mapThumbCache = new Map();
+    const mapThumbQueue = [];
+    let mapThumbBusy = false;
+    function mapThumbFrom(art) {
+      const t = document.createElement("canvas");
+      t.width = MAP_THUMB_W; t.height = MAP_THUMB_H;
+      const g = t.getContext("2d");
+      g.imageSmoothingEnabled = false;
+      const h = (art.width * MAP_THUMB_H) / MAP_THUMB_W;
+      g.drawImage(art, 0, (art.height - h) / 2, art.width, h, 0, 0, MAP_THUMB_W, MAP_THUMB_H);
+      return t;
+    }
+    window.mapThumb = function (n) {
+      if (mapThumbCache.has(n)) return mapThumbCache.get(n);
+      const art = mapPuzzleCache.get(n) || (n === 0 ? window.mapPuzzleArt(0) : null);
+      if (art) { const t = mapThumbFrom(art); mapThumbCache.set(n, t); return t; }
+      if (n >= 1 && !mapThumbQueue.includes(n)) { mapThumbQueue.push(n); setTimeout(mapThumbPump, 0); }
+      return null;
+    };
+    function mapThumbPump() {
+      if (mapThumbBusy || !mapThumbQueue.length) return;
+      const n = mapThumbQueue.shift();
+      if (mapThumbCache.has(n)) { setTimeout(mapThumbPump, 0); return; }
+      mapThumbBusy = true;
+      const cached = mapFloorCache.get(n);
+      (cached ? Promise.resolve(cached) : mapFloorMake(n)).then((src) => {
+        const art = mapPuzzleCrop(src);
+        mapThumbCache.set(n, mapThumbFrom(art));
+        if (typeof window.onMapThumbReady === "function") try { window.onMapThumbReady(n); } catch (e) {}
+      }, () => {}).then(() => { mapThumbBusy = false; setTimeout(mapThumbPump, 60); });
+    }
+    window.mapPuzzleArt = function (n) {
+      if (mapPuzzleCache.has(n)) return mapPuzzleCache.get(n);
+      if (n === 0) { // 기본 전장 = 실제 배경 함수(drawDefaultFloor)로 그린 그림
+        const src = document.createElement("canvas");
+        src.width = Math.round(cw); src.height = Math.round(ch);
+        drawDefaultFloor(src.getContext("2d"));
+        const c = mapPuzzleCrop(src);
+        mapPuzzleCache.set(0, c);
+        return c;
+      }
+      if (n !== mapSel && n !== window.getViewMapNo() && !mapFloorCache.has(n)) return null;
+      const src = getMapFloor(n);
+      if (!src) return null;
+      const c = mapPuzzleCrop(src);
       mapPuzzleCache.set(n, c);
       while (mapPuzzleCache.size > 4) mapPuzzleCache.delete(mapPuzzleCache.keys().next().value);
       return c;
@@ -21453,8 +21537,9 @@
     const MAP_BOARD_PX = 680;
     const mapArtCache = {};
     // 퍼즐 그림: UI Cli가 window.mapPuzzleArt(n) → 정사각 캔버스를 주면 그것을 쓴다. 없으면 테마 두 색으로 만든 대체 그림
+    // 12-11 맵 표시 ①②: 그림은 지형 함수 하나(mapPuzzleArt)에서만. 준비 전이면 null → 빈 판(다른 그림으로 대체하지 않는다)
     function mapArt(n) {
-      if (typeof window.mapPuzzleArt === "function") { try { const c = window.mapPuzzleArt(n); if (c) return c; } catch (e) {} }
+      if (typeof window.mapPuzzleArt === "function") { try { return window.mapPuzzleArt(n) || null; } catch (e) { return null; } }
       if (mapArtCache[n]) return mapArtCache[n];
       const c = document.createElement("canvas"); c.width = c.height = MAP_BOARD_PX;
       const g = c.getContext("2d"), th = MAP_THEMES[n] || MAP_THEMES[0], W = MAP_BOARD_PX;
@@ -21483,6 +21568,8 @@
       const cv = document.getElementById("map-board"); if (!cv) return;
       const g = cv.getContext("2d"), s = MAP_BOARD_PX / 16, A = mapArt(n);
       g.clearRect(0, 0, MAP_BOARD_PX, MAP_BOARD_PX);
+      cv.dataset.map = A ? String(n) : ""; // 확인용: 지금 판에 그린 맵(빈 판 = "")
+      if (!A) return; // 준비되면 mapFloorBuild → mapPopRender(true)
       if (n === 0) { g.drawImage(A, 0, 0); return; }
       g.save(); g.globalAlpha = 0.13; g.filter = "grayscale(1)"; g.drawImage(A, 0, 0); g.restore();
       g.strokeStyle = "rgba(148,163,184,0.16)"; g.lineWidth = 1.2;
@@ -21515,7 +21602,7 @@
         if (k < 1) {
           const oy = (1 - e) * 120, sc = 1.25 - 0.25 * e;
           g.save(); g.globalAlpha = 0.35 + 0.65 * e; g.translate(X + f.s / 2, Y + f.s / 2 + oy); g.scale(sc, sc); g.translate(-X - f.s / 2, -Y - f.s / 2);
-          mapPiecePath(g, f.x, f.y, f.s); g.clip(); g.drawImage(mapArt(f.n), 0, 0); g.restore();
+          mapPiecePath(g, f.x, f.y, f.s); g.clip(); { const A = mapArt(f.n); if (A) g.drawImage(A, 0, 0); } g.restore();
         } else {
           const q = (now - f.t0 - f.dur) / 300;
           if (!f.placed) { f.placed = true; mapShown[f.n] = (mapShown[f.n] || 0) + 1; mapDrawBoard(f.n, mapShown[f.n]); }
@@ -21551,14 +21638,28 @@
           </div>
 </div>
         </div>`;
-        for (const c of el.querySelectorAll(".map-card")) { const n = +c.dataset.map, cv = c.querySelector("canvas"), g = cv.getContext("2d"); const A = mapArt(n); g.drawImage(A, 0, (A.height - A.width * 80 / 128) / 2, A.width, A.width * 80 / 128, 0, 0, 128, 80); }
+        for (const c of el.querySelectorAll(".map-card")) mapCardDraw(+c.dataset.map);
         mapPopRender(true);
         const selCard = el.querySelector(`.map-card[data-map="${mapSel}"]`);
         if (selCard) selCard.scrollIntoView({ block: "nearest", inline: "center" });
         return;
       }
-      mapPopRender(false);
+      const bd = document.getElementById("map-board");
+      mapPopRender(!!bd && bd.dataset.map !== String(mapSel)); // 재진입 · 맵 전환: 판에 그린 맵 ≠ 고른 맵이면 다시(빈 판 포함)
     }
+    // 미리보기 카드 = 퍼즐 그림과 같은 그림(mapThumb). 준비 전 = 빈 카드, 준비되면 그 카드만 그린다
+    function mapCardDraw(n) {
+      const cv = document.querySelector(`#map-list .map-card[data-map="${n}"] canvas`);
+      if (!cv) return;
+      const t = window.mapThumb(n);
+      cv.dataset.map = t ? String(n) : "";
+      if (!t) return;
+      const g = cv.getContext("2d");
+      g.imageSmoothingEnabled = false;
+      g.clearRect(0, 0, cv.width, cv.height);
+      g.drawImage(t, 0, 0, cv.width, cv.height);
+    }
+    window.onMapThumbReady = (n) => mapCardDraw(n);
     function mapPopRender(redrawBoard) {
       const root = document.getElementById("map-root"); if (!root) return;
       const watching = !!spectatingMemberKey;
@@ -21628,6 +21729,7 @@
       const n = mapSel;
       if (!mapDone(n) || getEquippedMapNo() === n) return;
       state.sca.maps.cur = n;
+      mapCurLoaded = true; mapCurRemember(); // 12-11 맵 표시 ③
       showToast(`본진 맵을 「${MAP_THEMES[n].name}」(으)로 바꿨습니다`, "success");
       if (typeof window.onMapEquipChanged === "function") { try { window.onMapEquipChanged(n); } catch (e) {} } // UI Cli 타일 교체 훅
       if (state.roomCode && net.client) netSendHeartbeat();
@@ -22229,7 +22331,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.191";
+    const BUILD_ID = "2026-12-11.192";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
