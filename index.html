@@ -251,6 +251,19 @@
     .hud-buff.is-warn .hud-buff__t { color: #f87171; font-weight: 900; }
     .hud-buff.is-start::after { content: ""; position: absolute; inset: -3px; border-radius: 8px; border: 2px solid #fff; box-shadow: 0 0 16px 5px var(--bc), inset 0 0 8px var(--bc); pointer-events: none; animation: hudBuffFlash 0.4s ease-out forwards; }
     /* 세로 화면(기획 12-09): 버프 줄은 HUD 바로 아래, 전장 위에 겹쳐 띄운다 — 전장 높이·좌표 불변. 반투명 어두운 띠 · 터치 통과 · 버프 0개면 숨김(.hidden). 가로 화면은 자원 줄 안 그대로 */
+    /* 사용자 12-12 크리티컬: 가로 상단 바 = 화면 폭으로만 정한 고정 틀(내용 폭으로 줄바꿈 금지)
+       hud-2row(폭 < 1500): 1줄 = 제목·바 | 자원(오른쪽) · 2줄 = 버튼 줄 / hud-1row: 제목·바 | 자원 | 버튼 한 줄
+       자원 줄이 넘치면 버프 칩만 맵 위 좌상단으로(body.hud-buffs-out) — 틀은 그대로 */
+    body:not(.is-portrait) header { display: grid; flex-wrap: nowrap; align-items: center; column-gap: 12px; row-gap: 4px; position: relative; }
+    body.hud-2row:not(.is-portrait) header { grid-template-columns: auto minmax(0, 1fr); }
+    body.hud-2row:not(.is-portrait) #hud-toolbar { grid-column: 1 / -1; grid-row: 2; }
+    body.hud-1row:not(.is-portrait) header { grid-template-columns: auto minmax(0, 1fr) auto; }
+    body:not(.is-portrait) #hud-resources { flex-wrap: nowrap; justify-content: flex-end; min-width: 0; overflow: hidden; }
+    body:not(.is-portrait) #hud-resources > div { flex-shrink: 0; white-space: nowrap; }
+    body:not(.is-portrait) #hud-toolbar { min-width: 0; }
+    body.hud-buffs-out:not(.is-portrait) #hud-resources { overflow: visible; }
+    body.hud-buffs-out:not(.is-portrait) #hud-resources > #hud-buffs { position: absolute; left: 8px; top: calc(100% + 6px); z-index: 15; flex-wrap: wrap; gap: 6px; padding: 4px 6px; border-radius: 8px; background: rgba(2, 6, 23, 0.72); pointer-events: none; max-width: calc(100% - 16px); }
+    main { min-height: 0; }
     body.is-portrait header { position: relative; }
     body.is-portrait #hud-resources > #hud-buffs { position: absolute; left: 0; right: 0; top: 100%; z-index: 15; flex-wrap: wrap; gap: 6px; padding: 5px 8px; background: rgba(2, 6, 23, 0.72); border-bottom: 1px solid rgba(148, 163, 184, 0.18); pointer-events: none; }
     @keyframes hudBuffPulse { 0%, 100% { border-color: color-mix(in srgb, var(--bc) 45%, transparent); box-shadow: 0 0 0 0 transparent; } 50% { border-color: var(--bc); box-shadow: 0 0 8px 1px var(--bc); } }
@@ -14539,6 +14552,7 @@
       }
       syncRouletteHub();
       syncHudBuffChips(document.getElementById("hud-buffs"));
+      syncHudBuffsOut();
     }
 
     // ── 구슬 찾기
@@ -15502,7 +15516,7 @@
       const sideW = Math.min(360, gutterL - HUD_M * 2);
       let y = HUD_M;
       const buffs = document.getElementById("hud-buffs");
-      if (isPortrait && vis(buffs)) { const q = buffs.getBoundingClientRect(); if (q.bottom > fr.top) y = Math.max(y, q.bottom - fr.top + HUD_GAP); }
+      if ((isPortrait || document.body.classList.contains("hud-buffs-out")) && vis(buffs)) { const q = buffs.getBoundingClientRect(); if (q.bottom > fr.top) y = Math.max(y, q.bottom - fr.top + HUD_GAP); }
       const place = (el, full) => {
         if (!el) return;
         put(el, "top", y);
@@ -16266,8 +16280,33 @@
       return { show, hide, hold, resolve, get active() { return !!cur; }, get holding() { return holding; } };
     })();
     window.tutUI = tutUI;
+    // 사용자 12-12 크리티컬: 상단 바 모드는 화면 폭으로만 — 크기 변경 · 방향 전환 때만 다시 정한다(여유폭 ±20px로 경계 떨림 방지)
+    const HUD_1ROW_W = 1500, HUD_MODE_HYST = 20;
+    let hudOneRow = null;
+    function syncHudMode() {
+      const w = window.innerWidth;
+      const one = hudOneRow == null ? w >= HUD_1ROW_W : hudOneRow ? w >= HUD_1ROW_W - HUD_MODE_HYST : w >= HUD_1ROW_W + HUD_MODE_HYST;
+      hudOneRow = one;
+      document.body.classList.toggle("hud-1row", one);
+      document.body.classList.toggle("hud-2row", !one);
+      syncHudBuffsOut();
+    }
+    // 같은 모드 안에서 자원 줄이 넘치면 버프 칩만 맵 위로 — 버프 칩이 들어갈 자리가 다시 생기면(여유 8px) 되돌린다
+    function syncHudBuffsOut() {
+      const res = document.getElementById("hud-resources"), buffs = document.getElementById("hud-buffs");
+      if (!res || !buffs) return;
+      if (isPortrait || buffs.classList.contains("hidden") || !buffs.childElementCount) { document.body.classList.remove("hud-buffs-out"); return; }
+      let need = 0, n = 0;
+      for (const c of res.children) { if (c === buffs) continue; need += c.offsetWidth; n++; }
+      const gap = parseFloat(getComputedStyle(res).columnGap) || 8;
+      const room = res.clientWidth;
+      const out = document.body.classList.contains("hud-buffs-out");
+      const fits = need + gap * n + buffs.scrollWidth + (out ? 8 : 0) <= room;
+      if (fits === out) document.body.classList.toggle("hud-buffs-out", !fits);
+    }
     function syncOrientationUI() {
       document.body.classList.toggle("is-portrait", isPortrait);
+      syncHudMode();
       const on = "bg-cyan-600 text-white";
       const off = "bg-slate-900 text-slate-300 hover:bg-slate-800";
       const land = document.getElementById("orient-landscape");
@@ -16341,6 +16380,7 @@
     syncOrientationUI();
     fitPortraitFrame();
     window.addEventListener("resize", () => {
+      syncHudMode();
       resizeCanvas();
       scheduleFitFrame();
     });
@@ -22789,7 +22829,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.208";
+    const BUILD_ID = "2026-12-11.209";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
