@@ -2348,9 +2348,10 @@
       mult: { 60: 1, 81: 1, 91: 1, 102: 1 },
       // 구간 줄: 갈래 → 구간 → 뎁스별 [포인트, 포인트당 %p](뎁스 수는 배열 길이 · 앞 뎁스 만렙 시 다음 뎁스 해금)
       //  v6c(12-11 사용자 크리티컬 · B안 k = 10): 플레이어 · 단수 60~80강 줄만 포인트 × 10 · 포인트당 ÷ 10(상한 %p 불변) · 숙련 · 크리스탈 · 81강 이상 불변
+      //  v7(12-11 밸런스 보고 07 안 1): 60~80강 줄 플레이어 2뎁스 [250 × 0.2, 200 × 0.1] · 단수 2뎁스 [20 × 2, 20 × 1](상한 %p 70 · 60 불변)
       //  값 = C-2 개정 v5(12-10 사용자 승인: 플레이어 포인트 1/20 · 단수 약 1/700 · 상한 %p는 v4 그대로) · 숙련은 v4
-      player: { 60: [[120, 0.2], [220, 0.1], [740, 0.02], [920, 0.01]], 81: [[13, 2], [23, 1], [156, 0.1], [208, 0.05]], 91: [[14, 2], [49, 0.5], [82, 0.2], [555, 0.02]], 102: [[31, 1], [51, 0.5], [338, 0.05], [580, 0.02]] },
-      dan: { 60: [[10, 2], [20, 1], [40, 0.5]], 81: [[1, 20], [2, 10], [7, 2], [11, 1]], 91: [[5, 5], [10, 2], [17, 1], [25, 0.2]], 102: [[13, 2], [22, 1], [28, 0.5], [80, 0.1]] },
+      player: { 60: [[250, 0.2], [200, 0.1]], 81: [[13, 2], [23, 1], [156, 0.1], [208, 0.05]], 91: [[14, 2], [49, 0.5], [82, 0.2], [555, 0.02]], 102: [[31, 1], [51, 0.5], [338, 0.05], [580, 0.02]] },
+      dan: { 60: [[20, 2], [20, 1]], 81: [[1, 20], [2, 10], [7, 2], [11, 1]], 91: [[5, 5], [10, 2], [17, 1], [25, 0.2]], 102: [[13, 2], [22, 1], [28, 0.5], [80, 0.1]] },
       mastery: { 60: [[90, 0.2], [170, 0.1], [620, 0.02], [1120, 0.005]], 81: [[100, 0.2], [900, 0.02], [1250, 0.01], [3750, 0.002]], 91: [[1000, 0.02], [1800, 0.01], [2200, 0.005], [9000, 0.001]], 102: [[1900, 0.01], [3500, 0.005], [6800, 0.002], [15800, 0.0005]] },
       masteryGold6: 1622, // 숙련 골드 6뎁스 상한(구간 · 관문 줄과 합쳐 숙련 유한 합 160,000)
       // 크리스탈 구간 줄(28-8: 상한 −4%p · b · r 불변) — 1회 0.5%p
@@ -5081,7 +5082,7 @@
         danStatVer: 2,
         goldStatVer: 2,
         masteryStatVer: 5,
-        enhSegStatVer: 5,
+        enhSegStatVer: 6,
         enhSegCryVer: 1,
         danStats: {},
         masteryLevel: 1,
@@ -9669,7 +9670,7 @@
         const BUY_PER_SEC = Math.floor(128 / AUTO_TICK_SEC);
         let enhPay = 1 - Math.min(CR_EFFECTS.enhCost.cap, opts.enhCut || 0) / 100; // 21 보정: 카드·룬 강화 비용 감소% 가정(시뮬 계정엔 카드가 없다)
         const sim = {
-          level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5, enhSegStatVer: 5, enhSegCryVer: 1,
+          level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5, enhSegStatVer: 6, enhSegCryVer: 1,
           masteryLevel: 1, masteryExp: 0, masteryPoints: 0, masteryStats: {}, buffs: { gold: 0, dan: 0, mastery: 0 }, achievements: {},
           pets: {}, petCore: 0,
           skins: opts.skins ? Object.fromEntries(SKIN_DEFS.map((d) => [d.id, true])) : {}, // 42 v6b 측정: 스킨 전부 보유 프로필
@@ -9827,7 +9828,7 @@
         let mapPcs = 0; const mapAt = {}; // 29: 받은 조각 누계 · 맵 n 해금 시각(h)
         const topReach = {}; // 계정 최고 보유 강을 처음 넘긴 시각(초) — progLog.tiers 와 같은 정의
         // v6c 측정: 60강 첫 도달 뒤 0 · 50 · 100 · 200 · 400h 시점 60~80 구간 합 · 실제 확률(그 강 유닛을 강화할 때) · 포인트 · 사냥 군단 최저 강
-        const P60_H = [0, 50, 100, 200, 400], post60 = [], topAt = {};
+        const P60_H = [0, 50, 100, 200, 265, 400], post60 = [], topAt = {};
         let p60i = 0;
         // 기획 12-10 퍼널: 실제 계정 sca.progLog 와 같은 형식(p = 봇 누적 시간 초, t = p × 1000 상대 시각, bot: true). 난수 소비 없음
         const BL = { bot: true, base: { tier: 1, p: 0, t: 0 }, top: 1, tiers: {}, c: {}, mail: [], mailFx: null, f: {}, gn: {}, s: {}, st: [], lt: 0, d: {} };
@@ -10673,7 +10674,8 @@
         sca.masteryStatVer = 5;
         if (back > 0) setTimeout(() => showToast(`숙련도 스탯이 재조정되어 투자한 숙련 포인트를 무료로 돌려드렸습니다 (숙련 포인트 +${back.toLocaleString()})`, "info"), 1500);
       }
-      if (sca.enhSegStatVer === 4) {
+      if (sca.enhSegStatVer === 4 || sca.enhSegStatVer === 5) {
+        // v7(12-11 보고 07 안 1): 버전 5(v6c 값)에서도 같은 방식으로 60~80강 줄만 1회 반환 → 버전 6
         // v6c(12-11): 플레이어 · 단수 「강화 확률 (60~80강)」 줄만 포인트 × 10 · 포인트당 ÷ 10 → 그 줄에 실제로 쓴 포인트만 1회 반환(다른 줄 · 크리스탈 · 골드는 그대로)
         const back = {};
         for (const [pk, sk, ptk] of [["player", "stats", "statPoints"], ["dan", "danStats", "danPoints"]]) {
@@ -10682,13 +10684,13 @@
           for (const k of Object.keys(bag)) if (/^enh60_\d+$/.test(k)) { back[pk] += Math.max(0, Math.floor(num(bag[k]))); bag[k] = 0; }
           sca[ptk] = Math.floor(num(sca[ptk])) + back[pk];
         }
-        sca.enhSegStatVer = 5;
+        sca.enhSegStatVer = 6;
         if (back.player + back.dan > 0) {
           const msg = () => showToast(`「강화 확률 (60~80강)」 스탯이 조정되어 그 줄에 쓴 포인트를 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 단수 +${back.dan.toLocaleString()})`, "info");
           setTimeout(() => { if (!outGameDefer("refund60", msg)) msg(); }, 1500); // 불러오기는 로비에서 끝나므로 게임 화면 진입 뒤 안내
         }
       }
-      if (sca.enhSegStatVer !== 5) {
+      if (sca.enhSegStatVer !== 6) {
         // 지시서 28-2: 구간 · 관문 줄 추가 · 숙련 gold6 상한 75,222 → 5,222 · 유한 합 변경 → 플레이어 · 단수 · 숙련 스탯 1회 무료 반환(레벨 · 경험치 그대로)
         //  28 v4(12-10): 구간 줄 뎁스 표 · g101 23,600pt · gold6 1,622 → 버전 2로 한 번 더 반환
         //  v5(12-10): 플레이어 · 단수 구간 줄 포인트 축소 · g99 · g100 2뎁스 → 버전 3으로 한 번 더 반환
@@ -10702,7 +10704,7 @@
         }
         //  v6b(12-11 지시서 43): 구간별 공격력 줄 추가 · 유한 합 변경 → 버전 4로 한 번 더 반환
         const v6 = sca.enhSegStatVer === 3;
-        sca.enhSegStatVer = 5;
+        sca.enhSegStatVer = 6;
         if (v6 && back.player + back.dan + back.mastery > 0) setTimeout(() => showToast(`구간별 「공격력」 스탯이 추가되어 투자한 포인트를 무료로 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 단수 +${back.dan.toLocaleString()} · 숙련 +${back.mastery.toLocaleString()})`, "info"), 1500);
         else if (back.player + back.dan + back.mastery > 0) setTimeout(() => showToast(`강화 확률 스탯이 강별 줄로 개편되어 투자한 포인트를 무료로 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 단수 +${back.dan.toLocaleString()} · 숙련 +${back.mastery.toLocaleString()})`, "info"), 1600);
       }
@@ -21938,7 +21940,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.179";
+    const BUILD_ID = "2026-12-11.180";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
