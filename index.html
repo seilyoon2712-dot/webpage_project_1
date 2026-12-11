@@ -4295,18 +4295,18 @@
     }
     // U-2 지휘관 외형 10종 · 펫 3종: manifest.cmd[외형] · manifest.pets[id] = { f, w, h, idle, foot } (1행 대기 4프레임)
     //  지휘관 반경 = 외형 1(시작) 25.5(1강 × 1.5) → 외형 10 57(≈ r(105)) 등간격. 그림이 없으면 절차 그림
-    // 사용자 12-11 지휘관 크기 상향: 작은 외형 ×2 · 큰 외형 ×1.5~1.8(화면 존재감 비슷하게). FILL = 프레임 안 그림 높이 비율(실측, idle 전 프레임 최대)
-    const CMD_SIZE_MULT = [2, 2, 1.75, 2, 1.9, 2, 1.8, 1.5, 1.5, 1.5];
+    // 사용자 확정 12-11(B안): 지휘관 그림 높이 = 1단계 허수아비(258) × 0.85(외형1 220) → × 1.12(외형10 290) 등간격 · 세로 ×1.3 없음
+    //  FILL = 프레임 안 그림 높이 비율(실측, idle 전 프레임 최대) — 반경 = 높이 ÷ (FILL × 2 × SPRITE_K)
+    const CMD_H0 = 220, CMD_H1 = 290;
     const CMD_FILL = [0.88, 0.88, 0.96, 0.78, 0.78, 0.7, 0.75, 0.97, 0.98, 0.97];
     const SKIN_FILL = { skin_c50a: 0.81, skin_c50b: 0.81, skin_c100a: 0.99, skin_c100b: 0.99, skin_c300: 0.99, skin_c500: 0.98 };
     function getCommanderRadius(look) {
       const skin = typeof look === "string" ? look : null;
       if (skin) look = cmdTopLevelLook(); // 유료 스킨 = 지금 레벨 외형과 같은 화면 높이(스킨은 보기만)
       const i = Math.max(0, Math.min(CMD_LOOK_LEVELS.length - 1, Math.floor(Number(look) || 0)));
-      const base = 25.5 + ((57 - 25.5) * i) / (CMD_LOOK_LEVELS.length - 1);
-      if (!skin) return base * CMD_SIZE_MULT[i];
-      const m = (CMD_SIZE_MULT[i] * CMD_FILL[i]) / (SKIN_FILL[skin] || CMD_FILL[i]);
-      return base * Math.max(1.5, Math.min(2, m));
+      const h = CMD_H0 + ((CMD_H1 - CMD_H0) * i) / (CMD_LOOK_LEVELS.length - 1);
+      const fill = (skin && SKIN_FILL[skin]) || CMD_FILL[i];
+      return h / (fill * 2 * SPRITE_K);
     }
     const specFrameCache = new Map();
     function getSpecFrame(spec, size, col) {
@@ -16079,7 +16079,8 @@
       }
       return { rows, total: v, width: rows.reduce((m, r) => Math.max(m, r.end), 0) };
     }
-    const BASE_AREA = () => ({ x0: 40, x1: dividerX - 50, y0: 70, y1: ch - 40 });
+    // 12-11: 지휘관 대기 자리(경계선 바로 앞 · 폭 2r + 30)는 비워 둔다 — 지휘관 크기 상향(B안) 뒤 본진 묶음과 겹침 방지
+    const BASE_AREA = () => ({ x0: 40, x1: dividerX - 50 - 2 * commanderR(), y0: 70, y1: ch - 40 });
     // 강 목록(오름차순) → 강별 본진 자리
     function idealBaseSpots(tiers, counts = null) {
       const n = tiers.length;
@@ -16309,7 +16310,7 @@
     const COMMANDER_ATK_SEC = 1;
     // UI .78 · 기획 12-09: 지휘관 반경 = 장착 외형의 getCommanderRadius(25.5~57) × 화면 배율 — 클릭 판정 · 이동 · 자리 계산 공용
     function commanderR() {
-      return getCommanderRadius(getCommanderLook()) * unitDrawScale();
+      return getCommanderRadius(getCommanderLook()); // B안: 세로 ×1.3 없음
     }
     // selected = 선택 여부(강화 유닛과 같은 조작), manual = 플레이어가 직접 옮긴 자리(mx, my). 「사냥 배치」·「본진 복귀」가 자동 자리로 되돌린다
     state.commander = { x: 0, y: 0, tx: 0, ty: 0, placed: false, cd: COMMANDER_ATK_SEC, recoil: 0, facing: 1, walkPhase: 0, inHunt: false, log: [], selected: false, manual: false, mx: 0, my: 0 };
@@ -17878,8 +17879,7 @@
       ctx.save();
       ctx.translate(c.x, c.y);
       uprightRotate();
-      const s = unitDrawScale();
-      if (s !== 1) ctx.scale(s, s);
+      const s = 1; // B안: 지휘관은 세로 ×1.3 없음(허수아비와 같은 규칙)
       const hv = hoverOf(c, c.x, c.y, time);
       dustCandidate(hv, c.x, c.y, s, r, r * 0.78, time, DUST_GAP, !!c.selected, false);
       const cf = screenFacing(c, c.x, c.y, c.facing);
@@ -17893,7 +17893,7 @@
       const tilt = hoverBody(ctx, hv, r, r * 0.78, time, Math.sin(c.walkPhase) * 1.4, true, c.recoil > 0);
       ctx.scale(cf, 1);
       hoverTilt(ctx, tilt, r * 0.78);
-      const s2 = unitDrawScale();
+      const s2 = 1;
       if (!drawCommanderSpriteModel(ctx, look, r, r * canvasDpr * canvasCssScale * camera.zoom * s2, time, c.recoil || 0)) {
         const wave = Math.sin(time * 4) * 0.12;
         // 깃대 · 깃발(등 뒤)
@@ -17954,7 +17954,7 @@
       // 화면 배치 개선: 이름표 한 줄 「지휘관 Lv.n」 · 상자 없이 외곽선 글자(본문 13px). 숙련 · 단은 지휘관을 누르면 정보 카드(#cmd-card)
       //  유닛 강 표지와 겹치지 않게: 강 표지를 모아 그릴 때(flushUnitLabels) 머리 위 / 발아래 중 빈 쪽에 그린다
       const info = c.info || { level: state.sca.level || 1 };
-      const tag = { x: c.x, y: c.y, r: r * unitDrawScale(), text: `지휘관 Lv.${formatLvNum(info.level)}` };
+      const tag = { x: c.x, y: c.y, r, text: `지휘관 Lv.${formatLvNum(info.level)}` };
       if (unitLabelQueue) cmdTagPending = tag;
       else drawCommanderTag(tag, null);
     }
@@ -21978,7 +21978,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.185";
+    const BUILD_ID = "2026-12-11.186";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
