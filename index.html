@@ -8906,8 +8906,10 @@
       return dropGoldSprites[Math.max(1, Math.min(12, tier)) - 1];
     }
     // 화면 크기: 도트 1칸 = 1.5px × (1 + 단계 × 3.5%) — 단계마다 조금씩 커지고 주머니 ≈ 1닢의 2배
-    function dropGoldScale(tier) {
-      return 1.5 * (1 + 0.035 * (tier - 1));
+    // 12-11 기획: 정수 배율만(선명) — 기본 ×2, 그림 폭이 대상 폭의 1/3(≈ 화면 반경 rs × 0.66)을 넘으면 ×1. 단계 크기 차이는 그림 자체(동전 1 → 2 → 더미 → 주머니)로
+    function dropGoldScale(tier, rs) {
+      const w = getDropGoldSprite(tier).width;
+      return rs != null && w * 2 > rs * 0.66 ? 1 : 2;
     }
 
     // ── 아이템 아이콘(기존 SVG를 그림으로 바꿔 캐시) · 획득처
@@ -9006,6 +9008,12 @@
       const f = dropFxMake(o, view);
       f.kind = "gold";
       f.tier = tier;
+      { // 12-11 기획: 크기 = 정수 배율 · 이름표 위 금지 — 튀어 오른 꼭대기에서도 그림 윗변이 머리 위(중심 − 1.1 rs) 아래
+        const rs = o.rs || o.r;
+        f.s = dropGoldScale(tier, rs);
+        const sh = getDropGoldSprite(tier).height * f.s;
+        f.h = Math.max(0, Math.min(f.h, Math.min(f.sy, f.ly) - (o.y - rs * 1.1) - sh));
+      }
       dropFxList.push(f);
       dropFxStats.emitted++;
       dropFxStats.goldEmitted++;
@@ -9212,7 +9220,7 @@
         const el = now - f.t0;
         if (f.kind === "gold") {
           const p = dropFxGround(f, el);
-          const sp = getDropGoldSprite(f.tier), s = dropGoldScale(f.tier);
+          const sp = getDropGoldSprite(f.tier), s = f.s || dropGoldScale(f.tier);
           const fade = el > DROPFX_POP + DROPFX_GOLD_HOLD ? 1 - (el - DROPFX_POP - DROPFX_GOLD_HOLD) / DROPFX_GOLD_FADE : 1;
           const w = sp.width * s, h = sp.height * s;
           g.globalAlpha = Math.max(0, fade) * 0.35;
@@ -12308,6 +12316,14 @@
         state.nextUnitId = Math.max(state.units.length + 1, (payload.nextUnitId || 1));
         // 12-09 맵 확장 전 저장(좌표 기준 1280×720): 사냥 중이던 유닛은 사냥터 전선, 나머지는 본진 겹침 배치로 다시 세운다
         if (payload.mapScale !== MAP_SCALE) relayoutUnitsForMap(new Set(state.units.filter((u) => u.inHunt).map((u) => u.id)));
+        // 12-11: 「inHunt false인데 사냥터에 선」 유닛(존에 보냈던 유닛 등)은 본진 자리로 — 판정이 사냥 중/아님으로 갈리지 않게
+        //  존 유닛은 새로고침 · 재입장 때 본진 복귀가 사양(사용자 12-11: 재입장 유지 반려 — 저레벨 파티 보스를 바로 잡아 초보 쩔이 안 됨)
+        for (const u of state.units) {
+          if (u.inHunt || u.x < dividerX) continue;
+          const pos = baseSpotForTier(u.tier, u);
+          u.x = u.tx = pos.x;
+          u.y = u.ty = pos.y;
+        }
       }
       if (!("codex" in ps)) codexRetro(); // [A] 기존 계정 소급 1회
       for (const u of state.units) if (!isCodexOwned(u.tier)) state.sca.codex[u.tier] = true;
@@ -13521,6 +13537,11 @@
       u.inHunt = false;
       u.selected = false;
       state.zone.unitId = u.id;
+      { // 12-11: 보낸 유닛의 맵 좌표는 본진 자리로(사냥터 좌표가 남으면 새로고침 뒤 사냥 판정이 갈린다)
+        const pos = baseSpotForTier(u.tier, u);
+        u.x = u.tx = pos.x;
+        u.y = u.ty = pos.y;
+      }
       invalidateDPSCache();
       updateSelectionUI();
       const dps = getZoneUnitDPS(u);
@@ -16060,6 +16081,50 @@
       return true;
     }
 
+    // 근접 둘레 분산(기획 .189 후속 ③): 찍은 쪽 반원 · 머리 위 ±40° 비움 · 줄마다 반 칸 엇갈림 · 뒷줄 = 반경 1개 뒤 → [유닛, 자리]
+    const HEAD_GAP = (40 * Math.PI) / 180;
+    // 머리 위 띠(이름표 자리): 영역을 1.7배로 넓힌 타원 안 · 머리 방향 ±(40° + 10°) — 여기 떨어지는 유닛도 반원 줄로 보낸다
+    function inHeadBand(ob, x, y, ur) {
+      const [A, B] = obAxes(ob, ur);
+      const px = x - ob.cx, py = y - ob.cy;
+      const u = (px * ob.R.x + py * ob.R.y) / (A * 1.7), v = (px * ob.D.x + py * ob.D.y) / (B * 1.7);
+      if (u * u + v * v >= 1) return false;
+      const d = Math.atan2(v, u) + Math.PI / 2;
+      return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < HEAD_GAP + 0.18;
+    }
+    function arcRowSlots(ob, list, px, py) {
+      const urMax = list.reduce((m, u) => Math.max(m, unitBodyR(u.tier)), 0);
+      const hc = obstacleHit(ob, px, py, urMax);
+      const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+      const HEAD = -Math.PI / 2; // 정규화 공간에서 화면 위(머리) 방향
+      const [A, B] = obAxes(ob, urMax);
+      let th0 = hc && hc.q > 0.04 ? hc.th : Math.atan2(-ob.D.x / B, -ob.R.x / A); // 가운데를 찍으면 본진 쪽(월드 −x)
+      if (Math.abs(wrap(th0 - HEAD)) < HEAD_GAP + 0.35) th0 = HEAD + Math.sign(wrap(th0 - HEAD) || 1) * (HEAD_GAP + 0.35); // 머리 위를 찍으면 옆으로
+      const dth = Math.min(Math.PI / 6, (urMax * 1.6) / A); // 이웃 간격 ≈ 유닛 폭(정규화 각)
+      const ok = (a) => Math.abs(wrap(a - HEAD)) >= HEAD_GAP && Math.abs(wrap(a - th0)) <= Math.PI / 2 + 1e-6;
+      const out = [];
+      let k = 0;
+      for (let row = 0; k < list.length; row++) {
+        const angs = [];
+        const half = row % 2 ? 0.5 : 0; // 뒷줄은 반 칸 엇갈림
+        for (let j = 0; j < 200 && angs.length < 64; j++) {
+          const off = (Math.ceil(j / 2) + (j ? -half : half)) * dth * (j % 2 ? 1 : -1);
+          if (Math.abs(off) > Math.PI / 2 + dth) break;
+          if (ok(th0 + off)) angs.push(th0 + off);
+        }
+        if (!angs.length) angs.push(th0);
+        for (const a of angs) {
+          if (k >= list.length) break;
+          const u = list[k++];
+          const ur = unitBodyR(u.tier);
+          const b = obstacleBodyAt(ob, ur, a, 1.01);
+          const vx = b.x - ob.cx, vy = b.y - ob.cy, vl = Math.hypot(vx, vy) || 1;
+          const back = row * urMax; // 뒷줄 = 반경 1개씩 뒤
+          out.push([u, { x: b.x + (vx / vl) * back, y: b.y + (vy / vl) * back }]);
+        }
+      }
+      return out;
+    }
     // 묶음이 없을 때의 본진 자리: 본진 가운데(처음 카메라 중심) 둘레 8×9 칸
     function getBaseFormationCoords(index) {
       const col = index % 8;
@@ -16425,19 +16490,49 @@
       return getTotalDPS(res) + getCommanderDPS(res);
     }
     // 사냥 자리 = 사냥터 아래쪽 모서리(허수아비 뒤, 전선 대형 밖) · 대기 자리 = 본진 아래쪽 모서리(사냥터 경계 앞)
+    // 기획 .189 후속 ①②: 지휘관이 「보이는 사냥터」 안에 몸 · 이름표 · 발밑 원까지 다 들어오는 자리 범위(월드)
+    //  보이는 구역 = 전체 보기 배율에서 HUD 여백(위 상황판 · 오른쪽 버튼열 · 아래 패널)을 뺀 칸 ∩ 맵 — 화면 높이 · 콘솔 접힘/펼침마다 그때 값으로 다시 잰다
+    //  화면 축 기준 여유: 좌우 = max(몸 반폭 1.15r, 이름표 반폭) + 12px · 위 = 머리 1.25r + 이름표 높이 · 아래 = 발밑 원 1.2r + 여유
+    function commanderVisBounds(r) {
+      const z = Math.max(0.02, camMinZoom());
+      const mw = mapScreenW(), mh = mapScreenH();
+      const uw = (screenW - camPad.r) / z, ut = camPad.t / z, ub = camPad.b / z, uh = screenH / z - ut - ub;
+      const camX = uw >= mw ? (mw - uw) / 2 : 0;
+      const camY = uh >= mh ? (mh - uh) / 2 - ut : -ut;
+      const sx0 = Math.max(0, camX), sx1 = Math.min(mw, camX + uw);
+      const sy0 = Math.max(0, camY + ut), sy1 = Math.min(mh, camY + ut + uh);
+      const kpx = 1 / Math.max(0.02, canvasCssScale * z); // 화면 1px(전체 보기) = 월드 길이
+      let tagHalf = 60 * kpx;
+      try { ctx.save(); ctx.font = "bold 13px 'Noto Sans KR', sans-serif"; tagHalf = (ctx.measureText(`지휘관 Lv.${formatLvNum(state.sca.level || 1)}`).width / 2 + 4) * kpx; ctx.restore(); } catch (e) {}
+      const half = Math.max(r * 1.15, tagHalf) + 12 * kpx;
+      const up = r * 1.25 + 22 * kpx, down = r * 1.2 + 22 * kpx; // 이름표는 머리 위 또는 발아래(빈 쪽)
+      const a0 = sx0 + half, a1 = Math.max(a0, sx1 - half), b0 = sy0 + up, b1 = Math.max(b0, sy1 - down);
+      // 화면 (sx, sy) → 월드: 가로 = 그대로 · 세로 = (MAP_W − sy, sx)
+      return isPortrait ? { x0: MAP_W - b1, x1: MAP_W - b0, y0: a0, y1: a1 } : { x0: a0, x1: a1, y0: b0, y1: b1 };
+    }
     function commanderSpot(hunting) {
       // 12-09: 맵 확장 후 맨 아래는 처음 화면 밖 → 가운데 기준 아래쪽(배율 1 화면 안) · 외형 반경만큼 경계에서 띄움
       const r = commanderR();
-      // 12-11(구현 Cli 보고): 발밑 원 아래(≈ 1.2r)까지 「화면에 보이는 사냥터 안 · 하단 패널 위 경계」 안으로 — 가로는 전체 보기 배율에서 패널 위까지만 보인다
-      const visB = isPortrait ? ch : Math.min(ch, (screenH - camPad.t - camPad.b) / Math.max(0.02, camMinZoom()));
-      const y = Math.min(visB - r * 1.2 - 20, ch / 2 + 330);
-      if (!hunting) return { x: dividerX - r - 30, y };
+      const V = commanderVisBounds(r);
+      const clampV = (p) => ({ x: Math.min(V.x1, Math.max(V.x0, p.x)), y: Math.min(V.y1, Math.max(V.y0, p.y)) });
+      if (!hunting) return clampV({ x: dividerX - r - 30, y: ch / 2 + 330 });
       // 12-11 기획: 사냥 자리가 대상 충돌 영역에 닿으면 영역 밖으로 + 여유(지휘관 반경의 절반) — 외형이 커져도 붙지 않게
-      let sp = { x: dividerX + (cw - dividerX) * (isPortrait ? 0.72 : 0.88), y };
+      //  .189 후속 ①: 보이는 사냥터 안(x · y 둘 다)으로 클램프 → 그래도 영역에 닿으면 둘레를 돌며 「보이는 곳 · 영역 밖」 중 가장 가까운 자리
       const ob = huntObstacle(), rr = r * 1.5;
-      const h = obstacleHit(ob, sp.x, sp.y, rr);
-      if (h) sp = obstacleBodyAt(ob, rr, h.th, 1.02);
-      return { x: Math.min(cw - r - 10, Math.max(dividerX + r + 10, sp.x)), y: Math.min(visB - r * 1.2 - 20, Math.max(r + 10, sp.y)) };
+      const want = clampV({ x: Math.max(dividerX + r + 10, dividerX + (cw - dividerX) * (isPortrait ? 0.72 : 0.88)), y: ch / 2 + 330 });
+      const h = obstacleHit(ob, want.x, want.y, rr);
+      let sp = h ? clampV(obstacleBodyAt(ob, rr, h.th, 1.02)) : want;
+      if (obstacleHit(ob, sp.x, sp.y, rr)) {
+        let best = null, bd = Infinity;
+        for (let i = 0; i < 72; i++) {
+          const c = clampV(obstacleBodyAt(ob, rr, (i / 72) * Math.PI * 2, 1.02));
+          if (c.x < dividerX + r || obstacleHit(ob, c.x, c.y, rr)) continue;
+          const d = Math.hypot(c.x - want.x, c.y - want.y);
+          if (d < bd) { bd = d; best = c; }
+        }
+        if (best) sp = best;
+      }
+      return sp;
     }
     // 한 스텝: 이동 · 1초 공격(누적 시간만큼 빠짐없이). v = { huntDPS, armyDPS, dummyPos, bossDmgMult, goldMult }
     function stepCommander(dt, v) {
@@ -16870,22 +16965,14 @@
         u.tx = finalX;
         u.ty = finalY;
       });
-      // 12-11 충돌 영역: 대상 위를 찍으면 찍은 점에서 가장 가까운 둘레 점을 기준으로 둘레를 따라 나눠 선다(가운데부터 좌우 번갈아)
+      // 12-11 충돌 영역: 대상 위를 찍으면 찍은 쪽(공격 방향)에 얕은 반원 2~3줄로 선다 — 앞줄 = 둘레 바로 밖, 뒷줄 = 유닛 반경 1개씩 뒤
+      //  기획 .189 후속 ③: 둘레 한 줄 후광 모양 금지 · 머리 위 구간(이름표 자리) 비움 · 한 줄은 찍은 쪽 반원(±90°) 안만
       if (goingToHunt) {
         const ob = huntObstacle();
-        const inside = unitsToMove.filter((u) => !u.inZone && obstacleHit(ob, u.tx, u.ty, unitBodyR(u.tier)));
-        if (inside.length) {
-          const urMax = inside.reduce((m, u) => Math.max(m, unitBodyR(u.tier)), 0);
-          const hc = obstacleHit(ob, destX, destY, urMax) || obstacleHit(ob, inside[0].tx, inside[0].ty, urMax);
-          const th0 = hc ? hc.th : Math.PI;
-          const A = obAxes(ob, urMax)[0];
-          const dth = Math.min(Math.PI / 6, (urMax * 1.6) / A); // 이웃 간격 ≈ 유닛 폭(정규화 각)
-          inside.forEach((u, k) => {
-            const off = k === 0 ? 0 : Math.ceil(k / 2) * dth * (k % 2 ? 1 : -1);
-            const p = obstacleBodyAt(ob, unitBodyR(u.tier), th0 + off, 1.01);
-            u.tx = Math.max(dividerX + 20, Math.min(cw - 20, p.x));
-            u.ty = Math.max(62, Math.min(ch - 20, p.y));
-          });
+        const inside = unitsToMove.filter((u) => !u.inZone && (obstacleHit(ob, u.tx, u.ty, unitBodyR(u.tier)) || inHeadBand(ob, u.tx, u.ty, unitBodyR(u.tier))));
+        if (inside.length) for (const [u, p] of arcRowSlots(ob, inside, destX, destY)) {
+          u.tx = Math.max(dividerX + 20, Math.min(cw - 20, p.x));
+          u.ty = Math.max(62, Math.min(ch - 20, p.y));
         }
       }
 
@@ -18292,7 +18379,10 @@
       ctx.font = `bold ${dFont.toFixed(1)}px 'Noto Sans KR', sans-serif`;
       ctx.fillStyle = dummy.accent;
       const dTagDy = -(spriteDrawn ? r * 1.24 : r) - 14 - dFont * 0.3;
-      fillTextUpright(`${dummy.stageLabel} · ${dummy.name}`, x, y, 0, dTagDy); // 도트는 키가 2.15r이라 이름표를 그림 위로
+      const tagText = `${dummy.stageLabel} · ${dummy.name}`;
+      // 기획 .189 후속 ③: 이름표는 유닛 · 지휘관보다 위 층 — 내 전장 그리기에서는 미뤄 두었다가 유닛 · 표지를 다 그린 뒤 그린다
+      const drawTag = () => { ctx.save(); ctx.textAlign = "center"; ctx.font = `bold ${dFont.toFixed(1)}px 'Noto Sans KR', sans-serif`; ctx.fillStyle = dummy.accent; fillTextUpright(tagText, x, y, 0, dTagDy); ctx.restore(); };
+      if (deferTargetTag) pendingTargetTag = drawTag; else fillTextUpright(tagText, x, y, 0, dTagDy); // 도트는 키가 2.15r이라 이름표를 그림 위로
       { // 12-11: 허수아비 이름표 상자(CSS px) — 지휘관 이름표가 피해 간다(지휘관 크기 상향 뒤 같은 높이에서 겹침)
         const k = Math.max(0.05, canvasCssScale) * camera.zoom;
         const [px, py] = worldToCssPx(x, y);
@@ -18302,6 +18392,7 @@
       }
     }
     let dummyTagBox = null;
+    let deferTargetTag = false, pendingTargetTag = null; // 대상 이름표를 맨 위 층으로 미루기(내 전장 그리기 동안만)
 
     // =========================================================================
     // 12. COMBAT, FX PROJECTILES & MAIN ANIMATION LOOP
@@ -20448,6 +20539,8 @@
         drawQ.sort((p, q) => p.d - q.d || p.i - q.i);
         const tD = obDepth(huntObstacle());
         let tDone = false;
+        deferTargetTag = true;
+        pendingTargetTag = null;
         for (const e of drawQ) {
           if (!tDone && e.d >= tD) { drawHuntTargetNow(); tDone = true; }
           if (e.cmd) { drawCommanderSprite(ctx, state.commander, timeSec); continue; }
@@ -20455,7 +20548,9 @@
           if (e.n > 1) unitLabelQueue[unitLabelQueue.length - 1].n = e.n; // 기획 12-10: 묶음 표지 「n강 ×m」
         }
         if (!tDone) drawHuntTargetNow();
+        deferTargetTag = false;
         flushUnitLabels();
+        if (pendingTargetTag) { pendingTargetTag(); pendingTargetTag = null; } // 이름표 = 유닛 · 지휘관 · 강 표지보다 위
         drawEnhanceFxWorld();
         drawSupplyFxWorld();
       }
@@ -22131,7 +22226,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.189";
+    const BUILD_ID = "2026-12-11.190";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
