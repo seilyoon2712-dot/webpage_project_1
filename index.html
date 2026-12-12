@@ -703,9 +703,15 @@
     .map-btn:disabled { background: #0f172a; border-color: #334155; color: #64748b; }
     .map-pop__hint { margin: 6px 2px 0; font-size: 11px; color: #8494a9; }
     /* 35: 선택 해제 버튼 — 보이는 상자는 작게, 터치 영역은 44px(음수 여백으로 칸 크기는 그대로) */
-    #selection-info .sel-info__text { padding-right: 30px; }
-    .sel-clear-btn { position: absolute; top: 6px; right: 6px; z-index: 1; width: 28px; height: 28px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(148, 163, 184, 0.5); color: #e2e8f0; touch-action: manipulation; }
-    .sel-clear-btn::after { content: ""; position: absolute; inset: -8px; }
+    /* 기획 12-12: 닫기(X) = 패널 안 오른쪽 끝 고정 칸(32px) · 글줄 · 버튼 줄은 X 칸 + 간격 8px을 뺀 너비 안에서만(패널 오른쪽 여백 46px) */
+    #selection-info { padding-right: 46px; }
+    #selection-info.sel-tight .sel-info__actions { gap: 6px; }
+    #selection-info .sel-info__actions { min-width: 0; max-width: 100%; }
+    #selection-info .sel-info__actions > button { max-width: 100%; }
+    #selection-info.sel-wrap .sel-info__actions > button { white-space: normal; text-align: left; } /* 축소 · 2줄로도 한 버튼이 줄 폭을 넘을 때만 버튼 안 줄바꿈(잘림 금지) */
+    #selection-info.sel-tight .sel-info__actions button { padding: 4px 8px; font-size: 11px; }
+    .sel-clear-btn { position: absolute; top: 6px; right: 6px; z-index: 1; width: 32px; height: 32px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(148, 163, 184, 0.5); color: #e2e8f0; touch-action: manipulation; }
+    .sel-clear-btn::after { content: ""; position: absolute; inset: -4px -6px -4px -4px; } /* 누름 영역 40px · 왼쪽은 버튼 줄과 8px 간격 안에서만 */
     /* 36 드랍 이펙트: 아이템이 닿은 획득처 버튼이 한 번 반짝 */
     /* 38 UI 전수 점검(A) — 대비 · 최소 글자 크기. 모양은 그대로, 읽기만 쉽게 */
     body .text-slate-500 { color: #8494a9; }            /* 회색 보조 글자 3.7 → 4.7:1 이상(어두운 판 위) */
@@ -804,13 +810,13 @@
       display: none;
     }
     #selection-info.is-compact {
-      padding: 4px 6px;
+      padding: 4px 46px 4px 6px;
       row-gap: 4px;
       column-gap: 6px;
     }
     #selection-info.is-compact .sel-info__actions {
       gap: 4px;
-      flex-wrap: nowrap;
+      flex-wrap: wrap; /* 기획 12-12: 넘치면 버튼 줄 2줄(패널 밖으로 새지 않게) */
     }
     #selection-info.is-compact .sel-info__actions button {
       padding: 3px 6px;
@@ -10281,14 +10287,21 @@
           const ar = atkRestKeys(poolKey);
           let order = tf.length || ar.length ? [...tf, ...order0, ...ar] : order0;
           // 12-11 보고 09 대비: opts.statOrder = "enh"(기본 · 강화 확률 우선 = 위 순서) | "atk"(공격력 우선 — 최고 강 구간까지의 공격력 구간 줄 전 뎁스 + 단수 공격 줄을 맨 앞, 나머지는 기본 순서)
-          if (opts.statOrder === "atk") {
+          if (opts.statOrder === "atk" || opts.statOrder === "enhAtk") {
             const atkAll = [...atkSegKeys(poolKey, [1, 2, 3, 4, 5, 6]), ...(poolKey === "dan" ? ["atk1", "atk2", "atk3", "atk4"] : [])].filter((k) => pool.defs.some((d) => d.key === k));
-            order = [...atkAll, ...order.filter((k) => !atkAll.includes(k))];
+            // 12-12 r18 기획: "enhAtk" = 강화 확률 줄 먼저(1~59강 줄 전 뎁스 · 최고 강이 들어선 60강+ 구간 줄 전 뎁스) → 그 뒤 공격 우선
+            const enhAll = opts.statOrder === "enhAtk" ? pool.defs.filter((d) => { if (d.inf) return false; const m = /강화 확률 \((\d+)~\d+강\)/.exec(String(d.line)); return m && Number(m[1]) <= Math.max(1, BL.top); }).map((d) => d.key) : [];
+            order = [...enhAll, ...atkAll, ...order.filter((k) => !atkAll.includes(k) && !enhAll.includes(k))];
           }
           // 12-11 4종 빌드: opts.goldFirst = ["mastery"](숙련 골드 몰빵) | ["player"](플레이어 골드 몰빵) — 그 갈래의 골드 줄 전 뎁스를 맨 앞
           if (opts.goldFirst && opts.goldFirst.includes(poolKey)) {
             const gAll = pool.defs.filter((d) => d.line === "골드 획득량").map((d) => d.key);
             order = [...gAll, ...order.filter((k) => !gAll.includes(k))];
+          }
+          // 12-12 r18 E: opts.focus = { pools: [...], line: "줄 이름" } — 그 줄 전 뎁스를 맨 앞(단독 집중 빌드)
+          if (opts.focus && (opts.focus.pools || []).includes(poolKey)) {
+            const fAll = pool.defs.filter((d) => d.line === opts.focus.line || (opts.focus.atkSeg && d.atkSeg != null)).map((d) => d.key);
+            order = [...fAll, ...order.filter((k) => !fAll.includes(k))];
           }
           while (sim[pool.pointsKey] > 0) {
             const d = order.map((k) => pool.defs.find((x) => x.key === k)).find((x) => x && (bag[x.key] || 0) < x.cap && getStatGate(poolKey, x).unlocked);
@@ -10361,6 +10374,7 @@
         const DAN_D = DUMMIES.find((d) => d.isDan);
         let danShare = 0, blDn = 0, simCardEff = null;
         let zbDay = -1, zbToday = 0, zbBest = 0; // 12-12 opts.zb 파티 보스
+        let bmDone = false, simIncomeNow = 0; const goldHAt = {}, buyTier = {}, enhAt = {}; // 12-12 r18: opts.bm(BM 구매 시점) · 최고 강 도달 시 시간당 골드 · 강별 구매 수
         const danGain = (amount) => {
           if (!(amount > 0) || sim.danLevel >= DAN_MAX) return;
           sim.danExp += amount * (LUCK && isBuffActive("dan") ? BUFF_MULT : 1) * (1 + (crEff("dexp") + poolLineTotal("dan", "단수 경험치 획득량") + petEff("dexp") + mapEff("exp")) / 100) * getBmExpMult("dexp") * BT.expGain.dan; // = addDanExp
@@ -10542,6 +10556,13 @@
             let danEx = 0; // 12-12 보고 16 2항: 사냥 유닛 강별 기준 DPS 합 − 단수 허수아비 방어(실게임 danBaseExcess와 같음 · 실제 DPS가 방어를 못 넘으면 0)
             if (danShare > 0 && DAN_D && dpsVs(dummyCritResist(DAN_D)) > dummyDefense(DAN_D)) { let bs = 0; for (let k = 1; k <= MAX_UNIT_TIER; k++) if (A.h[k]) bs += A.h[k] * UNITS_DB[k - 1].baseDPS; danEx = Math.max(0, bs - DAN_D.defenseDPS); }
             income *= 1 - danShare;
+            simIncomeNow = income; // r18: 그 순간 사냥 골드/초(버프 · 보스 시간 빼기 전)
+            if (opts.bm && !bmDone && t >= (opts.bm.atH || 0) * 3600) { // r18 D: BM 구매 — 유료 펫(레벨 0으로 보유 · 이후 코어로 성장) · 스킨
+              bmDone = true;
+              for (const id of opts.bm.pets || []) if (!sim.pets[id]) sim.pets[id] = { lv: 0 };
+              for (const id of opts.bm.skins || []) sim.skins[id] = true;
+              petVer++; invalidateDPSCache(); simStatVer++;
+            }
             let pick = null;
             for (const b of PERSONAL_BOSSES) {
               const eff = dpsVs(bossCritResist(b)) * cBdm - b.defenseDPS;
@@ -10751,7 +10772,7 @@
               if (richTier > 0) {
                 const pr = BUY_BASE_PRICES[richTier] * (1 + 0.5 * Math.log2(richMult));
                 const n = Math.min(Math.floor(gold / pr), Math.floor((richMult * dt) / AUTO_TICK_SEC), MAX_TOTAL_UNITS - total0);
-                if (n > 0) { gold -= n * pr; cnt[richTier] += n; base[richTier] += n; srcAt[richTier] = "buy"; acq.buyN += n; acq.buyMax = Math.max(acq.buyMax, richTier); }
+                if (n > 0) { gold -= n * pr; cnt[richTier] += n; base[richTier] += n; srcAt[richTier] = "buy"; acq.buyN += n; acq.buyMax = Math.max(acq.buyMax, richTier); buyTier[richTier] = (buyTier[richTier] || 0) + n; }
               }
             }
             if (MAXB) {
@@ -10764,7 +10785,7 @@
                 for (const mm of BUY_MULTIPLIERS) if (gold >= mm * BUY_BASE_PRICES[kb] * getBuyMultiplierPremium(mm)) m = mm;
                 const pr = BUY_BASE_PRICES[kb] * getBuyMultiplierPremium(m);
                 const n = Math.min(Math.floor(gold / pr), Math.floor((m * dt) / AUTO_TICK_SEC), MAX_TOTAL_UNITS - totalB);
-                if (n > 0) { gold -= n * pr; cnt[kb] += n; base[kb] += n; srcAt[kb] = "buy"; acq.buyN += n; acq.buyMax = Math.max(acq.buyMax, kb); acq.buyGold += n * pr; lastBuyKb = kb; }
+                if (n > 0) { gold -= n * pr; cnt[kb] += n; base[kb] += n; srcAt[kb] = "buy"; acq.buyN += n; acq.buyMax = Math.max(acq.buyMax, kb); acq.buyGold += n * pr; lastBuyKb = kb; buyTier[kb] = (buyTier[kb] || 0) + n; }
               }
             }
             // 구매: 강화할 본진 유닛이 없으면 1강(유리한 고단계가 있으면 그 단계)
@@ -10777,7 +10798,7 @@
               const pBulk = BUY_BASE_PRICES[1] * (1 + 0.5 * Math.log2(128));
               const n = gold >= room * pBulk ? room : Math.min(room, Math.floor(gold / BUY_BASE_PRICES[1]), Math.floor(dt / AUTO_TICK_SEC));
               const unit = n === room && gold >= room * pBulk ? pBulk : BUY_BASE_PRICES[1];
-              if (n > 0) { gold -= n * unit; cnt[1] += n; srcAt[1] = "buy"; acq.buyN += n; acq.buyMax = Math.max(acq.buyMax, 1); }
+              if (n > 0) { gold -= n * unit; cnt[1] += n; srcAt[1] = "buy"; acq.buyN += n; acq.buyMax = Math.max(acq.buyMax, 1); buyTier[1] = (buyTier[1] || 0) + n; }
             }
             // 15-A 상자 드랍(보스 시간 제외 · 허수아비 처치 가능할 때) → 즉시 개봉
             //  판매(기획 결정 라): 상자 유닛 중 15강↑ · 사냥 최저 강 −4 이하만 판다. 나머지 상자 유닛은 생산에 쓴다
@@ -10909,7 +10930,7 @@
               for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { tp = k; break; }
               if (!opts.heldTop) tp = Math.max(tp, maxEnh); // 12-12 r15b: 실게임 최고 강(progLog.top · 도감)은 순간 도달도 센다 — 종전(보유 기준)은 opts.heldTop
               if (t >= series10h.length * 36000) series10h.push({ h: +(t / 3600).toFixed(1), top: tp, level: sim.level, mastery: sim.masteryLevel, dan: sim.danLevel, buyN: acq.buyN, fails: acq.fails, soldN: Object.values(acq.sold).reduce((a, b) => a + b, 0), msSell: Math.round(acq.msSell), msFail: Math.round(acq.msFail), msCap: masteryLevelCap(sim.level), msCapPct: +(100 * acq.msCapSec / Math.max(1, t)).toFixed(1), made60: acq.made60, fail60: acq.fail60, bandSold: acq.bandSold, try74: acq.try74, sold60: acq.sold60, seg: segSum(), cy: { ...acq.cy }, cyHeld: { ...sim.crystals }, gates: gateK(), soldBought: acq.soldBought, g5859: (sim.crystalStats.g1 || {}).g5859 || 0, g7980: (sim.crystalStats.g2 || {}).g7980 || 0, pbossKills: acq.pbossKills }); // 12-11 보고 13 준비: 10시간 간격 레벨 기록
-              for (let k = 1; k <= tp; k++) if (topReach[k] == null) { topReach[k] = t; if (ACQ_AT.includes(k)) acqSnap(k); if (k === 40 || (k >= 58 && k <= 82)) topAt[k] = { h: +(t / 3600).toFixed(1), low: A.low, cap: A.cap, src: srcAt[k] || "", lv: sim.level, ms: sim.masteryLevel, dan: sim.danLevel || 0, left: [sim.statPoints, sim.masteryPoints, sim.danPoints], cy: { ...sim.crystals }, g5859: (sim.crystalStats.g1 || {}).g5859 || 0, g7980: (sim.crystalStats.g2 || {}).g7980 || 0 }; } // 보고 10 §5: 시점 Lv · 숙련 · 단수 · 남은 포인트 · 크리스탈 · 관문 줄 회수
+              for (let k = 1; k <= tp; k++) if (topReach[k] == null) { topReach[k] = t; if (k === 42 || k === 46 || k === 52 || k === 59) goldHAt[k] = { h: +(t / 3600).toFixed(2), gph: simIncomeNow * 3600 }; if (k === 40 || k === 50 || k === 60 || k === 70 || k === 80) { const ep = (pk, re) => { const b = sim[STAT_POOLS[pk].statsKey] || {}; let n = 0; for (const d of STAT_POOLS[pk].defs) if (re.test(String(d.line))) n += b[d.key] || 0; return n; }; enhAt[k] = { h: +(t / 3600).toFixed(2), bonus: getEnhanceBonusPct(), p159: ep("player", /강화 확률 \(1~59강\)/), d159: ep("dan", /강화 확률 \(1~59강\)/), pSeg: ep("player", /강화 확률 \((6|8|9|10)\d*~/), dSeg: ep("dan", /강화 확률 \((6|8|9|10)\d*~/), mSeg: ep("mastery", /강화 확률/), chance: getFinalEnhanceChance(k) }; } if (ACQ_AT.includes(k)) acqSnap(k); if (k === 40 || (k >= 58 && k <= 82)) topAt[k] = { h: +(t / 3600).toFixed(1), low: A.low, cap: A.cap, src: srcAt[k] || "", lv: sim.level, ms: sim.masteryLevel, dan: sim.danLevel || 0, left: [sim.statPoints, sim.masteryPoints, sim.danPoints], cy: { ...sim.crystals }, g5859: (sim.crystalStats.g1 || {}).g5859 || 0, g7980: (sim.crystalStats.g2 || {}).g7980 || 0 }; } // 보고 10 §5: 시점 Lv · 숙련 · 단수 · 남은 포인트 · 크리스탈 · 관문 줄 회수
               blTop(tp);
             }
             blGph = income * (1 - bossFrac) * 3600; // 봇의 시간당 골드 = 그 시점 초당 수익 × 3600
@@ -10989,7 +11010,7 @@
           snaps, recTimes,
           topReach, // 12-10 D: 계정 최고 강 k를 처음 손에 넣은 시각(초, 오프라인 정산 포함)
           post60, topAt, // v6c 측정 덤프
-          acqAt, acqEnd: (acqSnap("end"), acqAt.end), series10h, // 12-11 밸런스 보고 12: 40 · 60 · 80강 첫 도달 시점 획득 누적(+ 끝)
+          acqAt, acqEnd: (acqSnap("end"), acqAt.end), series10h, goldHAt, buyTier, enhAt, // r18 // 12-11 밸런스 보고 12: 40 · 60 · 80강 첫 도달 시점 획득 누적(+ 끝)
           progLog: (() => {
             // 일자별 접속: 플레이어형 = 하루 sessions × minutes 접속 · 표준 = 하루 24시간 연속(최근 30일, 기준일 2026-01-01)
             BL.c = blCounters();
@@ -16078,7 +16099,12 @@
       // 왼쪽 아래: 선택 창 위에 지휘관 카드(둘 다 하단 패널 위)
       let by = HUD_M + bottom;
       const sel = document.getElementById("selection-info");
-      if (sel) { put(sel, "bottom", by); put(sel, "left", HUD_M); }
+      if (sel) {
+        put(sel, "bottom", by);
+        // 기획 12-12: 세로는 선택 창을 맵 틀이 아니라 전장 폭 기준으로(왼쪽 8px ~ 확대/축소 버튼 칸 앞 8px) → 버튼 문구가 덜 접힌다
+        if (isPortrait) { const zl = zc && zc.offsetWidth ? fr.left + parseFloat(zc.style.left || "0") : host.right; put(sel, "left", HUD_M - gutterL); put(sel, "right", Math.max(HUD_M, fr.right - zl + HUD_M) + "px"); put(sel, "maxWidth", "none"); }
+        else { put(sel, "left", HUD_M); put(sel, "right", ""); put(sel, "maxWidth", ""); }
+      }
       if (vis(sel)) by += sel.offsetHeight + HUD_GAP;
       const cc = document.getElementById("cmd-card");
       if (cc) { put(cc, "bottom", by); put(cc, "left", HUD_M); }
@@ -16235,11 +16261,30 @@
       if (typeof layoutStageHud === "function") try { layoutStageHud(); } catch (e) {}
     }
     const SEL_COMPACT_STAGE_W = 560;
+    // 기획 12-12: 버튼 문구가 길면(「+112강 파티 보스 존으로」 · 외국어) 줄바꿈 대신 버튼 축소(sel-tight) → 그래도 넘치면 버튼 줄 2줄. 문구 잘림 없음
+    //  문구 · 폭이 바뀔 때만 잰다(매 프레임 측정 금지)
+    let selFitKey = "";
+    function fitSelActions() {
+      const box = document.getElementById("selection-info");
+      if (!box || box.classList.contains("hidden")) return;
+      const row = box.querySelector(".sel-info__actions");
+      if (!row) return;
+      const btns = [...row.children].filter((b) => !b.classList.contains("hidden"));
+      const key = btns.map((b) => b.textContent).join("|") + "#" + Math.round(box.parentElement.getBoundingClientRect().width) + box.className + box.style.left + box.style.right;
+      if (key === selFitKey) return;
+      box.classList.remove("sel-tight", "sel-wrap");
+      const over = () => row.scrollWidth > row.clientWidth + 1 || new Set(btns.map((b) => b.offsetTop)).size > 1 || btns.some((b) => b.scrollWidth > b.clientWidth + 1);
+      if (btns.length && over()) box.classList.add("sel-tight");
+      if (btns.some((b) => b.scrollWidth > b.clientWidth + 1)) box.classList.add("sel-wrap");
+      selFitKey = btns.map((b) => b.textContent).join("|") + "#" + Math.round(box.parentElement.getBoundingClientRect().width) + box.className + box.style.left + box.style.right;
+      if (!fitSelActions.again) { fitSelActions.again = true; setTimeout(() => { selFitKey = ""; fitSelActions(); fitSelActions.again = false; }, 120); } // 첫 표시 직후 배치가 덜 끝난 측정을 한 번 더 잰다
+    }
     let cameraPlaced = false; // 처음 한 번 · 화면 회전 때 전체 보기로
     function resizeCanvas() {
       // 가로에서 맵이 좁으면(창 모드 등) 선택 창 압축: 수치 요약·「선택 유닛」 앞말 숨김
       const selBox = document.getElementById("selection-info");
       if (selBox && selBox.parentElement) selBox.classList.toggle("is-compact", !isPortrait && selBox.parentElement.getBoundingClientRect().width < SEL_COMPACT_STAGE_W);
+      fitSelActions();
       const containerRect = stageContainer ? stageContainer.getBoundingClientRect() : canvas.parentElement.getBoundingClientRect();
       const availW = Math.max(90, containerRect.width);
       const availH = Math.max(90, containerRect.height);
@@ -18223,6 +18268,7 @@
           sellBtn.classList.toggle("opacity-60", state.gold < sellCostOf(sellable[0].tier));
         }
       }
+      fitSelActions();
     }
 
     // 판매 대상에 이 강 이상이 1기라도 있으면 확인 팝업(60강 이하만이면 바로 판매)
@@ -23407,7 +23453,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-12.223";
+    const BUILD_ID = "2026-12-12.224";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
