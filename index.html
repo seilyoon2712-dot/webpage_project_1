@@ -487,6 +487,16 @@
     #hud-more-pop .icon-reddot, #hud-more-pop .icon-dot, #hud-more-pop .icon-badge { left: 26px; right: auto; }
     /* 퀘스트 리뉴얼 · 출석(01c · 사용자 12-11) */
     .q-gauge-fill { background: linear-gradient(90deg, #22d3ee, #a78bfa 60%, #fbbf24); }
+    .cr-amt { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; white-space: nowrap; }
+    .cr-amt > svg { flex-shrink: 0; }
+    /* 기획 12-12 ①: 보상 미리보기 말풍선(퀘스트 상자 · 출석) — 몸체 fixed · 화면 안으로 클램프 · 꼬리는 앵커 중심 */
+    #rew-tip { position: fixed; z-index: 95; min-width: 76px; max-width: 220px; padding: 6px 8px; border-radius: 10px; background: #0f172a; border: 1.5px solid rgba(251,191,36,.75); box-shadow: 0 8px 24px rgba(0,0,0,.55); pointer-events: auto; }
+    #rew-tip.hidden { display: none; }
+    #rew-tip .rt-row { display: flex; align-items: center; gap: 6px; min-height: 24px; font-size: 12px; font-weight: 800; color: #fef3c7; white-space: nowrap; }
+    #rew-tip .rt-tag { font-size: 11px; font-weight: 700; color: #94a3b8; text-align: center; margin-bottom: 2px; }
+    #rew-tip::after { content: ""; position: absolute; left: var(--ax, 50%); width: 10px; height: 10px; background: #0f172a; border: 1.5px solid rgba(251,191,36,.75); transform: translateX(-50%) rotate(45deg); }
+    #rew-tip.is-up::after { bottom: -6px; border-top: 0; border-left: 0; }
+    #rew-tip.is-down::after { top: -6px; border-bottom: 0; border-right: 0; }
     .q-chest { position: absolute; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; border-radius: 12px; }
     .q-chest.is-ready { animation: qGlow 2s ease-in-out infinite; }
     .q-chest.is-done { opacity: .45; filter: saturate(.4); }
@@ -881,9 +891,9 @@
         <span class="text-amber-400 font-bold">G</span>
         <span id="hud-gold" class="font-sc font-bold text-amber-300">200</span>
       </div>
-      <div class="flex items-center gap-1.5 bg-slate-900/90 border border-cyan-500/40 px-2.5 py-1 rounded-lg" title="크레딧">
-        <span class="text-cyan-400 font-bold">CR</span>
-        <span id="hud-credits" class="font-sc font-bold text-cyan-300">0</span>
+      <div class="flex items-center gap-1.5 bg-slate-900/90 border border-emerald-500/50 px-2.5 py-1 rounded-lg" title="크레딧">
+        <span id="hud-credits-ic" class="flex items-center"></span>
+        <span id="hud-credits" class="font-sc font-bold text-emerald-200">0</span>
       </div>
       <div class="flex items-center gap-1.5 bg-slate-900/90 border border-rose-500/40 px-2.5 py-1 rounded-lg" title="현재 총 DPS">
         <span class="text-rose-400 font-bold">DPS</span>
@@ -4463,7 +4473,7 @@
           : `<button type="button" disabled class="sc-btn shrink-0 bg-slate-800 border border-slate-600 text-slate-400 px-2 py-1.5 rounded-lg text-xs font-bold">곧 열려요</button>`;
       return `<div class="rounded-xl px-2.5 py-2 border ${own ? "bg-emerald-950/40 border-emerald-500/60" : "bg-slate-900/85 border-slate-700"} flex items-center gap-2" data-paid="${d.id}">
         <span class="shrink-0 flex items-end justify-center" style="width:${cell}px;height:${cell}px">${paidThumb(d.id, cell)}</span>
-        <span class="min-w-0 flex-1"><span class="flex items-center gap-1.5"><span class="text-sm font-bold text-slate-100">${d.name}</span><span class="text-[11px] font-bold text-cyan-300 whitespace-nowrap">${d.cr} CR</span></span><span class="mt-1 flex flex-col gap-0.5">${d.stats.map(paidStatLine).join("")}</span>${d.id.indexOf("pet_") === 0 ? `<span class="block text-[11px] text-slate-500">+50 강화 기준 최대치</span>` : ""}</span>
+        <span class="min-w-0 flex-1"><span class="flex items-center gap-1.5"><span class="text-sm font-bold text-slate-100">${d.name}</span><span class="text-[11px] font-bold text-emerald-200 whitespace-nowrap">${crAmt(d.cr, 12)}</span></span><span class="mt-1 flex flex-col gap-0.5">${d.stats.map(paidStatLine).join("")}</span>${d.id.indexOf("pet_") === 0 ? `<span class="block text-[11px] text-slate-500">+50 강화 기준 최대치</span>` : ""}</span>
         ${btn}
       </div>`;
     }
@@ -4473,7 +4483,7 @@
       setHtmlIfChanged(document.getElementById("shop-tabs"), [["skin", "스킨"], ["pet", "펫"]].map(([k, l]) => `<button type="button" onclick="setShopTab('${k}')" class="sc-btn flex-1 px-2 py-1.5 rounded-lg text-xs font-bold ${shopTab === k ? "bg-amber-600 text-white border border-amber-300" : "bg-slate-800 text-slate-300 border border-slate-600"}">${l}</button>`).join(""));
       const list = shopTab === "skin" ? PAID_SKINS : PAID_PETS;
       setHtmlIfChanged(document.getElementById("shop-list"), list.map((d) => paidCardHtml(d)).join(""));
-      document.getElementById("shop-credits").textContent = `보유 크레딧 ${cr.toLocaleString()}`;
+      document.getElementById("shop-credits").innerHTML = `보유 ${crAmt(cr, 14)}`;
     }
     window.openShop = function (tab) {
       if (spectatingMemberKey) return;
@@ -4494,8 +4504,8 @@
       const cr = state.sca.credits || 0;
       const row = (k, v) => `<div class="flex justify-between gap-3"><span class="text-slate-400">${k}</span><b>${v}</b></div>`;
       document.getElementById("paid-confirm-body").innerHTML =
-        `<div class="flex justify-center">${paidThumb(id, 72)}</div><div class="text-center text-sm"><b>${d.name}</b>을(를) <b class="text-cyan-300">${d.cr} CR</b>로 구매합니다</div>` +
-        row("보유 크레딧", `${cr.toLocaleString()} → ${(cr - d.cr).toLocaleString()}`) +
+        `<div class="flex justify-center">${paidThumb(id, 72)}</div><div class="text-center text-sm"><b>${d.name}</b>을(를) <b class="text-emerald-200">${crAmt(d.cr, 16)}</b>로 구매합니다</div>` +
+        row("보유 크레딧", `${crAmt(cr, 14)} → ${crAmt(cr - d.cr, 14)}`) +
         (cr < d.cr ? `<div class="text-center text-rose-300 font-bold">크레딧이 모자라요</div>` : "");
       const ok = document.getElementById("paid-confirm-ok");
       ok.disabled = cr < d.cr;
@@ -5411,7 +5421,7 @@
       if (!d || !def || (!isSkin && !def.paid)) return false;
       if (isPaidOwned(id)) { showToast("이미 보유 중이에요", "info"); return false; } // 재구매 차단
       const price = def.price; // 가격 = 효과 표(SKIN_DEFS · PET_DEFS) 기준
-      if (Math.floor(state.sca.credits || 0) < price) { showToast(`크레딧이 모자라요 (필요 ${price} CR · 보유 ${Math.floor(state.sca.credits || 0)} CR)`, "warn"); return false; }
+      if (Math.floor(state.sca.credits || 0) < price) { showToast(`크레딧이 모자라요 (필요 ${price} · 보유 ${Math.floor(state.sca.credits || 0)})`, "warn"); return false; }
       if (!crSpend(price, "shop")) return false;
       if (isSkin) { if (!state.sca.skins || typeof state.sca.skins !== "object") state.sca.skins = {}; state.sca.skins[id] = true; skinVer++; }
       else { if (!state.sca.pets || typeof state.sca.pets !== "object") state.sca.pets = {}; state.sca.pets[id] = { lv: 0 }; petVer++; }
@@ -5421,7 +5431,7 @@
       invalidateDPSCache();
       if (typeof markJournalDirty === "function") markJournalDirty();
       paidSaveNow(); // 차감 + 보유 기록이 같은 저장 1회에 실린다(메모리에서 함께 바뀐 뒤 저장)
-      showToast(`${d.name} 구매 완료 · −${price} CR`, "ok");
+      showToast(`${d.name} 구매 완료 · 크레딧 −${price}`, "ok");
       return true;
     }
     // 즉시 저장. 직전 저장과 5초 안이면(S-1 규칙 R4 간격) 그 뒤 1회로 미룬다 — 연속 구매 2건도 한 저장에 함께 실린다
@@ -6386,6 +6396,15 @@
       const g = CRYSTAL_GRADES.find((x) => x.id === gid) || CRYSTAL_GRADES[0];
       return `<svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true"><path d="M24 3 L38 17 L24 45 L10 17 Z" fill="${g.fill}" stroke="${g.stroke}" stroke-width="2.4" stroke-linejoin="round"/><path d="M10 17 H38 M24 3 L18 17 L24 45 L30 17 Z" fill="none" stroke="${g.stroke}" stroke-width="1.4" stroke-linejoin="round" opacity="0.8"/><path d="M24 8 L20 16 H28 Z" fill="${g.core}" opacity="0.85"/></svg>`;
     }
+    // 기획 12-12 ②: 크레딧 = 금테 브릴리언트 컷 에메랄드(크리스탈 등급색 하늘 · 보라 · 호박과 겹치지 않게 · 모양도 세로 결정형과 다르게)
+    function creditIconSvg(size = 14) {
+      return `<svg class="cr-gem" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path d="M7 3.5 H17 L21.5 9.5 L12 21 L2.5 9.5 Z" fill="#047857"/><path d="M7 3.5 H17 L21.5 9.5 H2.5 Z" fill="#10b981"/><path d="M9.6 3.5 L8 9.5 L12 21 L16 9.5 L14.4 3.5 M8 9.5 L12 3.5 L16 9.5" fill="none" stroke="#a7f3d0" stroke-width="1" stroke-linejoin="round"/><path d="M2.5 9.5 H21.5" stroke="#fde68a" stroke-width="1"/><path d="M7 3.5 H17 L21.5 9.5 L12 21 L2.5 9.5 Z" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.6 5 H10.4 L9.4 8 Z" fill="#ecfdf5"/></svg>`;
+    }
+    // 보석 + 숫자(가격 · 보유 · 보상). 글자 11px → 12 · 12px → 14 · 14px → 16 · 16px → 18(정수 px · 벡터라 흐림 없음)
+    function crAmt(n, size = 14, sign = "") {
+      const v = typeof n === "number" ? Math.floor(n).toLocaleString() : n;
+      return `<span class="cr-amt" aria-label="크레딧 ${sign}${v}">${creditIconSvg(size)}<span>${sign}${v}</span></span>`;
+    }
     function normalizeCrystalFields(sca) {
       const num = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
       const c = sca.crystals && typeof sca.crystals === "object" ? sca.crystals : {};
@@ -6535,9 +6554,9 @@
       }).join("");
       if (!PET_BY_ID[petSelected]) {
         const p = PAID_BY_ID[petSelected];
-        const body = `<div class="flex flex-col items-center gap-1 pt-1 pb-2"><span class="flex items-end justify-center" style="height:72px">${paidThumb(p.id, 72)}</span><div class="text-lg font-bold" style="color:${p.col}">${p.name} 펫</div><div class="text-[11px] text-slate-400">상점 ${p.cr} CR · 강화는 다른 펫과 같아요(펫 코어 · 최대 +50)</div></div>
+        const body = `<div class="flex flex-col items-center gap-1 pt-1 pb-2"><span class="flex items-end justify-center" style="height:72px">${paidThumb(p.id, 72)}</span><div class="text-lg font-bold" style="color:${p.col}">${p.name} 펫</div><div class="text-[11px] text-slate-400">상점 ${crAmt(p.cr, 12)} · 강화는 다른 펫과 같아요(펫 코어 · 최대 +50)</div></div>
           <div class="space-y-1 text-xs bg-slate-950/60 border border-slate-700 rounded-lg p-2">${p.stats.map((t) => { const i = t.lastIndexOf(" +"); return `<div class="flex justify-between gap-2"><span class="text-slate-300">${t.slice(0, i)}</span><b class="text-amber-200">최대${t.slice(i)}</b></div>`; }).join("")}</div>
-          <div class="mt-2 flex justify-center">${PAID_SHOP_OPEN ? `<button type="button" onclick="askPaidBuy('${p.id}')" class="sc-btn sc-btn-gold text-white px-4 py-2 rounded-lg text-xs font-bold">구매 · ${p.cr} CR</button>` : `<button type="button" disabled class="sc-btn bg-slate-800 border border-slate-600 text-slate-400 px-4 py-2 rounded-lg text-xs font-bold">곧 열려요</button>`}</div>`;
+          <div class="mt-2 flex justify-center">${PAID_SHOP_OPEN ? `<button type="button" onclick="askPaidBuy('${p.id}')" class="sc-btn sc-btn-gold text-white px-4 py-2 rounded-lg text-xs font-bold">구매 · ${crAmt(p.cr, 14)}</button>` : `<button type="button" disabled class="sc-btn bg-slate-800 border border-slate-600 text-slate-400 px-4 py-2 rounded-lg text-xs font-bold">곧 열려요</button>`}</div>`;
         setHtmlIfChanged(el, `<div class="flex items-center justify-between mb-2 text-xs"><span class="flex items-center gap-1.5 text-slate-200">${petCoreIconSvg(20)} 펫 코어 <b class="text-indigo-200">${coreN.toLocaleString()}</b>개</span></div><div class="flex gap-1 mb-3">${tabs}</div>${body}`);
         return;
       }
@@ -6545,7 +6564,7 @@
       const L = petLv(d.id);
       let body;
       if (L < 0 && d.paid) {
-        body = `<div class="flex flex-col items-center gap-2 py-8 text-slate-400"><span class="flex items-end justify-center" style="height:72px">${paidThumb(d.id, 72)}</span><div class="text-sm font-bold">${d.name} — ${d.price} CR</div><div class="flex flex-col gap-1 rounded-lg bg-slate-950/60 border border-slate-700 px-3 py-2">${d.stats.map((x) => paidStatLine(`${x.label} 최대 +${x.max}${x.unit}`)).join("")}</div>${PAID_SHOP_OPEN ? `<button type="button" onclick="askPaidBuy('${d.id}')" class="sc-btn sc-btn-gold text-white px-4 py-2 rounded-lg text-xs font-bold">구매 · ${d.price} CR</button>` : `<button type="button" disabled class="sc-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 bg-slate-800 border border-slate-600">곧 열려요</button>`}</div>`;
+        body = `<div class="flex flex-col items-center gap-2 py-8 text-slate-400"><span class="flex items-end justify-center" style="height:72px">${paidThumb(d.id, 72)}</span><div class="text-sm font-bold">${d.name} — ${crAmt(d.price, 16)}</div><div class="flex flex-col gap-1 rounded-lg bg-slate-950/60 border border-slate-700 px-3 py-2">${d.stats.map((x) => paidStatLine(`${x.label} 최대 +${x.max}${x.unit}`)).join("")}</div>${PAID_SHOP_OPEN ? `<button type="button" onclick="askPaidBuy('${d.id}')" class="sc-btn sc-btn-gold text-white px-4 py-2 rounded-lg text-xs font-bold">구매 · ${crAmt(d.price, 14)}</button>` : `<button type="button" disabled class="sc-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 bg-slate-800 border border-slate-600">곧 열려요</button>`}</div>`;
       } else if (L < 0) {
         body = `<div class="flex flex-col items-center gap-2 py-8 text-slate-400">${petPicHtml(d.id, 72, true)}<div class="text-sm font-bold">${d.name} 펫 — 플레이어 Lv.${d.unlock.toLocaleString()}에 획득</div><div class="text-xs">현재 Lv.${(state.sca.level || 1).toLocaleString()}</div></div>`;
       } else {
@@ -7307,11 +7326,10 @@
       tRune: { l: "룬 1~3등급 티켓", u: "장", ic: (s) => crTicketIconSvg(CR_TICKETS.crt_rune_low, s) },
       rCard: { l: "카드 랜덤 티켓", u: "장", ic: (s) => crTicketIconSvg(CR_TICKETS.crt_card_rand, s) },
       rRune: { l: "룬 랜덤 티켓", u: "장", ic: (s) => crTicketIconSvg(CR_TICKETS.crt_rune_rand, s) },
-      credit: { l: "크레딧", u: "", ic: (s) => uiIcon("gem", s, "#67e8f9") },
+      credit: { l: "크레딧", u: "", ic: (s) => creditIconSvg(s) },
       piece: { l: "맵 조각", u: "피스 분량", ic: (s) => mapPieceIconSvg(s) }
     };
-    const qRewNum = (r) => (QREW[r.k].u === "분" ? `${r.n}분` : r.k === "piece" ? `${r.n}피스` : `×${r.n}`);
-    const qRewText = (r) => `${QREW[r.k].l} ${QREW[r.k].u === "분" ? r.n + "분" : r.k === "piece" ? r.n + "피스 분량" : "×" + r.n}`;
+    const qRewNum = (r) => (QREW[r.k].u === "분" ? `${r.n}분` : `${r.n.toLocaleString()}`); // 사용자 12-12: 「×」 · 「피스」 없이 아이콘 옆 숫자만(버프는 시간)
     // 행동 아이콘(SVG · 카테고리별 1개 재사용)
     const qS = (s, body) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${body}</svg>`;
     const QACT = {
@@ -7472,11 +7490,10 @@
       if (!el) return;
       const tab = questTab, T = QUEST_TABS[tab], V = questView(tab);
       const tabs = Object.keys(QUEST_TABS).map((k) => `<button type="button" onclick="setQuestTab('${k}')" class="sc-btn relative flex-1 py-2 rounded-xl text-sm font-extrabold ${tab === k ? "bg-gradient-to-b from-cyan-500 to-cyan-700 text-white border border-cyan-200" : "bg-slate-800 text-slate-300 border border-slate-600"}">${QUEST_TABS[k].label}${questView(k).ready ? qDot("top:4px;right:6px") : ""}</button>`).join("");
-      const tipTxt = questTip != null && V.gs[questTip] !== "ready"
-        ? (V.gs[questTip] === "prev" ? `<b class="text-amber-200">${questTip + 1}/3 상자(오늘은 이전 보상으로 받음)</b> · 진행이 ${V.th[questTip]}에 닿아도 오늘은 다시 받을 수 없어요` : `<b class="text-amber-200">${questTip + 1}/3 상자${V.gs[questTip] === "done" ? "(받음)" : ""}</b> · ${T.gauge[questTip].map((r) => (r.k === "credit" ? qRewChip(r, 16) : qRewText(r))).join(" + ")}`) : "";
+      // 12-12 ①: 게이지 아래 보상 글줄 삭제 → 상자 누름 · 마우스 올림 = 상자 위 말풍선(rewTip)
       const chests = V.th.map((t, i) => {
         const big = i === 2, s = V.gs[i], w = big ? 40 : 32, x = (t / V.N) * 100;
-        return `<button type="button" onclick="questChest(${i})" class="q-chest ${s === "ready" ? "is-ready" : s === "done" || s === "prev" ? "is-done" : ""}"${s === "prev" ? ' title="오늘은 이전 보상으로 받음"' : ""} style="left:${x}%;width:${w + 6}px;height:${w + 6}px" aria-label="구간 ${i + 1}/3 상자">${questChestSvg(w, s, big)}${s === "ready" ? qDot("top:0;right:0") : ""}</button>
+        return `<button type="button" onclick="questChest(${i}, this)" onmouseenter="questChestHover(${i}, this, true)" onmouseleave="questChestHover(${i}, this, false)" data-qchest="${i}" class="q-chest ${s === "ready" ? "is-ready" : s === "done" || s === "prev" ? "is-done" : ""}"${s === "prev" ? ' title="오늘은 이전 보상으로 받음"' : ""} style="left:${x}%;width:${w + 6}px;height:${w + 6}px" aria-label="구간 ${i + 1}/3 상자">${questChestSvg(w, s, big)}${s === "ready" ? qDot("top:0;right:0") : ""}</button>
           <span class="absolute text-[11px] font-bold ${V.have >= t ? "text-amber-200" : "text-slate-500"}" style="left:${x}%;top:24px;transform:translateX(-50%)">${t}</span>`;
       }).join("");
       const gauge = `<div class="rounded-2xl border border-violet-400/40 bg-gradient-to-b from-slate-900 to-slate-950 px-3 pt-2.5 pb-3 mb-2.5">
@@ -7485,7 +7502,6 @@
           <div class="absolute left-0 right-0 rounded-full bg-slate-800 border border-slate-700 overflow-hidden" style="top:22px;height:10px"><div class="q-gauge-fill h-full rounded-full" style="width:${(V.have / V.N) * 100}%"></div></div>
           <div class="absolute left-0 right-0" style="top:27px;height:0">${chests}</div>
         </div>
-        ${tipTxt ? `<div class="text-[11px] text-slate-100 rounded-lg bg-slate-800/80 py-1 px-2 text-center mt-1">${tipTxt}</div>` : ""}
       </div>`;
       const cards = V.rows.map((r) => {
         const { q, s } = r, pct = Math.min(100, (r.v / r.m) * 100);
@@ -7507,16 +7523,78 @@
       const foot = `<div class="sticky bottom-0 pt-2.5 pb-0.5 bg-gradient-to-t from-[#0b1222] via-[#0b1222] to-transparent"><button type="button" onclick="questClaimAll('${tab}')" ${n ? "" : "disabled"} class="sc-btn ${n ? "sc-btn-gold text-white" : "bg-slate-800 text-slate-500 border border-slate-700"} w-full py-2.5 rounded-xl text-sm font-extrabold">모두 받기${n ? ` (${n})` : ""}</button></div>`;
       setHtmlIfChanged(el, `<div class="flex gap-1.5 mb-2.5">${tabs}</div>${gauge}<div class="space-y-1.5">${cards}</div>${foot}`);
       setText(document.getElementById("quest-reset"), questResetText(tab)); // 시각은 글자만 바꿈(버튼 영역 통째 교체 금지)
+      if (rewTipAnchor) rewTipPlace(); // 본문이 다시 그려져도 말풍선은 같은 상자에 붙어 있게
     }
+    // ── 보상 미리보기 말풍선(퀘스트 상자 3종 · 출석 28칸 공용) — 「아이콘 + ×개수」 한 항목씩 세로 · 문장 없음
+    const rewTipNum = (r) => qRewNum(r); // 사용자 12-12: 아이콘 + 숫자만(버프 아이콘에 ×3이 들어 있어 시간만 · 이름은 title)
+    let rewTipAnchor = null, rewTipPinned = false, rewTipKey = null;
+    function rewTipEl() {
+      let t = document.getElementById("rew-tip");
+      if (!t) {
+        t = document.createElement("div");
+        t.id = "rew-tip"; t.className = "hidden"; t.setAttribute("role", "tooltip");
+        document.body.appendChild(t);
+        document.addEventListener("pointerdown", (e) => { // 다른 곳 누르면 닫힘(앵커 자신은 자기 onclick이 처리)
+          if (t.classList.contains("hidden")) return;
+          if (t.contains(e.target) || (rewTipAnchor && rewTipAnchor.contains(e.target))) return;
+          rewTipHide();
+        }, true);
+        window.addEventListener("resize", () => rewTipHide());
+        document.addEventListener("scroll", () => { if (!t.classList.contains("hidden")) rewTipPlace(); }, true);
+      }
+      return t;
+    }
+    function rewTipPlace() {
+      const t = document.getElementById("rew-tip");
+      if (!t || !rewTipAnchor) return;
+      if (!rewTipAnchor.isConnected) { // 본문이 다시 그려졌으면 같은 키의 새 앵커로 옮겨 붙는다
+        const re = rewTipKey ? document.querySelector(rewTipKey) : null;
+        if (!re) return rewTipHide();
+        rewTipAnchor = re;
+      }
+      const a = rewTipAnchor.getBoundingClientRect(), M = 8, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      const w = t.offsetWidth, h = t.offsetHeight, cx = a.left + a.width / 2;
+      const left = Math.max(M, Math.min(vw - M - w, cx - w / 2)); // 375 오른쪽 상자 → 왼쪽으로 펼침
+      const up = a.top - h - 10 >= M || a.bottom + h + 10 > vh - M;
+      const top = up ? a.top - h - 10 : a.bottom + 10;
+      t.style.left = `${Math.round(left)}px`; t.style.top = `${Math.round(top)}px`;
+      const got = t.getBoundingClientRect(); // body에 transform이 있으면 fixed 기준이 body로 바뀐다 → 실측 차이만큼 보정
+      if (Math.abs(got.left - left) > 0.5 || Math.abs(got.top - top) > 0.5) { t.style.left = `${Math.round(2 * left - got.left)}px`; t.style.top = `${Math.round(2 * top - got.top)}px`; }
+      t.style.setProperty("--ax", `${Math.round(Math.max(12, Math.min(w - 12, cx - left)))}px`);
+      t.classList.toggle("is-up", up); t.classList.toggle("is-down", !up);
+    }
+    function rewTipShow(anchor, key, rewards, tag, pin) {
+      const t = rewTipEl();
+      rewTipAnchor = anchor; rewTipKey = key; rewTipPinned = !!pin;
+      t.innerHTML = (tag ? `<div class="rt-tag">${tag}</div>` : "") + rewards.map((r) => `<div class="rt-row" title="${QREW[r.k].l}">${QREW[r.k].ic(22)}<span>${rewTipNum(r)}</span></div>`).join("");
+      t.classList.remove("hidden");
+      rewTipPlace();
+    }
+    function rewTipHide() {
+      const t = document.getElementById("rew-tip");
+      if (t) t.classList.add("hidden");
+      rewTipAnchor = null; rewTipPinned = false; rewTipKey = null;
+    }
+    window.rewTipHide = rewTipHide;
+    function questChestTip(i, el, pin) {
+      const V = questView(questTab), st = V.gs[i];
+      rewTipShow(el, `[data-qchest="${i}"]`, QUEST_TABS[questTab].gauge[i], st === "done" || st === "prev" ? "받음" : "", pin);
+    }
+    window.questChestHover = function (i, el, on) {
+      if (!window.matchMedia("(hover: hover)").matches) return;
+      if (on) { if (!rewTipPinned) questChestTip(i, el, false); }
+      else if (!rewTipPinned && rewTipAnchor === el) rewTipHide();
+    };
     window.setQuestTab = function (t) {
-      questTab = t; questTip = null;
+      questTab = t; questTip = null; rewTipHide();
       renderQuestBody(document.getElementById("modal-content"));
     };
-    window.questChest = function (i) {
+    window.questChest = function (i, el) {
       const V = questView(questTab);
-      if (V.gs[i] === "ready") return questCall("claimGauge", questTab, i);
-      questTip = questTip === i ? null : i;
-      renderQuestBody(document.getElementById("modal-content"));
+      if (V.gs[i] === "ready") { rewTipHide(); return questCall("claimGauge", questTab, i); }
+      el = el || document.querySelector(`[data-qchest="${i}"]`);
+      if (rewTipPinned && rewTipAnchor === el) return rewTipHide(); // 같은 상자 다시 누름 = 닫힘
+      if (el) questChestTip(i, el, true);
     };
     function questCall(fn, ...args) {
       const api = window.questApi;
@@ -7544,7 +7622,7 @@
       return Array.from({ length: 28 }, (_, i) => {
         const d = i + 1, gold = d % 7 === 0, got = d <= (a.count || 0), next = !gotToday && d === (a.count || 0) + 1;
         const rws = attendReward(d), main = rws[0];
-        return `<button type="button" onclick="attendSheet(${d})" class="q-att relative rounded-lg border ${gold ? "is-gold" : "border-slate-700 bg-slate-900/80"} ${d === 28 ? "is-28" : ""} ${d === stampDay ? "is-today" : ""} ${next ? "is-next" : ""} flex flex-col items-center justify-start pt-1 pb-1 min-w-0" style="aspect-ratio:3/4" aria-label="${d}일차 보상">
+        return `<button type="button" onclick="attendTip(${d}, this)" onmouseenter="attendHover(${d}, this, true)" onmouseleave="attendHover(${d}, this, false)" data-att="${d}" class="q-att relative rounded-lg border ${gold ? "is-gold" : "border-slate-700 bg-slate-900/80"} ${d === 28 ? "is-28" : ""} ${d === stampDay ? "is-today" : ""} ${next ? "is-next" : ""} flex flex-col items-center justify-start pt-1 pb-1 min-w-0" style="aspect-ratio:3/4" aria-label="${d}일차 보상">
           <span class="text-[11px] font-bold leading-none ${gold ? "text-yellow-200" : "text-slate-400"}">${d}일</span>
           <span class="flex-1 flex items-center justify-center">${QREW[main.k].ic(22)}</span>
           <span class="text-[11px] font-bold leading-none text-amber-100 whitespace-nowrap">${qRewNum(main)}</span>
@@ -7563,10 +7641,7 @@
       if (!body) return;
       const today = kstDayKey(serverNowMs() || Date.now()), gotToday = a.day === today;
       const nextDay = Math.min(28, (a.count || 0) + 1);
-      const sheet = attendSheetDay ? `<div class="absolute inset-0 z-10 bg-slate-950/70" onclick="attendSheet(0)"></div><div class="absolute inset-x-0 bottom-0 z-20 rounded-t-2xl border-t-2 border-yellow-400/80 bg-slate-900 p-3 shadow-2xl">
-          <div class="flex items-center justify-between mb-2"><b class="text-sm ${attendSheetDay % 7 === 0 ? "text-yellow-200" : "text-slate-100"}">${attendSheetDay}일차 보상</b><button type="button" onclick="attendSheet(0)" class="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center" aria-label="닫기">${uiIcon("close", 14, "#cbd5e1")}</button></div>
-          <div class="grid grid-cols-2 gap-1.5">${attendReward(attendSheetDay).map((r) => `<div class="flex items-center gap-2 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1.5">${QREW[r.k].ic(22)}<span class="text-[11px] text-slate-200 leading-tight">${QREW[r.k].l}<b class="block text-amber-200">${qRewNum(r)}</b></span></div>`).join("")}</div>
-        </div>` : "";
+      const sheet = ""; // 12-12 ①: 아래 시트 → 칸 위 말풍선(attendTip)
       body.innerHTML = `<div class="rounded-2xl border border-cyan-400/40 bg-gradient-to-b from-slate-900 to-slate-950 px-3 py-2.5 mb-2.5 flex items-center gap-2">${qS(28, QACT.attend)}<b class="text-sm text-slate-100">${a.count || 0}일째 출석 · ${a.round || 1}바퀴</b></div>
         <div class="grid grid-cols-7 gap-x-1.5 gap-y-2.5 mb-2.5">${attendCellsHtml(a, stampDay)}</div>
         ${gotToday ? `<div class="rounded-xl border border-emerald-500/50 bg-emerald-950/30 px-3 py-2 text-[11px] text-slate-200 flex items-center justify-between gap-2">
@@ -7574,9 +7649,15 @@
           <span class="shrink-0 text-slate-400">${(a.count || 0) < 28 ? `내일 ${nextDay}일차` : ""}</span>
         </div>` : ""}${sheet}`;
     }
-    window.attendSheet = function (d) {
-      attendSheetDay = d === attendSheetDay ? 0 : d;
-      renderAttendance(0);
+    window.attendSheet = function () { rewTipHide(); }; // 구 호출 호환
+    window.attendTip = function (d, el) {
+      if (rewTipPinned && rewTipAnchor === el) return rewTipHide();
+      rewTipShow(el, `[data-att="${d}"]`, attendReward(d), "", true);
+    };
+    window.attendHover = function (d, el, on) {
+      if (!window.matchMedia("(hover: hover)").matches) return;
+      if (on) { if (!rewTipPinned) rewTipShow(el, `[data-att="${d}"]`, attendReward(d), "", false); }
+      else if (!rewTipPinned && rewTipAnchor === el) rewTipHide();
     };
     window.openAttendance = function (opt = {}) {
       let m = document.getElementById("attend-modal");
@@ -7596,6 +7677,7 @@
       m.classList.remove("hidden");
     };
     window.closeAttendance = function () {
+      rewTipHide();
       const m = document.getElementById("attend-modal");
       if (m) m.classList.add("hidden");
     };
@@ -8458,10 +8540,20 @@
       const tot = shellRowsNow().reduce((a, [, w]) => a + w, 0) || 1;
       const fmtPct = (v) => `${v.toFixed(2)}%`; // 소수 둘째 자리 고정(4.00% · 0.80%)
       document.getElementById("gacha-odds-title").textContent = "구슬 찾기 확률";
+      // 12-12 UI 다듬기: 보상 = 아이콘 + 짧은 이름 · 확률 오른쪽 정렬(고정폭 숫자) · 최상위 칸 강조 · 설명은 3줄 목록(문구 뜻 그대로)
+      const capped = shellCrToday() >= SHELL_CR_DAY_CAP;
+      const rewCell = (v) => shellIsCr(v) ? `<span class="inline-flex items-center gap-1.5">${creditIconSvg(16)}<span>크레딧 ${shellCrN(v)}</span></span>`
+        : v ? `<span class="inline-flex items-center gap-1.5">${uiIcon("star", 16, "#fde047")}<span>경험치 ${shellRewardText(v)}</span></span>`
+        : `<span class="inline-flex items-center gap-1.5 text-slate-500">${uiIcon("close", 16, "#64748b")}<span>꽝</span></span>`;
       document.getElementById("gacha-odds-body").innerHTML =
-        `<table class="w-full text-center border-collapse"><thead><tr class="text-slate-400 border-b border-slate-700"><th class="py-1 text-left">보상</th><th class="py-1">확률</th></tr></thead><tbody>` +
-        rows.map(([v, w]) => `<tr class="border-b border-slate-800"><td class="py-1 text-left font-bold">${shellIsCr(v) ? `크레딧 ${shellCrN(v)}` : v ? `경험치 ${shellRewardText(v)}` : "꽝"}</td><td class="py-1">${fmtPct((w / tot) * 100)}</td></tr>`).join("") +
-        `</tbody></table><div class="mt-2 text-[11px] text-slate-400">고른 컵의 보상을 위 확률로 정합니다. 경험치는 현재 레벨 필요 경험치 대비입니다. 크레딧은 하루 ${SHELL_CR_DAY_CAP}개까지 나오며, 다 받은 날은 0%입니다(한국 시각 자정에 초기화).</div>`;
+        `<div class="flex items-center justify-between px-2 pb-1 text-[11px] text-slate-400 border-b border-slate-700"><span>보상</span><span>확률</span></div><div class="divide-y divide-slate-800">` +
+        rows.map(([v, w]) => {
+          const pct = (w / tot) * 100, top = shellIsTop(v), off = shellIsCr(v) && capped;
+          return `<div class="px-2 py-1.5 ${top ? "rounded-lg bg-amber-500/10" : ""}">
+            <div class="flex items-center justify-between gap-2 text-xs font-bold ${top ? "text-amber-200" : "text-slate-100"}">${rewCell(v)}<span class="font-mono tabular-nums ${off ? "text-slate-500" : ""}">${fmtPct(pct)}</span></div>
+          </div>`;
+        }).join("") +
+        `</div><ul class="mt-2.5 space-y-1 text-[11px] text-slate-400 leading-snug list-disc pl-4"><li>고른 컵의 보상을 위 확률로 정합니다.</li><li>경험치는 현재 레벨 필요 경험치 대비입니다.</li><li>크레딧은 하루 ${SHELL_CR_DAY_CAP}개까지 나오며, 다 받은 날은 0%입니다(한국 시각 자정에 초기화).</li></ul>`;
       document.getElementById("gacha-odds").classList.remove("hidden");
     };
     window.openGachaOdds = function () {
@@ -8484,12 +8576,12 @@
       const show = document.getElementById("gacha-show");
       if (!show.children.length) buildGachaBanner();
       else gbSyncOwn();
-      document.getElementById("gacha-credits").textContent = `보유 크레딧 ${cr.toLocaleString()}`;
+      document.getElementById("gacha-credits").innerHTML = `보유 ${crAmt(cr, 14)}`;
       const b1 = document.getElementById("gacha-btn-1"), b11 = document.getElementById("gacha-btn-11");
       b1.disabled = cr < GACHA_COST_1;
       b11.disabled = cr < GACHA_COST_11;
-      b1.innerHTML = `${gachaKind === "card" ? "카드" : "룬"} 1회<br><span class="text-[11px] text-cyan-200">${GACHA_COST_1} 크레딧</span>`;
-      b11.innerHTML = `${gachaKind === "card" ? "카드" : "룬"} 11회<br><span class="text-[11px] text-cyan-200">${GACHA_COST_11} 크레딧</span>`;
+      b1.innerHTML = `${gachaKind === "card" ? "카드" : "룬"} 1회<br><span class="text-[11px] text-emerald-200">${crAmt(GACHA_COST_1, 12)}</span>`;
+      b11.innerHTML = `${gachaKind === "card" ? "카드" : "룬"} 11회<br><span class="text-[11px] text-emerald-200">${crAmt(GACHA_COST_11, 12)}</span>`;
     }
     window.askGacha = function (n) {
       const cost = n === 11 ? GACHA_COST_11 : GACHA_COST_1;
@@ -8498,8 +8590,8 @@
       const row = (k, v) => `<div class="flex justify-between gap-3"><span class="text-slate-400">${k}</span><b>${v}</b></div>`;
       document.getElementById("gacha-confirm-body").innerHTML =
         row("뽑기", `${gachaKind === "card" ? "카드" : "룬"} ${n}회`) +
-        row("비용", `<span class="text-cyan-300">${cost} 크레딧</span>`) +
-        row("보유 크레딧", `${(state.sca.credits || 0).toLocaleString()} → ${((state.sca.credits || 0) - cost).toLocaleString()}`);
+        row("비용", `<span class="text-emerald-200">${crAmt(cost, 14)}</span>`) +
+        row("보유 크레딧", `${crAmt(state.sca.credits || 0, 14)} → ${crAmt((state.sca.credits || 0) - cost, 14)}`);
       document.getElementById("gacha-confirm").classList.remove("hidden");
     };
     window.closeGachaConfirm = function () {
@@ -13224,7 +13316,7 @@
     // =========================================================================
     const REWARD_ITEM_DEFS = {
       gold: { label: "골드", icon: uiIcon("coin", 24, "#fbbf24"), unit: "G" },
-      credits: { label: "크레딧", icon: uiIcon("gem", 24, "#67e8f9"), unit: "CR" },
+      credits: { label: "크레딧", icon: creditIconSvg(24), unit: "CR" }, // unit = 관리자 표기용 · 게임 화면은 보석 아이콘 + 숫자(formatRewardAmount)
       exp: { label: "플레이어 경험치", icon: uiIcon("star", 24, "#fde047"), unit: "EXP" },
       danExp: { label: "단수 경험치", icon: uiIcon("belt", 24, "#fda4af"), unit: "" },
       masteryExp: { label: "숙련도 경험치", icon: uiIcon("wrench", 24, "#a5b4fc"), unit: "" },
@@ -13333,7 +13425,7 @@
     function formatRewardAmount(it) {
       const def = REWARD_ITEM_DEFS[it.type];
       const n = it.type === "credits" || def.inv ? Math.floor(it.amount).toLocaleString() : formatNum(it.amount);
-      return `${n}${def.unit ? " " + def.unit : ""}`;
+      return `${n}${def.unit && it.type !== "credits" ? " " + def.unit : ""}`; // 12-12 ②: 크레딧은 「CR」 없이(아이콘이 앞에 있다)
     }
 
     function rewardItemsInlineHtml(items) {
@@ -14410,7 +14502,7 @@
       if (showDone) {
         const cfg = PERSONAL_BOSSES[stage - 1];
         setHtmlIfChanged(info, `<div>${cfg.name}</div><div class="text-[11px] font-bold opacity-80">목표 1마리 처치 · 완료</div>`);
-        const boxes = Object.entries(bountyShow.cnt).map(([id, n]) => `<span class="inline-flex items-center gap-0.5">${INVENTORY_ITEMS[id] ? INVENTORY_ITEMS[id].icon(18) : ""}${n > 1 ? `×${n}` : ""}</span>`).join("");
+        const boxes = Object.entries(bountyShow.cnt).map(([id, n]) => `<span class="inline-flex items-center gap-0.5">${INVENTORY_ITEMS[id] ? INVENTORY_ITEMS[id].icon(18) : ""}${n > 1 ? `${n}` : ""}</span>`).join(""); // 사용자 12-12: 아이콘 + 숫자만
         setHtmlIfChanged(reward, `<span class="inline-flex items-center gap-1">${uiIcon("star", 16, "#b45309")}경험치 +${formatNum(bountyShow.exp)} <span class="opacity-70">×${bountyShow.mult.toFixed(2)}</span></span>${boxes || `<span class="opacity-70">상자 없음</span>`}`);
         if (stamp && stamp.classList.contains("hidden")) { stamp.classList.remove("hidden"); stamp.style.animation = "none"; void stamp.offsetWidth; stamp.style.animation = ""; }
         setText(document.getElementById("bounty-status"), `보상 지급 완료 · ${nextLine}`);
@@ -14634,13 +14726,13 @@
     }
 
     function shellRewardText(v) {
-      if (SHELL_CR_REWARD[v] != null) return `${SHELL_CR_REWARD[v]} CR`; // 12-10 크레딧 칸(2 CR 빛 연출은 UI Cli)
+      if (SHELL_CR_REWARD[v] != null) return `크레딧 ${SHELL_CR_REWARD[v]}`; // 12-12 ②: 글자 문맥은 「크레딧 n」(화면 표기는 shellRewardHtml 보석) · 12-10 크레딧 칸(2 CR 빛 연출은 UI Cli)
       return v === SHELL_GOLD_REWARD ? `${v}%` : v ? `+${v}%` : "꽝"; // 24-3: 「황금 200%」 → 「200%」
     }
     // 41 추가: 크레딧 보상 칸("cr1" · "cr2" — 구현 Cli 보상 표). 2 CR = 최상위, 글자 없이 아이콘 2개 + 빛
     function shellIsCr(v) { return typeof v === "string" && /^cr\d+$/.test(v); }
     function shellCrN(v) { return shellIsCr(v) ? Number(v.slice(2)) : 0; }
-    function shellCrIcons(v, size) { return Array.from({ length: shellCrN(v) }, () => uiIcon("gem", size, "#67e8f9")).join(""); }
+    function shellCrIcons(v, size) { return Array.from({ length: shellCrN(v) }, () => creditIconSvg(size)).join(""); }
     function shellRewardHtml(v, size = 14) {
       return shellIsCr(v) ? `<span class="inline-flex items-center align-middle" aria-label="크레딧 ${shellCrN(v)}">${shellCrIcons(v, size)}</span>` : shellRewardText(v);
     }
@@ -21539,6 +21631,8 @@
       }
 
       setText(document.getElementById("hud-gold"), formatNum(state.gold));
+      const crIc = document.getElementById("hud-credits-ic");
+      if (crIc && !crIc.firstChild) crIc.innerHTML = creditIconSvg(16); // 12-12 ②: 「CR」 글자 → 보석(한 번만 넣는다)
       setText(document.getElementById("hud-credits"), state.sca.credits.toLocaleString());
       {
         const hH = getTotalDPS(), hC = getCommanderDPS();
@@ -21667,6 +21761,7 @@
     // 14. MODALS (STATS, SELL, BUFFS, 80-TIER CODEX)
     // =========================================================================
     window.closeModal = function () {
+      if (window.rewTipHide) rewTipHide();
       document.getElementById("game-modal").classList.add("hidden");
       activeModalType = null;
       syncRouletteUI();
@@ -21804,7 +21899,7 @@
       // 19-D: 스탯 초기화(크레딧 1 · 확인 팝업). 크레딧이 모자라거나 돌려받을 포인트가 없으면 비활성
       const invested = statPoolInvested(poolKey);
       const canReset = (state.sca.credits || 0) >= STAT_RESET_COST && invested > 0;
-      const resetBtn = `<button type="button" onclick="openStatReset('${poolKey}')" ${canReset ? "" : "disabled"} class="sc-btn px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-slate-800 border border-cyan-500/60 disabled:opacity-40">초기화 · ${STAT_RESET_COST} CR</button>`;
+      const resetBtn = `<button type="button" onclick="openStatReset('${poolKey}')" ${canReset ? "" : "disabled"} class="sc-btn px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-slate-800 border border-cyan-500/60 disabled:opacity-40 inline-flex items-center gap-1">초기화 · ${crAmt(STAT_RESET_COST, 14)}</button>`;
       setHtmlIfChanged(contentEl, `
         ${statTabsRow()}
         <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-cyan-500/30 rounded-xl px-3 py-2">
@@ -22767,8 +22862,8 @@
       const row = (k, v) => `<div class="flex justify-between gap-3"><span class="text-slate-400">${k}</span><b>${v}</b></div>`;
       document.getElementById("stat-reset-title").textContent = `${pool.title} 스탯 초기화`;
       document.getElementById("stat-reset-body").innerHTML =
-        row("비용", `<span class="text-cyan-300">${STAT_RESET_COST} 크레딧</span>`) +
-        row("보유 크레딧", `${(state.sca.credits || 0).toLocaleString()} CR`) +
+        row("비용", `<span class="text-emerald-200">${crAmt(STAT_RESET_COST, 14)}</span>`) +
+        row("보유 크레딧", crAmt(state.sca.credits || 0, 14)) +
         row("돌려받는 포인트", `<span class="text-amber-300">${back.toLocaleString()} ${pool.unitLabel}</span>`);
       document.getElementById("stat-reset-modal").classList.remove("hidden");
     };
@@ -22869,7 +22964,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-12.215";
+    const BUILD_ID = "2026-12-12.216";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
