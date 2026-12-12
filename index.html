@@ -1457,7 +1457,8 @@
         <h2 id="event-title" class="font-sc font-bold text-base text-amber-300">이벤트</h2>
         <button type="button" onclick="closeEventModal()" class="ui-close-btn" aria-label="닫기" data-ui-close></button>
       </div>
-      <div id="event-tabs" class="flex gap-1.5 w-full"></div>
+      <div id="event-tabs" class="w-full"></div>
+      <div id="event-status" class="hidden w-full flex items-center justify-center gap-1 text-[11px] font-bold text-slate-300 leading-none"></div>
       <div data-event-pane="roulette" class="hidden w-full flex-col items-center gap-3">
         <div id="roulette-wheel" class="relative w-full"></div>
         <div id="roulette-result" class="hidden"></div>
@@ -7663,7 +7664,8 @@
         </div>`;
       }).join("");
       const n = V.ready;
-      const foot = `<div class="sticky bottom-0 pt-2.5 pb-0.5 bg-gradient-to-t from-[#0b1222] via-[#0b1222] to-transparent"><button type="button" onclick="questClaimAll('${tab}')" ${n ? "" : "disabled"} class="sc-btn ${n ? "sc-btn-gold text-white" : "bg-slate-800 text-slate-500 border border-slate-700"} w-full py-2.5 rounded-xl text-sm font-extrabold">모두 받기${n ? ` (${n})` : ""}</button></div>`;
+      // 기획 12-12: 「모두 받기」 고정 해제 → 목록 끝(스크롤 안) — 가로 모바일에서 목록을 가리지 않게
+      const foot = `<div class="pt-2.5 pb-0.5"><button type="button" onclick="questClaimAll('${tab}')" ${n ? "" : "disabled"} class="sc-btn ${n ? "sc-btn-gold text-white" : "bg-slate-800 text-slate-500 border border-slate-700"} w-full py-2.5 rounded-xl text-sm font-extrabold">모두 받기${n ? ` (${n})` : ""}</button></div>`;
       setHtmlIfChanged(el, `<div class="mb-2.5">${tabs}</div>${gauge}<div class="space-y-1.5">${cards}</div>${foot}`);
       setText(document.getElementById("quest-reset"), questResetText(tab)); // 시각은 글자만 바꿈(버튼 영역 통째 교체 금지)
       if (rewTipAnchor) rewTipPlace(); // 본문이 다시 그려져도 말풍선은 같은 상자에 붙어 있게
@@ -14970,18 +14972,25 @@
       activeEventTab = null;
       if (pendingSupply) { const p = pendingSupply; pendingSupply = null; startSupplyDropFx(p.c, p.res, p.got); } // 41: 받기 = 닫는 순간 맵 낙하
     };
+    // 12-12 상시 규칙(기획 승인): 탭 = 아이콘 + 짧은 글자. 남은 시간 · 진행 상태는 선택 탭 본문 맨 위 한 줄(#event-status)로 — 정보 삭제 없음
+    const EVENT_TAB_IC = { roulette: "roulette", shell: "shell", supply: "supply", bounty: "bounty" };
     function renderEventTabs() {
       const box = document.getElementById("event-tabs");
       if (!box) return;
-      setHtmlIfChanged(box, EVENT_TABS.map((t) => {
-        const on = t.id === activeEventTab;
-        const av = t.avail(), rd = t.ready();
-        const mark = !av ? `<span class="text-[10px] text-slate-500">이용 불가</span>`
-          : rd ? `<span class="inline-block w-2 h-2 rounded-full bg-rose-500 align-middle"></span>`
-          : t.remain() == null ? `<span class="text-[10px] font-normal opacity-80">${t.id === "bounty" ? "의뢰 중" : "진행 중"}</span>`
-          : `<span class="text-[10px] font-normal opacity-80">${formatDuration(Math.max(0, t.remain()))}</span>`;
-        return `<button type="button" onclick="setEventTab('${t.id}')" ${av ? "" : "disabled"} class="flex-1 min-w-0 px-1 py-1 rounded-lg text-xs font-bold border transition flex flex-col items-center justify-center gap-0.5 leading-tight whitespace-nowrap disabled:opacity-50 ${on ? "bg-amber-600 border-amber-300 text-white" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-500"}">${t.label} ${mark}</button>`;
-      }).join(""));
+      setHtmlIfChanged(box, popTabsRow(EVENT_TABS.map((t) => ({
+        id: t.id, icon: qS(18, QACT[EVENT_TAB_IC[t.id]]), label: t.label, on: t.id === activeEventTab, disabled: !t.avail(),
+        onclick: `setEventTab('${t.id}')`, dot: t.avail() && t.ready() ? '<span class="icon-reddot"></span>' : ""
+      }))));
+      const st = document.getElementById("event-status");
+      const t = EVENT_TABS.find((x) => x.id === activeEventTab);
+      if (!st) return;
+      let line = "";
+      if (t) {
+        if (!t.avail()) line = "이용 불가";
+        else if (!t.ready()) line = t.remain() == null ? (t.id === "bounty" ? "의뢰 중" : "진행 중") : `${uiIcon("alarm", 12, "#94a3b8")}<span class="tabular-nums">${formatDuration(Math.max(0, t.remain()))}</span>`;
+      }
+      setHtmlIfChanged(st, line);
+      toggleHidden(st, !line);
     }
     // 이벤트 버튼: 하나라도 진행 가능하면 레드닷(팝업 강제 열기 없음). 전부 대기면 가장 빠른 남은 시간
     function syncEventUI() {
@@ -22253,7 +22262,7 @@
     // 사용자 12-12 상시 규칙: 팝업 안 탭 = 펫 · 스탯 탭과 같은 폼(한 줄 · 같은 폭 · 높이 44px · 아이콘 + 짧은 글자 11px · 선택 칸 청록 강조)
     //  cells: [{ id, icon, label, title, on, onclick, dot }] — 새 팝업 탭도 이 함수로 만든다
     function popTabsRow(cells, extraCls = "") {
-      const btn = (c) => `<button type="button" onclick="${c.onclick}" title="${c.title || c.label}" aria-label="${c.title || c.label}" aria-pressed="${!!c.on}" data-poptab="${c.id}" class="stat-tab relative min-w-0 h-11 flex flex-col items-center justify-center gap-0.5 rounded-lg border transition ${c.on ? "bg-cyan-600 border-cyan-300 text-white" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-500"}">${c.icon}<span class="text-[11px] font-bold leading-none whitespace-nowrap">${c.label}</span>${c.dot || ""}</button>`;
+      const btn = (c) => `<button type="button" onclick="${c.onclick}"${c.disabled ? " disabled" : ""} title="${c.title || c.label}" aria-label="${c.title || c.label}" aria-pressed="${!!c.on}" data-poptab="${c.id}" class="stat-tab relative min-w-0 h-11 disabled:opacity-50 flex flex-col items-center justify-center gap-0.5 rounded-lg border transition ${c.on ? "bg-cyan-600 border-cyan-300 text-white" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-500"}">${c.icon}<span class="text-[11px] font-bold leading-none whitespace-nowrap">${c.label}</span>${c.dot || ""}</button>`;
       return `<div class="pop-tabs grid gap-1 w-full ${extraCls}" style="grid-template-columns:repeat(${cells.length},minmax(0,1fr))">${cells.map(btn).join("")}</div>`;
     }
     // 탭 아이콘(SVG · 이모지 금지). 달력 = 일일 1칸 · 주간 1줄 · 월간 전부 채움
@@ -22564,17 +22573,23 @@
         if (!titleEl.querySelector("svg") || titleEl.textContent !== "유닛 도감") {
           titleEl.innerHTML = `<span class="inline-flex items-center gap-1.5">${CODEX_BOOK_SVG.replace('width="22" height="22"', 'width="20" height="20"')}<span>유닛 도감</span></span>`;
         }
-        // 사용자 12-09: 10강 단위 카테고리 탭(1~10 · 11~20 · … · 101~110) · 탭 옆 숫자 = 획득 수
-        const cTabs = Array.from({ length: Math.ceil(MAX_UNIT_TIER / 10) }, (_, i) => {
-          const a = i * 10 + 1, b = Math.min(MAX_UNIT_TIER, a + 9);
-          let got = 0;
-          for (let t = a; t <= b; t++) if (isCodexOwned(t)) got++;
-          return `<button type="button" onclick="setCodexTab(${i})" class="sc-btn px-2 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap ${codexTab === i ? "bg-cyan-600 text-white border border-cyan-300" : "bg-slate-800 text-slate-300 border border-slate-700"}">${a > BALANCE_MAX_TIER ? "초월" : `${a}~${b}`}<span class="ml-1 text-[10px] ${codexTab === i ? "text-cyan-100" : "text-slate-500"}">${got}/${b - a + 1}</span></button>`;
-        }).join("");
+        // 사용자 12-09: 10강 단위 카테고리 탭 · 12-12 상시 규칙(기획 승인): 탭 = 구간 맨 위 유닛 그림 + 시작 강(짧은 글자) 한 줄.
+        //  구간(1~10 등) · 획득 수는 선택 탭 본문 맨 위 한 줄로(정보 삭제 없음)
+        const cRange = (i) => { const a = i * 10 + 1, b = Math.min(MAX_UNIT_TIER, a + 9); let got = 0; for (let t = a; t <= b; t++) if (isCodexOwned(t)) got++; return { a, b, got, beyond: a > BALANCE_MAX_TIER }; };
+        let cTabMiss = false;
+        const cTabs = popTabsRow(Array.from({ length: Math.ceil(MAX_UNIT_TIER / 10) }, (_, i) => {
+          const r = cRange(i), th = getCodexThumb(r.b), own = isCodexOwned(r.b);
+          if (!th) cTabMiss = true;
+          const icon = th ? `<img src="${th.url}" width="20" height="20" alt="" draggable="false" style="width:20px;height:20px;object-fit:contain;image-rendering:pixelated;${own ? "" : "filter:brightness(0) opacity(.55)"}">` : uiIcon("swords", 18);
+          const name = r.beyond ? "초월" : `${r.a}~${r.b}`;
+          return { id: `c${i}`, icon, label: r.beyond ? "초월" : String(r.a), title: `${name} · ${r.got}/${r.b - r.a + 1}`, on: codexTab === i, onclick: `setCodexTab(${i})` };
+        }), "codex-tabs");
+        const cCur = cRange(codexTab);
+        const cHead = `<div class="flex items-center justify-center gap-2 mb-1.5 text-[11px] font-bold leading-none"><span class="text-cyan-200">${cCur.beyond ? "초월" : `${cCur.a}~${cCur.b}`}</span><span class="tabular-nums text-slate-300">${cCur.got}/${cCur.b - cCur.a + 1}</span></div>`;
         const cFrom = codexTab * 10 + 1, cTo = Math.min(MAX_UNIT_TIER, cFrom + 9);
-        codexThumbPending = false;
+        codexThumbPending = cTabMiss; // 탭 그림이 아직이면 다시 그린다
         setHtmlIfChanged(contentEl, `
-          <div class="flex flex-wrap gap-1 mb-2">${cTabs}</div>
+          <div class="mb-1.5">${cTabs}</div>${cHead}
           <div class="modal-fill flex flex-col gap-1.5 overflow-x-hidden pr-0.5">
             ${UNITS_DB.filter((u) => u.tier >= cFrom && u.tier <= cTo).map((u) => {
               // [C] 1줄 칸: 왼쪽 정사각 전신 모델(칸 높이) · 오른쪽 「n강 이름」 + 핵심 스탯. 미획득 = 검정 50% 덮개
@@ -23479,7 +23494,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-12.225";
+    const BUILD_ID = "2026-12-12.226";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
