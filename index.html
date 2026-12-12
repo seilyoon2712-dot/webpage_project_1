@@ -5053,9 +5053,12 @@
     const SHELL_GOLD_PCT = 4;            // B2 황금 컵: 현재 레벨 필요 경험치 200%
     const SHELL_GOLD_REWARD = 200;
     // 12-10 사용자 개선: 크레딧 보상 「cr1」(1 CR) · 「cr2」(2 CR · 최상위) — 서버 굴림(S-2) 배포 뒤 켠다. 꺼진 동안 표에서 빠진다(칩에도 안 보임) · 확률은 밸런스 값 대기
-    const SHELL_CR_ENABLED = false;
+    //  12-12 사용자 확정: 1 CR 칸 복귀(가중치 8) · 2 CR 칸은 꺼진 채(0) · 하루(KST) 구슬 찾기 크레딧 합계 2 CR 도달 → 그날 남은 판은 크레딧 칸을 풀에서 뺀다(재추첨 · 대체 보상 없음)
+    const SHELL_CR_ENABLED = true;
     const SHELL_CR_REWARD = { cr1: 1, cr2: 2 };
-    const SHELL_REWARD_ROWS = [[0, 24], [5, 24], [20, 24], [50, 24], [SHELL_GOLD_REWARD, SHELL_GOLD_PCT], ...(SHELL_CR_ENABLED ? [["cr1", 0], ["cr2", 0]] : [])];
+    const SHELL_CR_DAY_CAP = 2;
+    //  12-12 보충: 2 CR 칸 삭제 · 굴림 표 = 서버 S-2 공용 가중치(합 999) — 꽝 231 · 5% 240 · 20% 240 · 50% 240 · 200% 40 · 1 CR 8(S-2b 서버 굴림이 같은 표를 읽는다)
+    const SHELL_REWARD_ROWS = [[0, 231], [5, 240], [20, 240], [50, 240], [SHELL_GOLD_REWARD, 40], ...(SHELL_CR_ENABLED ? [["cr1", 8]] : [])];
     // 컵 수 2~5개 무작위(보상과 독립 · 판마다) — 자리는 shellSlotX(가운데 정렬) · 컵 그림 · 연출은 UI Cli
     const SHELL_CUPS_VARIABLE = true;
     const SHELL_CUP_COUNT_ROWS = [[2, 1], [3, 1], [4, 1], [5, 1]];
@@ -7375,8 +7378,10 @@
     ];
     const QUEST_TABS = {
       daily: { label: "일일", list: Q_DAILY, gauge: [[QR("box", 3)], [QR("tCard", 1), QR("tRune", 1), QR("box", 2)], [QR("buffGold", 10), QR("credit", 2)]] },
-      weekly: { label: "주간", list: Q_WEEKLY, gauge: [[QR("box", 10), QR("buffGold", 20)], [QR("tCard", 5), QR("tRune", 5), QR("box", 10)], [QR("tCard", 10), QR("tRune", 10), QR("piece", 2), QR("rCard", 1)]] },
-      monthly: { label: "월간", list: Q_MONTHLY, gauge: [[QR("piece", 4), QR("box", 10)], [QR("core", 5), QR("tCard", 5), QR("tRune", 5)], [QR("rCard", 1), QR("rRune", 1), QR("buffGold", 30)]] }
+      // 12-12 사용자 확정(크레딧 지급처 확장): 주간 2/3 · 3/3 = 기존 보상 + 크레딧 3 · 5 / 월간 2/3 · 3/3 = 기존 보상 + 크레딧 8 · 15(기존 보상 수량은 줄이지 않는다 — 사용자 12-12 정정)
+      //  상자 순서(i) 기준 — 계정별 분모가 달라도 같다 · 크레딧 출처 = quest_w2 · quest_w3 · quest_m2 · quest_m3(qTakeGauge)
+      weekly: { label: "주간", list: Q_WEEKLY, gauge: [[QR("box", 10), QR("buffGold", 20)], [QR("tCard", 5), QR("tRune", 5), QR("box", 10), QR("credit", 3)], [QR("tCard", 10), QR("tRune", 10), QR("piece", 2), QR("rCard", 1), QR("credit", 5)]] },
+      monthly: { label: "월간", list: Q_MONTHLY, gauge: [[QR("piece", 4), QR("box", 10)], [QR("core", 5), QR("tCard", 5), QR("tRune", 5), QR("credit", 8)], [QR("rCard", 1), QR("rRune", 1), QR("buffGold", 30), QR("credit", 15)]] }
     };
     // 출석 28칸 — 밸런스 05 §7-8(28일 정정: 카드 무작위 티켓 ×12) · 칸마다 1종(사용자 12-11 · 「+n」 금지)
     const ATTEND_TABLE = [
@@ -7468,7 +7473,7 @@
       const tab = questTab, T = QUEST_TABS[tab], V = questView(tab);
       const tabs = Object.keys(QUEST_TABS).map((k) => `<button type="button" onclick="setQuestTab('${k}')" class="sc-btn relative flex-1 py-2 rounded-xl text-sm font-extrabold ${tab === k ? "bg-gradient-to-b from-cyan-500 to-cyan-700 text-white border border-cyan-200" : "bg-slate-800 text-slate-300 border border-slate-600"}">${QUEST_TABS[k].label}${questView(k).ready ? qDot("top:4px;right:6px") : ""}</button>`).join("");
       const tipTxt = questTip != null && V.gs[questTip] !== "ready"
-        ? (V.gs[questTip] === "prev" ? `<b class="text-amber-200">${questTip + 1}/3 상자(오늘은 이전 보상으로 받음)</b> · 진행이 ${V.th[questTip]}에 닿아도 오늘은 다시 받을 수 없어요` : `<b class="text-amber-200">${questTip + 1}/3 상자${V.gs[questTip] === "done" ? "(받음)" : ""}</b> · ${T.gauge[questTip].map(qRewText).join(" + ")}`) : "";
+        ? (V.gs[questTip] === "prev" ? `<b class="text-amber-200">${questTip + 1}/3 상자(오늘은 이전 보상으로 받음)</b> · 진행이 ${V.th[questTip]}에 닿아도 오늘은 다시 받을 수 없어요` : `<b class="text-amber-200">${questTip + 1}/3 상자${V.gs[questTip] === "done" ? "(받음)" : ""}</b> · ${T.gauge[questTip].map((r) => (r.k === "credit" ? qRewChip(r, 16) : qRewText(r))).join(" + ")}`) : "";
       const chests = V.th.map((t, i) => {
         const big = i === 2, s = V.gs[i], w = big ? 40 : 32, x = (t / V.N) * 100;
         return `<button type="button" onclick="questChest(${i})" class="q-chest ${s === "ready" ? "is-ready" : s === "done" || s === "prev" ? "is-done" : ""}"${s === "prev" ? ' title="오늘은 이전 보상으로 받음"' : ""} style="left:${x}%;width:${w + 6}px;height:${w + 6}px" aria-label="구간 ${i + 1}/3 상자">${questChestSvg(w, s, big)}${s === "ready" ? qDot("top:0;right:0") : ""}</button>
@@ -7803,12 +7808,12 @@
       return Object.entries(out).map(([type, amount]) => ({ type, amount }));
     }
     // 지급: 버프 = buffGainSec(일일 퀘스트 버프 시간 효과 포함) · 크레딧 = crGain(출처 daily — 일일 3/3만) · 나머지 = grantRewardItems
-    function qGrant(items, src) {
+    function qGrant(items, src, crSrc = "daily") {
       const rest = [];
       for (const it of items) {
         const bk = it.type === "buffGold" ? "gold" : it.type === "buffMastery" ? "mastery" : it.type === "buffDan" ? "dan" : null;
         if (bk) state.sca.buffs[bk] = (state.sca.buffs[bk] || 0) + buffGainSec(it.amount * 60, true);
-        else if (it.type === "credits") crGain(it.amount, "daily");
+        else if (it.type === "credits") crGain(it.amount, crSrc);
         else rest.push(it);
       }
       if (rest.length) grantRewardItems(rest, src);
@@ -7837,7 +7842,7 @@
       rec.gauge["g" + (i + 1)] = true;
       const items = qResolve(QUEST_TABS[tab].gauge[i]);
       if (!collect) {
-        qGrant(items, "quest");
+        qGrant(items, "quest", tab === "daily" ? "daily" : `quest_${tab[0]}${i + 1}`); // 12-12 장부 출처: quest_w2 · quest_w3 · quest_m2 · quest_m3
         progFirst(tab === "monthly" ? `gM_${rec.band || 0}_${i + 1}` : `g${Q_FUNNEL_TAB[tab]}_${i + 1}`);
         if (i === 2 && tab === "daily") countQuest("gaugeD3");
         if (i === 2 && tab === "weekly") countQuest("gaugeW3");
@@ -7915,7 +7920,7 @@
       const targets = id === "all" ? list.slice() : list.filter((m) => m.id === id);
       if (!targets.length) return;
       let items = [];
-      for (const m of targets) { qGrant(m.items, "quest"); items = qMerge(items, m.items); }
+      for (const m of targets) { qGrant(m.items, "quest", "quest_mail"); items = qMerge(items, m.items); } // 지난 기간 미수령분(여러 상자가 합쳐져 있어 출처 = quest_mail)
       state.sca.qMail = list.filter((m) => !targets.includes(m));
       updateMailBadge();
       qAfterClaim(`퀘스트 우편 ${targets.length}통 수령`, items);
@@ -8447,6 +8452,18 @@
         return { g, pct, n, each: n ? pct / n : 0 };
       });
     }
+    // 12-12 ③ 구슬 찾기 보상 확률표(법적 표기) — 지금 굴림 표 그대로(하루 크레딧 상한 도달 뒤 크레딧 0%)
+    window.openShellOdds = function () {
+      const rows = shellRowsNow().filter(([v, w]) => w > 0 || (shellIsCr(v) && SHELL_CR_REWARD[v] === 1));
+      const tot = shellRowsNow().reduce((a, [, w]) => a + w, 0) || 1;
+      const fmtPct = (v) => `${v.toFixed(2)}%`; // 소수 둘째 자리 고정(4.00% · 0.80%)
+      document.getElementById("gacha-odds-title").textContent = "구슬 찾기 확률";
+      document.getElementById("gacha-odds-body").innerHTML =
+        `<table class="w-full text-center border-collapse"><thead><tr class="text-slate-400 border-b border-slate-700"><th class="py-1 text-left">보상</th><th class="py-1">확률</th></tr></thead><tbody>` +
+        rows.map(([v, w]) => `<tr class="border-b border-slate-800"><td class="py-1 text-left font-bold">${shellIsCr(v) ? `크레딧 ${shellCrN(v)}` : v ? `경험치 ${shellRewardText(v)}` : "꽝"}</td><td class="py-1">${fmtPct((w / tot) * 100)}</td></tr>`).join("") +
+        `</tbody></table><div class="mt-2 text-[11px] text-slate-400">고른 컵의 보상을 위 확률로 정합니다. 경험치는 현재 레벨 필요 경험치 대비입니다. 크레딧은 하루 ${SHELL_CR_DAY_CAP}개까지 나오며, 다 받은 날은 0%입니다(한국 시각 자정에 초기화).</div>`;
+      document.getElementById("gacha-odds").classList.remove("hidden");
+    };
     window.openGachaOdds = function () {
       const kindName = gachaKind === "card" ? "카드" : "룬";
       document.getElementById("gacha-odds-title").textContent = `${kindName} 뽑기 확률`;
@@ -10642,7 +10659,7 @@
         out.push(row("B1 룰렛 잭팟", (c / n) * 100, ROULETTE_JACKPOT_PCT));
         c = 0;
         for (let i = 0; i < n; i++) if (rollShellReward() === SHELL_GOLD_REWARD) c++;
-        out.push(row("B2 구슬 찾기 황금 컵", (c / n) * 100, SHELL_GOLD_PCT));
+        out.push(row("B2 구슬 찾기 황금 컵", (c / n) * 100, ((shellRowsNow().find(([v]) => v === SHELL_GOLD_REWARD) || [0, 0])[1] / shellRowsNow().reduce((a, [, w]) => a + w, 0)) * 100));
         const sc = {};
         for (let i = 0; i < n; i++) { const k = rollSupply(); sc[k] = (sc[k] || 0) + 1; }
         for (const [k, w] of SUPPLY_ROWS) out.push(row(`B3 보급 투하 ${SUPPLY_LABEL[k]}`, ((sc[k] || 0) / n) * 100, w));
@@ -10735,7 +10752,7 @@
         // 구슬 찾기 4보상 균등
         const sc = {};
         for (let i = 0; i < n; i++) { const v = rollShellReward(); sc[v] = (sc[v] || 0) + 1; }
-        lines.push({ roll: `구슬 찾기 ${SHELL_REWARD_ROWS.length}보상`, n, maxDiffPct: +Math.max(...SHELL_REWARD_ROWS.map(([v, w]) => Math.abs(((sc[v] || 0) / n) * 100 - w))).toFixed(3) });
+        lines.push({ roll: `구슬 찾기 ${SHELL_REWARD_ROWS.length}보상`, n, maxDiffPct: +(() => { const R = shellRowsNow(), T = R.reduce((a, [, w]) => a + w, 0); return Math.max(...R.map(([v, w]) => Math.abs(((sc[v] || 0) / n) * 100 - (w / T) * 100))); })().toFixed(3) });
         return lines;
       },
       // 지시서 10 §5-4: 개인 보스 처치 시간 — 사냥 hunters기 전원 「기준 강 − k」(소수는 반올림), 스탯·치명타 없는 유닛 기본 DPS
@@ -12521,6 +12538,7 @@
         crIn: (payload.sca && payload.sca.crIn) || 0, // 12-10 크레딧 누계(이전 계정 값이 섞이지 않게)
         crOut: (payload.sca && payload.sca.crOut) || 0,
         evCr: (payload.sca && payload.sca.evCr) || null,
+        shellCr: (payload.sca && payload.sca.shellCr) || null, // 12-12 구슬 찾기 하루 크레딧 { day, n }(이전 계정 값이 섞이지 않게)
         skins: (payload.sca && payload.sca.skins) || {}, // 42 보유 스킨(이전 계정 값이 섞이지 않게)
         daily: (payload.sca && payload.sca.daily) || null, // 44 퀘스트 · 출석(이전 계정 값이 섞이지 않게)
         weekly: (payload.sca && payload.sca.weekly) || null,
@@ -14620,7 +14638,7 @@
       return shellIsCr(v) ? `<span class="inline-flex items-center align-middle" aria-label="크레딧 ${shellCrN(v)}">${shellCrIcons(v, size)}</span>` : shellRewardText(v);
     }
     // 최상위 강조 1칸: 크레딧 공개 뒤 = 2 CR, 그 전 = 200%
-    function shellIsTop(v) { return SHELL_CR_ENABLED ? shellIsCr(v) && shellCrN(v) >= 2 : v === SHELL_GOLD_REWARD; }
+    function shellIsTop(v) { return SHELL_CR_ENABLED && (SHELL_REWARD_ROWS.find(([x]) => x === "cr2") || [0, 0])[1] > 0 ? shellIsCr(v) && shellCrN(v) >= 2 : v === SHELL_GOLD_REWARD; } // 2 CR 칸이 꺼져 있으면 200%가 최상위
     function shellChipHtml(v) {
       if (shellIsCr(v)) return SHELL_CR_ENABLED ? `<span class="shell-reward-chip ${shellIsTop(v) ? "sh-chip-top" : "sh-chip-cr"}">${shellRewardHtml(v, 14)}</span>` : "";
       return `<span class="shell-reward-chip${shellIsTop(v) ? " jackpot-glow" : v === SHELL_GOLD_REWARD ? " text-amber-300 border-amber-400/70" : ""}">${shellRewardText(v)}</span>`;
@@ -14636,7 +14654,7 @@
       const stage = document.getElementById("shell-stage");
       if (!stage) return;
       // 24-3 보상 목록(어느 컵인지는 드러내지 않는다) — 잭팟 칸만 강조
-      setHtmlIfChanged(document.getElementById("shell-rewards"), SHELL_REWARD_ROWS.filter(([, w]) => w > 0).map(([v]) => shellChipHtml(v)).join(""));
+      setHtmlIfChanged(document.getElementById("shell-rewards"), shellRowsNow().filter(([, w]) => w > 0).map(([v]) => shellChipHtml(v)).join("") + `<button type="button" onclick="openShellOdds()" class="shell-reward-chip text-slate-300 underline underline-offset-2">확률</button>`);
       const res = document.getElementById("shell-result");
       if (res) res.classList.remove("jackpot-glow");
       const plate = document.getElementById("shell-plate");
@@ -15219,7 +15237,24 @@
 
     // 고른 컵의 보상 = 4개 보상 중 균등 1개(지시서 08 §1)
     function rollShellReward() {
-      return rollWeighted(SHELL_REWARD_ROWS);
+      return rollWeighted(shellRowsNow());
+    }
+    // 오늘 구슬 찾기 크레딧(sca.shellCr = { day: KST 날짜키, n }) — 서버 시각을 모르면 상한 도달로 본다(크레딧 칸 제외)
+    function shellCrToday() {
+      const sv = serverNowMs();
+      if (sv == null) return SHELL_CR_DAY_CAP;
+      const r = state.sca.shellCr;
+      return r && r.day === kstDayKey(sv) ? Math.max(0, Math.floor(Number(r.n) || 0)) : 0;
+    }
+    function shellCrAdd(n) {
+      const sv = serverNowMs();
+      if (sv == null) return;
+      state.sca.shellCr = { day: kstDayKey(sv), n: shellCrToday() + n };
+    }
+    // 이번 판 굴림 표 = 상한 도달이면 크레딧 칸 가중치 0(표기도 0%)
+    function shellRowsNow() {
+      const capped = shellCrToday() >= SHELL_CR_DAY_CAP;
+      return SHELL_REWARD_ROWS.map(([v, w]) => [v, shellIsCr(v) && capped ? 0 : w]);
     }
 
     window.pickShellCup = function (cup) {
@@ -15230,7 +15265,8 @@
       // 12-10: 나머지 컵 공개값 = 같은 표에서 컵마다 따로 굴림(공개용 · 지급 없음)
       const N = shellRound.n || 4;
       const pcts = [];
-      for (let i = 0; i < N; i++) pcts.push(i === cup ? pct : rollWeighted(SHELL_REWARD_ROWS));
+      const rowsNow = shellRowsNow();
+      for (let i = 0; i < N; i++) pcts.push(i === cup ? pct : rollWeighted(rowsNow));
       // 보상량 = 현재 레벨 필요 경험치 × 비율, addExp 1회(남는 양은 다음 레벨로 이월, 버프 미적용) · 크레딧 칸이면 crGain(출처 shell)
       const crN = SHELL_CR_REWARD[pct] || 0;
       const amount = crN ? 0 : Math.round(getExpNeeded(state.sca.level) * pct / 100);
@@ -15241,6 +15277,7 @@
       if (amount > 0) addExp(amount, true); // 필요 경험치 % 보상 — 획득 배수 제외
       if (crN > 0) {
         crGain(crN, "shell");
+        shellCrAdd(crN);
         const e = evCrToday(); e.today += crN; e.total += crN;
         logGain("credits", crN, "shell");
         progCount("shell_cr", crN); // 퍼널 c.shell_cr 누계
@@ -22825,7 +22862,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-12.213";
+    const BUILD_ID = "2026-12-12.214";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
