@@ -575,7 +575,7 @@
           <td>${fmt(a.gold)}</td>
           <td>${(a.credits || 0).toLocaleString()}${(() => { const e = a.save && a.save.sca && a.save.sca.evCr; return e && (e.total || 0) > 0 ? `<div class="text-[11px] text-slate-400 whitespace-nowrap" title="이벤트 크레딧(구슬 찾기 등) — 오늘(서버 날짜 ${esc(e.day || "?")}) / 누계">이벤트 ${(e.today || 0).toLocaleString()} / ${(e.total || 0).toLocaleString()}</div>` : ""; })()}</td>
           <td>${fmtPlay(a.playTimeSec)}</td>
-          <td>${fmtTime(a.updatedAt)}</td>
+          <td>${fmtTime(a.updatedAt)}${(() => { const f = a.save && a.save.sca && a.save.sca.saveFail; return f && (f.n || 0) > 0 ? `<div class="text-[11px] text-rose-300 whitespace-nowrap" title="저장 실패 누적(성공해도 유지) — 마지막 실패 ${esc(fmtTime(f.last))} · 사유 ${esc(f.code || "?")}">저장 실패 ${Number(f.n).toLocaleString()}회 · ${esc(String(f.code || "?").split(":")[0])}</div>` : ""; })()}</td>
           <td>${fmtTime(a.createdAt)}</td>
           <td class="space-x-1">
             <button class="btn bg-slate-700 text-slate-100" data-act="edit" data-uid="${a.uid}">편집</button>

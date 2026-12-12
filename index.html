@@ -5121,6 +5121,34 @@
       if (typeof raw !== "string") return "";
       return raw.trim().replace(/\s+/g, " ").slice(0, 14);
     }
+    // ── 이름 필터 1단계(12-12 기획 · 사용자 · 서버 S-1 규칙과 같은 목록 · 같은 규칙). 2단계(전체 목록 · NFKC · 자모 분해)는 S-2 가입 함수
+    //  정본 = shared/badwords_stage1.json(서버 Cli · tools/badwords.py). 아래 사본은 tools/build_name_filter.py 로만 고친다(check = CI 일치 시험)
+    //  판정(규칙 nickBadOk · idBadOk와 같은 식): 닉네임 = 소문자 · 공백 제거 → contains 포함 · exact 전체 일치 거부
+    //                                       아이디 = _ 제거 · 숫자 치환(0 o · 1 i · 3 e · 4 a · 5 s · 7 t) → 영문 목록(같은 치환)으로 같은 검사
+    // NAME_FILTER_JSON_BEGIN
+    const NAME_FILTER = {"version": "1.1-stage1", "contains": ["asshole", "bastard", "bitch", "blowjob", "cunt", "dildo", "faggot", "fuck", "hentai", "hitler", "kike", "killyourself", "kimjongun", "nigga", "nigger", "pedophile", "penis", "porn", "shit", "slut", "twat", "vagina", "wanker", "whore", "xijinping", "くたばれ", "ちんこ", "ちんぽ", "まんこ", "オナニー", "ガイジ", "キチガイ", "セックス", "チョン", "ヤリマン", "レイプ", "ロリコン", "中出し", "中國豬", "习近平", "他媽的", "你妈死了", "做愛", "做爱", "傻逼", "公式", "六四", "冚家剷", "卖淫", "南京大虐殺", "去死", "口交", "台巴子", "台独", "土人", "基地外", "塞你娘", "天安门事件", "妈的", "婊子", "安倍晋三", "官方", "小日本", "尼玛", "屌你老母", "幹你娘", "強姦", "强奸", "恋童", "戀童", "援交", "操你妈", "操你媽", "支那", "杀了你", "杂种", "機掰", "死ね", "死全家", "殺す", "毛泽东", "毛澤東", "氏ね", "池沼", "法轮功", "消えろ", "狗日的", "白皮猪", "破麻", "管理人", "管理员", "管理員", "約砲", "约炮", "習近平", "草泥马", "蔡英文", "賴清德", "贱人", "運営", "靖国", "馬英九", "鸡巴", "黑鬼"], "exact": ["426", "admin", "biden", "chink", "cock", "cum", "dick", "gm", "kys", "pussy", "putin", "rape", "retard", "trump", "カス", "クソ", "天皇", "安倍", "客服", "撚", "棒子", "閪"]};
+    // NAME_FILTER_JSON_END
+    const NAME_REJECT_TEXT = "사용할 수 없는 이름이에요";
+    // 허용 문자: 한글 완성 음절(자모 낱자 불가) · 영문 · 숫자 · 한자 · 가나(ー · 々 포함) · 낱말 사이 공백 1칸(앞뒤 · 연속 공백 불가)
+    const NICK_CHAR = "A-Za-z0-9\\uAC00-\\uD7A3\\u4E00-\\u9FFF\\u3005\\u3041-\\u3096\\u30A1-\\u30FA\\u30FC";
+    const NICK_ALLOWED_RE = new RegExp(`^[${NICK_CHAR}]+( [${NICK_CHAR}]+)*$`);
+    const LOGIN_LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t" };
+    const leetOf = (w) => w.replace(/[013457]/g, (c) => LOGIN_LEET[c]);
+    const NAME_FILTER_ID = { // 규칙 idBadOk: 정본 단어 중 영문 · 숫자만인 것 · 같은 치환
+      contains: [...new Set(NAME_FILTER.contains.filter((w) => /^[a-z0-9]+$/.test(w)).map(leetOf))],
+      exact: [...new Set(NAME_FILTER.exact.filter((w) => /^[a-z0-9]+$/.test(w)).map(leetOf))]
+    };
+    function nameHitsFilter(x, F) {
+      return F.contains.some((w) => x.includes(w)) || F.exact.includes(x);
+    }
+    function nicknameAllowed(nick) {
+      if (typeof nick !== "string" || nick.length < 2 || nick.length > 14) return false;
+      if (!NICK_ALLOWED_RE.test(nick)) return false;
+      return !nameHitsFilter(nick.toLowerCase().replace(/ /g, ""), NAME_FILTER);
+    }
+    function loginIdAllowed(id) {
+      return !nameHitsFilter(leetOf(String(id || "").toLowerCase().replace(/_/g, "")), NAME_FILTER_ID);
+    }
 
     const state = {
       gold: 350,
@@ -12558,7 +12586,7 @@
     //  종전: 맨 앞 ...state.sca 가 불러온 기본값 null 을 들여오고, 아래 줄이 `: undefined` 로 덮어써 저장 직전 검사(findFirestoreUnsafe)가
     //  「Firestore 비허용 값: save.sca.weekly」로 거부 → 서버 시각 수신(ensureQuestPeriods) 전 · 기록 없는 계정의 저장 전체 실패(.170~)
     //  null 로 두면 S-1 규칙(null 금지)에 걸리므로 키 자체를 뺀다. 닫기 저장(keepalive · REST)도 이 함수를 거쳐 같은 모양
-    const SAVE_OPTIONAL_SCA = ["daily", "weekly", "monthly", "attend"];
+    const SAVE_OPTIONAL_SCA = ["daily", "weekly", "monthly", "attend", "saveFail"]; // saveFail: 12-12 저장 실패 추적(실패가 없던 계정은 키 없음)
     function buildFullSavePayload(nick) {
       const p = {
         nickname: nick,
@@ -12640,6 +12668,7 @@
         crIn: (payload.sca && payload.sca.crIn) || 0, // 12-10 크레딧 누계(이전 계정 값이 섞이지 않게)
         crOut: (payload.sca && payload.sca.crOut) || 0,
         evCr: (payload.sca && payload.sca.evCr) || null,
+        saveFail: (payload.sca && payload.sca.saveFail) || null, // 12-12 저장 실패 추적 { n, last, code }(이전 계정 값이 섞이지 않게)
         shellCr: (payload.sca && payload.sca.shellCr) || null, // 12-12 구슬 찾기 하루 크레딧 { day, n }(이전 계정 값이 섞이지 않게)
         skins: (payload.sca && payload.sca.skins) || {}, // 42 보유 스킨(이전 계정 값이 섞이지 않게)
         daily: (payload.sca && payload.sca.daily) || null, // 44 퀘스트 · 출석(이전 계정 값이 섞이지 않게)
@@ -12755,6 +12784,7 @@
       syncCmdLookUI();
       activeCommanderNickname = nick;
       lastAutoSaveMark = Math.floor((state.sca.playTimeSec || 0) / 300);
+      mergeLocalSaveFail(); // 12-12 저장 전에 닫힌 실패 기록 합치기
       updateSelectionUI();
       updateHUD();
     }
@@ -12926,6 +12956,40 @@
         }
         return false;
       }
+    }
+
+    // ── 12-12 기획: 저장 실패 추적 — sca.saveFail = { n: 누적 실패 수, last: 마지막 실패 시각(ms), code: 사유 }
+    //  saveCommanderRecord 본문(S-1 고정)은 건드리지 않고 바깥에서 감싼다: 실제 시도(lastCloudSaveAt 갱신) 뒤 false = 실패
+    //  사유 = 저장 직전 검사 경로(invalid-argument:경로) · 세션/관리자 거부(permission-denied) · 오프라인(offline) · 그 밖(unknown)
+    //  state.sca에 남기므로 다음 성공 저장에 같이 실린다(성공해도 n 유지) · 저장 전에 창이 닫혀도 로컬(localStorage)에 남겨 다음 접속 때 합친다
+    const SAVE_FAIL_LS = (uid) => `ganghwa_saveFail_${uid}`;
+    function noteSaveFail(code) {
+      if (!state.sca || !accountProfile) return;
+      const f = state.sca.saveFail && typeof state.sca.saveFail === "object" ? state.sca.saveFail : { n: 0, last: 0, code: "" };
+      state.sca.saveFail = { n: Math.floor(Number(f.n) || 0) + 1, last: Date.now(), code: String(code || "unknown").slice(0, 80) };
+      try { localStorage.setItem(SAVE_FAIL_LS(accountProfile.uid), JSON.stringify(state.sca.saveFail)); } catch (e) {}
+    }
+    function mergeLocalSaveFail() { // 불러온 뒤 1회: 서버 값보다 로컬 실패 수가 많으면 로컬 값을 쓴다
+      if (!state.sca || !accountProfile) return;
+      try {
+        const l = JSON.parse(localStorage.getItem(SAVE_FAIL_LS(accountProfile.uid)) || "null");
+        const sv = state.sca.saveFail;
+        if (l && (Number(l.n) || 0) > ((sv && Number(sv.n)) || 0)) state.sca.saveFail = { n: Math.floor(Number(l.n) || 0), last: Number(l.last) || 0, code: String(l.code || "").slice(0, 80) };
+      } catch (e) {}
+    }
+    {
+      const saveInner = saveCommanderRecord;
+      saveCommanderRecord = async function (...args) {
+        const t0 = lastCloudSaveAt;
+        const ok = await saveInner(...args);
+        if (ok === false && lastCloudSaveAt !== t0 && accountProfile) {
+          let code = "unknown";
+          try { const bad = findFirestoreUnsafe(buildCloudSaveFields()); if (bad) code = `invalid-argument:${bad}`; } catch (e) {}
+          if (code === "unknown") code = accountKicked || accountReloading ? "permission-denied" : navigator.onLine === false ? "offline" : "unknown";
+          noteSaveFail(code);
+        }
+        return ok;
+      };
     }
 
     function scheduleBackgroundSave() {
@@ -13174,11 +13238,11 @@
       const pw2 = document.getElementById("auth-signup-pw2").value;
       const nick = normalizeNickname(document.getElementById("auth-signup-nick").value);
       if (!isValidLoginId(id)) return setAuthStatus("아이디는 영문 소문자·숫자·_ 4~16자입니다.", "warn");
-      if (RESERVED_LOGIN_IDS.includes(id)) return setAuthStatus("사용할 수 없는 아이디입니다.", "warn");
+      if (RESERVED_LOGIN_IDS.includes(id) || !loginIdAllowed(id)) return setAuthStatus("사용할 수 없는 아이디입니다.", "warn");
       if (pw.length < 6) return setAuthStatus("비밀번호는 6자 이상이어야 합니다.", "warn");
       if (pw !== pw2) return setAuthStatus("비밀번호 확인이 일치하지 않습니다.", "warn");
       if (nick.length < 2) return setAuthStatus("닉네임은 2~14자로 입력하세요.", "warn");
-      if (/[\/\\]/.test(nick) || /^__.*__$/.test(nick) || /^\.+$/.test(nick)) return setAuthStatus("닉네임에 / \\ 기호는 쓸 수 없습니다.", "warn");
+      if (!nicknameAllowed(nick)) return setAuthStatus(NAME_REJECT_TEXT, "warn"); // 12-12 이름 필터 1단계(허용 문자 · 금칙어 — 어떤 단어인지 알리지 않음)
       setAuthBusy(true);
       setAuthStatus("가입 처리 중…");
       const nickRef = doc(db, "nicknames", nick.toLowerCase());
@@ -22967,7 +23031,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-12.217";
+    const BUILD_ID = "2026-12-12.218";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
