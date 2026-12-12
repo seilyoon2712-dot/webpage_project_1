@@ -492,6 +492,13 @@
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
+    // 12-12 기획 진단(r17 보류): 계정 저장본 JSON 받기 — 목록에 이미 읽어 둔 값 그대로(서버 쓰기 없음) · 밸런스 DPS 분해 도구 입력
+    window.downloadAccountSave = (uid) => {
+      const a = accounts.find((x) => x.uid === uid);
+      if (!a || !a.save) return alert("저장본이 없습니다.");
+      const out = { uid: a.uid, nickname: a.nickname, level: a.level, danLevel: a.danLevel, masteryLevel: a.masteryLevel, topTier: a.topTier, playTimeSec: a.playTimeSec, updatedAt: a.updatedAt, save: a.save };
+      downloadText(`save_${String(a.nickname || a.uid).replace(/[^\w가-힣-]/g, "_")}_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(out), "application/json");
+    };
     let progDetailExport = null; // 계정 상세에 띄운 progLog(내보내기용)
     window.exportProgLogDetail = () => {
       if (!progDetailExport) return alert("진행 기록이 없습니다.");
@@ -580,6 +587,7 @@
           <td class="space-x-1">
             <button class="btn bg-slate-700 text-slate-100" data-act="edit" data-uid="${a.uid}">편집</button>
             <button class="btn bg-cyan-700 text-white" data-act="mail" data-uid="${a.uid}">직접 지급</button>
+            <button class="btn bg-slate-700 text-slate-100" onclick="window.downloadAccountSave('${a.uid}')" title="진단용 저장본 JSON(읽기 전용)">저장본</button>
             ${a.dropBoostUntil > Date.now() ? `<span class="px-1.5 py-0.5 rounded bg-emerald-900 text-emerald-200 text-[11px] whitespace-nowrap" title="상자 드랍 테스트 버프">드랍 버프 ${Math.ceil((a.dropBoostUntil - Date.now()) / 60000)}분</span>` : ""}
             ${a.save && a.save.sca && a.save.sca.adminUnit ? `<span class="px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 text-[11px] whitespace-nowrap" title="관리자 유닛 직접 지급을 받은 계정 — 측정 모집단 제외">유닛 지급</span>` : ""}
             <button class="btn ${a.save && a.save.sca && a.save.sca.measure ? "bg-violet-600" : "bg-violet-950"} text-white" data-act="measure" data-uid="${a.uid}" title="측정 계정: 우편 크레딧을 통계 제외로 치지 않음">측정${a.save && a.save.sca && a.save.sca.measure ? " 켜짐" : ""}</button>
