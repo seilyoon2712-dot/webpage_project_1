@@ -149,6 +149,7 @@
     }
     #fullscreen-btn:hover { background: rgba(30, 41, 59, 0.95); border-color: rgba(103, 232, 249, 0.9); }
     #fullscreen-btn.hidden { display: none; }
+    html:not(.is-outgame) #fullscreen-btn { display: none; } /* 사용자 12-12: 게임 화면은 더보기 「전체 화면」 항목만 · 로그인 · 로비 화면은 떠 있는 버튼 유지(상단 바 없음) */
 
     canvas {
       display: block;
@@ -252,7 +253,7 @@
     .hud-buff.is-start::after { content: ""; position: absolute; inset: -3px; border-radius: 8px; border: 2px solid #fff; box-shadow: 0 0 16px 5px var(--bc), inset 0 0 8px var(--bc); pointer-events: none; animation: hudBuffFlash 0.4s ease-out forwards; }
     /* 세로 화면(기획 12-09): 버프 줄은 HUD 바로 아래, 전장 위에 겹쳐 띄운다 — 전장 높이·좌표 불변. 반투명 어두운 띠 · 터치 통과 · 버프 0개면 숨김(.hidden). 가로 화면은 자원 줄 안 그대로 */
     /* 사용자 12-12 크리티컬: 가로 상단 바 = 화면 폭으로만 정한 고정 틀(내용 폭으로 줄바꿈 금지)
-       hud-2row(폭 < 1500): 1줄 = 제목·바 | 자원(오른쪽) · 2줄 = 버튼 줄 / hud-1row: 제목·바 | 자원 | 버튼 한 줄
+       hud-2row(폭 < 1680): 1줄 = 제목·바 | 자원(오른쪽) · 2줄 = 버튼 줄 / hud-1row: 제목·바 | 자원 | 버튼 한 줄
        자원 줄이 넘치면 버프 칩만 맵 위 좌상단으로(body.hud-buffs-out) — 틀은 그대로 */
     body:not(.is-portrait) header { display: grid; flex-wrap: nowrap; align-items: center; column-gap: 12px; row-gap: 4px; position: relative; }
     body.hud-2row:not(.is-portrait) header { grid-template-columns: auto minmax(0, 1fr); }
@@ -261,7 +262,7 @@
     body:not(.is-portrait) #hud-resources { flex-wrap: nowrap; justify-content: flex-end; min-width: 0; overflow: hidden; }
     body:not(.is-portrait) #hud-resources > div { flex-shrink: 0; white-space: nowrap; }
     body:not(.is-portrait) #hud-toolbar { min-width: 0; }
-    body.hud-buffs-out:not(.is-portrait) #hud-resources { overflow: visible; }
+    /* 12-12: 자원 줄은 넘쳐도 항상 잘라낸다(칩이 제목 · 바 위로 새지 않게) — 맵 위로 뺀 버프 칩의 기준 상자는 header(자원 줄 overflow에 안 잘림) */
     body.hud-buffs-out:not(.is-portrait) #hud-resources > #hud-buffs { position: absolute; left: 8px; top: calc(100% + 6px); z-index: 15; flex-wrap: wrap; gap: 6px; padding: 4px 6px; border-radius: 8px; background: rgba(2, 6, 23, 0.72); pointer-events: none; max-width: calc(100% - 16px); }
     main { min-height: 0; }
     body.is-portrait header { position: relative; }
@@ -575,7 +576,7 @@
     body.is-portrait header > div:first-child > div, body.is-portrait header > div:first-child > div > .leading-tight, body.is-portrait header > div:first-child .leading-tight > div { min-width: 0; }
     body.is-portrait #hud-icons > .icon-btn > .icon-badge { font-size: 11px; }
     body.is-portrait #hud-toolbar { display: contents; }
-    body.is-portrait #hud-actions { grid-column: 2; grid-row: 1; margin-right: 32px; gap: 5px; }
+    body.is-portrait #hud-actions { grid-column: 2; grid-row: 1; gap: 5px; } /* 12-12: 전체 화면 버튼 자리(32px) 해제 */
     body.is-portrait #hud-actions > button { font-size: 12px; padding: 4px 9px; }
     body.is-portrait #hud-resources { grid-column: 1 / -1; grid-row: 2; }
     body.is-portrait #hud-icons { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0; padding: 0; }
@@ -913,7 +914,7 @@
       <!-- 사용자 12-11: 옷장은 종합 스테이터스 안 버튼 → 상단 아이콘(새 외형 해금 시 레드닷 = cmdLookNew) -->
       <button onclick="openModal('wardrobe')" id="btn-wardrobe" class="icon-btn" title="지휘관 옷장" aria-label="옷장"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M24 14 V11 A4 4 0 1 1 28 7" fill="none" stroke="#e2e8f0" stroke-width="2.6" stroke-linecap="round"/><path d="M24 14 L41 26 Q42 28 40 28 H8 Q6 28 7 26 Z" fill="none" stroke="#cbd5e1" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 28 L19 24 H29 L33 28 L36 40 H12 Z" fill="#7c3aed" stroke="#c4b5fd" stroke-width="2.2" stroke-linejoin="round"/></svg><span id="btn-wardrobe-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('map')" id="btn-map" class="icon-btn" title="맵" aria-label="맵"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M5 11 L16 7 L31 11 L43 7 V37 L31 41 L16 37 L5 41 Z" fill="#0f766e" stroke="#99f6e4" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 7 V37 L31 41 V11 Z" fill="#14b8a6"/><path d="M16 7 V37 M31 11 V41" stroke="#99f6e4" stroke-width="2" fill="none"/><path d="M27 26 H31 A3 3 0 1 1 37 26 H42 V45 H27 V40 A3 3 0 1 0 27 34 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.2" stroke-linejoin="round"/></svg><span id="btn-map-dot" class="icon-reddot hidden"></span></button>
-      <button id="btn-stats" onclick="openModal('stats')" class="icon-btn" title="스탯 분배 — 플레이어·단수·숙련도 (단축키 O)" aria-label="스탯 분배"><i data-ic="chart" data-ic-size="22" data-ic-color="#a5b4fc"></i><span id="hud-any-points" class="hidden icon-badge">!</span></button>
+      <button id="btn-stats" onclick="openModal('stats')" class="icon-btn" title="스탯 분배 (단축키 O)" aria-label="스탯 분배"><i data-ic="chart" data-ic-size="22" data-ic-color="#a5b4fc"></i><span id="hud-any-points" class="hidden icon-badge">!</span></button>
       <button onclick="openModal('codex')" class="icon-btn" title="유닛 도감 (단축키 B)" aria-label="유닛 도감"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M24 12 Q15 7 6 9 V38 Q15 36 24 41 Z" fill="#1e3a8a" stroke="#93c5fd" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 Q33 7 42 9 V38 Q33 36 24 41 Z" fill="#1d4ed8" stroke="#93c5fd" stroke-width="2.2" stroke-linejoin="round"/><path d="M10 16 Q15 15 20 17 M10 22 Q15 21 20 23 M28 17 Q33 15 38 16 M28 23 Q33 21 38 22" stroke="#bfdbfe" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M24 12 V41" stroke="#e0f2fe" stroke-width="1.6"/></svg></button>
       <!-- 사용자 12-10: 저장은 중요 버튼이라 상단 바로 복귀(1뎁스) -->
       <button id="btn-save" onclick="manualSaveSCA()" class="icon-btn" title="데이터 수동 저장 (단축키 F9)" aria-label="저장"><i data-ic="save" data-ic-size="22" data-ic-color="#93c5fd"></i></button>
@@ -927,6 +928,8 @@
         <button onclick="openModal('ach')" id="btn-ach" class="icon-btn more-item" title="업적 (달성마다 사냥터 배치 +1)" aria-label="업적"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M15 7 H33 V20 Q33 30 24 31 Q15 30 15 20 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 11 H8 Q8 21 16 22 M33 11 H40 Q40 21 32 22" fill="none" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round"/><path d="M24 31 V37 M16 41 H32 M18 37 H30 V41 H18 Z" stroke="#fde68a" stroke-width="2.4" fill="#b45309" stroke-linejoin="round"/><path d="M20 13 L22 18" stroke="#fff7d6" stroke-width="2" stroke-linecap="round" opacity=".8"/></svg><span id="btn-ach-dot" class="icon-reddot hidden"></span><span class="more-label">업적</span></button>
         <button onclick="openModal('mail')" class="icon-btn more-item" title="우편함" aria-label="우편함"><i data-ic="mail" data-ic-size="22" data-ic-color="#fca5a5"></i><span id="hud-mail-badge" class="hidden icon-badge">0</span><span class="more-label">우편함</span></button>
         <button onclick="openModal('coupon')" class="icon-btn more-item" title="쿠폰 입력" aria-label="쿠폰 입력"><i data-ic="ticket" data-ic-size="22" data-ic-color="#fcd34d"></i><span class="more-label">쿠폰 입력</span></button>
+        <!-- 사용자 12-12: 전체 화면은 사용 빈도가 낮아 더보기 안으로(게임 화면의 떠 있는 버튼 제거 · 상단 아이콘 영역 충돌 0) -->
+        <button id="btn-fs-menu" type="button" onclick="toggleFullscreen()" class="icon-btn more-item hidden" title="전체 화면" aria-label="전체 화면"><svg data-fs="enter" width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="#a5f3fc" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg><svg data-fs="exit" width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="#a5f3fc" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" style="display:none"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/></svg><span class="more-label">전체 화면</span></button>
       </div>
       </div>
     </div>
@@ -16271,7 +16274,7 @@
     })();
     window.tutUI = tutUI;
     // 사용자 12-12 크리티컬: 상단 바 모드는 화면 폭으로만 — 크기 변경 · 방향 전환 때만 다시 정한다(여유폭 ±20px로 경계 떨림 방지)
-    const HUD_1ROW_W = 1500, HUD_MODE_HYST = 20;
+    const HUD_1ROW_W = 1680, HUD_MODE_HYST = 20; // 12-12: 아이콘 16개 기준 한 줄 필요 폭 1617px(제목 363 · 자원 378 · 버튼 828 · 간격 · 여백) + 여유
     let hudOneRow = null;
     function syncHudMode() {
       const w = window.innerWidth;
@@ -21896,7 +21899,7 @@
         setIconText(titleEl, "ticket", "쿠폰 입력");
         renderCouponBody(contentEl);
       } else if (type === "stats") {
-        setIconText(titleEl, "chart", "스탯 분배 (플레이어 레벨 · 숙련도 · 단수)");
+        setIconText(titleEl, "chart", "스탯 분배"); // 기획 12-12: 괄호 설명 삭제(크리스탈 탭 포함)
         renderStatsBody(contentEl);
       } else if (type === "sell") {
         setIconText(titleEl, "coin", `유닛 판매 · 숙련도 Lv.${(state.sca.masteryLevel || 1).toLocaleString()}`);
@@ -22822,7 +22825,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-12.212";
+    const BUILD_ID = "2026-12-12.213";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
@@ -22915,6 +22918,14 @@
       btn.querySelector('[data-fs="exit"]').style.display = on ? "" : "none";
       btn.title = on ? "전체 화면 나가기" : "전체 화면";
       btn.setAttribute("aria-label", btn.title);
+      const mi = document.getElementById("btn-fs-menu"); // 더보기 항목 — 같은 조건 · 같은 상태
+      if (mi) {
+        mi.classList.toggle("hidden", btn.classList.contains("hidden"));
+        mi.querySelector('[data-fs="enter"]').style.display = on ? "none" : "";
+        mi.querySelector('[data-fs="exit"]').style.display = on ? "" : "none";
+        mi.title = btn.title; mi.setAttribute("aria-label", btn.title);
+        setText(mi.querySelector(".more-label"), btn.title);
+      }
     }
     window.openA2hsCard = function () {
       const card = document.getElementById("a2hs-card");
