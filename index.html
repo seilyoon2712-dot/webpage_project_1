@@ -1177,7 +1177,6 @@
     <div class="sc-panel rounded-2xl w-full max-w-sm p-5 border-cyan-400/50 shadow-2xl space-y-4">
       <div class="text-center">
         <h1 class="font-sc font-extrabold text-2xl text-cyan-300 tracking-wider">무작정 강화하기</h1>
-        <p class="text-[11px] text-slate-400 mt-1">계정으로 로그인해야 로비에 들어갈 수 있습니다</p>
       </div>
       <div class="flex rounded-xl overflow-hidden border border-cyan-500/40">
         <button type="button" id="auth-tab-login" onclick="setAuthTab('login')" class="flex-1 py-2 text-sm font-bold transition bg-cyan-600 text-white">로그인</button>
@@ -6448,20 +6447,33 @@
       const v = Number((k * d.per).toFixed(2));
       return `${d.minus ? "−" : "+"}${v.toLocaleString()}${d.unit}`;
     }
-    window.investCrystalStat = function (gid, key) {
+    // 12-12 사용자 피드백: 일반 탭과 같은 +1 · +10 · MAX(등급 공통) — 비용이 단계마다 오르므로 한 단계씩 차감하며 셈 · 상한 K에서 멈춤
+    function crystalBuyPlan(gid, d, count) {
+      let k = Math.min(d.K, crystalStatK(gid, d.key)), left = crystalCount(gid), n = 0, spent = 0;
+      const want = count === -1 ? Infinity : Math.max(1, Math.floor(count) || 1);
+      while (n < want && k < d.K) {
+        const c = crystalCost(d, k + 1);
+        if (left < c) break;
+        left -= c; spent += c; k++; n++;
+      }
+      return { n, spent, k };
+    }
+    window.investCrystalStat = function (gid, key, count = 1) {
       const d = (CRYSTAL_STAT_DEFS[gid] || []).find((x) => x.key === key);
-      if (!d || spectatingMemberKey) return;
-      const k = crystalStatK(gid, key);
-      if (k >= d.K) return;
-      const cost = crystalCost(d, k + 1);
-      if (crystalCount(gid) < cost) { showToast(`${CRYSTAL_GRADES.find((g) => g.id === gid).label}이 부족합니다 (필요 ${cost.toLocaleString()}개)`, "warn"); return; }
-      setCrystalCount(gid, crystalCount(gid) - cost);
+      if (!d || spectatingMemberKey || (typeof crystalDefLocked === "function" && crystalDefLocked(d))) return;
+      const k0 = crystalStatK(gid, key);
+      if (k0 >= d.K) return;
+      const g = CRYSTAL_GRADES.find((x) => x.id === gid);
+      const p = crystalBuyPlan(gid, d, count);
+      if (p.n <= 0) { showToast(`${g.label}이 부족합니다 (필요 ${crystalCost(d, k0 + 1).toLocaleString()}개)`, "warn"); return; }
+      setCrystalCount(gid, crystalCount(gid) - p.spent);
       if (!state.sca.crystalStats || !state.sca.crystalStats[gid]) normalizeCrystalFields(state.sca);
-      state.sca.crystalStats[gid][key] = k + 1;
+      state.sca.crystalStats[gid][key] = p.k;
       progFirst("st_cy_" + gid); // 퍼널: 첫 분배
-      countQuest("crystalStat"); // 44
+      countQuest("crystalStat"); // 44 · W11 · M10 — 일반 탭과 같게 누름 1회 = 1회(+10 · MAX도 1회)
       crystalChanged();
       renderModalBody("stats");
+      showToast(`${d.label} ${crystalValText(d, p.k)}${p.k >= d.K ? " · MAX" : ""} (${g.short} ${p.spent.toLocaleString()}개 사용)`, "success");
     };
     // 공용 확인 팝업(초기화 · 교환)
     let cryPending = null;
@@ -6533,7 +6545,8 @@
         const k = Math.min(d.K, crystalStatK(gid, d.key));
         const maxed = k >= d.K;
         const cost = maxed ? 0 : crystalCost(d, k + 1);
-        const can = !maxed && have >= cost;
+        const can = !maxed && have >= cost; // 1단계도 못 사면 3버튼 모두 비활성
+        const cbtn = (n, label) => `<button type="button" data-cry-n="${n}" onclick="investCrystalStat('${gid}','${d.key}',${n})" ${can ? "" : "disabled"} class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">${label}</button>`;
         // 12-11 UI: 스탯 창 일반 탭과 같은 카드 규칙(제목 줄 오른쪽 = 현재 효과 · 회색 보조 줄 · 진행 막대 + 버튼)
         const pct = Math.min(100, (k / d.K) * 100);
         return `
@@ -6543,7 +6556,7 @@
               <span class="shrink-0 text-[13px] font-extrabold ${k > 0 ? "text-amber-300" : "text-slate-500"}">${crystalValText(d, k)}</span>
             </div>${d.enhSeg != null && enhFixedExcl(d) ? `<div class="text-[10px] text-slate-500 leading-tight">${enhFixedExcl(d)}</div>` : ""}
             <div class="text-[11px] text-slate-400 mt-0.5">${maxed ? `<span class="text-emerald-300 font-bold">MAX</span> · ` : ""}<b class="text-slate-100">${d.minus ? "−" : "+"}${d.per}${d.unit}</b>/회 · ${k.toLocaleString()} / ${d.K.toLocaleString()}${maxed ? "" : ` · <span class="whitespace-nowrap">다음 <b class="${can ? "text-cyan-300" : "text-rose-300"}">${cost.toLocaleString()}개</b></span>`}</div>
-            ${maxed ? "" : `<div class="flex items-center gap-2 mt-1"><div class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-cyan-500 rounded-full" style="width:${pct}%"></div></div><button type="button" onclick="investCrystalStat('${gid}','${d.key}')" ${can ? "" : "disabled"} class="sc-btn sc-btn-gold shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">1회 분배</button></div>`}
+            ${maxed ? "" : `<div class="flex items-center gap-2 mt-1"><div class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-cyan-500 rounded-full" style="width:${pct}%"></div></div><div class="flex gap-1 shrink-0">${cbtn(1, "+1")}${cbtn(10, "+10")}${cbtn(-1, "MAX")}</div></div>`}
           </div>`;
       };
       // 28: 일반 스탯 / 강화 확률(시작 강 순 한 묶음 · 사용자 12-10 용어 통일)
@@ -6556,7 +6569,6 @@
         <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-cyan-500/30 rounded-xl px-3 py-2">
           <div class="flex items-center gap-2"><span class="shrink-0">${crystalIconSvg(gid, 26)}</span><div>
             <div class="font-bold text-sm text-cyan-200">${g.label} · 보유 <span class="text-amber-300">${have.toLocaleString()}</span>개</div>
-            <div class="text-[11px] text-slate-400">${g.from}~${g.to}강 판매 시 획득 · 분배할수록 비용 증가 · 초기화 무료(전액 반환)</div>
           </div></div>
           <div class="flex flex-wrap gap-1.5">${crystalExchangeBtn(gid)}<button type="button" onclick="openCrystalReset('${gid}')" ${spent > 0 ? "" : "disabled"} class="sc-btn px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-slate-800 border border-cyan-500/60 disabled:opacity-40">초기화 · 무료</button></div>
         </div>
@@ -23031,7 +23043,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-12.218";
+    const BUILD_ID = "2026-12-12.219";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
