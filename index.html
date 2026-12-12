@@ -9650,6 +9650,46 @@
       try { drawDropFxFrame(); } catch (e) { dropFxErr("frame", e); }
       if (!dropFxRaf && (dropFxList.length || dropFxQueue.length || Object.values(dropFxGoldAcc).some((a) => a.amt > 0))) dropFxRaf = requestAnimationFrame(drawDropFxLayer);
     }
+    // 12-12 사용자 피드백: 드랍 연출은 전장(gameCanvas) 안 · UI가 덮지 않은 칸에만 보인다
+    //  전장 밖(상단 상황판 · 하단 패널)과 전장 위에 떠 있는 UI(버튼 묶음 · 팝업 · 카드 · 토스트 · 안내 말풍선)의 사각형을 그린 뒤 지운다
+    //  UI 찾기: 전장 위를 24px 간격으로 찍어 맨 위 요소가 전장이 아니면 그 요소의 바깥 묶음(전장을 품지 않는 가장 큰 조상)을 구멍으로 · 0.25초마다 갱신
+    const DROPFX_MASK_SEL = "#toast-container > *, #toast-low > *, .tut-bubble";
+    const dropFxMask = { at: 0, base: null, holes: [] };
+    function dropFxMaskRefresh() {
+      const now = performance.now();
+      if (now - dropFxMask.at < 250) return dropFxMask;
+      dropFxMask.at = now;
+      const cv = document.getElementById("gameCanvas");
+      dropFxMask.base = cv ? cv.getBoundingClientRect() : null;
+      const set = new Set();
+      const r = dropFxMask.base;
+      if (r && r.width > 0 && r.height > 0) {
+        for (let y = r.top + 3; y < r.bottom; y += 24) {
+          for (let x = r.left + 3; x < r.right; x += 24) {
+            let e = document.elementFromPoint(x, y);
+            if (!e || e === cv || e === dropFxLayer) continue;
+            if (e.contains(cv)) continue; // 전장을 품은 요소(틀 · 바탕)는 전장 칸이다
+            // 맞은 요소부터 바깥 묶음까지 경로의 요소를 모두 구멍으로(펼친 패널 본문처럼 틀 밖으로 넘쳐 그려지는 경우 — 하단 패널 틀은 43px 띠뿐)
+            set.add(e);
+            while (e.parentElement && !e.parentElement.contains(cv)) { e = e.parentElement; set.add(e); }
+          }
+        }
+      }
+      for (const e of document.querySelectorAll(DROPFX_MASK_SEL)) set.add(e);
+      dropFxMask.holes = [];
+      for (const e of set) { const q = e.getBoundingClientRect(); if (q.width > 0 && q.height > 0) dropFxMask.holes.push(q); }
+      return dropFxMask;
+    }
+    function dropFxMaskUi(g, W, H) {
+      const m = dropFxMaskRefresh();
+      g.save();
+      g.globalCompositeOperation = "destination-out";
+      g.globalAlpha = 1;
+      g.fillStyle = "#000";
+      if (m.base) { g.beginPath(); g.rect(0, 0, W, H); g.rect(m.base.left, m.base.top, m.base.width, m.base.height); g.fill("evenodd"); }
+      for (const q of m.holes) g.fillRect(q.left - 1, q.top - 1, q.width + 2, q.height + 2);
+      g.restore();
+    }
     function drawDropFxFrame() {
       dropFxPump();
       if (!dropFxLayer) {
@@ -9757,6 +9797,7 @@
         }
       }
       g.globalAlpha = 1;
+      if (dropFxList.length) dropFxMaskUi(g, W, H); // 12-12 사용자 피드백: 팝업 · UI 위로 드랍 연출이 보이지 않게
       const pending = dropFxList.length || dropFxQueue.length || Object.values(dropFxGoldAcc).some((a) => a.amt > 0);
       if (pending) { if (!dropFxRaf) dropFxRaf = requestAnimationFrame(drawDropFxLayer); }
       else g.clearRect(0, 0, W, H);
@@ -23341,7 +23382,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-12.220";
+    const BUILD_ID = "2026-12-12.221";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
