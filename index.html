@@ -1502,6 +1502,7 @@
           <div id="shell-result-exp" class="text-sm text-slate-200 font-bold mt-0.5"></div>
         </div>
         <div id="shell-status" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
+        <div id="shell-max-note" class="hidden text-[11px] text-violet-200/80 font-bold text-center" data-tkey="orbfind.maxlevel_note">만렙: 크레딧만 나와요</div>
         <button type="button" id="shell-claim-btn" onclick="closeEventModal()" class="hidden w-full py-2.5 rounded-full text-sm font-extrabold text-white border-2 border-amber-200/70 shadow-[0_4px_0_#78350f] active:translate-y-0.5 active:shadow-[0_2px_0_#78350f]" style="background:linear-gradient(#fcd34d,#f59e0b 55%,#d97706)">받기</button>
       </div>
     </div>
@@ -1693,7 +1694,7 @@
     const BALANCE_TUNING = {
       unit: { atkBase: 70, atkGrowth: 1.42, aspdTierGrowth: 0.015, minDpsStep: 1.30 }, // 공격력 = round(70 × 1.42^(t−1)) · 공속 = 패턴 × (1 + 0.015(t−1)) · 단계 DPS ≥ 직전 × 1.30
       enhCost: { G: 1.81, base: 90, min: 80 }, // 강화비(t) = max(80, round(90 × G^(t−1)))
-      buy: { margin: 1.5, fixed: { 1: 100, 4: 2000 }, highTier: 40, floorMaxTier: 46, floorMult: 1.6, highRateBonus: 20 },
+      buy: { margin: 1.5, fixed: { 1: 100, 4: 2000, 58: 4.41e22, 59: 8.81e24 }, /* 12-13 보고 17 §2-2: 58 · 59강 = 관문 줄 0회 강화 기대비용 */ highTier: 40, floorMaxTier: 46, floorMult: 1.6, highRateBonus: 20 },
       playerExp: { maxLevel: 200000, base: 2500, growth: 1.28, expUntil: 60, lateKnee: 3000, latePow: 0.7, earlyA: 0.01685, earlyR: 1.4062, earlyLast: 10, pointsPerLevel: 1 },
       mastery: { max: 500000, pointsPerLevel: 1, minSellTier: 15, failDiv: 30, curveTier: 21, lowTierExp: { 15: 1, 16: 2, 17: 3, 18: 4, 19: 5, 20: 6 }, expBase: 10, tierGrowth: 1.6, tierGrowth81: 1.3,
         baseNeedMult: 50, curveKnee: 30, earlyGrowth: 1.2, latePow: 1.5, earlyStartNeed: 30, lateKnee2: 10000, latePow2: 3,
@@ -1707,7 +1708,7 @@
       // 12-11 밸런스 보고 10 개정 §4: 경험치 획득 배수(획득 식 끝에 곱 · 곡선 · 상한 불변) · 방어 배수(기준 강 구간별 · 허수아비 def · 개인 보스 def/hp/권장 · 파티 보스 def/hp · 기준 강 1~29 = 1)
       expGain: { player: 4, mastery: 0.5, dan: 1 }, // 보고 10-3(12-11)
       defSeg: { 1: 10, 41: 20, 60: 35, 70: 50, 81: 250, 91: 2500, 102: 10000 }, // 12-12 보고 16 1항: 70 · 81 · 91 · 102 칸 상향(60 칸까지 유지)
-      bossMult: [[40, 5], [50, 10], [60, 200], [70, 500], [80, 2000], [90, 10000], [100, 200000], [110, 2000000], [120, 50000000]], bossMultFrom: 16, // 12-12 밸런스 회신 ①(기획 승인): 개인 · 파티 보스 체력 · 방어 배수 표 하나(defSeg는 허수아비 전용) · 기준 강 16 미만 1 · 16~40강 5 · 사이 로그 보간 · 120강 이상 5천만
+      bossMult: [[40, 5], [50, 10], [60, 100], [70, 200], [80, 1000], [90, 5000], [100, 100000], [110, 2000000], [120, 50000000]], bossMultFrom: 16, // 12-13 보고 17 §2-3: 60 200 → 100 · 70 500 → 200 · 80 2,000 → 1,000 · 90 10,000 → 5,000 · 100 200,000 → 100,000 // 12-12 밸런스 회신 ①(기획 승인): 개인 · 파티 보스 체력 · 방어 배수 표 하나(defSeg는 허수아비 전용) · 기준 강 16 미만 1 · 16~40강 5 · 사이 로그 보간 · 120강 이상 5천만
       defSegFrom: 16, // 12-12 보고 15-2 사용자 B안: 1 칸 5 → 10 · 41 칸 12 → 20(60 칸 35 유지) · 보고 10-3 + 손잡이 1회(측정 60강 < 28h → 41 칸 10 → 12 · 80강 > 140h → 60 칸 50 → 35) · 41 칸 = 기준 강 41~59 · 1번 칸 적용 시작 = 기준 강 16 이상
       zoneBoss: { maxLevel: 50, baseLevels: 20, grownStatMult: 50, sizeMult: 2, expPbCycleSec: 10, expShare: 0.5 }
     };
@@ -2399,9 +2400,10 @@
       //  v6c(12-11 사용자 크리티컬 · B안 k = 10): 플레이어 · 단수 60~80강 줄만 포인트 × 10 · 포인트당 ÷ 10(상한 %p 불변) · 숙련 · 크리스탈 · 81강 이상 불변
       //  v7(12-11 밸런스 보고 07 안 1): 60~80강 줄 플레이어 2뎁스 [250 × 0.2, 200 × 0.1] · 단수 2뎁스 [20 × 2, 20 × 1](상한 %p 70 · 60 불변)
       //  값 = C-2 개정 v5(12-10 사용자 승인: 플레이어 포인트 1/20 · 단수 약 1/700 · 상한 %p는 v4 그대로) · 숙련은 v4
-      player: { 60: [[20, 1], [50, 0.5], [125, 0.2]], 81: [[20, 1], [50, 0.5], [150, 0.2]], 91: [[20, 1], [60, 0.5], [150, 0.2]], 102: [[25, 1], [60, 0.5], [150, 0.2]] }, // 보고 10 개정(12-11)
-      dan: { 60: [[5, 5], [7, 2], [21, 1]], 81: [[5, 5], [10, 2], [20, 1]], 91: [[5, 5], [11, 2], [20, 1]], 102: [[6, 5], [10, 2], [20, 1]] },
-      mastery: { 60: [[30, 0.5], [80, 0.2], [220, 0.1]], 81: [[40, 0.5], [90, 0.2], [200, 0.1]], 91: [[40, 0.5], [90, 0.2], [200, 0.1]], 102: [[40, 0.5], [90, 0.2], [200, 0.1]] },
+      // 12-13 밸런스 보고 17 §2-1(기획 승인): 포인트를 이정표 레벨에 맞춤 · 상한 %p 불변 · 늘어난 포인트는 같은 갈래 「공격력 (102~112강)」 4뎁스에서 뺌(잉여 0)
+      player: { 60: [[10, 0.5], [25, 0.2], [100, 0.1], [1000, 0.05]], 81: [[200, 0.1], [500, 0.05], [1000, 0.02], [1000, 0.01]], 91: [[1000, 0.02], [2000, 0.01], [8000, 0.005]], 102: [[2000, 0.01], [5000, 0.005], [20000, 0.002]] }, // 종전 보고 10: [20,1][50,0.5][125|150,0.2]
+      dan: { 60: [[10, 0.5], [50, 0.2], [100, 0.1], [700, 0.05]], 81: [[50, 0.2], [150, 0.1], [800, 0.05]], 91: [[200, 0.1], [500, 0.05], [1100, 0.02]], 102: [[1000, 0.02], [2500, 0.01], [5000, 0.005]] }, // 보고 17(종전 [5,5][7~11,2][20~21,1])
+      mastery: { 60: [[400, 0.02], [1000, 0.01], [7000, 0.005]], 81: [[2000, 0.01], [4000, 0.005], [9000, 0.002]], 91: [[2000, 0.01], [4000, 0.005], [9000, 0.002]], 102: [[2000, 0.01], [4000, 0.005], [9000, 0.002]] }, // 보고 17(종전 [30|40,0.5][80|90,0.2][220|200,0.1])
       // masteryGold6 삭제(보고 10: 숙련 골드 줄이 4뎁스 표로 바뀜)
       // 크리스탈 구간 줄(28-8: 상한 −4%p · b · r 불변) — 1회 0.5%p
       crystal: { 60: { g: "g2", K: 98, b: 0.017, r: 1.298 }, 81: { g: "g3", K: 108, b: 20, r: 1.027 }, 91: { g: "g4", K: 118, b: 50, r: 1.0185 }, 102: { g: "g5", K: 128, b: 9900, r: 1.021 } }, // 보고 15: 60 하급 · 81 중급 · 91 상급 · 102 최상급
@@ -2466,9 +2468,9 @@
     const ATK_SEGS = [{ id: 1, from: 1, to: 59 }, { id: 60, from: 60, to: 80 }, { id: 81, from: 81, to: 90 }, { id: 91, from: 91, to: 101 }, { id: 102, from: 102, to: 112 }];
     const ATK_SEG_TUNING = {
       unlockTop: 30, // v6b: 1~59강 줄 해금 = 최고 도달 30강
-      player: { 1: [[4, 5], [14, 2], [72, 1], [160, 0.5]], 60: [[30, 2], [120, 1], [300, 0.5], [350, 0.2]], 81: [[100, 2], [400, 1], [480, 0.5], [800, 0.2]], 91: [[200, 2], [800, 1], [1000, 0.5], [1500, 0.2]], 102: [[500, 2], [5000, 1], [20000, 0.5], [42015, 0.2]] }, // 보고 10 개정(12-11) · 102강 4뎁스 = 잔여 흡수(10-2: −245)
-      mastery: { 1: [[10, 2], [40, 1], [100, 0.5], [250, 0.2]], 60: [[20, 1], [80, 0.5], [300, 0.2], [2000, 0.1]], 81: [[50, 1], [300, 0.5], [1500, 0.2], [3000, 0.1]], 91: [[100, 1], [600, 0.5], [3000, 0.2], [6000, 0.1]], 102: [[400, 1], [4000, 0.5], [20000, 0.2], [179078, 0.1]] }, // 10-2: 대성공 1~30강 +275pt만큼 −275(유한 합 500,000 유지 — 지시엔 없음 · 회신)
-      dan: { 1: [[2, 20], [4, 10], [8, 5]], 60: [[4, 20], [8, 10], [16, 5]], 81: [[10, 20], [20, 10], [40, 5]], 91: [[20, 20], [40, 10], [80, 5]], 102: [[1000, 2], [5000, 1], [20000, 0.5], [171421, 0.2]] }, // 12-12 보고 16 3항: 공격력(102~112강) 20 · 10 · 5 · 2 → 2 · 1 · 0.5 · 0.2 · // 10-2: −37
+      player: { 1: [[4, 5], [14, 2], [72, 1], [160, 0.5]], 60: [[30, 2], [120, 1], [300, 0.5], [350, 0.2]], 81: [[100, 2], [400, 1], [480, 0.5], [800, 0.2]], 91: [[200, 2], [800, 1], [1000, 0.5], [1500, 0.2]], 102: [[500, 2], [5000, 1], [20000, 0.5], [1060, 0.2]] }, // 보고 10 개정(12-11) · 102강 4뎁스 = 잔여 흡수(10-2: −245) · 12-13 보고 17: 42,015 − 40,955(구간 강화 확률 줄 증가분) = 1,060
+      mastery: { 1: [[10, 2], [40, 1], [100, 0.5], [250, 0.2]], 60: [[20, 1], [80, 0.5], [300, 0.2], [2000, 0.1]], 81: [[50, 1], [300, 0.5], [1500, 0.2], [3000, 0.1]], 91: [[100, 1], [600, 0.5], [3000, 0.2], [6000, 0.1]], 102: [[400, 1], [4000, 0.5], [20000, 0.2], [126998, 0.1]] }, // 12-13 보고 17: 179,078 − 52,080 = 126,998 // 10-2: 대성공 1~30강 +275pt만큼 −275(유한 합 500,000 유지 — 지시엔 없음 · 회신)
+      dan: { 1: [[2, 20], [4, 10], [8, 5]], 60: [[4, 20], [8, 10], [16, 5]], 81: [[10, 20], [20, 10], [40, 5]], 91: [[20, 20], [40, 10], [80, 5]], 102: [[1000, 2], [5000, 1], [20000, 0.5], [159401, 0.2]] }, // 12-13 보고 17: 171,421 − 12,020 = 159,401 · 12-12 보고 16 3항: 공격력(102~112강) 20 · 10 · 5 · 2 → 2 · 1 · 0.5 · 0.2 · // 10-2: −37
       // 크리스탈: 등급 → [구간, 회(K)] · 1회 +1%
       // 크리스탈: 등급 → [구간, 회(K)] · 보고 10: 100회 × 2%(구간마다 200%)
       // 보고 15: 102강 4뎁스 = 99 · 100 · 101강 관문 포인트 흡수(플레이어 +23 · 숙련 +59 · 단수 +78 · 잉여 0) · 크리스탈 공격력 줄 = 등급마다 자기 구간 1줄
@@ -5236,7 +5238,7 @@
         goldStatVer: 2,
         masteryStatVer: 5,
         msCurve: 2, // 12-11 숙련 턱 곡선(보고 13) — 새 계정은 이전 처리 없음
-        enhSegStatVer: 7,
+        enhSegStatVer: 8,
         enhSegCryVer: 1,
         cryGradeVer: 2, // 12-12 크리스탈 등급 판(2 = 5단계 · 새 계정은 이전 처리 없음)
         danStats: {},
@@ -7531,7 +7533,7 @@
     const QLK_STAT_M = { name: "능력치", cond: "능력치 분배", ic: "stat", key: "stat", m: 15, u: "회", go: "stats" };
     const Q_WEEKLY = [
       { id: "W1",  name: "꾸준히",    cond: "일일 3/3 받기",        ic: "gauge",    key: "gaugeD3",     m: 4,                                   u: "일",   rw: [QR("tCard", 5), QR("tRune", 5)] },
-      { id: "W2",  name: "강화",      cond: "강화 성공",            ic: "hammer",   key: "enh",         m: [100000, 500000, 1000000, 2000000], u: "회", rw: [QR("core", 2), QR("tCard", 5)] },
+      { id: "W2",  name: "강화",      cond: "강화 성공",            ic: "hammer",   key: "enh",         m: [30000, 500000, 1000000, 2000000], u: "회", rw: [QR("core", 2), QR("tCard", 5)] },
       { id: "W3",  name: "판매",      cond: "15강 이상 판매",       ic: "sell",     key: "sell",        m: [120, 200, 240, 240],                u: "기",   rw: [QR("box", 15)], lockAlt: QLK.sell },
       { id: "W4",  name: "보스 사냥", cond: "개인 보스 처치",       ic: "boss",     key: "pboss",       m: 80,                                 u: "회",   rw: [QR("tCard", 10)], go: "boss", lockAlt: QLK.pboss },
       { id: "W5",  name: "보급",      cond: "보급 투하",            ic: "supply",   key: "supply",      m: 10,                                  u: "회",   rw: [QR("core", 2), QR("tRune", 5)], go: "supply" },
@@ -7546,7 +7548,7 @@
     const Q_MONTHLY = [
       // 12-12 사용자 확정 월간 개편: 삭제 M1 보스 정복 · M2 레벨 · M3 숙련 · M7 최고 강 갱신 → 같은 id 자리에 새 미션(보상 1:1 이동 · 이번 달 받은 칸 보존)
       { id: "M1",  name: "보스 사냥",    cond: "개인 보스 처치",        ic: "boss",    key: "pboss",       m: [240, 240, 240, 240],     u: "회", rw: [QR("core", 10), QR("box", 20)], go: "boss", lockAlt: QLK.pboss }, // = 주간 W4 × 3
-      { id: "M2",  name: "강화",         cond: "강화 성공",             ic: "hammer",  key: "enh",         m: [300000, 1500000, 3000000, 6000000], u: "회", rw: [QR("tCard", 15), QR("tRune", 15)] }, // = 주간 W2 × 3
+      { id: "M2",  name: "강화",         cond: "강화 성공",             ic: "hammer",  key: "enh",         m: [90000, 1500000, 3000000, 6000000], u: "회", rw: [QR("tCard", 15), QR("tRune", 15)] }, // = 주간 W2 × 3
       { id: "M3",  name: "판매",         cond: "15강 이상 판매",        ic: "sell",    key: "sell",        m: [360, 600, 720, 720],     u: "기", rw: [QR("buffMs", 60), QR("box", 20)], lockAlt: QLK.sell }, // = 주간 W3 × 3
       { id: "M4",  name: "맵 조각",      cond: "피스 맞추기",           ic: "map",     key: "mapPiece",    m: [600, 160, 32, 32],       u: "개", rw: [QR("piece", 4), QR("tRune", 15)], go: "map", lockAlt: QLK.map },
       { id: "M5",  name: "펫",           cond: "펫 강화 성공",          ic: "pet",     key: "petUp",       m: [8, 6, 5, 5],            u: "회", rw: [QR("core", 10), QR("tCard", 10)], go: "pet", lockAlt: QLK.pet },
@@ -7951,7 +7953,6 @@
     function qUnlocked(id) {
       const sca = state.sca;
       switch (id) {
-        case "D3": case "W8": return (sca.level || 1) < MAX_LEVEL; // 만렙 구슬 찾기 정지
         case "D6": case "W3": case "M3": return accountBestTier() >= 15;
         case "D7": case "W6": case "M7": return qHasBox();
         case "D9": case "W4": case "M1": return qPbossOpen();
@@ -8757,7 +8758,7 @@
             <div class="flex items-center justify-between gap-2 text-xs font-bold ${top ? "text-amber-200" : "text-slate-100"}">${rewCell(v)}<span class="font-mono tabular-nums ${off ? "text-slate-500" : ""}">${fmtPct(pct)}</span></div>
           </div>`;
         }).join("") +
-        `</div><ul class="mt-2.5 space-y-1 text-[11px] text-slate-400 leading-snug list-disc pl-4"><li>고른 컵의 보상을 위 확률로 정합니다.</li><li>경험치는 현재 레벨 필요 경험치 대비입니다.</li><li>크레딧은 하루 ${SHELL_CR_DAY_CAP}개까지 나오며, 다 받은 날은 0%입니다(한국 시각 자정에 초기화).</li></ul>`;
+        `</div><ul class="mt-2.5 space-y-1 text-[11px] text-slate-400 leading-snug list-disc pl-4"><li>고른 컵의 보상을 위 확률로 정합니다.</li>${shellMaxed() ? "" : "<li>경험치는 현재 레벨 필요 경험치 대비입니다.</li>"}<li>크레딧은 하루 ${SHELL_CR_DAY_CAP}개까지 나오며, 다 받은 날은 0%입니다(한국 시각 자정에 초기화).</li></ul>`;
       document.getElementById("gacha-odds").classList.remove("hidden");
     };
     window.openGachaOdds = function () {
@@ -10293,7 +10294,7 @@
         const BUY_PER_SEC = Math.floor(128 / AUTO_TICK_SEC);
         let enhPay = 1 - Math.min(CR_EFFECTS.enhCost.cap, opts.enhCut || 0) / 100; // 21 보정: 카드·룬 강화 비용 감소% 가정(시뮬 계정엔 카드가 없다)
         const sim = {
-          level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5, enhSegStatVer: 7, enhSegCryVer: 1,
+          level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5, enhSegStatVer: 8, enhSegCryVer: 1,
           masteryLevel: 1, masteryExp: 0, msCurve: 2, masteryPoints: 0, masteryStats: {}, buffs: { gold: 0, dan: 0, mastery: 0 }, achievements: {},
           pets: {}, petCore: 0,
           skins: opts.skins ? Object.fromEntries(SKIN_DEFS.map((d) => [d.id, true])) : {}, // 42 v6b 측정: 스킨 전부 보유 프로필
@@ -10764,7 +10765,10 @@
                 const gks = Object.keys(ENH_SEG_TUNING.gates).filter((gk) => ENH_SEG_TUNING.gates[gk].g === g.id);
                 if (GS.mode === "held1") {
                   if (!gks.length || gks.every((gk) => ((sim.crystalStats[g.id] || {})[gk] || 0) >= ENH_SEG_TUNING.gates[gk].K)) continue;
-                  for (let k = Math.min(g.to, simTopNow - 1); k >= g.from; k--) if (cnt[k] > 0) { gsSet.add(k); break; }
+                  let hk = 0; for (let k = Math.min(g.to, simTopNow - 1); k >= g.from; k--) if (cnt[k] > 0) { hk = k; break; }
+                  // 12-13 opts.sellReserve: 봇은 같은 틱에 최고 강 유닛을 실패할 때까지 강화해 89강+는 틱 시작 보유가 거의 늘 0이다 → 그 등급에 보유가 없으면 「도달한 최고 강 − 1」(등급 구간 안)의 도착분을 판다
+                  if (!hk && opts.sellReserve) { const h1 = Math.min(g.to, maxEnh - 1); if (h1 >= g.from) hk = h1; }
+                  if (hk) gsSet.add(hk);
                   continue;
                 }
                 if (GS.mode === "top1") {
@@ -10784,7 +10788,9 @@
                 while (k >= 1 && (base[k] <= 0 || (GS && !gsTop && gsSet.has(k)))) k--;
                 if (k < 1) break;
                 const cost = Math.max(1, Math.round(UNITS_DB[k - 1].enhanceCost * enhPay));
-                if (gold < cost) break; // 가장 높은 본진 유닛 비용을 모은다
+                // 12-13 r18 보고 17 결정 ①(opts.sellReserve · 측정 규칙): 이번 성공 도착분을 팔 차례면(판매 강 · 누적 몫 ≥ 1) 그 판매 비용(= 도착 강 강화비)까지 남겨 두고 강화한다
+                const rsv = GS && gsTop && opts.sellReserve && gsSet.has(k + 1) && gsAcc + (GS.share || 0.5) >= 1 && k < SELL_MAX_TIER ? Math.max(1, Math.round(UNITS_DB[k].enhanceCost * enhPay)) : 0;
+                if (gold < cost + rsv) break; // 가장 높은 본진 유닛 비용을 모은다
                 gold -= cost;
                 tries++;
                 allTries++;
@@ -11504,7 +11510,7 @@
         sca.masteryStatVer = 5;
         if (back > 0) setTimeout(() => showToast(`숙련도 스탯이 재조정되어 투자한 숙련 포인트를 무료로 돌려드렸습니다 (숙련 포인트 +${back.toLocaleString()})`, "info"), 1500);
       }
-      if (sca.enhSegStatVer !== 7) {
+      if ((sca.enhSegStatVer | 0) < 7) { // 12-13: Ver 8 계정이 다시 걸리지 않게 「≠ 7」 → 「< 7」
         // 12-11 밸런스 보고 10 개정(Ver 7): 세 갈래 전 줄 개편 · 무한 줄 삭제 → 플레이어 · 숙련 · 단수 투자 포인트 전부 1회 무료 반환(레벨 · 경험치 · 크리스탈은 그대로)
         //  종전 버전(1~6)의 부분 · 전체 반환은 이 전체 반환에 포함된다. 무한 줄 투자분도 포함 · 저장 필드(stats · danStats · masteryStats)는 그대로 두고 안을 비운다
         const back = {};
@@ -11519,6 +11525,26 @@
         if (had && back.player + back.dan + back.mastery > 0) {
           const msg = () => showToast(`스탯이 전면 개편되어 투자한 포인트를 전부 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 숙련 +${back.mastery.toLocaleString()} · 단수 +${back.dan.toLocaleString()})`, "info");
           setTimeout(() => { if (!outGameDefer("refundV7", msg)) msg(); }, 1500); // 불러오기는 로비에서 끝나므로 게임 화면 진입 뒤 안내
+        }
+      }
+      if ((sca.enhSegStatVer | 0) < 8) {
+        // 12-13 밸런스 보고 17 §2-1(Ver 8): 60강 이후 구간 강화 확률 줄(세 갈래 · 4구간)의 뎁스 포인트 · 포인트당 %p가 바뀌었다 → 그 줄 투자 포인트 전부 1회 무료 반환
+        //  + 같은 갈래 「공격력 (102~112강)」 4뎁스 상한이 줄었다 → 새 상한 초과분만 반환(정규화 clean이 상한으로 자르기 전에)
+        const back = { player: 0, dan: 0, mastery: 0 };
+        for (const [pk, sk, ptk, defs] of [["player", "stats", "statPoints", PLAYER_STAT_DEFS], ["dan", "danStats", "danPoints", DAN_STAT_DEFS], ["mastery", "masteryStats", "masteryPoints", MASTERY_STAT_DEFS]]) {
+          const bag = sca[sk] && typeof sca[sk] === "object" ? sca[sk] : {};
+          for (const k of Object.keys(bag)) {
+            if (/^enh(60|81|91|102)_\d+$/.test(k)) { back[pk] += Math.max(0, Math.floor(num(bag[k]))); bag[k] = 0; }
+          }
+          const d4 = defs.find((d) => d.key === "satk102_4");
+          if (d4) { const v = Math.floor(num(bag.satk102_4)); if (v > d4.cap) { back[pk] += v - d4.cap; bag.satk102_4 = d4.cap; } }
+          sca[sk] = bag;
+          sca[ptk] = Math.floor(num(sca[ptk])) + back[pk];
+        }
+        sca.enhSegStatVer = 8;
+        if (back.player + back.dan + back.mastery > 0) {
+          const msg = () => showToast(`구간 강화 확률 스탯이 바뀌어 투자한 포인트를 돌려드렸습니다 (SP +${back.player.toLocaleString()} · 숙련 +${back.mastery.toLocaleString()} · 단수 +${back.dan.toLocaleString()})`, "info");
+          setTimeout(() => { if (!outGameDefer("refundV8", msg)) msg(); }, 1600);
         }
       }
       migrateCrystalGrades(sca); // 12-12 등급 개편 이전 자리(정규화 전)
@@ -14629,8 +14655,8 @@
           state.sca.supplyReady = true;
         }
       }
-      // 구슬 찾기: 만렙이면 충전 정지
-      if (!state.sca.shellReady && state.sca.level < MAX_LEVEL) {
+      // 구슬 찾기(12-12: 만렙도 충전 — 만렙 판은 shellRowsNow)
+      if (!state.sca.shellReady) {
         state.sca.shellCharge += dt;
         if (state.sca.shellCharge >= shellIntervalSec()) {
           state.sca.shellCharge = shellIntervalSec();
@@ -14841,8 +14867,8 @@
       },
       {
         id: "shell", label: "구슬 찾기",
-        avail: () => state.sca.level < MAX_LEVEL,
-        ready: () => state.sca.level < MAX_LEVEL && !!state.sca.shellReady,
+        avail: () => true,
+        ready: () => !!state.sca.shellReady,
         remain: () => shellIntervalSec() - state.sca.shellCharge,
         busy: () => !!(shellRound && (shellRound.phase === "intro" || shellRound.phase === "shuffle" || shellRound.phase === "reveal")),
         show: () => showShellPane()
@@ -15202,14 +15228,13 @@
     function shellLater(fn, ms) { shellTimers.push(setTimeout(fn, ms)); }
 
     function syncShellUI() {
-      const maxed = state.sca.level >= MAX_LEVEL;
-      const ready = !maxed && state.sca.shellReady;
+      const ready = !!state.sca.shellReady;
       const status = document.getElementById("shell-status");
       if (status && isEventModalOpen() && activeEventTab === "shell" && !shellRound) {
         const left = formatDuration(shellIntervalSec() - state.sca.shellCharge);
         const tm = document.getElementById("sh-timer");
         if (tm && !ready) tm.innerHTML = `<div class="text-[11px] font-bold text-violet-200/80">다음 구슬 찾기까지</div><div class="text-[28px] font-black text-amber-200 tabular-nums" style="text-shadow:0 2px 0 #1c0a00">${left}</div>`;
-        setText(status, ready ? "" : maxed ? "최고 단계" : "");
+        setText(status, "");
       }
     }
 
@@ -15261,16 +15286,16 @@
     }
 
     window.openShellGame = function () {
-      if (state.sca.level >= MAX_LEVEL) return;
       window.openEventModal("shell");
     };
     function showShellPane() {
       if (shellRound && shellRound.phase !== "done") return; // 진행 중인 판은 그대로
       shellRound = null;
       while (shellTimers.length) clearTimeout(shellTimers.pop());
-      if (state.sca.shellReady && state.sca.level < MAX_LEVEL) shellNextN = SHELL_CUPS_VARIABLE ? rollWeighted(SHELL_CUP_COUNT_ROWS) : 4; // 12-10 이번 판 컵 수(2~5)
-      const ready = state.sca.shellReady && state.sca.level < MAX_LEVEL;
+      if (state.sca.shellReady) shellNextN = SHELL_CUPS_VARIABLE ? rollWeighted(SHELL_CUP_COUNT_ROWS) : 4; // 12-10 이번 판 컵 수(2~5)
+      const ready = !!state.sca.shellReady;
       const n = ready ? shellNextN : 4;
+      toggleHidden(document.getElementById("shell-max-note"), !shellMaxed());
       renderShellStage(n);
       toggleHidden(document.getElementById("shell-result"), true);
       toggleHidden(document.getElementById("shell-claim-btn"), true);
@@ -15839,13 +15864,18 @@
       state.sca.shellCr = { day: kstDayKey(sv), n: shellCrToday() + n };
     }
     // 이번 판 굴림 표 = 상한 도달이면 크레딧 칸 가중치 0(표기도 0%)
+    // 12-12 사용자 결정: 만렙(경험치 받을 데 없음)도 계속 — 만렙 판 = 크레딧 칸 확률 그대로(8/999) · 나머지 칸 전부 꽝 · 하루 한도 도달 시 전부 꽝
+    const shellMaxed = () => (state.sca.level || 1) >= MAX_LEVEL;
     function shellRowsNow() {
       const capped = shellCrToday() >= SHELL_CR_DAY_CAP;
-      return SHELL_REWARD_ROWS.map(([v, w]) => [v, shellIsCr(v) && capped ? 0 : w]);
+      const rows = SHELL_REWARD_ROWS.map(([v, w]) => [v, shellIsCr(v) && capped ? 0 : w]);
+      if (!shellMaxed()) return rows;
+      const tot = SHELL_REWARD_ROWS.reduce((a, [, w]) => a + w, 0), cr = rows.filter(([v]) => shellIsCr(v));
+      return [[0, tot - cr.reduce((a, [, w]) => a + w, 0)], ...cr];
     }
 
     window.pickShellCup = function (cup) {
-      if (!shellRound || shellRound.phase !== "pick" || !state.sca.shellReady || state.sca.level >= MAX_LEVEL) return;
+      if (!shellRound || shellRound.phase !== "pick" || !state.sca.shellReady) return;
       shellRound.phase = "done";
       // 선택 시점에 4개 컵에 보상을 무작위 1개씩 배정
       const pct = rollShellReward();
@@ -23568,7 +23598,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-12.228";
+    const BUILD_ID = "2026-12-13.229";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
