@@ -11880,7 +11880,7 @@
             code,
             host: String(data.host || "사령관").slice(0, 14),
             count: clampInt(data.count, 0, 4),
-            hostLv: Math.max(0, Math.floor(Number(data.hostLv) || 0)), // 방장 플레이어 Lv(구현 Cli 송신 · 표시 전용)
+            hostLv: ((n) => (Number.isInteger(n) && n >= 1 && n <= MAX_LEVEL ? n : 0))(Number(data.hostLv)), // 방장 플레이어 Lv(구현 Cli 송신 · 표시 전용 · MQTT라 위조 가능 → 정수 · 1~200,000 밖이면 0 = 표시 안 함)
             members: Array.isArray(data.members) ? data.members.slice(0, 4).map((n) => String(n).slice(0, 14)) : [],
             seenAt: retained ? updatedAt : now
           };
@@ -12116,6 +12116,7 @@
       netPub(`${NET_NS}/lobby/${state.roomCode}`, {
         code: state.roomCode,
         host: list[0] ? list[0].nickname : "사령관",
+        hostLv: list[0] ? Math.max(1, Math.floor(Number(list[0].level) || 1)) : 1, // 12-12 사용자: 로비 방 목록 방장 플레이어 Lv(정수 · 방장 = list[0] · 4초마다 재발행이라 레벨업도 곧 반영)
         count: Math.min(4, list.length),
         members: list.slice(0, 4).map((m) => m.nickname),
         updatedAt: Date.now()
@@ -22821,7 +22822,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-11.211";
+    const BUILD_ID = "2026-12-12.212";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
