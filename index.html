@@ -1692,7 +1692,7 @@
       // 12-11 밸런스 보고 10 개정 §4: 경험치 획득 배수(획득 식 끝에 곱 · 곡선 · 상한 불변) · 방어 배수(기준 강 구간별 · 허수아비 def · 개인 보스 def/hp/권장 · 파티 보스 def/hp · 기준 강 1~29 = 1)
       expGain: { player: 4, mastery: 0.5, dan: 1 }, // 보고 10-3(12-11)
       defSeg: { 1: 10, 41: 20, 60: 35, 70: 50, 81: 250, 91: 2500, 102: 10000 }, // 12-12 보고 16 1항: 70 · 81 · 91 · 102 칸 상향(60 칸까지 유지)
-      bossExtra: [[50, 1], [60, 5], [70, 10], [80, 50], [90, 100], [100, 2000], [110, 10000], [120, 200000]], // 12-12 보고 16 1항: 개인 · 파티 보스 체력 · 방어 추가 배수(보스 기준 강 · 사이 로그 보간 · 50강 이하 1 · 120강 이상 200,000)
+      bossMult: [[40, 5], [50, 10], [60, 200], [70, 500], [80, 2000], [90, 10000], [100, 200000], [110, 2000000], [120, 50000000]], bossMultFrom: 16, // 12-12 밸런스 회신 ①(기획 승인): 개인 · 파티 보스 체력 · 방어 배수 표 하나(defSeg는 허수아비 전용) · 기준 강 16 미만 1 · 16~40강 5 · 사이 로그 보간 · 120강 이상 5천만
       defSegFrom: 16, // 12-12 보고 15-2 사용자 B안: 1 칸 5 → 10 · 41 칸 12 → 20(60 칸 35 유지) · 보고 10-3 + 손잡이 1회(측정 60강 < 28h → 41 칸 10 → 12 · 80강 > 140h → 60 칸 50 → 35) · 41 칸 = 기준 강 41~59 · 1번 칸 적용 시작 = 기준 강 16 이상
       zoneBoss: { maxLevel: 50, baseLevels: 20, grownStatMult: 50, sizeMult: 2, expPbCycleSec: 10, expShare: 0.5 }
     };
@@ -4997,6 +4997,8 @@
         nb.windowSec = 21600;
         nb.rewardGold = getReferenceIncomeAtTier(nb.tierF) * 21600 * 0.1;
         nb.rewardDanExp = 0.3 * Math.max(0, getReferenceDPSAtTierF(nb.tierF) * 20 - DUMMIES[DAN_DUMMY_IDX].defenseDPS) * 21600 * DAN_EXP_PER_DMG;
+        // 12-12 밸런스 회신 ③: Lv.41~50 골드 · 단수 = Lv.40 값 × 1.8^(Lv − 40)(기준 DPS가 110강에서 멈춰 같은 값이 되던 것)
+        if (level > 40) { nb.rewardGold = ZONE_BOSSES[39].rewardGold * Math.pow(1.8, level - 40); nb.rewardDanExp = ZONE_BOSSES[39].rewardDanExp * Math.pow(1.8, level - 40); }
         for (const k of ["rewardGold", "rewardExp", "rewardDanExp"]) nb[k] = Math.round(nb[k]);
         ZONE_BOSSES.push(nb);
       }
@@ -5041,9 +5043,10 @@
       for (const k in DEF_SEG_MULT) if (+k <= T && +k > k0) { k0 = +k; m = DEF_SEG_MULT[k]; }
       return m;
     }
-    // 12-12 보고 16 1항: 보스 추가 배수(허수아비 제외) — defSeg 위에 곱한다. 보상은 그대로
-    function bossExtraMultAtTier(T) {
-      const P = BT.bossExtra;
+    // 12-12 밸런스 회신 ①: 보스 배수(허수아비 제외 · defSeg 대신) — 보상은 그대로
+    function bossMultAtTier(T) {
+      const P = BT.bossMult;
+      if (!(T >= BT.bossMultFrom)) return 1;
       if (!(T > P[0][0])) return P[0][1];
       for (let i = 1; i < P.length; i++) {
         if (T <= P[i][0]) {
@@ -5056,12 +5059,12 @@
     (() => {
       for (const d of DUMMIES) d.defenseDPS *= defSegMultAtTier(d.refTier);
       for (const b of PERSONAL_BOSSES) {
-        const m = defSegMultAtTier(b.targetTier) * bossExtraMultAtTier(b.targetTier);
+        const m = bossMultAtTier(b.targetTier);
         b.defenseDPS *= m;
         b.hp = Math.round(b.hp * m);
         b.minRequiredDPS = Math.round(b.defenseDPS + b.hp / b.fightWindowSec);
       }
-      for (const z of ZONE_BOSSES) { const m = defSegMultAtTier(z.tierF) * bossExtraMultAtTier(z.tierF); z.defenseDPS *= m; z.hp *= m; }
+      for (const z of ZONE_BOSSES) { const m = bossMultAtTier(z.tierF); z.defenseDPS *= m; z.hp *= m; }
     })();
     function getZoneBoss(kills) {
       return ZONE_BOSSES[Math.min(ZONE_MAX_LEVEL, Math.max(0, kills) + 1) - 1];
@@ -23382,7 +23385,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-12.221";
+    const BUILD_ID = "2026-12-12.222";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
