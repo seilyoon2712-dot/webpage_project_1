@@ -723,7 +723,7 @@
     /* 12-11 크리티컬: 아웃게임(로그인 · 로비) 동안 인게임 표시 전면 차단 — 상단바 · 전장 · 하단바 · 인게임 팝업 · 드랍 이펙트. 로비 · 로그인 · 토스트 · .outgame-ok(쿠폰 보상 · 접속 종료 안내 등)만 보인다 */
     html.is-outgame body > header, html.is-outgame body > main, html.is-outgame body > footer,
     html.is-outgame body > div.fixed:not(#auth-screen):not(#lobby-modal):not(#toast-container):not(#toast-low):not(#a2hs-card):not(.outgame-ok),
-    html.is-outgame #drop-fx-layer, html.is-outgame #box-trail-layer, html.is-outgame #toast-container > :not(.toast-og), html.is-outgame #toast-low > :not(.toast-og) { visibility: hidden !important; }
+    html.is-outgame #drop-fx-layer, html.is-outgame #drop-fx-fly, html.is-outgame #box-trail-layer, html.is-outgame #toast-container > :not(.toast-og), html.is-outgame #toast-low > :not(.toast-og) { visibility: hidden !important; }
     #tut-layer .tut-hole { position: fixed; box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.55), 0 0 10px 1px rgba(103, 232, 249, 0.22), 0 0 0 200vmax rgba(0, 0, 0, 0.7); pointer-events: none; }
     .is-tut-hidden { visibility: hidden !important; } /* 튜토리얼 구멍과 겹친 패널(선택 유닛 패널)을 그 말풍선 동안만 */
     #tut-layer .tut-block { position: fixed; pointer-events: auto; }
@@ -9083,7 +9083,7 @@
     const DROPFX_ICON_PX = 26;
     let dropFxList = [];
     let dropFxQueue = [];
-    let dropFxLayer = null;
+    let dropFxLayer = null, dropFxFlyLayer = null;
     let dropFxRaf = 0;
     let dropFxNextItemAt = 0;
     const dropFxKindAt = new Map();
@@ -9680,17 +9680,23 @@
       }
       for (const e of document.querySelectorAll(DROPFX_MASK_SEL)) set.add(e);
       dropFxMask.holes = [];
-      for (const e of set) { const q = e.getBoundingClientRect(); if (q.width > 0 && q.height > 0) dropFxMask.holes.push(q); }
+      const hdr = document.querySelector("body > header");
+      dropFxMask.top = hdr && !hdr.classList.contains("hidden") ? hdr.getBoundingClientRect() : null;
+      for (const e of set) { const r0 = e.getBoundingClientRect(); if (r0.width > 0 && r0.height > 0) dropFxMask.holes.push({ left: r0.left, top: r0.top, width: r0.width, height: r0.height, isTop: !!(hdr && hdr.contains(e)) }); }
       return dropFxMask;
     }
-    function dropFxMaskUi(g, W, H) {
+    function dropFxMaskUi(g, W, H, fly = false) {
       const m = dropFxMaskRefresh();
       g.save();
       g.globalCompositeOperation = "destination-out";
       g.globalAlpha = 1;
       g.fillStyle = "#000";
-      if (m.base) { g.beginPath(); g.rect(0, 0, W, H); g.rect(m.base.left, m.base.top, m.base.width, m.base.height); g.fill("evenodd"); }
-      for (const q of m.holes) g.fillRect(q.left - 1, q.top - 1, q.width + 2, q.height + 2);
+      if (m.base) {
+        g.beginPath(); g.rect(0, 0, W, H); g.rect(m.base.left, m.base.top, m.base.width, m.base.height);
+        if (fly && m.top) g.rect(m.top.left, m.top.top, m.top.width, Math.max(0, m.base.top - m.top.top)); // 비행 층: 상단 바 ~ 전장 위 끝까지 남긴다(그 사이 틈 포함 · 전장과 겹치지 않는 위쪽만)
+        g.fill("evenodd");
+      }
+      for (const q of m.holes) if (!(fly && q.isTop)) g.fillRect(q.left - 1, q.top - 1, q.width + 2, q.height + 2);
       g.restore();
     }
     function drawDropFxFrame() {
@@ -9710,6 +9716,20 @@
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, W, H);
       g.imageSmoothingEnabled = false;
+      // 12-12 사용자 피드백: 비행 층(날아가는 아이템 · 트레일) — 바닥 층 바로 위 · 상단 바만 가리지 않는다(목적지 = 상단 아이콘)
+      if (!dropFxFlyLayer) {
+        dropFxFlyLayer = document.createElement("canvas");
+        dropFxFlyLayer.id = "drop-fx-fly";
+        dropFxFlyLayer.setAttribute("aria-hidden", "true");
+        dropFxFlyLayer.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:89";
+        document.documentElement.appendChild(dropFxFlyLayer);
+      }
+      const fcv = dropFxFlyLayer;
+      if (fcv.width !== cv.width || fcv.height !== cv.height) { fcv.width = cv.width; fcv.height = cv.height; }
+      const gf = fcv.getContext("2d");
+      gf.setTransform(dpr, 0, 0, dpr, 0, 0);
+      gf.clearRect(0, 0, W, H);
+      gf.imageSmoothingEnabled = false;
       const now = dropFxNow(), view = dropFxView();
       dropFxList = dropFxList.filter((f) => {
         if (f.view !== view) return false; // 화면을 바꾸면 그 화면의 연출은 끝
@@ -9740,6 +9760,7 @@
           continue;
         }
         let x, y, sc = 1;
+        const G = el >= DROPFX_POP + DROPFX_HOLD ? gf : g; // 12-12 사용자 피드백: 날아가는 단계(트레일 · 흡수)만 비행 층 — 상단 바 위로 보이게
         if (el < DROPFX_POP + DROPFX_HOLD) {
           const p = dropFxGround(f, el);
           x = p.x; y = p.y;
@@ -9759,22 +9780,22 @@
           if (!tl || tl.x !== x || tl.y !== y) f.trail.push({ x, y }); // 같은 시각에 두 번 그려도 트레일이 뭉치지 않게
           if (f.trail.length > 9) f.trail.shift();
           if (f.trail.length > 1) { // 트레일(가산 혼합은 여기만)
-            g.save();
-            g.globalCompositeOperation = "lighter";
-            g.lineCap = "round";
-            g.strokeStyle = f.color;
+            G.save();
+            G.globalCompositeOperation = "lighter";
+            G.lineCap = "round";
+            G.strokeStyle = f.color;
             for (let i = 1; i < f.trail.length; i++) {
               const a = f.trail[i - 1], b = f.trail[i], q = i / f.trail.length;
-              g.strokeStyle = f.color; // 겉: 아이템 색
-              g.globalAlpha = 0.8 * q;
-              g.lineWidth = 2 + 6 * q;
-              g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
-              g.strokeStyle = "#fff7d6"; // 속: 밝은 심
-              g.globalAlpha = 0.6 * q;
-              g.lineWidth = 1 + 2 * q;
-              g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+              G.strokeStyle = f.color; // 겉: 아이템 색
+              G.globalAlpha = 0.8 * q;
+              G.lineWidth = 2 + 6 * q;
+              G.beginPath(); G.moveTo(a.x, a.y); G.lineTo(b.x, b.y); G.stroke();
+              G.strokeStyle = "#fff7d6"; // 속: 밝은 심
+              G.globalAlpha = 0.6 * q;
+              G.lineWidth = 1 + 2 * q;
+              G.beginPath(); G.moveTo(a.x, a.y); G.lineTo(b.x, b.y); G.stroke();
             }
-            g.restore();
+            G.restore();
           }
           if (k >= 0.97) dropFxArrive(f); // 마지막 프레임 근처에서 바로(거르기 쪽은 안전망)
         }
@@ -9782,25 +9803,26 @@
         let ic = { ok: false };
         if (!f.noIcon) try { ic = dropIconImage(f.id); } catch (e) { f.noIcon = true; dropFxErr(`icon ${f.id}`, e); }
         const S = DROPFX_ICON_PX * sc;
-        g.globalAlpha = 1;
+        G.globalAlpha = 1;
         if (el < DROPFX_POP + DROPFX_HOLD) {
-          g.globalAlpha = 0.3;
-          g.fillStyle = "#000";
-          g.beginPath(); g.ellipse(f.lx, f.ly + 2, S * 0.36, S * 0.12, 0, 0, Math.PI * 2); g.fill();
-          g.globalAlpha = 1;
+          G.globalAlpha = 0.3;
+          G.fillStyle = "#000";
+          G.beginPath(); G.ellipse(f.lx, f.ly + 2, S * 0.36, S * 0.12, 0, 0, Math.PI * 2); G.fill();
+          G.globalAlpha = 1;
         }
         let drew = false;
         if (ic.ok && ic.img && ic.img.naturalWidth > 0) {
-          try { g.imageSmoothingEnabled = true; g.drawImage(ic.img, x - S / 2, y - S + 3, S, S); drew = true; } catch (e) { ic.ok = false; dropFxErr(`draw ${f.id}`, e); }
-          g.imageSmoothingEnabled = false;
+          try { G.imageSmoothingEnabled = true; G.drawImage(ic.img, x - S / 2, y - S + 3, S, S); drew = true; } catch (e) { ic.ok = false; dropFxErr(`draw ${f.id}`, e); }
+          G.imageSmoothingEnabled = false;
         }
         if (!drew) {
-          g.fillStyle = f.color;
-          g.beginPath(); g.arc(x, y - S / 2, S * 0.3, 0, Math.PI * 2); g.fill();
+          G.fillStyle = f.color;
+          G.beginPath(); G.arc(x, y - S / 2, S * 0.3, 0, Math.PI * 2); G.fill();
         }
       }
       g.globalAlpha = 1;
-      if (dropFxList.length) dropFxMaskUi(g, W, H); // 12-12 사용자 피드백: 팝업 · UI 위로 드랍 연출이 보이지 않게
+      gf.globalAlpha = 1;
+      if (dropFxList.length) { dropFxMaskUi(g, W, H); dropFxMaskUi(gf, W, H, true); } // 12-12 사용자 피드백: 팝업 · UI 위로 드랍 연출이 보이지 않게(비행 층은 상단 바 예외)
       const pending = dropFxList.length || dropFxQueue.length || Object.values(dropFxGoldAcc).some((a) => a.amt > 0);
       if (pending) { if (!dropFxRaf) dropFxRaf = requestAnimationFrame(drawDropFxLayer); }
       else g.clearRect(0, 0, W, H);
@@ -23385,7 +23407,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-12.222";
+    const BUILD_ID = "2026-12-12.223";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
