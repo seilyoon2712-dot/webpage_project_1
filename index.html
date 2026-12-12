@@ -7518,40 +7518,54 @@
       { id: "D10", name: "능력치", cond: "능력치 분배 1회", ic: "stat", key: "stat", m: 1, u: "회", rw: [QR("buffDan", 3)], go: "stats" },
       { id: "D11", name: "오래 접속", cond: "플레이 누적 2시간", ic: "clock", key: "playSec", m: 7200, u: "분", rw: [QR("tCard", 1), QR("tRune", 1)], opt: true }
     ];
+    // 12-12 밸런스 회신(기획 승인): 안 열린 미션 대체 — 「여는 행동」 1회(상태로 판정 · 새 카운터 없음) · 보상은 원래 것 · 그 기간 시작 시점에 정하고 기간 내내 유지(rec.lk)
+    const QLK = {
+      sell: { name: "15강 만들기", cond: "15강 유닛 만들기", ic: "hammer", key: "lk15", m: 1, u: "회", st: () => accountBestTier() >= 15 },
+      pboss: { name: "첫 보스", cond: "개인 보스 첫 처치", ic: "boss", key: "lkPb", m: 1, u: "회", st: () => (state.sca.bossMax || 0) > 0, go: "boss" },
+      box: { name: "상자 얻기", cond: "상자 얻기", ic: "box", key: "lkBox", m: 1, u: "개", st: () => qHasBox(), go: "inv" },
+      map: { name: "첫 맵 조각", cond: "맵 조각 맞추기", ic: "map", key: "lkMap", m: 1, u: "개", st: () => Object.values((state.sca.maps && state.sca.maps.p) || {}).some((v) => v > 0), go: "map" },
+      pet: { name: "첫 펫", cond: "펫 얻기", ic: "pet", key: "lkPet", m: 1, u: "마리", st: () => Object.keys(state.sca.pets || {}).length > 0, go: "pet" },
+      cr: { name: "첫 카드 · 룬", cond: "카드 또는 룬 얻기", ic: "card", key: "lkCr", m: 1, u: "장", st: () => Object.keys(state.sca.cards || {}).length + Object.keys(state.sca.runes || {}).length > 0, go: "inv" }
+    };
+    const QLK_STAT_W = { name: "능력치", cond: "능력치 분배", ic: "stat", key: "stat", m: 5, u: "회", go: "stats" };
+    const QLK_STAT_M = { name: "능력치", cond: "능력치 분배", ic: "stat", key: "stat", m: 15, u: "회", go: "stats" };
     const Q_WEEKLY = [
       { id: "W1",  name: "꾸준히",    cond: "일일 3/3 받기",        ic: "gauge",    key: "gaugeD3",     m: 4,                                   u: "일",   rw: [QR("tCard", 5), QR("tRune", 5)] },
-      { id: "W2",  name: "강화",      cond: "강화 성공",            ic: "hammer",   key: "enh",         m: [2400000, 8000000, 8000000, 8000000], u: "회", rw: [QR("core", 2), QR("tCard", 5)] },
-      { id: "W3",  name: "판매",      cond: "15강 이상 판매",       ic: "sell",     key: "sell",        m: [120, 200, 240, 240],                u: "기",   rw: [QR("box", 15)] },
-      { id: "W4",  name: "보스 사냥", cond: "개인 보스 처치",       ic: "boss",     key: "pboss",       m: 80,                                 u: "회",   rw: [QR("tCard", 10)], go: "boss" },
+      { id: "W2",  name: "강화",      cond: "강화 성공",            ic: "hammer",   key: "enh",         m: [100000, 500000, 1000000, 2000000], u: "회", rw: [QR("core", 2), QR("tCard", 5)] },
+      { id: "W3",  name: "판매",      cond: "15강 이상 판매",       ic: "sell",     key: "sell",        m: [120, 200, 240, 240],                u: "기",   rw: [QR("box", 15)], lockAlt: QLK.sell },
+      { id: "W4",  name: "보스 사냥", cond: "개인 보스 처치",       ic: "boss",     key: "pboss",       m: 80,                                 u: "회",   rw: [QR("tCard", 10)], go: "boss", lockAlt: QLK.pboss },
       { id: "W5",  name: "보급",      cond: "보급 투하",            ic: "supply",   key: "supply",      m: 10,                                  u: "회",   rw: [QR("core", 2), QR("tRune", 5)], go: "supply" },
-      { id: "W6",  name: "상자",      cond: "상자 열기",            ic: "box",      key: "box",         m: 240,                                 u: "개",   rw: [QR("tRune", 10)], go: "inv" },
+      { id: "W6",  name: "상자",      cond: "상자 열기",            ic: "box",      key: "box",         m: 240,                                 u: "개",   rw: [QR("tRune", 10)], go: "inv", lockAlt: QLK.box },
       { id: "W7",  name: "룰렛",      cond: "룰렛",                 ic: "roulette", key: "roulette",    m: 24,                                  u: "회",   rw: [QR("box", 10)], go: "roulette" },
       { id: "W8",  name: "구슬 찾기", cond: "구슬 찾기",            ic: "shell",    key: "shell",       m: 16,                                  u: "회",   rw: [QR("box", 10)], go: "shell" },
       { id: "W9",  name: "현상수배",  cond: "현상수배",             ic: "bounty",   key: "bounty",      m: 48,                                  u: "회",   rw: [QR("tCard", 8)], go: "bounty" },
-      { id: "W10", name: "맵 조각",   cond: "피스 맞추기",          ic: "map",      key: "mapPiece",    m: [200, 40, 8, 8],                   u: "개",   rw: [QR("tRune", 8)], go: "map" },
-      { id: "W11", name: "크리스탈",  cond: "크리스탈 능력치 분배", ic: "crystal",  key: "crystalStat", m: [null, 2, 2, 2],                     u: "회",   rw: [QR("box", 10)], go: "stats" },
+      { id: "W10", name: "맵 조각",   cond: "피스 맞추기",          ic: "map",      key: "mapPiece",    m: [200, 40, 8, 8],                   u: "개",   rw: [QR("tRune", 8)], go: "map", lockAlt: QLK.map },
+      { id: "W11", name: "크리스탈",  cond: "크리스탈 능력치 분배", ic: "crystal",  key: "crystalStat", m: [null, 2, 2, 2],                     u: "회",   rw: [QR("box", 10)], go: "stats", alt: [QLK_STAT_W], lockAlt: QLK_STAT_W }, // 12-12 밸런스: 40강 미만(크리스탈 전) = 능력치 분배 5회 · 보상 그대로
       { id: "W12", name: "파티",      cond: "파티 보스 처치",       ic: "party",    key: "zboss",       m: 4,                                   u: "회",   rw: [QR("box", 10)], go: "lobby", opt: true }
     ];
     const Q_MONTHLY = [
-      { id: "M1",  name: "보스 정복",    cond: "개인 보스 최고 단계",   ic: "boss",    key: "bossMax",     m: [24, 2, 1, 1],            u: "+",  rw: [QR("core", 10), QR("box", 20)], go: "boss" },
-      { id: "M2",  name: "레벨",         cond: "플레이어 레벨",         ic: "level",   key: "level",       m: [96, 80, 64, 640],      u: "+",  rw: [QR("tCard", 15), QR("tRune", 15)], go: "stats" },
-      { id: "M3",  name: "숙련",         cond: "숙련도 레벨",           ic: "level",   key: "ms",          m: [80, 800, 960, 960],  u: "+",  rw: [QR("buffMs", 60), QR("box", 20)], go: "stats" },
-      { id: "M4",  name: "맵 조각",      cond: "피스 맞추기",           ic: "map",     key: "mapPiece",    m: [600, 160, 32, 32],       u: "개", rw: [QR("piece", 4), QR("tRune", 15)], go: "map" },
-      { id: "M5",  name: "펫",           cond: "펫 강화 성공",          ic: "pet",     key: "petUp",       m: [8, 6, 5, 5],            u: "회", rw: [QR("core", 10), QR("tCard", 10)], go: "pet" },
-      { id: "M6",  name: "한계 돌파",    cond: "카드 · 룬 한계 돌파",   ic: "card",    key: "crBreak",     m: [2, 2, 2, 2],             u: "회", rw: [QR("rCard", 1), QR("tRune", 10)], go: "inv" },
-      { id: "M7",  name: "최고 강 갱신", cond: "계정 최고 강 갱신",     ic: "hammer",  key: "top",         m: [12, 2, null, null],       u: "회", rw: [QR("tCard", 20), QR("buffGold", 30)] },
+      // 12-12 사용자 확정 월간 개편: 삭제 M1 보스 정복 · M2 레벨 · M3 숙련 · M7 최고 강 갱신 → 같은 id 자리에 새 미션(보상 1:1 이동 · 이번 달 받은 칸 보존)
+      { id: "M1",  name: "보스 사냥",    cond: "개인 보스 처치",        ic: "boss",    key: "pboss",       m: [240, 240, 240, 240],     u: "회", rw: [QR("core", 10), QR("box", 20)], go: "boss", lockAlt: QLK.pboss }, // = 주간 W4 × 3
+      { id: "M2",  name: "강화",         cond: "강화 성공",             ic: "hammer",  key: "enh",         m: [300000, 1500000, 3000000, 6000000], u: "회", rw: [QR("tCard", 15), QR("tRune", 15)] }, // = 주간 W2 × 3
+      { id: "M3",  name: "판매",         cond: "15강 이상 판매",        ic: "sell",    key: "sell",        m: [360, 600, 720, 720],     u: "기", rw: [QR("buffMs", 60), QR("box", 20)], lockAlt: QLK.sell }, // = 주간 W3 × 3
+      { id: "M4",  name: "맵 조각",      cond: "피스 맞추기",           ic: "map",     key: "mapPiece",    m: [600, 160, 32, 32],       u: "개", rw: [QR("piece", 4), QR("tRune", 15)], go: "map", lockAlt: QLK.map },
+      { id: "M5",  name: "펫",           cond: "펫 강화 성공",          ic: "pet",     key: "petUp",       m: [8, 6, 5, 5],            u: "회", rw: [QR("core", 10), QR("tCard", 10)], go: "pet", lockAlt: QLK.pet },
+      { id: "M6",  name: "한계 돌파",    cond: "카드 · 룬 한계 돌파",   ic: "card",    key: "crBreak",     m: [2, 2, 2, 2],             u: "회", rw: [QR("rCard", 1), QR("tRune", 10)], go: "inv", lockAlt: QLK.cr },
+      { id: "M7",  name: "상자",         cond: "상자 열기",             ic: "box",     key: "box",         m: [720, 720, 720, 720],     u: "개", rw: [QR("tCard", 20), QR("buffGold", 30)], go: "inv", lockAlt: QLK.box }, // = 주간 W6 × 3
       { id: "M8",  name: "꾸준히",       cond: "주간 3/3 받기",         ic: "gauge",   key: "gaugeW3",     m: [3, 3, 3, 3],             u: "주", rw: [QR("rCard", 1), QR("rRune", 1)] },
-      { id: "M9",  name: "단수",         cond: "단수 레벨",             ic: "level",   key: "dan",         m: [2, 5, 4, 40],            u: "+",  rw: [QR("buffDan", 60), QR("tRune", 15)], go: "stats" },
-      { id: "M10", name: "크리스탈",     cond: "크리스탈 능력치 분배",  ic: "crystal", key: "crystalStat", m: [null, 4, 6, 6],          u: "회", rw: [QR("box", 30), QR("tCard", 10)], go: "stats" },
+      { id: "M9",  name: "현상수배",     cond: "현상수배",              ic: "bounty",  key: "bounty",      m: [144, 144, 144, 144],     u: "회", rw: [QR("buffDan", 60), QR("tRune", 15)], go: "bounty" }, // 12-12 M9 단수 삭제(사용자) → 현상수배 = 주간 W9 × 3
+      { id: "M10", name: "크리스탈",     cond: "크리스탈 능력치 분배",  ic: "crystal", key: "crystalStat", m: [null, 4, 6, 6],          u: "회", rw: [QR("box", 30), QR("tCard", 10)], go: "stats", alt: [QLK_STAT_M], lockAlt: QLK_STAT_M }, // 12-12 밸런스: 40강 미만 = 능력치 분배 15회 · 보상 그대로
       { id: "M11", name: "출석",         cond: "이번 달 출석",          ic: "attend",  key: "attend",      m: [16, 16, 16, 16],         u: "일", rw: [QR("tCard", 15), QR("tRune", 15)], go: "attend" },
+      { id: "M13", name: "룰렛",         cond: "룰렛",                  ic: "roulette", key: "roulette",   m: [72, 72, 72, 72],         u: "회", rw: [QR("box", 20), QR("core", 5)], go: "roulette" }, // 12-12 12번째 필수 = 주간 W7 × 3
       { id: "M12", name: "파티",         cond: "파티 보스 처치",        ic: "party",   key: "zboss",       m: [12, 12, 12, 12],         u: "회", rw: [QR("box", 20), QR("tCard", 10)], go: "lobby", opt: true }
     ];
     const QUEST_TABS = {
-      daily: { label: "일일", list: Q_DAILY, gauge: [[QR("box", 3)], [QR("tCard", 1), QR("tRune", 1), QR("box", 2)], [QR("buffGold", 10), QR("credit", 2)]] },
+      daily: { label: "일일", list: Q_DAILY, th: [3, 5, 7], denom: 7, gauge: [[QR("box", 3)], [QR("tCard", 1), QR("tRune", 1), QR("box", 2)], [QR("buffGold", 10), QR("credit", 2)]] },
       // 12-12 사용자 확정(크레딧 지급처 확장): 주간 2/3 · 3/3 = 기존 보상 + 크레딧 3 · 5 / 월간 2/3 · 3/3 = 기존 보상 + 크레딧 8 · 15(기존 보상 수량은 줄이지 않는다 — 사용자 12-12 정정)
       //  상자 순서(i) 기준 — 계정별 분모가 달라도 같다 · 크레딧 출처 = quest_w2 · quest_w3 · quest_m2 · quest_m3(qTakeGauge)
-      weekly: { label: "주간", list: Q_WEEKLY, gauge: [[QR("box", 10), QR("buffGold", 20)], [QR("tCard", 5), QR("tRune", 5), QR("box", 10), QR("credit", 3)], [QR("tCard", 10), QR("tRune", 10), QR("piece", 2), QR("rCard", 1), QR("credit", 5)]] },
-      monthly: { label: "월간", list: Q_MONTHLY, gauge: [[QR("piece", 4), QR("box", 10)], [QR("core", 5), QR("tCard", 5), QR("tRune", 5), QR("credit", 8)], [QR("rCard", 1), QR("rRune", 1), QR("buffGold", 30), QR("credit", 15)]] }
+      // 12-12 사용자 지시 복구 · 결정: 게이지 단계 · 분모 고정(th · denom) — 일일 3/5/7(분모 7 · 열린 미션 중 아무거나 7개) · 주간 4/7/11 · 월간 5/8/12 · rec.n 저장 분모 폐기
+      weekly: { label: "주간", list: Q_WEEKLY, th: [4, 7, 11], denom: 11, gauge: [[QR("box", 10), QR("buffGold", 20)], [QR("tCard", 5), QR("tRune", 5), QR("box", 10), QR("credit", 3)], [QR("tCard", 10), QR("tRune", 10), QR("piece", 2), QR("rCard", 1), QR("credit", 5)]] },
+      monthly: { label: "월간", list: Q_MONTHLY, th: [5, 8, 12], denom: 12, gauge: [[QR("piece", 4), QR("box", 10)], [QR("core", 5), QR("tCard", 5), QR("tRune", 5), QR("credit", 8)], [QR("rCard", 1), QR("rRune", 1), QR("buffGold", 30), QR("credit", 15)]] }
     };
     // 출석 28칸 — 밸런스 05 §7-8(28일 정정: 카드 무작위 티켓 ×12) · 칸마다 1종(사용자 12-11 · 「+n」 금지)
     const ATTEND_TABLE = [
@@ -7571,17 +7585,39 @@
       const b = questRec("monthly").band;
       return typeof b === "number" ? Math.max(0, Math.min(3, b)) : 0;
     }
+    // 12-12: 구간 대체 미션(q.alt[구간]) — 같은 id(수령 · 보상 그대로) · 이름 · 조건 · 키 · 요구량만 바뀐다
+    //  q.lockAlt = 열림 조건(qUnlocked) 미충족일 때의 대체 미션(주간 · 월간 — 숨기지 않고 채움 · 사용자 12-12 ①)
+    function qRes(tab, q) {
+      if (!q || q.isAlt) return q;
+      const a = (q.alt && q.alt[questBand(tab)]) || (q.lockAlt && qLockedAtStart(tab, q.id) ? q.lockAlt : null);
+      return a ? { ...q, ...a, alt: null, lockAlt: null, isAlt: true } : q;
+    }
+    function qLockedAtStart(tab, id) {
+      const r = state.sca && state.sca[tab];
+      if (r && r.lk && typeof r.lk === "object") return r.lk[id] === true;
+      return !qUnlocked(id); // 기간 기록 전(시각 확보 전) = 지금 상태
+    }
+    function qLockNow(tab) { // 기간 시작 시점 「안 열린 미션」 → 그 기간 대체 유지
+      const o = {};
+      for (const q of QUEST_TABS[tab].list) if (q.lockAlt && !qUnlocked(q.id)) o[q.id] = true;
+      return o;
+    }
     function questGoal(tab, q) {
+      q = qRes(tab, q);
       const api = window.questApi;
       if (api && api.goal) { const v = api.goal(tab, q.id); if (v !== undefined) return v; }
       return Array.isArray(q.m) ? q.m[questBand(tab)] : q.m;
     }
     function questVisible(tab, q) {
+      q = qRes(tab, q);
       const api = window.questApi;
+      if (q.isAlt) return questGoal(tab, q) != null;
       if (questGoal(tab, q) == null) return false;
       return api && api.visible ? api.visible(tab, q.id) !== false : true;
     }
     function questValue(tab, q) {
+      q = qRes(tab, q);
+      if (q.st) return q.st() ? q.m : 0;
       const api = window.questApi;
       if (api && api.progress) { const v = api.progress(tab, q.id); if (v != null) return v; }
       const c = questRec(tab).c || {};
@@ -7589,21 +7625,22 @@
     }
     function questView(tab) {
       const T = QUEST_TABS[tab], rec = questRec(tab), claimed = rec.claimed || {};
-      const rows = T.list.filter((q) => questVisible(tab, q)).map((q) => {
+      const rows = T.list.filter((q) => questVisible(tab, q)).map((q) => qRes(tab, q)).map((q) => {
         const m = questGoal(tab, q), v = Math.min(questValue(tab, q), m);
         return { q, m, v, s: claimed[q.id] ? "done" : v >= m ? "ready" : "prog" };
       });
       const api = window.questApi;
       const nApi = api && api.denom ? api.denom(tab) : undefined;
-      const N = Math.max(1, nApi != null ? nApi : rec.n || rows.filter((r) => !r.q.opt).length);
+      const N = T.denom || Math.max(1, nApi != null ? nApi : rec.n || rows.filter((r) => !r.q.opt).length);
       const have = Math.min(N, rows.filter((r) => r.s === "done").length);
-      const th = [Math.ceil(N / 3), Math.ceil((2 * N) / 3), N];
+      const th = T.th || [Math.ceil(N / 3), Math.ceil((2 * N) / 3), N];
       const g = rec.gauge || {};
       // 12-11 ⑥: 구 일일 「전부 클리어」를 받은 날(claimed.all)의 3/3 = 이중 지급 방지로 g3만 찍힌 것 → 열린 그림 금지 · 「이전 보상으로 받음」(prev)
       const prevAll = tab === "daily" && claimed.all === true;
       const gs = th.map((t, i) => (g["g" + (i + 1)] ? (i === 2 && prevAll ? "prev" : "done") : have >= t ? "ready" : "lock"));
       const order = { ready: 0, prog: 1, done: 2 };
-      rows.sort((a, b) => order[a.s] - order[b.s] || T.list.indexOf(a.q) - T.list.indexOf(b.q));
+      const qIdx = (q) => T.list.findIndex((x) => x.id === q.id); // 대체 미션은 새 객체 → id로 원래 자리
+      rows.sort((a, b) => order[a.s] - order[b.s] || qIdx(a.q) - qIdx(b.q));
       return { rows, N, have, th, gs, ready: rows.filter((r) => r.s === "ready").length + gs.filter((s) => s === "ready").length };
     }
     function questClaimableCount() {
@@ -7876,7 +7913,7 @@
     const Q_BY_TAB_KEY = {};
     for (const tab of Q_TABS3) {
       Q_BY_TAB_KEY[tab] = {};
-      for (const q of QUEST_TABS[tab].list) (Q_BY_TAB_KEY[tab][q.key] || (Q_BY_TAB_KEY[tab][q.key] = [])).push(q);
+      for (const q of QUEST_TABS[tab].list) for (const k of new Set([q.key, ...(q.alt || []).filter(Boolean).map((a) => a.key), ...(q.lockAlt ? [q.lockAlt.key] : [])])) (Q_BY_TAB_KEY[tab][k] || (Q_BY_TAB_KEY[tab][k] = [])).push(q);
     }
     const qDayNo = (ms) => Math.floor((ms + KST_OFFSET_MS) / 86400000);
     function qWeekKey(ms) {
@@ -7916,7 +7953,7 @@
       switch (id) {
         case "D3": case "W8": return (sca.level || 1) < MAX_LEVEL; // 만렙 구슬 찾기 정지
         case "D6": case "W3": case "M3": return accountBestTier() >= 15;
-        case "D7": case "W6": return qHasBox();
+        case "D7": case "W6": case "M7": return qHasBox();
         case "D9": case "W4": case "M1": return qPbossOpen();
         case "W10": case "M4": return qHasMap();
         case "W11": case "M10": return qHasCrystal();
@@ -7926,7 +7963,7 @@
       }
     }
     function qDenomNow(tab) {
-      return QUEST_TABS[tab].list.filter((q) => !q.opt && questGoal(tab, q) != null && qUnlocked(q.id)).length;
+      return QUEST_TABS[tab].list.filter((q) => !q.opt && questGoal(tab, q) != null && (qRes(tab, q).isAlt || qUnlocked(q.id))).length;
     }
     function qBaseNow() {
       const sca = state.sca;
@@ -7962,6 +7999,7 @@
         const b = src.base && typeof src.base === "object" ? src.base : {};
         r.base = { boss: Math.floor(num0(b.boss)), level: Math.max(1, Math.floor(num0(b.level))), ms: Math.max(1, Math.floor(num0(b.ms))), dan: Math.floor(num0(b.dan)), top: Math.max(1, Math.floor(num0(b.top))) };
       }
+      if (src.lk && typeof src.lk === "object" && !Array.isArray(src.lk)) { r.lk = {}; for (const k of Object.keys(src.lk).slice(0, 24)) if (src.lk[k] === true) r.lk[String(k).slice(0, 8)] = true; } // 12-12 기간 시작 시점 잠김 미션(대체 유지)
       if (src.legacy) r.legacy = 1;
       sca[tab] = r;
     }
@@ -7991,6 +8029,7 @@
         const cur = sca[tab], pk = Q_PKEY[tab];
         if (cur && cur.c && cur[pk] === keys[tab]) {
           if (cur.legacy) { delete cur.legacy; cur.n = qDenomNow(tab); changed = true; }
+          if (tab !== "daily" && !(cur.lk && typeof cur.lk === "object")) { cur.lk = qLockNow(tab); changed = true; } // 12-12 배포 시점 진행 중인 주 · 달 = 지금 상태로 한 번 고정
           if (tab === "monthly" && cur.base && cur.base.top > 0) { const b = qBandOf(cur.base.top); if (cur.band !== b) { cur.band = b; changed = true; } } // 12-11: 진행 중인 달도 새 구간 경계로(이번 달 시작 최고 강 기준)
           continue;
         }
@@ -8000,6 +8039,7 @@
         sca[tab] = r;
         if (tab === "monthly") { r.band = qBandOf(accountBestTier()); r.base = qBaseNow(); }
         r.n = qDenomNow(tab);
+        if (tab !== "daily") r.lk = qLockNow(tab);
         for (const [k, v] of Object.entries(questUnsynced)) if (!(tab === "monthly" && Q_NO_MONTHLY[k])) r.c[k] = (r.c[k] || 0) + v;
         if (tab === "weekly") progFirst("u_weekly");
         if (tab === "monthly") progFirst("u_monthly");
@@ -8024,9 +8064,11 @@
         r.c[key] = before + n;
         const qs = Q_BY_TAB_KEY[tab][key];
         if (!qs) continue;
-        for (const q of qs) {
+        for (const q0 of qs) {
+          const q = qRes(tab, q0);
+          if (q.key !== key) continue;
           const m = questGoal(tab, q);
-          if (m != null && before < m && before + n >= m && !r.claimed[q.id] && qUnlocked(q.id)) qDoneNames.push(`${Q_TAB_LABEL[tab]} ${q.name}`);
+          if (m != null && before < m && before + n >= m && !r.claimed[q.id] && (q.isAlt || qUnlocked(q.id))) qDoneNames.push(`${Q_TAB_LABEL[tab]} ${q.name}`);
         }
       }
       if (qDoneNames.length && !qDoneTimer) {
@@ -8152,11 +8194,6 @@
         const r = state.sca.monthly, sca = state.sca;
         if (!r || !r.base) return null;
         const b = r.base;
-        if (id === "M1") return Math.max(0, Math.floor(sca.bossMax || 0) - b.boss);
-        if (id === "M2") return Math.max(0, Math.floor(sca.level || 1) - b.level);
-        if (id === "M3") return Math.max(0, Math.floor(sca.masteryLevel || 1) - b.ms);
-        if (id === "M7") return accountBestTier() > b.top ? 1 : 0;
-        if (id === "M9") return Math.max(0, Math.floor(sca.danLevel || 0) - b.dan);
         return null;
       },
       visible: (tab, id) => qUnlocked(id),
@@ -10308,11 +10345,19 @@
           const ar = atkRestKeys(poolKey);
           let order = tf.length || ar.length ? [...tf, ...order0, ...ar] : order0;
           // 12-11 보고 09 대비: opts.statOrder = "enh"(기본 · 강화 확률 우선 = 위 순서) | "atk"(공격력 우선 — 최고 강 구간까지의 공격력 구간 줄 전 뎁스 + 단수 공격 줄을 맨 앞, 나머지는 기본 순서)
-          if (opts.statOrder === "atk" || opts.statOrder === "enhAtk") {
+          if (opts.statOrder === "atk" || opts.statOrder === "enhAtk" || opts.statOrder === "enhAtk2") {
             const atkAll = [...atkSegKeys(poolKey, [1, 2, 3, 4, 5, 6]), ...(poolKey === "dan" ? ["atk1", "atk2", "atk3", "atk4"] : [])].filter((k) => pool.defs.some((d) => d.key === k));
             // 12-12 r18 기획: "enhAtk" = 강화 확률 줄 먼저(1~59강 줄 전 뎁스 · 최고 강이 들어선 60강+ 구간 줄 전 뎁스) → 그 뒤 공격 우선
-            const enhAll = opts.statOrder === "enhAtk" ? pool.defs.filter((d) => { if (d.inf) return false; const m = /강화 확률 \((\d+)~\d+강\)/.exec(String(d.line)); return m && Number(m[1]) <= Math.max(1, BL.top); }).map((d) => d.key) : [];
-            order = [...enhAll, ...atkAll, ...order.filter((k) => !atkAll.includes(k) && !enhAll.includes(k))];
+            const enhAll = opts.statOrder !== "atk" ? pool.defs.filter((d) => { if (d.inf) return false; const m = /강화 확률 \((\d+)~\d+강\)/.exec(String(d.line)); return m && Number(m[1]) <= Math.max(1, BL.top); }).map((d) => d.key) : [];
+            // 12-12 r18 재측정(밸런스 A 판독 · 기획): "enhAtk2" = 강화 확률 줄 → 보스 피해 → 치명 확률 → 치명 피해 → 구간 공격력 → 골드(플레이어 · 숙련)
+            //  뎁스 단위로 돈다(1뎁스: 보스 → 치명 확률 → 치명 피해 → 구간 공격 1뎁스 → 골드 → 2뎁스 …) — 줄 통째 순서면 보스 피해 상한(31,100pt)이 포인트를 다 먹어 구간 공격이 0pt
+            //  단수는 보스 · 치명 줄이 없어 enhAtk와 같다
+            let midAll = atkAll;
+            if (opts.statOrder === "enhAtk2" && poolKey !== "dan") {
+              midAll = [];
+              for (let i = 1; i <= 6; i++) for (const k of [`bossDmg${i}`, `crit${i}`, `critDmg${i}`, ...atkSegKeys(poolKey, [i]), `gold${i}`]) if (pool.defs.some((d) => d.key === k) && !midAll.includes(k)) midAll.push(k);
+            }
+            order = [...enhAll, ...midAll, ...order.filter((k) => !midAll.includes(k) && !enhAll.includes(k))];
           }
           // 12-11 4종 빌드: opts.goldFirst = ["mastery"](숙련 골드 몰빵) | ["player"](플레이어 골드 몰빵) — 그 갈래의 골드 줄 전 뎁스를 맨 앞
           if (opts.goldFirst && opts.goldFirst.includes(poolKey)) {
@@ -10395,6 +10440,8 @@
         const DAN_D = DUMMIES.find((d) => d.isDan);
         let danShare = 0, blDn = 0, simCardEff = null;
         let zbDay = -1, zbToday = 0, zbBest = 0; // 12-12 opts.zb 파티 보스
+        // 12-12 r18 재측정: 줄별 찍은 포인트 합(갈래 → 줄 이름 → pt · 0pt 줄 생략) — 보스 피해 · 치명 분배를 덤프에서 판독
+        const simLinePts = () => { const o = {}; for (const pk of Object.keys(STAT_POOLS)) { const bag = sim[STAT_POOLS[pk].statsKey] || {}, m = {}; for (const d of STAT_POOLS[pk].defs) { const v = bag[d.key] || 0; if (v) m[d.line] = (m[d.line] || 0) + v; } o[pk] = m; } return o; };
         let bmDone = false, simIncomeNow = 0; const goldHAt = {}, buyTier = {}, enhAt = {}; // 12-12 r18: opts.bm(BM 구매 시점) · 최고 강 도달 시 시간당 골드 · 강별 구매 수
         const danGain = (amount) => {
           if (!(amount > 0) || sim.danLevel >= DAN_MAX) return;
@@ -10692,7 +10739,7 @@
                   if (rollPct(fec(tp))) {
                     if (PROG_GATES[tp]) bf("g" + tp, { n: BL.gn[tp] });
                     const k2 = tp + greatUp(tp);
-                    if (k2 === tp + 2) great2++; else if (k2 === tp + 3) great3++;
+                    acq.enhOk = (acq.enhOk || 0) + 1; if (k2 === tp + 2) great2++; else if (k2 === tp + 3) great3++;
                     cnt[k2]++; touched[k2]++; srcAt[k2] = "enh";
                     if (k2 > maxEnh) maxEnh = k2;
                   } else if (tp >= MASTERY_MIN_SELL_TIER) {
@@ -10708,11 +10755,18 @@
             //  mode "top2"    = 최고 보유 강 − 2 한 강만 · 도착분의 share 비율(사슬을 끊지 않는 변형 · 비교용)
             //  mode "top1"    = 12-12 보고 15-2 ③(사람 가정): 그 등급의 관문 줄 「또는」 구간 강화 확률 크리스탈 줄이 만렙 전이면 최고 보유 강 − 1 한 강만 · 도착분 share · 둘 다 만렙이면 끔
             const GS = MAXB && opts.gateSell;
-            const gsTop = GS && (GS.mode === "top1" || GS.mode === "top2"), gsBelow = GS && GS.mode === "top1" ? 1 : 2;
+            //  mode "held1"   = 12-12 r18 중간 판정(기획 승인): 관문 줄 만렙 전인 등급 전부 — 그 등급 구간(from~to)에서 보유 중인 가장 높은 강(최고 보유 강 자체 제외) 한 강 · 도착분 share
+            //                   (예: 60강 이후 58 · 59 줄 만렙 전이면 57강 계속 판매 · 99강 이후 99~101 줄 만렙 전까지 98강 판매) · 관문 줄 없는 등급(최상급)은 끔
+            const gsTop = GS && (GS.mode === "top1" || GS.mode === "top2" || GS.mode === "held1"), gsBelow = GS && GS.mode === "top1" ? 1 : 2;
             const gsSet = new Set();
             if (GS) {
               for (const g of CRYSTAL_GRADES) {
                 const gks = Object.keys(ENH_SEG_TUNING.gates).filter((gk) => ENH_SEG_TUNING.gates[gk].g === g.id);
+                if (GS.mode === "held1") {
+                  if (!gks.length || gks.every((gk) => ((sim.crystalStats[g.id] || {})[gk] || 0) >= ENH_SEG_TUNING.gates[gk].K)) continue;
+                  for (let k = Math.min(g.to, simTopNow - 1); k >= g.from; k--) if (cnt[k] > 0) { gsSet.add(k); break; }
+                  continue;
+                }
                 if (GS.mode === "top1") {
                   const bagG = sim.crystalStats[g.id] || {};
                   const lines = CRYSTAL_STAT_DEFS[g.id].filter((d) => d.enhSeg != null || d.enhGate);
@@ -10739,7 +10793,7 @@
                 if (rollPct(fec(k))) { // = rollEnhance(k, false).ok (캐시한 확률 · 같은 난수 1회)
                   if (PROG_GATES[k]) bf("g" + k, { n: BL.gn[k] });
                   const k2 = k + greatUp(k); // 15-B 대성공(= rollGreatSuccess(k, false))
-                  if (k2 === k + 2) great2++; else if (k2 === k + 3) great3++;
+                  acq.enhOk = (acq.enhOk || 0) + 1; if (k2 === k + 2) great2++; else if (k2 === k + 3) great3++;
                   if (k2 > k + 1 && k >= 31 && k <= 39) L.great31to39++;
                   base[k2]++; cnt[k2]++; touched[k2]++; srcAt[k2] = "enh";
                   if (k2 > maxEnh) maxEnh = k2;
@@ -10950,8 +11004,8 @@
               let tp = 1;
               for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { tp = k; break; }
               if (!opts.heldTop) tp = Math.max(tp, maxEnh); // 12-12 r15b: 실게임 최고 강(progLog.top · 도감)은 순간 도달도 센다 — 종전(보유 기준)은 opts.heldTop
-              if (t >= series10h.length * 36000) series10h.push({ h: +(t / 3600).toFixed(1), top: tp, level: sim.level, mastery: sim.masteryLevel, dan: sim.danLevel, buyN: acq.buyN, fails: acq.fails, soldN: Object.values(acq.sold).reduce((a, b) => a + b, 0), msSell: Math.round(acq.msSell), msFail: Math.round(acq.msFail), msCap: masteryLevelCap(sim.level), msCapPct: +(100 * acq.msCapSec / Math.max(1, t)).toFixed(1), made60: acq.made60, fail60: acq.fail60, bandSold: acq.bandSold, try74: acq.try74, sold60: acq.sold60, seg: segSum(), cy: { ...acq.cy }, cyHeld: { ...sim.crystals }, gates: gateK(), soldBought: acq.soldBought, g5859: (sim.crystalStats.g1 || {}).g5859 || 0, g7980: (sim.crystalStats.g2 || {}).g7980 || 0, pbossKills: acq.pbossKills }); // 12-11 보고 13 준비: 10시간 간격 레벨 기록
-              for (let k = 1; k <= tp; k++) if (topReach[k] == null) { topReach[k] = t; if (k === 42 || k === 46 || k === 52 || k === 59) goldHAt[k] = { h: +(t / 3600).toFixed(2), gph: simIncomeNow * 3600 }; if (k === 40 || k === 50 || k === 60 || k === 70 || k === 80) { const ep = (pk, re) => { const b = sim[STAT_POOLS[pk].statsKey] || {}; let n = 0; for (const d of STAT_POOLS[pk].defs) if (re.test(String(d.line))) n += b[d.key] || 0; return n; }; enhAt[k] = { h: +(t / 3600).toFixed(2), bonus: getEnhanceBonusPct(), p159: ep("player", /강화 확률 \(1~59강\)/), d159: ep("dan", /강화 확률 \(1~59강\)/), pSeg: ep("player", /강화 확률 \((6|8|9|10)\d*~/), dSeg: ep("dan", /강화 확률 \((6|8|9|10)\d*~/), mSeg: ep("mastery", /강화 확률/), chance: getFinalEnhanceChance(k) }; } if (ACQ_AT.includes(k)) acqSnap(k); if (k === 40 || (k >= 58 && k <= 82)) topAt[k] = { h: +(t / 3600).toFixed(1), low: A.low, cap: A.cap, src: srcAt[k] || "", lv: sim.level, ms: sim.masteryLevel, dan: sim.danLevel || 0, left: [sim.statPoints, sim.masteryPoints, sim.danPoints], cy: { ...sim.crystals }, g5859: (sim.crystalStats.g1 || {}).g5859 || 0, g7980: (sim.crystalStats.g2 || {}).g7980 || 0 }; } // 보고 10 §5: 시점 Lv · 숙련 · 단수 · 남은 포인트 · 크리스탈 · 관문 줄 회수
+              if (t >= series10h.length * 36000) series10h.push({ h: +(t / 3600).toFixed(1), top: tp, level: sim.level, mastery: sim.masteryLevel, dan: sim.danLevel, buyN: acq.buyN, fails: acq.fails, soldN: Object.values(acq.sold).reduce((a, b) => a + b, 0), msSell: Math.round(acq.msSell), msFail: Math.round(acq.msFail), msCap: masteryLevelCap(sim.level), msCapPct: +(100 * acq.msCapSec / Math.max(1, t)).toFixed(1), made60: acq.made60, fail60: acq.fail60, bandSold: acq.bandSold, try74: acq.try74, sold60: acq.sold60, seg: segSum(), cy: { ...acq.cy }, cyHeld: { ...sim.crystals }, gates: gateK(), soldBought: acq.soldBought, g5859: (sim.crystalStats.g1 || {}).g5859 || 0, g7980: (sim.crystalStats.g2 || {}).g7980 || 0, pbossKills: acq.pbossKills, enhOk: acq.enhOk || 0 }); // r18 밸런스: 강화 성공 누적(봇 강화 루프 · 대성공 포함 1회) // 12-11 보고 13 준비: 10시간 간격 레벨 기록
+              for (let k = 1; k <= tp; k++) if (topReach[k] == null) { topReach[k] = t; if (k === 42 || k === 46 || k === 52 || k === 59) goldHAt[k] = { h: +(t / 3600).toFixed(2), gph: simIncomeNow * 3600 }; if (k === 40 || k === 50 || k === 60 || k === 70 || k === 80 || k === 90 || k === 100) { const ep = (pk, re) => { const b = sim[STAT_POOLS[pk].statsKey] || {}; let n = 0; for (const d of STAT_POOLS[pk].defs) if (re.test(String(d.line))) n += b[d.key] || 0; return n; }; enhAt[k] = { h: +(t / 3600).toFixed(2), bonus: getEnhanceBonusPct(), p159: ep("player", /강화 확률 \(1~59강\)/), d159: ep("dan", /강화 확률 \(1~59강\)/), pSeg: ep("player", /강화 확률 \((6|8|9|10)\d*~/), dSeg: ep("dan", /강화 확률 \((6|8|9|10)\d*~/), mSeg: ep("mastery", /강화 확률/), chance: getFinalEnhanceChance(k), lp: simLinePts() }; } if (ACQ_AT.includes(k)) acqSnap(k); if (k === 40 || (k >= 58 && k <= 82)) topAt[k] = { h: +(t / 3600).toFixed(1), low: A.low, cap: A.cap, src: srcAt[k] || "", lv: sim.level, ms: sim.masteryLevel, dan: sim.danLevel || 0, left: [sim.statPoints, sim.masteryPoints, sim.danPoints], cy: { ...sim.crystals }, g5859: (sim.crystalStats.g1 || {}).g5859 || 0, g7980: (sim.crystalStats.g2 || {}).g7980 || 0 }; } // 보고 10 §5: 시점 Lv · 숙련 · 단수 · 남은 포인트 · 크리스탈 · 관문 줄 회수
               blTop(tp);
             }
             blGph = income * (1 - bossFrac) * 3600; // 봇의 시간당 골드 = 그 시점 초당 수익 × 3600
@@ -11031,7 +11085,7 @@
           snaps, recTimes,
           topReach, // 12-10 D: 계정 최고 강 k를 처음 손에 넣은 시각(초, 오프라인 정산 포함)
           post60, topAt, // v6c 측정 덤프
-          acqAt, acqEnd: (acqSnap("end"), acqAt.end), series10h, goldHAt, buyTier, enhAt, // r18 // 12-11 밸런스 보고 12: 40 · 60 · 80강 첫 도달 시점 획득 누적(+ 끝)
+          acqAt, acqEnd: (acqSnap("end"), acqAt.end), series10h, goldHAt, buyTier, enhAt, lpEnd: simLinePts(), // r18 // 12-11 밸런스 보고 12: 40 · 60 · 80강 첫 도달 시점 획득 누적(+ 끝)
           progLog: (() => {
             // 일자별 접속: 플레이어형 = 하루 sessions × minutes 접속 · 표준 = 하루 24시간 연속(최근 30일, 기준일 2026-01-01)
             BL.c = blCounters();
@@ -23514,7 +23568,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-12.227";
+    const BUILD_ID = "2026-12-12.228";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
