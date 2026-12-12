@@ -7555,7 +7555,10 @@
       const a = rewTipAnchor.getBoundingClientRect(), M = 8, vw = document.documentElement.clientWidth, vh = window.innerHeight;
       const w = t.offsetWidth, h = t.offsetHeight, cx = a.left + a.width / 2;
       const left = Math.max(M, Math.min(vw - M - w, cx - w / 2)); // 375 오른쪽 상자 → 왼쪽으로 펼침
-      const up = a.top - h - 10 >= M || a.bottom + h + 10 > vh - M;
+      // 기획 12-12: 창 머리(제목 · 닫기 버튼 줄)와 겹치면 아래로 펼친다 → 닫기 버튼은 항상 누를 수 있다
+      const panel = rewTipAnchor.closest(".sc-panel"), xb = panel && panel.querySelector('button[onclick^="close"], [aria-label="닫기"]');
+      const ceil = Math.max(M, xb && xb.parentElement ? xb.parentElement.getBoundingClientRect().bottom + 4 : M);
+      const up = a.top - h - 10 >= ceil;
       const top = up ? a.top - h - 10 : a.bottom + 10;
       t.style.left = `${Math.round(left)}px`; t.style.top = `${Math.round(top)}px`;
       const got = t.getBoundingClientRect(); // body에 transform이 있으면 fixed 기준이 body로 바뀐다 → 실측 차이만큼 보정
@@ -22964,7 +22967,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-12.216";
+    const BUILD_ID = "2026-12-12.217";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
