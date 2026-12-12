@@ -406,6 +406,13 @@
     @keyframes crTearR { to { transform: translate(70px, -10px) rotate(16deg); opacity: 0; } }
     @keyframes crTearFlash { 0% { transform: translate(-50%,-50%) scale(0); opacity: 1; } 100% { transform: translate(-50%,-50%) scale(12); opacity: 0; } }
     .stat-tab > .icon-reddot { top: 2px; right: 2px; }
+    /* 도감 탭 12칸 한 줄(「101~」까지 잘림 0): 본문 여백 안으로 8px씩 넓히고 · 간격 2px · 테두리를 안쪽 그림자로(칸 안쪽 폭 +2px) */
+    .pop-tabs.codex-tabs { gap: 2px; margin-left: -8px; margin-right: -8px; width: calc(100% + 16px); }
+    .codex-tabs > .stat-tab { border-width: 0; box-shadow: inset 0 0 0 1px #334155; }
+    .codex-tabs > .stat-tab[aria-pressed="true"] { box-shadow: inset 0 0 0 1px #67e8f9; }
+    .codex-tabs > .stat-tab > span { letter-spacing: -0.03em; }
+    /* 기획 12-12: 팝업 창 최대 높이 = 화면 안(바깥 여백 안쪽) · 넘치면 창 안에서 스크롤. 게임 창(game-modal)은 자체 규칙(86% · 본문 스크롤) */
+    .fixed.inset-0:not(#game-modal):not(#cr-reveal):not(#cr-ticket-fx) > .sc-panel { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
     .icon-reddot {
       position: absolute;
       top: -3px;
@@ -1505,6 +1512,7 @@
     <div class="sc-panel rounded-2xl w-full max-w-3xl max-h-[86%] flex flex-col overflow-hidden border-cyan-400/50">
       <div class="flex items-center justify-between px-4 py-3 bg-slate-950/90 border-b border-cyan-500/30">
         <h2 id="modal-title" class="font-sc font-bold text-base sm:text-lg text-cyan-300">제목</h2>
+        <span id="modal-head-act" class="ml-auto mr-2 hidden"></span>
         <button onclick="closeModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white font-bold transition"><i data-ic="close" data-ic-size="16"></i></button>
       </div>
       <div id="modal-content" class="p-4 overflow-y-auto text-sm space-y-3"></div>
@@ -7664,9 +7672,20 @@
         </div>`;
       }).join("");
       const n = V.ready;
-      // 기획 12-12: 「모두 받기」 고정 해제 → 목록 끝(스크롤 안) — 가로 모바일에서 목록을 가리지 않게
-      const foot = `<div class="pt-2.5 pb-0.5"><button type="button" onclick="questClaimAll('${tab}')" ${n ? "" : "disabled"} class="sc-btn ${n ? "sc-btn-gold text-white" : "bg-slate-800 text-slate-500 border border-slate-700"} w-full py-2.5 rounded-xl text-sm font-extrabold">모두 받기${n ? ` (${n})` : ""}</button></div>`;
-      setHtmlIfChanged(el, `<div class="mb-2.5">${tabs}</div>${gauge}<div class="space-y-1.5">${cards}</div>${foot}`);
+      // 기획 12-12: 「모두 받기」 = 창 머리 줄 오른쪽 작은 버튼(받을 것 없으면 비활성) · 목록 끝 버튼 없음 → 목록 가림 0
+      //  버튼 요소는 한 번만 만들고 글자 · 비활성만 바꾼다(주기 갱신 중 버튼 교체 금지)
+      const ha = document.getElementById("modal-head-act");
+      if (ha) {
+        let hb = ha.querySelector("button");
+        if (!hb) { ha.innerHTML = '<button type="button" class="sc-btn px-2.5 py-1 rounded-lg text-xs font-extrabold whitespace-nowrap"></button>'; hb = ha.firstChild; }
+        hb.onclick = () => window.questClaimAll(questTab);
+        hb.disabled = !n;
+        const cls = `sc-btn px-2.5 py-1 rounded-lg text-xs font-extrabold whitespace-nowrap ${n ? "sc-btn-gold text-white" : "bg-slate-800 text-slate-500 border border-slate-700"}`;
+        if (hb.className !== cls) hb.className = cls;
+        setText(hb, `모두 받기${n ? ` (${n})` : ""}`);
+        ha.classList.remove("hidden");
+      }
+      setHtmlIfChanged(el, `<div class="mb-2.5">${tabs}</div>${gauge}<div class="space-y-1.5">${cards}</div>`);
       setText(document.getElementById("quest-reset"), questResetText(tab)); // 시각은 글자만 바꿈(버튼 영역 통째 교체 금지)
       if (rewTipAnchor) rewTipPlace(); // 본문이 다시 그려져도 말풍선은 같은 상자에 붙어 있게
     }
@@ -22456,6 +22475,7 @@
     let lastModalBodyType = null;
     function renderModalBody(type) {
       const titleEl = document.getElementById("modal-title");
+      if (type !== "daily") { const ha = document.getElementById("modal-head-act"); if (ha && !ha.classList.contains("hidden")) { ha.classList.add("hidden"); ha.innerHTML = ""; } } // 머리 줄 버튼 칸 = 퀘스트 전용
       const contentEl = document.getElementById("modal-content");
       if (!titleEl || !contentEl) return;
       if (type !== lastModalBodyType) {
@@ -22582,7 +22602,7 @@
           if (!th) cTabMiss = true;
           const icon = th ? `<img src="${th.url}" width="20" height="20" alt="" draggable="false" style="width:20px;height:20px;object-fit:contain;image-rendering:pixelated;${own ? "" : "filter:brightness(0) opacity(.55)"}">` : uiIcon("swords", 18);
           const name = r.beyond ? "초월" : `${r.a}~${r.b}`;
-          return { id: `c${i}`, icon, label: r.beyond ? "초월" : String(r.a), title: `${name} · ${r.got}/${r.b - r.a + 1}`, on: codexTab === i, onclick: `setCodexTab(${i})` };
+          return { id: `c${i}`, icon, label: r.beyond ? "초월" : `${r.a}~`, title: `${name} · ${r.got}/${r.b - r.a + 1}`, on: codexTab === i, onclick: `setCodexTab(${i})` };
         }), "codex-tabs");
         const cCur = cRange(codexTab);
         const cHead = `<div class="flex items-center justify-center gap-2 mb-1.5 text-[11px] font-bold leading-none"><span class="text-cyan-200">${cCur.beyond ? "초월" : `${cCur.a}~${cCur.b}`}</span><span class="tabular-nums text-slate-300">${cCur.got}/${cCur.b - cCur.a + 1}</span></div>`;
@@ -23494,7 +23514,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-12.226";
+    const BUILD_ID = "2026-12-12.227";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
