@@ -12459,8 +12459,13 @@
       setAuthStatus("");
     };
 
+    // 12-12 저장 거부 수정: 주기 기록(daily · weekly · monthly · attend)이 없으면 save.sca에서 키를 지운다
+    //  종전: 맨 앞 ...state.sca 가 불러온 기본값 null 을 들여오고, 아래 줄이 `: undefined` 로 덮어써 저장 직전 검사(findFirestoreUnsafe)가
+    //  「Firestore 비허용 값: save.sca.weekly」로 거부 → 서버 시각 수신(ensureQuestPeriods) 전 · 기록 없는 계정의 저장 전체 실패(.170~)
+    //  null 로 두면 S-1 규칙(null 금지)에 걸리므로 키 자체를 뺀다. 닫기 저장(keepalive · REST)도 이 함수를 거쳐 같은 모양
+    const SAVE_OPTIONAL_SCA = ["daily", "weekly", "monthly", "attend"];
     function buildFullSavePayload(nick) {
-      return {
+      const p = {
         nickname: nick,
         ownerUid: getCurrentSessionOwnerUid(),
         gold: state.gold,
@@ -12525,6 +12530,8 @@
         },
         savedAt: stampNowMs()
       };
+      for (const k of SAVE_OPTIONAL_SCA) if (p.sca[k] == null) delete p.sca[k];
+      return p;
     }
 
     function applyLoadedPayload(payload, nick) {
@@ -22862,7 +22869,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-12.214";
+    const BUILD_ID = "2026-12-12.215";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
