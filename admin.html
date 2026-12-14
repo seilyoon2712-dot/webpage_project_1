@@ -134,6 +134,7 @@
       <ul class="text-xs text-slate-300 list-disc pl-5 space-y-1">
         <li>모든 계정의 게임 진행 데이터(골드·유닛·레벨·단수·숙련도·스탯·크레딧 등)를 <b>처음 가입한 상태</b>로 되돌립니다.</li>
         <li>아이디·비밀번호·닉네임은 유지됩니다. 받지 않은 우편과 쿠폰 사용 기록도 유지됩니다.</li>
+        <li>확인 창에서 <b>하드 초기화</b>를 켜면 계정 DB 탭의 하드 초기화와 같이 우편 전부 · 쿠폰 수령 기록 · 관리자 부여 값까지 지웁니다.</li>
         <li>접속 중인 플레이어는 즉시 초기화된 데이터로 다시 불러옵니다.</li>
         <li><b class="text-rose-300">되돌릴 수 없습니다.</b></li>
       </ul>
@@ -1227,21 +1228,36 @@
     // ---------------------------------------------------------------- 일괄 초기화
     $("btn-reset-all").onclick = async () => {
       await loadAccounts();
-      const ok = await dialog("⚠️ 전체 계정 일괄 초기화", `
+      const ok = dialog("⚠️ 전체 계정 일괄 초기화", `
         <div class="text-rose-300 font-bold">${accounts.length}개 계정의 게임 진행 데이터를 모두 처음 상태로 되돌립니다.</div>
         <div class="text-xs text-slate-300">아이디·비밀번호·닉네임은 유지됩니다. 되돌릴 수 없습니다.</div>
         <div class="text-xs text-slate-300">계속하려면 아래 칸에 <b class="text-rose-300">초기화</b> 를 입력하세요.</div>
-        <input id="reset-confirm" class="inp w-full" placeholder="초기화" />`, "전체 초기화", "bg-rose-700");
-      if (!ok) return;
+        <input id="reset-confirm" class="inp w-full" placeholder="초기화" />${hardToggleHtml()}`, "전체 초기화", "bg-rose-700");
+      // 12-14 사용자 피드백: 계정 DB 탭 초기화와 같게 — 하드 초기화 토글(기본 꺼짐 · 같은 hardResetAccountCore)
+      const st = { hard: false };
+      wireHardToggle(st);
+      const okLabel = () => { $("dlg-ok").textContent = st.hard ? "전체 하드 초기화" : "전체 초기화"; $("dlg-ok").className = "btn bg-rose-700 text-white"; };
+      okLabel(); $("hard-reset").addEventListener("change", okLabel);
+      if (!(await ok)) return;
       if ($("reset-confirm").value.trim() !== "초기화") return say("reset-msg", "확인 문구가 일치하지 않아 취소했습니다.", false);
       try {
         $("btn-reset-all").disabled = true;
-        for (let i = 0; i < accounts.length; i += 400) {
-          const batch = writeBatch(db);
-          for (const a of accounts.slice(i, i + 400)) batch.update(doc(db, "users", a.uid), resetFields());
-          await batch.commit();
+        if (st.hard) {
+          const codes = await loadCouponCodes(), tally = { mail: 0, claims: 0 };
+          let okN = 0, fail = 0, err = "";
+          for (let i = 0; i < accounts.length; i++) {
+            try { await hardResetAccountCore(accounts[i], codes, tally); okN++; } catch (e) { fail++; if (!err) err = e.message; }
+            if ((i + 1) % 20 === 0 || i + 1 === accounts.length) say("reset-msg", `하드 초기화 진행 ${i + 1} / ${accounts.length}`);
+          }
+          say("reset-msg", `${fail ? "⚠️" : "✅"} 하드 초기화 성공 ${okN} · 실패 ${fail}${err ? ` (${err})` : ""} · 우편 ${tally.mail}통 · 쿠폰 기록 ${tally.claims}건 삭제 (${new Date().toLocaleString()}).`, !fail);
+        } else {
+          for (let i = 0; i < accounts.length; i += 400) {
+            const batch = writeBatch(db);
+            for (const a of accounts.slice(i, i + 400)) batch.update(doc(db, "users", a.uid), resetFields());
+            await batch.commit();
+          }
+          say("reset-msg", `✅ ${accounts.length}개 계정을 초기화했습니다 (${new Date().toLocaleString()}).`);
         }
-        say("reset-msg", `✅ ${accounts.length}개 계정을 초기화했습니다 (${new Date().toLocaleString()}).`);
         await loadAccounts();
       } catch (e) {
         say("reset-msg", `실패: ${e.message}`, false);
