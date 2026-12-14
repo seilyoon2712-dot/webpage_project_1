@@ -344,6 +344,8 @@
     // ---------------------------------------------------------------- 랭킹 제외
     // === SERVER-API rankExclude BEGIN === (원본: tests/rules/rankExcludeApi.mjs — 고칠 때는 원본을 고치고 그대로 옮긴다 · tools/check_admin_api.py 가 대조)
     const RANK_EXCLUDE_DEFAULTS = ["km27712", "ki27712", "kk27712"]; // 사용자 결정 12-14: 이 세 계정만
+    const RANK_EXCLUDE_ADMIN_ID = "km27712"; // 관리자 계정은 users 문서가 없다(Auth 계정만) → 로그인한 관리자의 uid 로 등록한다
+    const RANK_EXCLUDE_SEED_VER = "v2";       // 표시 문서의 loginId 칸에 적는 판 번호(v2 = 관리자 계정까지 넣었다)
     const RANK_EXCLUDE_SEED_ID = "_seeded"; // 「기본 계정을 한 번 넣었다」 표시 문서(uid 가 아니다 · 목록에 보이지 않는다)
 
     function makeRankExcludeApi(fs) {
@@ -362,9 +364,11 @@
       }
 
       // 아이디로 계정 찾기(정확히 일치 · 소문자로 맞춘다). 반환: { uid, loginId, nickname } 또는 null
-      async function findAccount(db, loginIdInput) {
+      //   관리자 아이디는 users 문서를 조회하지 않고 지금 로그인한 관리자의 uid(adminUid)로 돌려준다
+      async function findAccount(db, loginIdInput, adminUid) {
         const loginId = String(loginIdInput || "").trim().toLowerCase();
         if (!loginId) return null;
+        if (loginId === RANK_EXCLUDE_ADMIN_ID) return adminUid ? { uid: adminUid, loginId, nickname: "관리자" } : null;
         const snap = await getDocs(query(collection(db, "users"), where("loginId", "==", loginId), limit(1)));
         if (snap.empty) return null;
         const d = snap.docs[0];
@@ -384,24 +388,26 @@
         await deleteDoc(doc(db, "rankExclude", uid));
       }
 
-      // 탭을 열 때마다 부른다. 기본 세 계정을 「처음 한 번만」 자동 등록한다(사유 「운영 계정」).
+      // 탭을 열 때마다 부른다(adminUid = 지금 로그인한 관리자의 uid). 기본 세 계정을 「처음 한 번만」 자동 등록한다(사유 「운영 계정」).
       //   한 번 넣은 뒤에는 표시 문서가 남아 다시 넣지 않는다 → 관리자가 해제한 계정이 탭을 다시 열어도 되살아나지 않는다.
       //   이미 등록돼 있던 계정은 건드리지 않는다. 계정 문서가 없는 아이디는 건너뛴다(반환 missing).
-      // 반환: null(이미 한 번 넣었음) 또는 { added: [아이디], missing: [아이디] }
-      async function seedDefaultsOnce(db) {
+      //   구판 표시(관리자 계정을 넣지 못하던 판)가 남아 있으면 관리자 계정만 보충하고 표시를 새 판으로 올린다 — 다른 두 계정은 건드리지 않는다.
+      // 반환: null(이미 넣었음) 또는 { added: [아이디], missing: [아이디] }
+      async function seedDefaultsOnce(db, adminUid) {
         const snap = await getDocs(collection(db, "rankExclude"));
-        if (snap.docs.some((d) => d.id === RANK_EXCLUDE_SEED_ID)) return null;
+        const mark = snap.docs.find((d) => d.id === RANK_EXCLUDE_SEED_ID);
+        if (mark && mark.data().loginId === RANK_EXCLUDE_SEED_VER) return null;
         const have = new Set(snap.docs.map((d) => d.id));
         const added = [], missing = [];
-        for (const id of RANK_EXCLUDE_DEFAULTS) {
-          const acc = await findAccount(db, id);
+        for (const id of mark ? [RANK_EXCLUDE_ADMIN_ID] : RANK_EXCLUDE_DEFAULTS) {
+          const acc = await findAccount(db, id, adminUid);
           if (!acc) { missing.push(id); continue; }
           if (have.has(acc.uid)) continue;
           await add(db, acc, "운영 계정");
           added.push(id);
         }
         // 찾지 못한 아이디가 있으면 표시를 남기지 않는다 → 그 계정이 생긴 뒤 탭을 열면 마저 넣는다(이미 넣은 것은 그대로)
-        if (!missing.length) await setDoc(doc(db, "rankExclude", RANK_EXCLUDE_SEED_ID), { loginId: "", nickname: "", reason: "기본 계정 자동 등록 표시", at: serverTimestamp() });
+        if (!missing.length) await setDoc(doc(db, "rankExclude", RANK_EXCLUDE_SEED_ID), { loginId: RANK_EXCLUDE_SEED_VER, nickname: "", reason: "기본 계정 자동 등록 표시", at: serverTimestamp() });
         return { added, missing };
       }
 
@@ -419,7 +425,7 @@
     // 탭을 열 때: 기본 세 계정을 처음 한 번만 자동 등록한 뒤 목록을 그린다
     async function openRankExclude() {
       try {
-        const seeded = await rankExApi.seedDefaultsOnce(db);
+        const seeded = await rankExApi.seedDefaultsOnce(db, auth.currentUser && auth.currentUser.uid);
         if (seeded && seeded.added.length) say("rx-msg", `기본 제외 계정을 등록했습니다: ${seeded.added.join(", ")}`, true);
         else if (seeded && seeded.missing.length) say("rx-msg", `계정을 찾지 못해 건너뜀: ${seeded.missing.join(", ")}`, false);
         await loadRankExclude();
@@ -432,7 +438,7 @@
       if (!id) { say("rx-msg", "아이디를 입력해 주세요.", false); return; }
       btn.disabled = true;
       try {
-        const acc = await rankExApi.findAccount(db, id);
+        const acc = await rankExApi.findAccount(db, id, auth.currentUser && auth.currentUser.uid);
         if (!acc) { say("rx-msg", `「${id}」 계정을 찾지 못했습니다.`, false); return; }
         await rankExApi.add(db, acc, $("rx-reason").value);
         $("rx-id").value = ""; $("rx-reason").value = "";
