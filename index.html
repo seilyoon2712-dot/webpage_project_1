@@ -457,7 +457,18 @@
     .choice-stage.is-pick .cd-aura { animation: evPulse 1.6s ease-in-out infinite; opacity: .25; }
     .choice-stage.is-pick [data-door]:hover .cd-aura { opacity: .45; animation: none; }
     .cd-leaf { transition: transform .42s cubic-bezier(.3,.7,.3,1); }
-    .cd-door.is-open .cd-leaf { transform: scaleX(.12); }
+    /* 12-15 기획: 결과 전 = 살짝 열린 틈(어둠) · 결과 뒤 = 활짝. 잭팟 = 0~0.4초 황금으로 물듦 → 0.35~0.85초 열림 → 0.45~1.45초 빛줄기 · 별 · 입자 */
+    .cd-door.is-open .cd-leaf { transform: scaleX(.78); animation: cdAjar .42s cubic-bezier(.3,.7,.3,1) both; }
+    .cd-door.is-pass .cd-leaf, .cd-door.is-stop .cd-leaf { transform: scaleX(.12); animation: cdOpen .4s ease-out both; }
+    .cd-door.is-clear .cd-leaf { transform: scaleX(.12); animation: cdOpen .5s .35s cubic-bezier(.3,.7,.3,1) both; }
+    @keyframes cdAjar { from { transform: scaleX(1); } to { transform: scaleX(.78); } }
+    @keyframes cdOpen { from { transform: scaleX(.78); } to { transform: scaleX(.12); } }
+    .cd-gold { animation: cdGold .4s ease-out both; }
+    @keyframes cdGold { from { opacity: 0; } to { opacity: 1; } }
+    .cd-rays { opacity: .9; transform-origin: 0 -60px; animation: cdRays 1s .45s ease-out both; }
+    @keyframes cdRays { from { opacity: 0; transform: scale(.4) rotate(-10deg); } to { opacity: .9; transform: scale(1) rotate(0); } }
+    .choice-stage .cd-door.is-clear .cd-star { animation-delay: .45s; }
+    .choice-burst .choice-spark { animation-duration: .8s; }
     .cd-door.is-pass .cd-star, .cd-door.is-clear .cd-star { animation: choiceStar .9s ease-out both; transform-origin: 0 -60px; }
     .cd-door.is-stop .cd-wall { opacity: .9; }
     .choice-stage.is-stop [data-door]:not(.is-stop), .choice-stage.is-pass [data-door]:not(.is-pass), .choice-stage.is-clear [data-door]:not(.is-clear) { opacity: .55; }
@@ -482,7 +493,7 @@
     .choice-spark { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 1px; background: #fde047; transform: rotate(45deg); animation: choiceSpark .9s ease-out both; }
     .choice-spark:nth-child(even) { background: #fff7d6; }
     @keyframes choiceSpark { 0% { transform: translate(0,0) rotate(45deg) scale(.4); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) rotate(45deg) scale(1); opacity: 0; } }
-    @media (prefers-reduced-motion: reduce) { .cd-leaf, .choice-spark, .cd-star, .choice-stage.is-pick .cd-aura { transition: none; animation: none; } .choice-spark { display: none; } }
+    @media (prefers-reduced-motion: reduce) { .cd-leaf, .choice-spark, .cd-star, .cd-gold, .cd-rays, .choice-stage.is-pick .cd-aura { transition: none; animation: none; } .choice-spark { display: none; } }
     .rank-podium { display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: end; gap: 6px; padding-top: 4px; }
     .rank-podium__slot { display: flex; flex-direction: column; align-items: center; min-width: 0; }
     .rank-podium__fig { position: relative; display: flex; align-items: flex-end; justify-content: center; min-height: 72px; }
@@ -626,6 +637,15 @@
     .rsheet__tile.is-look { border-color: #a78bfa; background: radial-gradient(circle at 50% 35%, #3b2a6b, #140d2b 78%); box-shadow: 0 0 10px rgba(167, 139, 250, .6), inset 0 0 8px rgba(167, 139, 250, .35); }
     .rsheet__ic { width: 74%; height: 74%; display: flex; align-items: center; justify-content: center; }
     .rsheet__ic > svg { width: 100%; height: 100%; }
+    /* 12-15 보급 결과 = 아이콘 + 개수 */
+    .sp-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 6px; margin-top: 2px; font-weight: 800; color: #f1f5f9; font-size: 11px; }
+    .sp-chips.is-dim { color: #64748b; filter: grayscale(.6); opacity: .8; }
+    .sp-chips.is-big { font-size: 14px; gap: 4px 10px; margin-top: 4px; }
+    .sp-chip { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+    .sp-chip b { font-weight: 900; }
+    .sp-chip__ic { width: 16px; height: 16px; display: inline-flex; }
+    .sp-chips.is-big .sp-chip__ic { width: 22px; height: 22px; }
+    .sp-chip__ic > svg, .sp-chip__ic > img { width: 100%; height: 100%; }
     .rsheet__ic > img { max-width: 100%; max-height: 100%; width: auto; height: auto; }
     .rsheet__amt { position: absolute; right: 3px; bottom: 2px; font-size: 12px; line-height: 1; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; white-space: nowrap; }
     .rsheet__tier { position: absolute; left: 3px; top: 2px; font-size: 11px; line-height: 1; font-weight: 900; color: #fde68a; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
@@ -681,11 +701,12 @@
     }
     body.is-portrait #hud-resources::-webkit-scrollbar,
     body.is-portrait #hud-toolbar::-webkit-scrollbar { display: none; }
-    body.is-portrait #hud-resources { font-size: 12px; }
+    body.is-portrait #hud-resources { font-size: 12px; gap: 3px; } /* 12-15 UI P109 세로 HUD 1단계: 칩 사이 4 → 3 */
+    body.is-portrait #hud-units-box { gap: 2px; } /* 12-15: 유닛 칩 라벨 · 숫자 간격(en 「Units」 375 한 줄) */
     body.is-portrait #hud-resources > div {
       flex-shrink: 0;
-      padding: 2px 7px;
-      gap: 4px;
+      padding: 2px 5px; /* 12-15: 2px 7px → 2px 5px */
+      gap: 3px; /* 12-15: 칩 안 간격 4 → 3 */
     }
     body.is-portrait #hud-toolbar {
       flex-direction: column;
@@ -1055,6 +1076,7 @@
         <span class="text-emerald-400 font-bold"><i data-ic="swords"></i></span>
         <span id="hud-hunt-count" class="font-sc font-bold text-emerald-300"></span>
       </div>
+      <div id="hud-units-box" class="flex items-center gap-1 bg-slate-900/90 border border-slate-500/50 px-2 py-1 rounded-lg" title="보유 유닛 / 최대"><span class="text-[10px] font-bold text-slate-300 tracking-tight" data-tk="hud.units">유닛</span><span id="hud-units-count" class="font-sc font-bold text-slate-100"></span></div>
       <div id="hud-buffs" class="hidden flex items-center gap-1"></div>
     </div>
 
@@ -1072,7 +1094,8 @@
       <button onclick="openModal('daily')" id="btn-daily" class="icon-btn" title="일일 퀘스트 (매일 00:00 한국 시간 초기화)" aria-label="일일 퀘스트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="9" y="7" width="30" height="36" rx="4" fill="#0e7490" stroke="#a5f3fc" stroke-width="2.4"/><rect x="17" y="4" width="14" height="7" rx="2" fill="#155e75" stroke="#a5f3fc" stroke-width="2.2"/><path d="M14 19 L17 22 L22 16 M14 29 L17 32 L22 26" fill="none" stroke="#6ee7b7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 19 H34 M26 29 H34 M14 37 H34" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/></svg><span id="btn-daily-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openGacha()" id="btn-gacha" class="icon-btn" title="뽑기 (카드 · 룬)" aria-label="뽑기"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="6" y="11" width="20" height="30" rx="3" transform="rotate(-12 16 26)" fill="#6d28d9" stroke="#e9d5ff" stroke-width="2.2"/><rect x="21" y="7" width="20" height="30" rx="3" transform="rotate(10 31 22)" fill="#db2777" stroke="#fbcfe8" stroke-width="2.2"/><path d="M31 15 L33.5 20.5 L39 21 L35 25 L36 30.5 L31 27.8 L26 30.5 L27 25 L23 21 L28.5 20.5 Z" transform="rotate(10 31 22)" fill="#fde047" stroke="#713f12" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
       <button onclick="openShop()" id="btn-shop" class="icon-btn" title="상점 (크레딧 · 스킨 · 펫)" aria-label="상점"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="8" y="21" width="32" height="21" rx="2" fill="#78350f" stroke="#fde68a" stroke-width="2.2"/><rect x="20" y="29" width="8" height="13" fill="#451a03" stroke="#fde68a" stroke-width="1.8"/><path d="M5 12 L9 6 H39 L43 12 V17 Q43 22 38.5 22 Q34 22 34 17 Q34 22 29 22 Q24 22 24 17 Q24 22 19 22 Q14 22 14 17 Q14 22 9.5 22 Q5 22 5 17 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.2" stroke-linejoin="round"/><path d="M14 12 V17 M24 12 V17 M34 12 V17" stroke="#fef3c7" stroke-width="1.6"/><rect x="11" y="26" width="6" height="6" rx="1" fill="#67e8f9" stroke="#fde68a" stroke-width="1.4"/><rect x="31" y="26" width="6" height="6" rx="1" fill="#67e8f9" stroke="#fde68a" stroke-width="1.4"/></svg></button>
-      <button onclick="openModal('inv')" id="btn-inv" class="icon-btn" title="인벤토리" aria-label="인벤토리"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M17 12 Q17 5 24 5 Q31 5 31 12" fill="none" stroke="#fde68a" stroke-width="2.6" stroke-linecap="round"/><path d="M10 20 Q10 12 18 12 H30 Q38 12 38 20 V39 Q38 43 34 43 H14 Q10 43 10 39 Z" fill="#92400e" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M10 24 H38" stroke="#fcd34d" stroke-width="2.2"/><rect x="17" y="27" width="14" height="9" rx="2" fill="#b45309" stroke="#fde68a" stroke-width="2"/><path d="M24 27 V31" stroke="#fde68a" stroke-width="2.2" stroke-linecap="round"/></svg><span id="btn-inv-dot" class="icon-reddot hidden"></span></button>
+      <!-- 12-15 기획(유저 피드백): 인벤토리 = 초록 배낭(손잡이 · 양쪽 멜빵 · 덮개 · 금 버클 · 앞주머니) — 상점(주황) · 펫(주황)과 색 · 실루엣 구분 -->
+      <button onclick="openModal('inv')" id="btn-inv" class="icon-btn" title="인벤토리" aria-label="인벤토리"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M18.5 12.5 V8 Q18.5 3.5 24 3.5 Q29.5 3.5 29.5 8 V12.5" fill="none" stroke="#bbf7d0" stroke-width="2.8" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V41 Q39 45 35 45 H13 Q9 45 9 41 Z" fill="#15803d" stroke="#bbf7d0" stroke-width="2.4" stroke-linejoin="round"/><rect x="13.5" y="30.5" width="21" height="11" rx="2.6" fill="#166534" stroke="#bbf7d0" stroke-width="2.1"/><path d="M17 34.5 H31" stroke="#bbf7d0" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V24 Q24 31 9 24 Z" fill="#22c55e" stroke="#bbf7d0" stroke-width="2.2" stroke-linejoin="round"/><rect x="22" y="23" width="4" height="7" fill="#713f12"/><rect x="19.6" y="25" width="8.8" height="7.2" rx="1.3" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/><rect x="22.5" y="27.3" width="3" height="2.6" fill="#78350f"/></svg><span id="btn-inv-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('pet')" id="btn-pet" class="icon-btn" title="펫" aria-label="펫"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5" fill="#f97316" stroke="#fde68a" stroke-width="2.2"/><circle cx="12" cy="20" r="4.6" fill="#22d3ee" stroke="#e0f2fe" stroke-width="2"/><circle cx="20" cy="12.5" r="4.6" fill="#facc15" stroke="#fef9c3" stroke-width="2"/><circle cx="28" cy="12.5" r="4.6" fill="#facc15" stroke="#fef9c3" stroke-width="2"/><circle cx="36" cy="20" r="4.6" fill="#22d3ee" stroke="#e0f2fe" stroke-width="2"/></svg><span id="btn-pet-dot" class="icon-reddot hidden"></span></button>
       <!-- 사용자 12-11: 옷장은 종합 스테이터스 안 버튼 → 상단 아이콘(새 외형 해금 시 레드닷 = cmdLookNew) -->
       <button onclick="openModal('wardrobe')" id="btn-wardrobe" class="icon-btn" title="지휘관 옷장" aria-label="옷장"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M24 14 V11 A4 4 0 1 1 28 7" fill="none" stroke="#e2e8f0" stroke-width="2.6" stroke-linecap="round"/><path d="M24 14 L41 26 Q42 28 40 28 H8 Q6 28 7 26 Z" fill="none" stroke="#cbd5e1" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 28 L19 24 H29 L33 28 L36 40 H12 Z" fill="#7c3aed" stroke="#c4b5fd" stroke-width="2.2" stroke-linejoin="round"/></svg><span id="btn-wardrobe-dot" class="icon-reddot hidden"></span></button>
@@ -1924,6 +1947,7 @@
     const SELL_MAX_TIER = 110; // 30-2: 111 · 112강 판매 불가(엔드 유닛)
     const OBTAIN_MAX_TIER = 110; // 30-2: 상자 · 보급 · 이벤트로 얻는 최고 강(111 · 112강은 강화로만)
     const MAX_TOTAL_UNITS = 150; // 사용자 12-08: 400 → 150
+    const unitTotalNow = () => state.units.length; // 12-15 구매 · 보급 · 상자 한도 판정과 HUD 「유닛 n / 150」이 같은 값을 쓴다
     const BUYABLE_TIERS = [
       1, 4, 7, 10, 12, 15, 18, 20, 23, 26, 28, 30,
       32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78
@@ -5698,13 +5722,21 @@
     function supplyIntervalSec() {
       return Math.round(SUPPLY_INTERVAL_SEC * crCut("pWait")); // 21-B 카드·룬 대기 시간 감소(상한 −50%)
     }
-    const SUPPLY_MAX_TIER = 40;
-    // 지시서 20-B: 보급 7종 — 종류 × 수량 변주(기준 강 = 사냥 군단 최저 강, 유닛 40강 상한)
-    const SUPPLY_ROWS = [["unit", 32], ["box", 25], ["buff", 14], ["mix", 12], ["elite", 10], ["special", 4], ["jackpot", 3]];
-    const SUPPLY_N3_ROWS = [[1, 50], [2, 35], [3, 15]];           // 유닛 보급 · 상자 보급 수량
-    const SUPPLY_UNIT_OFF_ROWS = [[-3, 30], [-2, 40], [-1, 30]];  // 유닛 보급 기준 강 차
-    const SUPPLY_TICKET_MIN_ROWS = [[1, 60], [5, 30], [10, 10]];  // 버프 보급 이용권 시간(분)
-    const SUPPLY_ELITE_N_ROWS = [[1, 70], [2, 30]];               // 정예 보급 수량
+    // 12-15 보급 재설계(밸런스 보고 22 · 트러블슈팅 T-04): 등급 정의 = 이 표 하나 — 게임 굴림 · 봇 시뮬 · 결과 화면이 전부 여기서 읽는다(값은 이 배열만)
+    //  유닛 강 = floor(계정 최고 강 × mult) → 최소 1 → 최대 SUPPLY_UNIT_MAX → 58 · 59강이면 57강(12-15 비율 방식 · 보고 22의 −3/−2/−1 폐기) · 상자 = 지금 허수아비 단계 사냥 상자 · upBox = 그 상자의 한 등급 위
+    //  (12-15 T-05: 군단 가득이어도 유닛 그대로 지급) · 계정 최고 강 SUPPLY_HIGH_TIER 이상 = 유닛 1기 → 상자 SUPPLY_HIGH_UNIT_BOXES개(사용자 결정 (나) · k = 밸런스 값 대기 · 0이면 유닛 그대로)
+    //  삭제(점검표 7): 전원 +1강 · 버프 이용권 · 40강 상한 · 종전 7종
+    const SUPPLY_UNIT_MAX = 78; // 유닛 구매 상한
+    const SUPPLY_HIGH_TIER = 82, SUPPLY_HIGH_UNIT_BOXES = 2; // 12-15 사용자 결정 (나) · 밸런스 k = 2(82강부터 세 등급 모두 유닛 1기 → 상자 2개)
+    const SUPPLY_TABLE = [
+      { kind: "normal", w: 70, grade: 0, icon: "gift", key: "supply.grade.normal", label: "일반", units: { n: 1, mult: 0.70 }, boxes: { n: 1 } }, // 12-15 2차 보정 측정 ③안(기본값) — 종전 0.80 / 0.85 / 0.90
+      { kind: "high", w: 25, grade: 1, icon: "star", key: "supply.grade.rare", label: "고급", units: { n: 2, mult: 0.75 }, boxes: { n: 2 } },
+      { kind: "gold", w: 5, grade: 2, icon: "trophy", key: "supply.grade.gold", label: "황금", units: { n: 3, mult: 0.80 }, boxes: { n: 5 }, upBox: { n: 1 } }
+    ];
+    const SUPPLY_BY_KIND = Object.fromEntries(SUPPLY_TABLE.map((r) => [r.kind, r]));
+    const SUPPLY_ROWS = SUPPLY_TABLE.map((r) => [r.kind, r.w]);
+    const supplyUnitTier = (t) => { const v = Math.max(1, Math.min(SUPPLY_UNIT_MAX, Math.floor(t))); return v === 58 || v === 59 ? 57 : v; };
+    const supplyUpBox = (id) => { const i = UNIT_BOXES.findIndex((b) => b.id === id); return UNIT_BOXES[Math.min(UNIT_BOXES.length - 1, i + 1)].id; };
     const BUFF_MULT = 3;
     const BUFF_META = {
       gold: { label: "골드 획득 3배", short: "골드×3", color: "#fbbf24" },
@@ -10129,7 +10161,7 @@
         const n = Math.min(want, invCount(id));
         let k = 0;
         for (; k < n; k++) {
-          if (state.units.length >= MAX_TOTAL_UNITS) {
+          if (unitTotalNow() >= MAX_TOTAL_UNITS) {
             full = true;
             break;
           }
@@ -10534,14 +10566,41 @@
       return { x: a.x, y: a.y, r: Math.max(30, rs), rs: Math.max(12, rs), foot: a.y + rs * 0.92 }; // r = 퍼짐용(최소 30px)
     }
     // 36-8 ①(사용자 12-10): 착지 = 대상 발밑 띠 — 세로 발끝 ~ 발끝 + 0.45r · 가로 중심 ± 1.3r. 몸 위 착지 · 머묾 금지. 출발은 머리 위
+    // 12-15 기획(사용자 피드백 · 오른쪽만 멀리 떨어져 화면 밖): 착지 클램프 = 그 화면 스테이지 프레임(캔버스 칸 ∩ 창) 안쪽 여백 — 종전 innerWidth · innerHeight
+    function dropFxFrame() {
+      let r = null; try { r = canvas.getBoundingClientRect(); } catch (e) {}
+      const x0 = Math.max(0, r ? r.left : 0), y0 = Math.max(0, r ? r.top : 0), x1 = Math.min(innerWidth, r ? r.right : innerWidth), y1 = Math.min(innerHeight, r ? r.bottom : innerHeight);
+      return { x0: x0 + 8, y0: y0 + 6, x1: Math.max(x0 + 8, x1 - 8), y1: Math.max(y0 + 6, y1 - 6) };
+    }
+    // 12-15 기획: 착지 범위 = 몸 기준 좌우 대칭 고정(가로 = 중심 ± (0.8 ~ 1.4)rs + 그림 반폭 · 세로 = 발끝 ~ 발끝 + 0.45rs) — 바깥으로 넓히지 않는다
+    //  고른 쪽이 막히면 반대쪽 같은 거리 · 양쪽 다 막히면 범위 안에서 겹침 허용. avoid = 이미 떨어진 골드와 간격(동전 폭 1개) 판정
+    function dropLandPick(o, view, side, w, sh, avoid) {
+      const rs = o.rs || o.r, foot = o.foot != null ? o.foot : o.y + rs * 0.92, F = dropFxFrame();
+      const blocks = goldNoLandRects(view), gw = w * 0.5;
+      const hitsBlock = (c) => blocks.some((q) => c.x + gw > q.x0 && c.x - gw < q.x1 && c.y > q.y0 && c.y - sh < q.y1);
+      const clamp = (c) => ({ x: Math.max(F.x0 + gw, Math.min(F.x1 - gw, c.x)), y: Math.max(F.y0 + sh, Math.min(F.y1, c.y)) });
+      const gap = (c) => { let d = Infinity; if (avoid) for (const g of dropFxList) if (g.kind === "gold" && g.view === view) d = Math.min(d, Math.max(Math.abs(g.lx - c.x) / w, Math.abs(g.ly - c.y) / (sh * 0.6))); return d; };
+      let best = null, bestD = -1, any = null;
+      for (let k = 0; k < 16; k++) {
+        const dist = rs * (0.8 + Math.random() * 0.6) + gw, y = foot + Math.random() * rs * 0.45;
+        for (const sd of [side, -side]) { // 같은 시도 안에서 고른 쪽 먼저 · 막히면 반대쪽 같은 거리
+          const c = clamp({ x: o.x + sd * dist, y });
+          if (!any) any = Object.assign({ side: sd }, c);
+          if (hitsBlock(c)) continue;
+          const d = gap(c);
+          if (d >= 1) return Object.assign({ side: sd }, c);
+          if (d > bestD) { bestD = d; best = Object.assign({ side: sd }, c); }
+          break; // 고른 쪽이 비어 있으면 반대쪽은 보지 않는다(간격만 부족 = 다음 시도)
+        }
+      }
+      return best || any; // 양쪽 다 막힘 = 범위 안 첫 후보(겹침 허용)
+    }
     function dropFxMake(o, view) {
-      const rs = o.rs || o.r, foot = o.foot != null ? o.foot : o.y + rs * 0.92;
+      const rs = o.rs || o.r;
       const sx = o.x + (Math.random() - 0.5) * rs * 0.3, sy = o.y - o.r * 0.25;
-      // 12-11 기획: 착지 = 발밑 바깥 좌 · 우(몸 반폭 0.75r 밖). 몸 아래 한가운데 착지는 그림 윗부분이 몸통을 덮으므로 금지
-      const side = Math.random() < 0.5 ? -1 : 1;
-      const lx = Math.max(8, Math.min(innerWidth - 8, o.x + side * rs * (0.8 + Math.random() * 0.6)));
-      const ly = Math.min(innerHeight - 6, foot + Math.random() * rs * 0.45);
-      return { view, t0: dropFxNow(), sx, sy, lx, ly, side, h: o.r * (0.5 + Math.random() * 0.5) };
+      // 12-11 기획: 착지 = 발밑 바깥 좌 · 우(몸 반폭 0.75r 밖). 몸 아래 한가운데 착지는 그림 윗부분이 몸통을 덮으므로 금지 · 12-15 범위 · 클램프 = dropLandPick(골드와 같은 규칙)
+      const L = dropLandPick(o, view, Math.random() < 0.5 ? -1 : 1, 24, 24, false);
+      return { view, t0: dropFxNow(), sx, sy, lx: L.x, ly: L.y, side: L.side, h: o.r * (0.5 + Math.random() * 0.5) };
     }
     function dropFxEnsureLoop() {
       if (!dropFxRaf) dropFxRaf = requestAnimationFrame(drawDropFxLayer);
@@ -10565,9 +10624,12 @@
       const st = dropGoldSide[view] || (dropGoldSide[view] = { last: 0, run: 0 });
       let side = Math.random() < 0.5 ? -1 : 1;
       if (st.run >= 2 && side === st.last) side = -side;
+      return side;
+    }
+    function dropGoldSideCommit(view, side) { // 12-15: 실제 착지 쪽으로 기록(막혀서 반대쪽으로 간 경우 포함)
+      const st = dropGoldSide[view] || (dropGoldSide[view] = { last: 0, run: 0 });
       st.run = side === st.last ? st.run + 1 : 1;
       st.last = side;
-      return side;
     }
     function dropFxLaunchGold(amount, o, view) {
       if (dropFxReduced() || !(amount > 0)) return;
@@ -10585,28 +10647,11 @@
         // 12-11 기획: 이름표 위 금지 — 튀어 오른 꼭대기에서도 그림 윗변이 머리 위(중심 − 1.1 rs) 아래 · 착지는 발밑 띠
         f.s = dropGoldScale(tier, rs);
         const sp = getDropGoldSprite(tier), sh = sp.height * f.s;
-        f.h = Math.max(0, Math.min(f.h, Math.min(f.sy, f.ly) - (o.y - rs * 1.1) - sh));
         // 12-11 기획: 좌 · 우 균등(같은 쪽 연속 3닢 금지) · 같은 자리 겹침 최소 간격 = 동전 폭 1개(보스 처치 골드 공통 — 이 함수 하나)
-        const w = sp.width * f.s, side = dropGoldSidePick(view);
-        //  자리가 차면 바깥으로 넓힌다(시도 k마다 가로 + 동전 폭 0.5 · 세로 띠 + 그림 높이 0.25) — 몸 쪽으로는 들이지 않는다
-        const foot = o.foot != null ? o.foot : o.y + rs * 0.92;
-        const cand = (k) => ({ x: Math.max(8, Math.min(innerWidth - 8, o.x + side * (rs * (0.8 + Math.random() * 0.6) + w * (0.5 + 0.5 * k)))), y: Math.min(innerHeight - 6, foot + Math.random() * (rs * 0.45 + sh * 0.25 * k)) });
-        let best = null, bestD = -1;
-        const blocks = goldNoLandRects(view), gw = w * 0.5, gh = sh;
-        const hitsBlock = (c) => blocks.some(q => c.x + gw > q.x0 && c.x - gw < q.x1 && c.y > q.y0 && c.y - gh < q.y1); // 그림 = 가로 중심 ± 반폭 · 세로 착지점 위로 높이
-        for (let k = 0; k < 24; k++) {
-          const c = cand(k);
-          if (hitsBlock(c)) continue; // 금지 구역이면 다음(더 바깥) 자리
-          let d = Infinity;
-          for (const g of dropFxList) if (g.kind === "gold" && g.view === view) d = Math.min(d, Math.max(Math.abs(g.lx - c.x) / w, Math.abs(g.ly - c.y) / (sh * 0.6)));
-          if (d >= 1) { best = c; break; }
-          if (d > bestD) { bestD = d; best = c; }
-        }
-        if (!best) { // 한쪽이 다 막히면 반대쪽 바깥 → 그래도 없으면 가장 바깥 후보
-          for (let k = 0; k < 24 && !best; k++) { const c = cand(k); c.x = Math.max(8, Math.min(innerWidth - 8, 2 * o.x - c.x)); if (!hitsBlock(c)) best = c; }
-          if (!best) best = cand(23);
-        }
-        f.side = side; f.lx = best.x; f.ly = best.y;
+        //  12-15 기획: 범위 고정(바깥으로 넓히지 않음) · 막히면 반대쪽 같은 거리 · 프레임 안 클램프 = dropLandPick
+        const w = sp.width * f.s, L = dropLandPick(o, view, dropGoldSidePick(view), w, sh, true);
+        f.side = L.side; f.lx = L.x; f.ly = L.y; dropGoldSideCommit(view, L.side);
+        f.h = Math.max(0, Math.min(f.h, Math.min(f.sy, f.ly) - (o.y - rs * 1.1) - sh)); // 이름표 위 금지(착지 확정 뒤 계산)
       }
       f.kind = "gold";
       f.tier = tier;
@@ -11424,10 +11469,15 @@
           let tq = 1; for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { tq = k; break; }
           if (!ENH_SEGS.find((x) => tq >= x.from && tq <= x.to)) return 0;
           if (opts.prevSegAll === false) return chainFirst(tq, enhParts());
-          let key = simStatVer + "|" + crVer + "|" + cryVer + "|"; for (let k = 60; k <= tq; k++) if (cnt[k] > 0 && FIXED_ENHANCE_RATES[k] == null) key += k + ",";
+          // 12-15 밸런스 요청(봇 포인트 배분 수정): 판정 대상에 「지금 포인트가 들어가는 구간 줄(도달 최고 강 BL.top의 구간)」의 강을 더한다
+          //  종전엔 보유 강만 봐서, 그 구간 강을 잠깐 안 들고 있으면 사슬을 못 보고 자기 줄(예: 91~101강 줄)을 상한 넘게 계속 채웠다(91강 체류 140h의 원인 후보)
+          const segT = ENH_SEGS.find((x) => BL.top >= x.from && BL.top <= x.to), lineT = [];
+          if (opts.chainLine !== false && segT) for (let k = segT.from; k <= Math.min(segT.to, BL.top); k++) if (FIXED_ENHANCE_RATES[k] == null) lineT.push(k);
+          let key = simStatVer + "|" + crVer + "|" + cryVer + "|" + BL.top + "|"; for (let k = 60; k <= tq; k++) if (cnt[k] > 0 && FIXED_ENHANCE_RATES[k] == null) key += k + ",";
           if (key === epsKey) return epsVal;
           const P = enhParts(); let best = 0;
           for (let k = tq; k >= 60; k--) { if (!(cnt[k] > 0) || FIXED_ENHANCE_RATES[k] != null) continue; const f = chainFirst(k, P); if (f && (!best || f < best)) best = f; }
+          for (const k of lineT) { const f = chainFirst(k, P); if (f && (!best || f < best)) best = f; }
           epsKey = key; epsVal = best; return best;
         };
         const PFC = {}; const enhKeysTopFirst = (pool) => { const pS = enhPrevStart(); PFC[pS || 0] = (PFC[pS || 0] || 0) + 1; /* 12-14 기획: 가장 앞 구간 줄 우선 발동 횟수(구간 시작 강별 · 0 = 미발동) */ const enhPrevFirst = (v) => (pS && v === pS ? 1e9 : v); return pool.defs.map((d, i) => { if (d.inf) return null; const m = /강화 확률 \((\d+)~\d+강\)/.exec(String(d.line)); return m && Number(m[1]) <= Math.max(1, BL.top) ? { k: d.key, s: Number(m[1]), i } : null; }).filter(Boolean).sort((x, y) => enhPrevFirst(y.s) - enhPrevFirst(x.s) || x.i - y.i).map((x) => x.k); };
@@ -11845,7 +11895,7 @@
         const blTop = (tp) => {
           if (tp <= BL.top) return;
           const p = Math.round(t);
-          const src = srcAt[tp] || "enh"; // 12-10 v5b: 새 최고 강을 만든 유닛의 출처(enh 강화 · buy 구매 · box 상자 · supply 보급 유닛 · supplyUp 보급 잭팟 +1강)
+          const src = srcAt[tp] || "enh"; // 12-10 v5b: 새 최고 강을 만든 유닛의 출처(enh 강화 · buy 구매 · box 상자 · supply 보급 유닛 · supplyUp = 종전 보급 +1강 · 12-15 삭제)
           for (let k = BL.top + 1; k <= tp; k++) if (!BL.tiers[k]) BL.tiers[k] = { p, t: p * 1000, b: progBonusMix(k - 1), src };
           const len = p - BL.lt;
           if (len > 0 && (BL.st.length < 3 || len > BL.st[BL.st.length - 1].l)) { BL.st.push({ k: BL.top, p: BL.lt, l: len }); BL.st.sort((a, b) => b.l - a.l); if (BL.st.length > 3) BL.st.length = 3; }
@@ -12505,27 +12555,31 @@
               ev.p += dt;
               if (ev.p >= SUPPLY_INTERVAL_SEC * evMul) {
                 ev.p = 0; L.supply++; bf("u_supply");
-                const kind = rollSupply();
-                L.supplyKinds[kind]++;
-                let baseT = minT;
-                if (!full) { baseT = 1; for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { baseT = k; break; } }
-                // 20-B: 7종 표(rollSupplyContents) — 유닛(상한이면 상자) · 상자 · 이용권(바로 사용) · 잭팟
-                const sc = rollSupplyContents(kind, baseT, stageNow);
-                for (const id of sc.tickets) { L.tickets++; const it = INVENTORY_ITEMS[id]; sim.buffs[it.buff] += it.minutes * 60; }
-                pend.push(...sc.boxes);
-                if (sc.huntUp) {
-                  // 18-B 보급 잭팟: 사냥 중인 유닛 전원 +1강(40강 상한) — 높은 강부터 옮겨 두 번 오르지 않게
-                  for (let k = SUPPLY_MAX_TIER - 1; k >= 1; k--) {
-                    const n = A.h[k] || 0;
-                    if (!n) continue;
-                    cnt[k] -= n; cnt[k + 1] += n; L.huntUp = (L.huntUp || 0) + n; srcAt[k + 1] = "supplyUp";
-                    if (k + 1 > maxEnh) maxEnh = k + 1;
-                  }
+                let sc;
+                if (opts.supplyOld) { // 12-15 비교용: 종전 7종(c8e608e 이전 표 그대로 · 기준 = 사냥 군단 최저 강 · 40강 상한 · 황금 = 사냥 유닛 전원 +1강)
+                  const OK = rollWeighted([["unit", 32], ["box", 25], ["buff", 14], ["mix", 12], ["elite", 10], ["special", 4], ["jackpot", 3]]);
+                  L.supplyKinds[OK] = (L.supplyKinds[OK] || 0) + 1;
+                  let bT = minT; if (!full) { bT = 1; for (let k = MAX_UNIT_TIER; k >= 1; k--) if (cnt[k] > 0) { bT = k; break; } }
+                  const cl = (x) => Math.max(1, Math.min(40, x)), N3 = [[1, 50], [2, 35], [3, 15]], OFF = [[-3, 30], [-2, 40], [-1, 30]];
+                  sc = { units: [], boxes: [] };
+                  const tk1 = (min) => { sim.buffs[["gold", "dan", "mastery"][Math.floor(Math.random() * 3)]] += min * 60; };
+                  if (OK === "unit") { const n = rollWeighted(N3); for (let i = 0; i < n; i++) sc.units.push(cl(bT + rollWeighted(OFF))); }
+                  else if (OK === "box") { const n = rollWeighted(N3); for (let i = 0; i < n; i++) sc.boxes.push(rollHuntDropBox(stageNow)); }
+                  else if (OK === "buff") tk1(rollWeighted([[1, 60], [5, 30], [10, 10]]));
+                  else if (OK === "mix") { sc.units.push(cl(bT - 1)); sc.boxes.push(rollHuntDropBox(stageNow)); tk1(1); }
+                  else if (OK === "elite") { const n = rollWeighted([[1, 70], [2, 30]]); for (let i = 0; i < n; i++) sc.units.push(cl(bT + 1)); }
+                  else if (OK === "special") { sc.units.push(cl(bT + 2)); sc.boxes.push(rollHuntDropBox(stageNow), rollHuntDropBox(stageNow)); }
+                  else { for (let k = 39; k >= 1; k--) { const n = A.h[k] || 0; if (!n) continue; cnt[k] -= n; cnt[k + 1] += n; srcAt[k + 1] = "supply"; if (k + 1 > maxEnh) maxEnh = k + 1; } }
                 } else {
-                  for (const tr of sc.units) {
-                    if (cnt.reduce((a, b) => a + b, 0) < MAX_TOTAL_UNITS) { cnt[tr]++; srcAt[tr] = "supply"; if (tr > maxEnh) maxEnh = tr; }
-                    else pend.push(rollHuntDropBox(stageNow));
-                  }
+                  const kind = rollSupply();
+                  L.supplyKinds[kind]++;
+                  sc = rollSupplyContents(kind, maxEnh, stageNow); // 12-15 보급 재설계: 같은 표(SUPPLY_TABLE) · 계정 최고 강 기준
+                  if (opts.supplyMult && !(maxEnh >= SUPPLY_HIGH_TIER)) { const m = opts.supplyMult[SUPPLY_TABLE.findIndex((r) => r.kind === kind)]; sc.units = sc.units.map(() => supplyUnitTier(maxEnh * m)); } // 비교용 비율 덮어쓰기 [일반, 고급, 황금]
+                }
+                pend.push(...sc.boxes);
+                for (const tr of sc.units) { // 12-15 T-05: 보상 유닛은 한도와 관계없이 · opts.supplyCap === true = 종전(한도에서 상자로 · 비교용)
+                  if (opts.supplyCap === true && cnt.reduce((x, y) => x + y, 0) >= MAX_TOTAL_UNITS) { pend.push(rollHuntDropBox(stageNow)); L.supBox = (L.supBox || 0) + 1; continue; }
+                  cnt[tr]++; srcAt[tr] = "supply"; if (tr > maxEnh) maxEnh = tr;
                 }
               }
               // 12-14 3회차~ 갈림길(기획 · 밸런스 승인 · opts.choice === false면 끔): 50분마다 6종(골드 · 상자 · 펫 코어 · 카드 티켓 · 룬 티켓 · 버프 이용권) 각각 「사냥 2.7분치」 기대값(합 16.2분치 = 끝까지 가는 기대값)
@@ -12653,7 +12707,7 @@
             const seg = {}; for (const sg of ENH_SEGS) { if (sg.from < 60) continue; let pp = 0; for (const pk of ["player", "dan", "mastery"]) { const P = STAT_POOLS[pk]; const b = sim[P.statsKey] || {}; for (const d of P.defs) if (d.seg === sg.id && /^enh\d+_\d+$/.test(d.key)) pp += (b[d.key] || 0) * d.per; } const c = ENH_SEG_TUNING.crystal[sg.id]; let cp = 0; if (c) { const d = (CRYSTAL_STAT_DEFS[c.g] || []).find((x) => x.key === "enh" + sg.id); cp = d ? ((sim.crystalStats[c.g] || {})["enh" + sg.id] || 0) * d.per : 0; } seg[sg.from + "~" + sg.to] = { pt: +pp.toFixed(1), cy: +cp.toFixed(1) }; }
             const ab = chk.abort || null, stall = (chk.anom || []).filter((a) => /정체/.test(a.item)).slice(-1)[0];
             const chain = (() => { const tq = simTopNowQ(); const P = enhParts(); const out = []; let cur = tq; for (let g = 0; g < 6; g++) { if (FIXED_ENHANCE_RATES[cur] != null) break; const prev = ENH_SEG_PREV_LAST[enhSegOf(cur)]; if (prev == null) break; out.push([cur, +Number(enhRawOf(cur, P)).toFixed(2), prev, +Number(enhChanceWith(prev, P)).toFixed(2)]); cur = prev; } const byK = [61, 70, 77, 81, 84, 86, 88, 91, 95, 98, 102, 105, 108].map((k) => { const pl = ENH_SEG_PREV_LAST[enhSegOf(k)]; return [k, +Number(enhRawOf(k, P)).toFixed(2), pl, pl != null ? +Number(enhChanceWith(pl, P)).toFixed(2) : null, +fec(k).toFixed(2)]; }); return { pS: enhPrevStart(), links: out, byK }; })(); // 사슬 판정 값([강, 원래 확률, 앞 구간 끝 강, 그 강 확률])
-            rsumV = { h: hh(t), top: simTopNowQ(), chain, t8990: acq.t8990 || null, at, zw, seg, r78: +fec(78).toFixed(3), cy: { 중급: acq.cy.g3 || 0, 상급: acq.cy.g4 || 0, 최상급: acq.cy.g5 || 0 }, a102: acq.a102 ? { t0: hh(acq.a102.t0), from: acq.a102.from != null ? hh(acq.a102.from) : null, b: Array.from({ length: acq.a102.b.length }, (_, i) => (acq.a102.from != null && (i + 1) * 36000 + acq.a102.t0 <= acq.a102.from ? null : acq.a102.b[i] || 0)), /* from = 이어 달리기 시작 — 그 전 칸은 기록 없음(null) */ inc: Array.from({ length: acq.a102.inc.length }, (_, i) => acq.a102.inc[i] ?? null) } : null, a110: acq.a110 ? { t0: hh(acq.a110.t0), b102: Array.from({ length: Math.max(acq.a110.b102.length, acq.a110.b110.length) }, (_, i) => acq.a110.b102[i] || 0), b110: Array.from({ length: Math.max(acq.a110.b102.length, acq.a110.b110.length) }, (_, i) => acq.a110.b110[i] || 0), inc: Array.from({ length: acq.a110.inc.length }, (_, i) => acq.a110.inc[i] ?? null) } : null, arr110: (acq.arr || {})[110] || 0, atG: Object.fromEntries([98, 99, 100, 101, 102].map((k) => [k, hh(topReach[k])])), /* 12-14 8회차: 99 · 100 · 101강 관문 대기 = 다음 강 도착 − 이 강 도착 */ arr111: (acq.arr || {})[111] || 0, arr98: (acq.arr || {})[98] || 0, sold98: (acq.sold || {})[98] || 0, a98: acq.a98 ? Array.from({ length: Math.min(60, Math.ceil((t - acq.a98.t0) / 36000)) }, (_, i) => acq.a98.b[i] || 0) : null, arr102: (acq.arr || {})[102] || 0, gmax: acq.gmax || null, i102: acq.i102 && acq.i102.n ? +(acq.i102.s / acq.i102.n).toPrecision(3) : null, choice: acq.ch ? { n: L.choice || 0, g: +(acq.ch.g).toExponential(2), b: acq.ch.b, c: acq.ch.c } : null, pph102: acq.pph && acq.pph[102] ? acq.pph[102].pph || null : null,
+            rsumV = { srcN: (() => { const o = {}; for (const k of Object.keys(BL.tiers)) { const sx = BL.tiers[k].src || "enh"; o[sx] = (o[sx] || 0) + 1; } return o; })(), supBox: L.supBox || 0, h: hh(t), top: simTopNowQ(), chain, t8990: acq.t8990 || null, at, zw, seg, r78: +fec(78).toFixed(3), cy: { 중급: acq.cy.g3 || 0, 상급: acq.cy.g4 || 0, 최상급: acq.cy.g5 || 0 }, a102: acq.a102 ? { t0: hh(acq.a102.t0), from: acq.a102.from != null ? hh(acq.a102.from) : null, b: Array.from({ length: acq.a102.b.length }, (_, i) => (acq.a102.from != null && (i + 1) * 36000 + acq.a102.t0 <= acq.a102.from ? null : acq.a102.b[i] || 0)), /* from = 이어 달리기 시작 — 그 전 칸은 기록 없음(null) */ inc: Array.from({ length: acq.a102.inc.length }, (_, i) => acq.a102.inc[i] ?? null) } : null, a110: acq.a110 ? { t0: hh(acq.a110.t0), b102: Array.from({ length: Math.max(acq.a110.b102.length, acq.a110.b110.length) }, (_, i) => acq.a110.b102[i] || 0), b110: Array.from({ length: Math.max(acq.a110.b102.length, acq.a110.b110.length) }, (_, i) => acq.a110.b110[i] || 0), inc: Array.from({ length: acq.a110.inc.length }, (_, i) => acq.a110.inc[i] ?? null) } : null, arr110: (acq.arr || {})[110] || 0, atG: Object.fromEntries([98, 99, 100, 101, 102].map((k) => [k, hh(topReach[k])])), /* 12-14 8회차: 99 · 100 · 101강 관문 대기 = 다음 강 도착 − 이 강 도착 */ arr111: (acq.arr || {})[111] || 0, arr98: (acq.arr || {})[98] || 0, sold98: (acq.sold || {})[98] || 0, a98: acq.a98 ? Array.from({ length: Math.min(60, Math.ceil((t - acq.a98.t0) / 36000)) }, (_, i) => acq.a98.b[i] || 0) : null, arr102: (acq.arr || {})[102] || 0, gmax: acq.gmax || null, i102: acq.i102 && acq.i102.n ? +(acq.i102.s / acq.i102.n).toPrecision(3) : null, choice: acq.ch ? { n: L.choice || 0, g: +(acq.ch.g).toExponential(2), b: acq.ch.b, c: acq.ch.c } : null, pph102: acq.pph && acq.pph[102] ? acq.pph[102].pph || null : null,
               stop: ab, stall: stall ? stall.item + " " + String(stall.val || stall.v || "").slice(0, 160) : null, behav: (chk.anom || []).filter((a) => a.cat === "행동").map((a) => a.item).slice(0, 5) };
           }
           if (opts.snapEnd) segSnap.end = simSnap(); // 구간 판 끝 상태(다음 구간이 이어 받음)
@@ -15536,8 +15590,6 @@
       buffGold: { label: "골드 3배 버프", icon: uiIcon("dot", 24, "#facc15"), unit: "분" },
       buffDan: { label: "단수 경험치 3배 버프", icon: uiIcon("dot", 24, "#fb923c"), unit: "분" },
       buffMastery: { label: "숙련도 경험치 3배 버프", icon: uiIcon("dot", 24, "#c084fc"), unit: "분" },
-      // 표시 전용(우편·쿠폰으로 지급하지 않음): 보급 잭팟 — 사냥 유닛 n기 +1강
-      huntUp: { label: "사냥 유닛 +1강", icon: `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3 L20 12 H15 V21 H9 V12 H4 Z" fill="#fde047" stroke="#713f12" stroke-width="1.6" stroke-linejoin="round"/></svg>`, unit: "기", displayOnly: true }
     };
     // 인벤토리 아이템 21종도 우편·쿠폰으로 지급(기획 지시서 05) — 수량 단위 「개」, 인벤토리에 들어간다
     for (const id of Object.keys(INVENTORY_ITEMS)) {
@@ -15663,11 +15715,11 @@
       updateHUD();
     }
 
-    // 31-3 관리자 유닛 지급: 본진에 n기(빈자리만큼) → 보급 투하와 같은 낙하 연출. 측정 오염 방지 = tiers 미기록 · f.adm_unit 누적 · sca.adminUnit
+    // 31-3 관리자 유닛 지급: 본진에 n기(12-15: 한도와 관계없이 전부) → 보급 투하와 같은 낙하 연출. 측정 오염 방지 = tiers 미기록 · f.adm_unit 누적 · sca.adminUnit
     function grantAdminUnits(tier, n) {
       const spawned = [];
       progAdminGrant = true;
-      try { for (let i = 0; i < n; i++) { const u = spawnUnit(tier); if (!u) break; spawned.push(u); } } finally { progAdminGrant = false; }
+      try { for (let i = 0; i < n; i++) { const u = spawnUnit(tier, { force: true }); if (!u) break; spawned.push(u); } } finally { progAdminGrant = false; } // 12-15 보상 = 한도 없음
       if (!spawned.length) return 0;
       logGain(`unit_${tier}`, spawned.length, "admin");
       state.sca.adminUnit = true;
@@ -15706,7 +15758,7 @@
     // 로컬라이징 v0.14(기획 12-14) 연결: 화면 문구 키 → ko 원문. 다국어 표는 병합 뒤 이 표 한 곳에 붙인다 · {자리} 치환
     // 12-15 병합: 로컬_03 정본(v0.31 · 키 184개 · strings.{키}.{ko|en|zh-Hans|zh-Hant|ja}) — 화면은 ko만(언어 선택 UI 없음 · 기획 결정)
     //  개발용: 주소 ?lang=en · zh-Hans · zh-Hant · ja 로 강제 전환(로컬라이징 캡처 확인용 · 공개 화면에 노출하는 UI 없음). 없는 키 · 빈 값은 ko → 아래 L10N_KO → 키 순으로 대체
-    const L10N_DATA = {"rank.tab.dps":{"ko":"DPS","en":"DPS","zh-Hans":"DPS","zh-Hant":"DPS","ja":"DPS"},"rank.tab.level":{"ko":"레벨","en":"Level","zh-Hans":"等级","zh-Hant":"等級","ja":"レベル"},"rank.tab.mastery":{"ko":"숙련","en":"Mastery","zh-Hans":"熟练","zh-Hant":"熟練","ja":"熟練"},"rank.tab.dan":{"ko":"단수","en":"Grade","zh-Hans":"段位","zh-Hant":"段位","ja":"段位"},"rank.updated":{"ko":"갱신 {time}","en":"Updated {time}","zh-Hans":"更新于 {time}","zh-Hant":"更新於 {time}","ja":"{time} 更新"},"rank.outside":{"ko":"100위 밖","en":"Not in top 100","zh-Hans":"未上榜","zh-Hant":"未上榜","ja":"圏外"},"buff.gold3":{"ko":"골드 ×3","en":"Gold ×3","zh-Hans":"金币×3","zh-Hant":"金幣×3","ja":"ゴールド×3"},"buff.mastery3":{"ko":"숙련도 경험치 ×3","en":"Mastery XP ×3","zh-Hans":"熟练度经验×3","zh-Hant":"熟練度經驗×3","ja":"熟練度EXP×3"},"buff.dan3":{"ko":"단수 경험치 ×3","en":"Grade XP ×3","zh-Hans":"段位经验×3","zh-Hant":"段位經驗×3","ja":"段位EXP×3"},"buff.duration":{"ko":"{m}:{ss}","en":"{m}:{ss}","zh-Hans":"{m}:{ss}","zh-Hant":"{m}:{ss}","ja":"{m}:{ss}"},"buff.daily_limit":{"ko":"오늘 {n}/3","en":"Today {n}/3","zh-Hans":"今日 {n}/3","zh-Hant":"今日 {n}/3","ja":"本日 {n}/3"},"orbfind.maxlevel_note":{"ko":"만렙: 크레딧만 나와요","en":"Max level: Credits only","zh-Hans":"满级：只会出现信用点","zh-Hant":"滿級：只會出現信用點","ja":"Lv.MAX：クレジットのみ出現"},"mastery.cap_warn":{"ko":"숙련도 상한 {cap} (플레이어 Lv {lv}에 {next})","en":"Mastery cap {cap} (Player Lv {lv} → {next})","zh-Hans":"熟练度上限 {cap}（玩家Lv.{lv}时 {next}）","zh-Hant":"熟練度上限 {cap}（玩家Lv.{lv}時 {next}）","ja":"熟練度上限 {cap}（プレイヤーLv{lv}で{next}）"},"mastery.max":{"ko":"숙련도 최대","en":"Mastery maxed","zh-Hans":"熟练度已满","zh-Hant":"熟練度已滿","ja":"熟練度MAX"},"belt.none":{"ko":"무띠","en":"No Belt","zh-Hans":"无带","zh-Hant":"無帶","ja":"帯なし"},"belt.white":{"ko":"흰띠","en":"White Belt","zh-Hans":"白带","zh-Hant":"白帶","ja":"白帯"},"belt.yellow":{"ko":"노란띠","en":"Yellow Belt","zh-Hans":"黄带","zh-Hant":"黃帶","ja":"黄帯"},"belt.orange":{"ko":"주황띠","en":"Orange Belt","zh-Hans":"橙带","zh-Hant":"橙帶","ja":"オレンジ帯"},"belt.green":{"ko":"초록띠","en":"Green Belt","zh-Hans":"绿带","zh-Hant":"綠帶","ja":"緑帯"},"belt.skyblue":{"ko":"하늘띠","en":"Sky Belt","zh-Hans":"天蓝带","zh-Hant":"天藍帶","ja":"水色帯"},"belt.blue":{"ko":"파란띠","en":"Blue Belt","zh-Hans":"蓝带","zh-Hant":"藍帶","ja":"青帯"},"belt.purple":{"ko":"보라띠","en":"Purple Belt","zh-Hans":"紫带","zh-Hant":"紫帶","ja":"紫帯"},"belt.brown":{"ko":"갈색띠","en":"Brown Belt","zh-Hans":"棕带","zh-Hant":"棕帶","ja":"茶帯"},"belt.black":{"ko":"검은띠","en":"Black Belt","zh-Hans":"黑带","zh-Hant":"黑帶","ja":"黒帯"},"belt.redwhite":{"ko":"홍백띠","en":"Red-White Belt","zh-Hans":"红白带","zh-Hant":"紅白帶","ja":"紅白帯"},"belt.red":{"ko":"빨간띠","en":"Red Belt","zh-Hans":"红带","zh-Hant":"紅帶","ja":"紅帯"},"belt.dawn":{"ko":"여명띠","en":"Dawn Belt","zh-Hans":"黎明带","zh-Hant":"黎明帶","ja":"黎明帯"},"sub.name":{"ko":"월정액","en":"Monthly Card","zh-Hans":"月卡","zh-Hant":"月卡","ja":"月額カード"},"sub.coming_soon":{"ko":"준비 중","en":"Coming soon","zh-Hans":"敬请期待","zh-Hant":"敬請期待","ja":"準備中"},"sub.days_left":{"ko":"{d}일 남음","en":"{d} days left","zh-Hans":"还剩{d}天","zh-Hant":"還剩{d}天","ja":"あと{d}日"},"sub.expire_soon":{"ko":"월정액이 {d}일 뒤 끝나요","en":"Monthly Card ends in {d} days","zh-Hans":"月卡将在{d}天后到期","zh-Hant":"月卡將在{d}天後到期","ja":"月額カードはあと{d}日で終了します"},"sub.expire_today":{"ko":"월정액이 오늘 끝나요","en":"Monthly Card ends today","zh-Hans":"月卡今天到期","zh-Hant":"月卡今天到期","ja":"月額カードは本日終了します"},"belt.stripe":{"ko":"{belt} {n}줄","en":"{belt} Stripe {n}","zh-Hans":"{belt}·{n}杠","zh-Hant":"{belt}·{n}槓","ja":"{belt}{n}本"},"belt.dan":{"ko":"{belt} {n}단","en":"{belt} Dan {n}","zh-Hans":"{belt}{n}段","zh-Hant":"{belt}{n}段","ja":"{belt}{n}段"},"skin.gardener":{"ko":"꽃밭 정원사","en":"Blossom Gardener","zh-Hans":"花田园丁","zh-Hant":"花田園丁","ja":"花畑の庭師"},"skin.smith":{"ko":"견습 대장장이","en":"Apprentice Smith","zh-Hans":"见习铁匠","zh-Hant":"見習鐵匠","ja":"見習い鍛冶師"},"skin.archer":{"ko":"숲의 궁수","en":"Forest Archer","zh-Hans":"森林弓手","zh-Hant":"森林弓手","ja":"森の弓使い"},"skin.frostmage":{"ko":"서리 마법사","en":"Frost Mage","zh-Hans":"冰霜法师","zh-Hant":"冰霜法師","ja":"霜の魔法使い"},"skin.captain":{"ko":"바다 선장","en":"Sea Captain","zh-Hans":"海洋船长","zh-Hant":"海洋船長","ja":"大海の船長"},"skin.paladin":{"ko":"백은 성기사","en":"Silver Paladin","zh-Hans":"白银圣骑士","zh-Hant":"白銀聖騎士","ja":"白銀の聖騎士"},"skin.assassin":{"ko":"그림자 자객","en":"Shadow Assassin","zh-Hans":"暗影刺客","zh-Hant":"暗影刺客","ja":"影の刺客"},"skin.dragonknight":{"ko":"용비늘 기사","en":"Dragonscale Knight","zh-Hans":"龙鳞骑士","zh-Hant":"龍鱗騎士","ja":"竜鱗の騎士"},"skin.dancer":{"ko":"벚꽃 무희","en":"Sakura Dancer","zh-Hans":"樱花舞姬","zh-Hant":"櫻花舞姬","ja":"桜の舞姫"},"skin.deepqueen":{"ko":"심해 여왕","en":"Deep Sea Queen","zh-Hans":"深海女王","zh-Hant":"深海女王","ja":"深海の女王"},"skin.clockwork":{"ko":"태엽 마도사","en":"Clockwork Magus","zh-Hans":"发条魔导师","zh-Hant":"發條魔導師","ja":"からくり魔導士"},"skin.stormknight":{"ko":"폭풍 기사","en":"Storm Knight","zh-Hans":"风暴骑士","zh-Hant":"風暴騎士","ja":"嵐の騎士"},"skin.witch":{"ko":"흑요 마녀","en":"Obsidian Witch","zh-Hans":"黑曜魔女","zh-Hant":"黑曜魔女","ja":"黒曜の魔女"},"skin.archangel":{"ko":"성운 대천사","en":"Nebula Archangel","zh-Hans":"星云大天使","zh-Hant":"星雲大天使","ja":"星雲の大天使"},"pet.ember_puppy":{"ko":"불씨 강아지","en":"Ember Puppy","zh-Hans":"火苗小狗","zh-Hant":"火苗小狗","ja":"火種わんこ"},"pet.ginger_cat":{"ko":"치즈 길냥이","en":"Ginger Stray","zh-Hans":"流浪小橘","zh-Hant":"流浪小橘","ja":"野良の茶トラ"},"event.crossroads":{"ko":"갈림길 원정","en":"Crossroads Expedition","zh-Hans":"岔路远征","zh-Hant":"岔路遠征","ja":"分かれ道遠征"},"event.crossroads_tab":{"ko":"갈림길","en":"Crossroads","zh-Hans":"岔路","zh-Hant":"岔路","ja":"分かれ道"},"event.tab.roulette":{"ko":"돌림판","en":"Wheel","zh-Hans":"转盘","zh-Hant":"轉盤","ja":"ルーレット"},"event.tab.orbfind":{"ko":"구슬 찾기","en":"Orb Hunt","zh-Hans":"找珠子","zh-Hant":"找珠子","ja":"玉探し"},"event.tab.supply":{"ko":"보급 투하","en":"Airdrop","zh-Hans":"空投","zh-Hant":"空投","ja":"補給投下"},"event.tab.bounty":{"ko":"현상수배","en":"Bounty","zh-Hans":"悬赏","zh-Hant":"懸賞","ja":"賞金首"},"crossroads.charging":{"ko":"{mm:ss} 뒤 출발","en":"Departs in {mm:ss}","zh-Hans":"{mm:ss}后出发","zh-Hant":"{mm:ss}後出發","ja":"{mm:ss}後に出発"},"crossroads.choose":{"ko":"문을 골라요","en":"Choose a door","zh-Hans":"选择一扇门","zh-Hant":"選擇一扇門","ja":"扉を選ぼう"},"crossroads.pass":{"ko":"통과!","en":"Cleared!","zh-Hans":"通过！","zh-Hant":"通過！","ja":"突破！"},"crossroads.stage_reward":{"ko":"{n}단계 보상 {tier}등급","en":"Stage {n} reward: Tier {tier}","zh-Hans":"第{n}关奖励：{tier}级","zh-Hant":"第{n}關獎勵：{tier}級","ja":"ステージ{n}報酬：ランク{tier}"},"crossroads.btn_next":{"ko":"다음 문으로","en":"Next Door","zh-Hans":"下一扇门","zh-Hant":"下一扇門","ja":"次の扉へ"},"crossroads.btn_claim_reward":{"ko":"보상 받기","en":"Claim Reward","zh-Hans":"领取奖励","zh-Hant":"領取獎勵","ja":"受け取る"},"crossroads.complete":{"ko":"원정 완료!","en":"Expedition Complete!","zh-Hans":"远征完成！","zh-Hant":"遠征完成！","ja":"遠征完了！"},"crossroads.blocked":{"ko":"막힌 길이에요","en":"Dead end","zh-Hans":"此路不通","zh-Hant":"此路不通","ja":"行き止まり！"},"crossroads.toast_got":{"ko":"{item} ×{n} 받았어요","en":"Got {item} ×{n}","zh-Hans":"获得 {item} ×{n}","zh-Hant":"獲得 {item} ×{n}","ja":"{item} ×{n}を獲得"},"common.ok":{"ko":"확인","en":"OK","zh-Hans":"确定","zh-Hant":"確定","ja":"OK"},"wheel.top_reward":{"ko":"최고 보상!","en":"Top Reward!","zh-Hans":"最高奖励！","zh-Hant":"最高獎勵！","ja":"最高報酬！"},"rouletteSpin":{"ko":"돌리기","en":"Turn","zh-Hans":"转动","zh-Hant":"轉動","ja":"まわす"},"common.claim":{"ko":"받기","en":"Claim","zh-Hans":"领取","zh-Hant":"領取","ja":"受け取る"},"reward.title.purchase":{"ko":"{name} 구매","en":"Purchased {name}","zh-Hans":"购买：{name}","zh-Hant":"購買：{name}","ja":"{name}を購入"},"reward.title.attend":{"ko":"출석 {n}일차 보상","en":"Day {n} Check-in Reward","zh-Hans":"第{n}天签到奖励","zh-Hant":"第{n}天簽到獎勵","ja":"出席{n}日目の報酬"},"reward.title.mail":{"ko":"우편 수령","en":"Mail Claimed","zh-Hans":"领取邮件","zh-Hant":"領取郵件","ja":"メール受け取り"},"reward.title.mail_n":{"ko":"우편 {k}통 수령","en":"{k} Mails Claimed","zh-Hans":"领取 {k} 封邮件","zh-Hant":"領取 {k} 封郵件","ja":"メール{k}通受け取り"},"reward.title.coupon":{"ko":"쿠폰 보상","en":"Coupon Reward","zh-Hans":"兑换码奖励","zh-Hant":"兌換碼獎勵","ja":"クーポン報酬"},"reward.title.coupon_named":{"ko":"쿠폰 보상 · {title}","en":"Coupon Reward · {title}","zh-Hans":"兑换码奖励 · {title}","zh-Hant":"兌換碼獎勵 · {title}","ja":"クーポン報酬 · {title}"},"reward.title.bounty":{"ko":"현상수배 보상 · 경험치 ×{mult} · 상자 {k}개","en":"Bounty Reward · XP ×{mult} · {k} Boxes","zh-Hans":"悬赏奖励 · 经验×{mult} · 宝箱{k}个","zh-Hant":"懸賞獎勵 · 經驗×{mult} · 寶箱{k}個","ja":"賞金首報酬 · EXP×{mult} · 箱{k}個"},"reward.title.supply":{"ko":"보급 보상","en":"Airdrop Reward","zh-Hans":"空投奖励","zh-Hant":"空投獎勵","ja":"補給報酬"},"reward.title.supply_gold":{"ko":"황금 보급!","en":"Golden Airdrop!","zh-Hans":"黄金空投！","zh-Hant":"黃金空投！","ja":"黄金の補給！"},"reward.title.orbfind":{"ko":"구슬 찾기 보상","en":"Orb Hunt Reward","zh-Hans":"找珠子奖励","zh-Hant":"找珠子獎勵","ja":"玉探し報酬"},"reward.title.wheel_ticket":{"ko":"돌림판 · {label} 1장 (인벤토리 소비 탭)","en":"Wheel · {label} ×1 (Inventory › Consumables)","zh-Hans":"转盘 · {label} ×1（背包 › 消耗品）","zh-Hant":"轉盤 · {label} ×1（背包 › 消耗品）","ja":"ルーレット · {label}×1（所持品 › 消費）"},"reward.title.wheel_top":{"ko":"돌림판 최고 보상! 골드 · 숙련도 · 단수 ×3 동시 {min}분","en":"Wheel Top Reward! Gold · Mastery · Grade ×3 for {min} min","zh-Hans":"转盘最高奖励！金币·熟练度·段位 ×3 同时 {min}分钟","zh-Hant":"轉盤最高獎勵！金幣·熟練度·段位 ×3 同時 {min}分鐘","ja":"ルーレット最高報酬！ゴールド・熟練度・段位 ×3 同時{min}分"},"reward.title.wheel_buff":{"ko":"돌림판 · {label} {min}분 ({time} 남음)","en":"Wheel · {label} {min} min ({time} left)","zh-Hans":"转盘 · {label} {min}分钟（还剩 {time}）","zh-Hant":"轉盤 · {label} {min}分鐘（還剩 {time}）","ja":"ルーレット · {label} {min}分（あと {time}）"},"reward.title.shop":{"ko":"상점 · {label}","en":"Shop · {label}","zh-Hans":"商店 · {label}","zh-Hant":"商店 · {label}","ja":"ショップ · {label}"},"reward.title.sub_daily":{"ko":"월정액 · 오늘의 크레딧","en":"Monthly Card · Today's Credits","zh-Hans":"月卡 · 今日信用点","zh-Hant":"月卡 · 今日信用點","ja":"月額カード · 本日のクレジット"},"mail.sub_expire.title":{"ko":"월정액 만료 안내","en":"Monthly Card Notice","zh-Hans":"月卡到期提醒","zh-Hant":"月卡到期提醒","ja":"月額カード終了のお知らせ"},"mail.sub_expire_d3.body":{"ko":"월정액이 3일 뒤 끝나요.\n남은 기간에도 매일 우편으로 크레딧이 들어와요.","en":"Your Monthly Card ends in 3 days.\nCredits will keep arriving in your mail daily until then.","zh-Hans":"月卡将在3天后到期。\n剩余期间每天仍会通过邮件发放信用点。","zh-Hant":"月卡將在3天後到期。\n剩餘期間每天仍會透過郵件發放信用點。","ja":"月額カードはあと3日で終了します。\n残りの期間も毎日メールでクレジットが届きます。"},"mail.sub_expire_d0.body":{"ko":"월정액이 오늘 끝나요.\n우편함의 크레딧을 잊지 말고 받아 가세요.","en":"Your Monthly Card ends today.\nDon't forget to claim the Credits in your mailbox.","zh-Hans":"月卡今天到期。\n别忘了领取邮箱里的信用点。","zh-Hant":"月卡今天到期。\n別忘了領取信箱裡的信用點。","ja":"月額カードは本日終了します。\nメールボックスのクレジットを忘れずに受け取ってください。"},"wheel.stat_wait":{"ko":"돌림판 대기 시간","en":"Wheel Cooldown","zh-Hans":"转盘冷却时间","zh-Hant":"轉盤冷卻時間","ja":"ルーレット待ち時間"},"wheel.aria_turn":{"ko":"돌림판 돌리기","en":"Turn the wheel","zh-Hans":"转动转盘","zh-Hant":"轉動轉盤","ja":"ルーレットをまわす"},"event.btn_title":{"ko":"이벤트 (돌림판 · 구슬 찾기 · 보급 투하 · 현상수배 · 갈림길)","en":"Events (Wheel · Orb Hunt · Airdrop · Bounty · Crossroads)","zh-Hans":"活动（转盘 · 找珠子 · 空投 · 悬赏 · 岔路）","zh-Hant":"活動（轉盤 · 找珠子 · 空投 · 懸賞 · 岔路）","ja":"イベント（ルーレット・玉探し・補給投下・賞金首・分かれ道）"},"buff.section_sources":{"ko":"버프 (돌림판 · 이용권 · 일일 퀘스트)","en":"Buffs (Wheel · Tickets · Daily Quests)","zh-Hans":"增益（转盘 · 道具券 · 每日任务）","zh-Hant":"增益（轉盤 · 道具券 · 每日任務）","ja":"バフ（ルーレット・チケット・デイリー）"},"reward.title.quest_daily":{"ko":"일일 퀘스트 「{name}」 보상","en":"Daily Quest “{name}” Reward","zh-Hans":"每日任务「{name}」奖励","zh-Hant":"每日任務「{name}」獎勵","ja":"デイリークエスト「{name}」報酬"},"reward.title.quest_all_daily":{"ko":"일일 퀘스트 모두 받기 ({n})","en":"Daily Quests: Claim All ({n})","zh-Hans":"每日任务 全部领取（{n}）","zh-Hant":"每日任務 全部領取（{n}）","ja":"デイリークエスト一括受け取り（{n}）"},"reward.title.gauge_daily":{"ko":"일일 게이지 {i}/3 상자","en":"Daily Gauge {i}/3 Box","zh-Hans":"每日进度 {i}/3 宝箱","zh-Hant":"每日進度 {i}/3 寶箱","ja":"デイリーゲージ {i}/3 の箱"},"reward.title.quest_weekly":{"ko":"주간 퀘스트 「{name}」 보상","en":"Weekly Quest “{name}” Reward","zh-Hans":"每周任务「{name}」奖励","zh-Hant":"每週任務「{name}」獎勵","ja":"ウィークリークエスト「{name}」報酬"},"reward.title.quest_all_weekly":{"ko":"주간 퀘스트 모두 받기 ({n})","en":"Weekly Quests: Claim All ({n})","zh-Hans":"每周任务 全部领取（{n}）","zh-Hant":"每週任務 全部領取（{n}）","ja":"ウィークリークエスト一括受け取り（{n}）"},"reward.title.gauge_weekly":{"ko":"주간 게이지 {i}/3 상자","en":"Weekly Gauge {i}/3 Box","zh-Hans":"每周进度 {i}/3 宝箱","zh-Hant":"每週進度 {i}/3 寶箱","ja":"ウィークリーゲージ {i}/3 の箱"},"reward.title.quest_monthly":{"ko":"월간 퀘스트 「{name}」 보상","en":"Monthly Quest “{name}” Reward","zh-Hans":"每月任务「{name}」奖励","zh-Hant":"每月任務「{name}」獎勵","ja":"マンスリークエスト「{name}」報酬"},"reward.title.quest_all_monthly":{"ko":"월간 퀘스트 모두 받기 ({n})","en":"Monthly Quests: Claim All ({n})","zh-Hans":"每月任务 全部领取（{n}）","zh-Hant":"每月任務 全部領取（{n}）","ja":"マンスリークエスト一括受け取り（{n}）"},"reward.title.gauge_monthly":{"ko":"월간 게이지 {i}/3 상자","en":"Monthly Gauge {i}/3 Box","zh-Hans":"每月进度 {i}/3 宝箱","zh-Hant":"每月進度 {i}/3 寶箱","ja":"マンスリーゲージ {i}/3 の箱"},"reward.title.quest_mail_n":{"ko":"퀘스트 우편 {k}통 수령","en":"{k} Quest Mails Claimed","zh-Hans":"领取 {k} 封任务邮件","zh-Hant":"領取 {k} 封任務郵件","ja":"クエストメール{k}通受け取り"},"reward.title.choice":{"ko":"갈림길 원정","en":"Crossroads Expedition","zh-Hans":"岔路远征","zh-Hant":"岔路遠征","ja":"分かれ道遠征"},"wardrobe.slot.hat":{"ko":"모자","en":"Hat","zh-Hans":"帽子","zh-Hant":"帽子","ja":"帽子"},"wardrobe.slot.earring":{"ko":"귀걸이","en":"Earrings","zh-Hans":"耳环","zh-Hant":"耳環","ja":"イヤリング"},"wardrobe.slot.pet":{"ko":"꾸미기 펫","en":"Companion","zh-Hans":"伙伴","zh-Hant":"夥伴","ja":"おとも"},"wardrobe.slot.aura":{"ko":"오라","en":"Aura","zh-Hans":"光环","zh-Hant":"光環","ja":"オーラ"},"wardrobe.unequip":{"ko":"해제","en":"Remove","zh-Hans":"卸下","zh-Hant":"卸下","ja":"外す"},"wardrobe.item.cos_hat_1":{"ko":"금장 지휘모","en":"Gold Command Cap","zh-Hans":"金饰指挥帽","zh-Hant":"金飾指揮帽","ja":"金章の指揮帽"},"wardrobe.item.cos_hat_2":{"ko":"별빛 베레","en":"Starlight Beret","zh-Hans":"星光贝雷帽","zh-Hant":"星光貝雷帽","ja":"星明かりベレー"},"wardrobe.item.cos_hat_3":{"ko":"은빛 깃투구","en":"Silver Plumed Helm","zh-Hans":"银羽头盔","zh-Hant":"銀羽頭盔","ja":"銀の羽根兜"},"wardrobe.item.cos_hat_4":{"ko":"밤하늘 고깔","en":"Night Sky Cone Hat","zh-Hans":"夜空尖帽","zh-Hant":"夜空尖帽","ja":"夜空のとんがり帽"},"wardrobe.item.cos_hat_5":{"ko":"꼬마 왕관","en":"Tiny Crown","zh-Hans":"迷你王冠","zh-Hant":"迷你王冠","ja":"ちび王冠"},"wardrobe.item.cos_ear_1":{"ko":"금 고리","en":"Gold Hoops","zh-Hans":"金圈耳环","zh-Hant":"金圈耳環","ja":"金のフープ"},"wardrobe.item.cos_ear_2":{"ko":"청록 물방울","en":"Teal Droplet","zh-Hans":"青绿水滴","zh-Hant":"青綠水滴","ja":"青緑のしずく"},"wardrobe.item.cos_ear_3":{"ko":"별 조각","en":"Star Shard","zh-Hans":"星辰碎片","zh-Hant":"星辰碎片","ja":"星のかけら"},"wardrobe.item.cos_ear_4":{"ko":"은 초승달","en":"Silver Crescent","zh-Hans":"银色新月","zh-Hant":"銀色新月","ja":"銀の三日月"},"wardrobe.item.cos_ear_5":{"ko":"불씨 깃","en":"Ember Feather","zh-Hans":"火苗羽饰","zh-Hant":"火苗羽飾","ja":"火種の羽根"},"wardrobe.item.cos_pet_1":{"ko":"꼬마 드론","en":"Mini Drone","zh-Hans":"迷你无人机","zh-Hant":"迷你無人機","ja":"ちびドローン"},"wardrobe.item.cos_pet_2":{"ko":"아기 그리핀","en":"Baby Griffin","zh-Hans":"狮鹫宝宝","zh-Hant":"獅鷲寶寶","ja":"ベビーグリフォン"},"wardrobe.item.cos_pet_3":{"ko":"태엽 생쥐","en":"Clockwork Mouse","zh-Hans":"发条小鼠","zh-Hant":"發條小鼠","ja":"からくりネズミ"},"wardrobe.item.cos_pet_4":{"ko":"반딧불 정령","en":"Firefly Sprite","zh-Hans":"萤火精灵","zh-Hant":"螢火精靈","ja":"ホタルの精"},"wardrobe.item.cos_pet_5":{"ko":"아기 푸른 용","en":"Baby Blue Dragon","zh-Hans":"小蓝龙","zh-Hant":"小藍龍","ja":"ちび青ドラゴン"},"wardrobe.item.cos_aura_1":{"ko":"청록 물결","en":"Teal Ripple","zh-Hans":"青绿波纹","zh-Hant":"青綠波紋","ja":"青緑の波紋"},"wardrobe.item.cos_aura_2":{"ko":"금빛 불씨","en":"Golden Embers","zh-Hans":"金色火苗","zh-Hant":"金色火苗","ja":"金色の火の粉"},"wardrobe.item.cos_aura_3":{"ko":"별가루","en":"Stardust","zh-Hans":"星尘","zh-Hant":"星塵","ja":"星くず"},"wardrobe.item.cos_aura_4":{"ko":"보랏빛 안개","en":"Violet Mist","zh-Hans":"紫色薄雾","zh-Hant":"紫色薄霧","ja":"紫の霧"},"wardrobe.item.cos_aura_5":{"ko":"푸른 전류","en":"Blue Static","zh-Hans":"蓝色电流","zh-Hant":"藍色電流","ja":"青い電流"},"unitPanel.mySpecBasis":{"ko":"내 스펙 기준","en":"Based on your stats","zh-Hans":"按我的属性","zh-Hant":"按我的屬性","ja":"自分の能力値基準"},"rank.title":{"ko":"랭킹","en":"Ranking","zh-Hans":"排行榜","zh-Hant":"排行榜","ja":"ランキング"},"shop.title":{"ko":"상점","en":"Shop","zh-Hans":"商店","zh-Hant":"商店","ja":"ショップ"},"shop.tab.skin":{"ko":"스킨","en":"Skins","zh-Hans":"皮肤","zh-Hant":"造型","ja":"スキン"},"shop.tab.pet":{"ko":"펫","en":"Pets","zh-Hans":"宠物","zh-Hant":"寵物","ja":"ペット"},"shop.tab.buff":{"ko":"버프","en":"Buffs","zh-Hans":"增益","zh-Hant":"增益","ja":"バフ"},"shop.btn_buy":{"ko":"구매","en":"Buy","zh-Hans":"购买","zh-Hant":"購買","ja":"購入"},"shop.owned":{"ko":"보유","en":"Owned","zh-Hans":"持有","zh-Hant":"持有","ja":"所持"},"skin.c50a":{"ko":"견습 상인","en":"Novice Merchant","zh-Hans":"见习商人","zh-Hant":"見習商人","ja":"見習い商人"},"skin.c50b":{"ko":"견습 학자","en":"Apprentice Scholar","zh-Hans":"见习学者","zh-Hant":"見習學者","ja":"見習い学者"},"skin.c100a":{"ko":"홍련 검객","en":"Crimson Blade","zh-Hans":"红莲剑客","zh-Hant":"紅蓮劍客","ja":"紅蓮の剣士"},"skin.c100b":{"ko":"괴수 사냥꾼","en":"Beast Hunter","zh-Hans":"猛兽猎人","zh-Hant":"猛獸獵人","ja":"魔獣狩り"},"skin.c300":{"ko":"창공 발키리","en":"Sky Valkyrie","zh-Hans":"苍穹女武神","zh-Hant":"蒼穹女武神","ja":"蒼穹のヴァルキリー"},"skin.c500":{"ko":"달빛 여제","en":"Moonlight Empress","zh-Hans":"月光女帝","zh-Hant":"月光女帝","ja":"月光の女帝"},"pet.paid1":{"ko":"꼬마 흑룡","en":"Black Dragonling","zh-Hans":"小黑龙","zh-Hant":"小黑龍","ja":"ちび黒竜"},"pet.paid2":{"ko":"달토끼","en":"Moon Bunny","zh-Hans":"月兔","zh-Hant":"月兔","ja":"月うさぎ"},"pet.paid3":{"ko":"보물 여우","en":"Treasure Fox","zh-Hans":"寻宝狐狸","zh-Hant":"尋寶狐狸","ja":"お宝ギツネ"},"unitPanel.atk":{"ko":"공격력","en":"ATK","zh-Hans":"攻击力","zh-Hant":"攻擊力","ja":"攻撃力"},"unitPanel.spd":{"ko":"공속","en":"ASPD","zh-Hans":"攻速","zh-Hant":"攻速","ja":"攻撃速度"},"unitPanel.dps":{"ko":"DPS","en":"DPS","zh-Hans":"DPS","zh-Hant":"DPS","ja":"DPS"},"signup.nickTooLong":{"ko":"닉네임은 한글 {wide}자(영문 {narrow}자)까지 쓸 수 있어요","en":"Nickname: max {narrow} chars ({wide} CJK)","zh-Hans":"昵称最多{wide}个汉字（英文{narrow}个）","zh-Hant":"暱稱最多{wide}個中文字（英文{narrow}個）","ja":"ニックネームは全角{wide}字（半角{narrow}字）まで"},"sub.daily_mail_info":{"ko":"매일 우편으로 {n} 크레딧이 지급돼요","en":"{n} Credits sent to your mail daily","zh-Hans":"每天通过邮件发放{n}信用点","zh-Hant":"每天透過郵件發放{n}信用點","ja":"毎日メールで{n}クレジットが届きます"},"mail.sub_daily.title":{"ko":"월정액 일일 크레딧","en":"Monthly Card Daily Credits","zh-Hans":"月卡每日信用点","zh-Hant":"月卡每日信用點","ja":"月額カード デイリークレジット"},"mail.sub_daily.body":{"ko":"오늘의 월정액 크레딧 {n}개가 도착했어요.","en":"Today's {n} Monthly Card Credits have arrived.","zh-Hans":"今日月卡信用点{n}个已送达。","zh-Hant":"今日月卡信用點{n}個已送達。","ja":"本日の月額カードクレジット{n}個が届きました。"},"buff.use_toast":{"ko":"{name} 사용 · {time} 남음","en":"Used {name} · {time} left","zh-Hans":"已使用{name} · 还剩 {time}","zh-Hant":"已使用{name} · 還剩 {time}","ja":"{name}を使用 · あと {time}"},"inquiry.title":{"ko":"문의하기","en":"Contact Us","zh-Hans":"联系客服","zh-Hant":"聯絡客服","ja":"お問い合わせ"},"inquiry.placeholder":{"ko":"문의 내용을 적어 주세요","en":"Describe your issue","zh-Hans":"请输入咨询内容","zh-Hant":"請輸入諮詢內容","ja":"お問い合わせ内容を入力"},"inquiry.btn_send":{"ko":"보내기","en":"Send","zh-Hans":"发送","zh-Hant":"發送","ja":"送信"},"inquiry.limit":{"ko":"문의는 하루 {n}번까지 보낼 수 있어요","en":"Up to {n} inquiries per day","zh-Hans":"每天最多可提交{n}次咨询","zh-Hant":"每天最多可提交{n}次諮詢","ja":"お問い合わせは1日{n}回まで"},"mail.inquiry_reply.title":{"ko":"문의 답변이 도착했어요","en":"Reply to your inquiry","zh-Hans":"您的咨询已有回复","zh-Hant":"您的諮詢已有回覆","ja":"お問い合わせへの回答が届きました"},"mail.inquiry_reply.body":{"ko":"보낸 문의: {question}\n\n답변: {answer}","en":"Your inquiry: {question}\n\nReply: {answer}","zh-Hans":"您的咨询：{question}\n\n回复：{answer}","zh-Hant":"您的諮詢：{question}\n\n回覆：{answer}","ja":"お問い合わせ内容：{question}\n\n回答：{answer}"},"chat.placeholder":{"ko":"메시지 입력","en":"Type a message","zh-Hans":"输入消息","zh-Hant":"輸入訊息","ja":"メッセージを入力"},"chat.cooldown_toast":{"ko":"{s}초 뒤에 다시 보낼 수 있어요","en":"You can send again in {s}s","zh-Hans":"{s}秒后可再次发送","zh-Hant":"{s}秒後可再次發送","ja":"{s}秒後に再送信できます"},"wardrobe.equip_stats":{"ko":"성능 장착","en":"Equip Stats","zh-Hans":"装备属性","zh-Hant":"裝備屬性","ja":"性能で装備"},"wardrobe.equip_look":{"ko":"보이기 장착","en":"Equip Look","zh-Hans":"装备外观","zh-Hant":"裝備外觀","ja":"見た目で装備"},"map.tab.puzzle":{"ko":"퍼즐 맵","en":"Puzzle","zh-Hans":"拼图地图","zh-Hant":"拼圖地圖","ja":"パズル"},"map.tab.paid":{"ko":"유료 맵","en":"Paid","zh-Hans":"付费地图","zh-Hant":"付費地圖","ja":"有料"},"inquiry.status.pending":{"ko":"대기","en":"Pending","zh-Hans":"待处理","zh-Hant":"待處理","ja":"受付待ち"},"inquiry.status.processing":{"ko":"처리 중","en":"In progress","zh-Hans":"处理中","zh-Hant":"處理中","ja":"対応中"},"inquiry.status.answered":{"ko":"답변 완료","en":"Answered","zh-Hans":"已回复","zh-Hant":"已回覆","ja":"回答済み"},"wardrobe.item.cos_hat_6":{"ko":"보석 삼중관","en":"Gem Triple Crown","zh-Hans":"宝石三重冠","zh-Hant":"寶石三重冠","ja":"宝石の三重冠"},"wardrobe.item.cos_hat_7":{"ko":"황금 깃 투구","en":"Golden Plumed Helm","zh-Hans":"黄金羽盔","zh-Hant":"黃金羽盔","ja":"黄金の羽根兜"},"wardrobe.item.cos_hat_8":{"ko":"별무리 마도 모자","en":"Starfield Mage Hat","zh-Hans":"星群魔导帽","zh-Hant":"星群魔導帽","ja":"星団の魔導帽"},"wardrobe.item.cos_ear_6":{"ko":"루비 늘어진 귀걸이","en":"Ruby Drop Earrings","zh-Hans":"红宝石垂坠耳环","zh-Hant":"紅寶石垂墜耳環","ja":"ルビードロップ"},"wardrobe.item.cos_ear_7":{"ko":"달빛 진주 고리","en":"Moon Pearl Hoops","zh-Hans":"月光珍珠耳圈","zh-Hant":"月光珍珠耳圈","ja":"月光の真珠フープ"},"wardrobe.item.cos_ear_8":{"ko":"프리즘 결정","en":"Prism Crystal","zh-Hans":"棱镜水晶","zh-Hant":"稜鏡水晶","ja":"プリズム結晶"},"wardrobe.item.cos_pet_6":{"ko":"황금 날개 고양이","en":"Golden Winged Cat","zh-Hans":"金翼小猫","zh-Hant":"金翼小貓","ja":"金の翼ネコ"},"wardrobe.item.cos_pet_7":{"ko":"아기 불새","en":"Baby Firebird","zh-Hans":"火鸟宝宝","zh-Hant":"火鳥寶寶","ja":"炎の小鳥"},"wardrobe.item.cos_pet_8":{"ko":"보석 등껍질 거북","en":"Gem-Shell Turtle","zh-Hans":"宝石甲壳龟","zh-Hant":"寶石甲殼龜","ja":"宝石甲羅ガメ"},"wardrobe.item.cos_aura_6":{"ko":"꽃잎 바람","en":"Petal Breeze","zh-Hans":"花瓣微风","zh-Hant":"花瓣微風","ja":"花びらの風"},"wardrobe.item.cos_aura_7":{"ko":"황금 깃털","en":"Golden Feathers","zh-Hans":"金色羽毛","zh-Hant":"金色羽毛","ja":"黄金の羽根"},"wardrobe.item.cos_aura_8":{"ko":"얼음 결정","en":"Ice Crystals","zh-Hans":"冰晶","zh-Hant":"冰晶","ja":"氷の結晶"},"map.paid_1":{"ko":"벚꽃 정원","en":"Sakura Garden","zh-Hans":"樱花庭园","zh-Hant":"櫻花庭園","ja":"桜の庭園"},"map.paid_2":{"ko":"황혼 오아시스","en":"Twilight Oasis","zh-Hans":"黄昏绿洲","zh-Hant":"黃昏綠洲","ja":"黄昏のオアシス"},"map.paid_3":{"ko":"심해 산호 궁전","en":"Deep Coral Palace","zh-Hans":"深海珊瑚宫","zh-Hant":"深海珊瑚宮","ja":"深海珊瑚の宮殿"},"map.paid_4":{"ko":"별빛 시계탑 도시","en":"Starlit Clock City","zh-Hans":"星光钟楼之城","zh-Hant":"星光鐘樓之城","ja":"星降る時計塔の街"},"map.paid_5":{"ko":"무지개 폭포 왕궁","en":"Rainbowfall Palace","zh-Hans":"彩虹瀑布王宫","zh-Hant":"彩虹瀑布王宮","ja":"虹の滝の王宮"},"map.puzzle_21":{"ko":"극야 빙원","en":"Polar Night Tundra","zh-Hans":"极夜冰原","zh-Hant":"極夜冰原","ja":"極夜の氷原"},"map.puzzle_21_mood":{"ko":"긴 밤의 얼음판, 하늘에 첫 빛줄기가 희미하게","en":"Ice under a long night, a first faint light above","zh-Hans":"漫漫长夜的冰原，天边泛起第一缕微光","zh-Hant":"漫漫長夜的冰原，天邊泛起第一縷微光","ja":"長い夜の氷原、空に最初の光がかすかに"},"map.puzzle_22":{"ko":"온천 설산","en":"Hot Spring Peaks","zh-Hans":"温泉雪山","zh-Hant":"溫泉雪山","ja":"雪山温泉"},"map.puzzle_22_mood":{"ko":"눈밭 틈으로 김 오르는 온천","en":"Hot springs steaming through the snow","zh-Hans":"雪地缝隙间热气升腾的温泉","zh-Hant":"雪地縫隙間熱氣升騰的溫泉","ja":"雪原の隙間から湯けむりが立つ温泉"},"map.puzzle_23":{"ko":"유황 분기공 지대","en":"Sulfur Vents","zh-Hans":"硫磺喷气孔","zh-Hant":"硫磺噴氣孔","ja":"硫黄の噴気地帯"},"map.puzzle_23_mood":{"ko":"노란 유황 연기와 갈라진 대지","en":"Yellow sulfur smoke over cracked earth","zh-Hans":"黄色硫磺烟雾与龟裂的大地","zh-Hant":"黃色硫磺煙霧與龜裂的大地","ja":"黄色い硫黄の煙とひび割れた大地"},"map.puzzle_24":{"ko":"용암 지류 협로","en":"Lava Branch Pass","zh-Hans":"熔岩支流峡道","zh-Hant":"熔岩支流峽道","ja":"溶岩支流の峡路"},"map.puzzle_24_mood":{"ko":"가는 용암 줄기들이 모여드는 협곡","en":"A canyon where thin lava streams meet","zh-Hans":"细细熔岩汇聚的峡谷","zh-Hant":"細細熔岩匯聚的峽谷","ja":"細い溶岩の流れが集まる峡谷"},"map.puzzle_25":{"ko":"흑요석 다리","en":"Obsidian Bridge","zh-Hans":"黑曜石之桥","zh-Hant":"黑曜石之橋","ja":"黒曜石の橋"},"map.puzzle_25_mood":{"ko":"용암 위로 솟은 검은 유리 다리","en":"A black glass bridge rising over lava","zh-Hans":"横跨熔岩之上的黑色玻璃桥","zh-Hant":"橫跨熔岩之上的黑色玻璃橋","ja":"溶岩の上にそびえる黒いガラスの橋"},"map.puzzle_26":{"ko":"화산재 구름 봉우리","en":"Ashcloud Peak","zh-Hans":"火山灰云峰","zh-Hant":"火山灰雲峰","ja":"火山灰の雲峰"},"map.puzzle_26_mood":{"ko":"재 구름 위 금빛 봉우리","en":"A golden peak above clouds of ash","zh-Hans":"灰云之上的金色山峰","zh-Hant":"灰雲之上的金色山峰","ja":"灰の雲の上の金色の峰"},"map.puzzle_27":{"ko":"구름 계단 정원","en":"Cloudstair Garden","zh-Hans":"云阶庭园","zh-Hant":"雲階庭園","ja":"雲の階段庭園"},"map.puzzle_27_mood":{"ko":"떠 있는 바위 위 금빛 계단 정원","en":"A golden stair garden on floating rocks","zh-Hans":"浮空岩石上的金色阶梯庭园","zh-Hant":"浮空岩石上的金色階梯庭園","ja":"浮かぶ岩の上の金色の階段庭園"},"map.puzzle_28":{"ko":"떠도는 룬 섬","en":"Drifting Rune Isle","zh-Hans":"漂浮符文岛","zh-Hant":"漂浮符文島","ja":"漂うルーン島"},"map.puzzle_28_mood":{"ko":"떠 있는 섬들에 분홍 · 보라 룬 원진이 켜지기 시작","en":"Pink and violet rune circles wake on floating isles","zh-Hans":"浮空岛上，粉紫色符文法阵开始亮起","zh-Hant":"浮空島上，粉紫色符文法陣開始亮起","ja":"浮島にピンクと紫のルーン陣が灯り始める"},"map.puzzle_29":{"ko":"룬 탑 공방","en":"Rune Tower Forge","zh-Hans":"符文塔工坊","zh-Hant":"符文塔工坊","ja":"ルーン塔の工房"},"map.puzzle_29_mood":{"ko":"아직 룬이 살아 있는 보랏빛 탑 공방","en":"A violet tower workshop where runes still glow","zh-Hans":"符文仍在闪耀的紫色塔中工坊","zh-Hant":"符文仍在閃耀的紫色塔中工坊","ja":"まだルーンが生きている紫の塔の工房"},"map.puzzle_30":{"ko":"무너진 마도 성채","en":"Fallen Mage Keep","zh-Hans":"坍塌魔导要塞","zh-Hant":"坍塌魔導要塞","ja":"崩れた魔導城塞"},"map.puzzle_30_mood":{"ko":"꺼져 가는 룬과 무너진 성벽","en":"Fading runes and crumbled walls","zh-Hans":"渐熄的符文与崩塌的城墙","zh-Hant":"漸熄的符文與崩塌的城牆","ja":"消えゆくルーンと崩れた城壁"},"map.paid_1_mood":{"ko":"꽃잎 날리는 정원","en":"A garden of drifting petals","zh-Hans":"花瓣纷飞的庭园","zh-Hant":"花瓣紛飛的庭園","ja":"花びらが舞う庭園"},"map.paid_2_mood":{"ko":"물결 이는 황혼의 샘","en":"A rippling spring at dusk","zh-Hans":"泛起涟漪的黄昏之泉","zh-Hant":"泛起漣漪的黃昏之泉","ja":"さざ波立つ黄昏の泉"},"map.paid_3_mood":{"ko":"물빛과 거품이 흐르는 산호 궁전","en":"A coral palace of shimmering water and bubbles","zh-Hans":"水光与气泡流动的珊瑚宫殿","zh-Hant":"水光與氣泡流動的珊瑚宮殿","ja":"水の光と泡が流れる珊瑚の宮殿"},"map.paid_4_mood":{"ko":"톱니가 돌고 등불이 켜진 도시","en":"A city of turning gears and glowing lamps","zh-Hans":"齿轮转动、灯火通明的城市","zh-Hant":"齒輪轉動、燈火通明的城市","ja":"歯車が回り灯りがともる街"},"map.paid_5_mood":{"ko":"무지개 빛 폭포가 흐르는 금빛 왕궁","en":"A golden palace with rainbow waterfalls","zh-Hans":"彩虹瀑布流淌的金色王宫","zh-Hant":"彩虹瀑布流淌的金色王宮","ja":"虹色の滝が流れる金色の王宮"},"map.n_0":{"ko":"기본 전장","en":"Base Battlefield","zh-Hans":"基本战场","zh-Hant":"基本戰場","ja":"基本の戦場"},"map.n_0_mood":{"ko":"지금의 전장","en":"The battlefield as it is","zh-Hans":"当前的战场","zh-Hant":"當前的戰場","ja":"いつもの戦場"},"map.n_1":{"ko":"새벽 초원","en":"Dawn Meadow","zh-Hans":"黎明草原","zh-Hant":"黎明草原","ja":"夜明けの草原"},"map.n_1_mood":{"ko":"이슬 맺힌 풀밭, 고요한 시작","en":"Dewy grass, a quiet start","zh-Hans":"露珠点点的草地，宁静的开始","zh-Hant":"露珠點點的草地，寧靜的開始","ja":"露に濡れた草原、静かな始まり"},"map.n_2":{"ko":"이끼 숲","en":"Mossy Forest","zh-Hans":"苔藓森林","zh-Hant":"苔蘚森林","ja":"苔の森"},"map.n_2_mood":{"ko":"이끼 덮인 바위와 고사리 그늘","en":"Mossy rocks in fern shade","zh-Hans":"长满苔藓的岩石与蕨类树荫","zh-Hant":"長滿苔蘚的岩石與蕨類樹蔭","ja":"苔むした岩とシダの木陰"},"map.n_3":{"ko":"발광 버섯 숲","en":"Glowshroom Forest","zh-Hans":"发光蘑菇森林","zh-Hant":"發光蘑菇森林","ja":"光るキノコの森"},"map.n_3_mood":{"ko":"어둠 속에 청보라 버섯이 깜빡인다","en":"Blue-violet mushrooms flicker in the dark","zh-Hans":"黑暗中蓝紫色蘑菇忽明忽暗","zh-Hant":"黑暗中藍紫色蘑菇忽明忽暗","ja":"闇の中で青紫のキノコが瞬く"},"map.n_4":{"ko":"숲의 옛 유적","en":"Old Forest Ruins","zh-Hans":"森林古遗迹","zh-Hant":"森林古遺跡","ja":"森の古代遺跡"},"map.n_4_mood":{"ko":"덩굴에 감긴 돌판, 잊힌 문양","en":"Vine-wrapped slabs, forgotten patterns","zh-Hans":"藤蔓缠绕的石板，被遗忘的纹样","zh-Hant":"藤蔓纏繞的石板，被遺忘的紋樣","ja":"ツタに覆われた石板、忘れられた紋様"},"map.n_5":{"ko":"안개 호수","en":"Misty Lake","zh-Hans":"迷雾湖泊","zh-Hant":"迷霧湖泊","ja":"霧の湖"},"map.n_5_mood":{"ko":"잔잔한 물웅덩이와 갈대숲","en":"Still pools and reed beds","zh-Hans":"平静的水洼与芦苇丛","zh-Hant":"平靜的水窪與蘆葦叢","ja":"静かな水たまりと葦原"},"map.n_6":{"ko":"붉은 협곡","en":"Red Canyon","zh-Hans":"赤红峡谷","zh-Hant":"赤紅峽谷","ja":"赤い峡谷"},"map.n_6_mood":{"ko":"바람에 깎인 사암 협곡","en":"A sandstone canyon carved by wind","zh-Hans":"风蚀而成的砂岩峡谷","zh-Hant":"風蝕而成的砂岩峽谷","ja":"風に削られた砂岩の峡谷"},"map.n_7":{"ko":"수정 동굴","en":"Crystal Cave","zh-Hans":"水晶洞窟","zh-Hant":"水晶洞窟","ja":"水晶の洞窟"},"map.n_7_mood":{"ko":"결정이 빛을 머금은 동굴","en":"A cave of light-filled crystals","zh-Hans":"晶体蕴含光芒的洞窟","zh-Hant":"晶體蘊含光芒的洞窟","ja":"結晶が光を宿す洞窟"},"map.n_8":{"ko":"빙하 평원","en":"Glacier Plains","zh-Hans":"冰川平原","zh-Hant":"冰川平原","ja":"氷河の平原"},"map.n_8_mood":{"ko":"얼음판 아래로 금이 흐른다","en":"Cracks run beneath the ice","zh-Hans":"冰面下裂纹蔓延","zh-Hant":"冰面下裂紋蔓延","ja":"氷の下にひびが走る"},"map.n_9":{"ko":"오로라 설원","en":"Aurora Snowfield","zh-Hans":"极光雪原","zh-Hant":"極光雪原","ja":"オーロラ雪原"},"map.n_9_mood":{"ko":"설원 위 빛의 커튼","en":"Curtains of light over the snow","zh-Hans":"雪原上的光之帷幕","zh-Hant":"雪原上的光之帷幕","ja":"雪原にかかる光のカーテン"},"map.n_10":{"ko":"화산 평원","en":"Volcanic Plains","zh-Hans":"火山平原","zh-Hant":"火山平原","ja":"火山平原"},"map.n_10_mood":{"ko":"대지 틈으로 용암이 숨 쉰다","en":"Lava breathes through cracks in the earth","zh-Hans":"熔岩在大地裂缝中呼吸","zh-Hant":"熔岩在大地裂縫中呼吸","ja":"大地の裂け目で溶岩が息づく"},"map.n_11":{"ko":"용암 강","en":"Lava River","zh-Hans":"熔岩河","zh-Hant":"熔岩河","ja":"溶岩の川"},"map.n_11_mood":{"ko":"끓는 용암 강이 대지를 가른다","en":"A boiling lava river splits the land","zh-Hans":"沸腾的熔岩河劈开大地","zh-Hant":"沸騰的熔岩河劈開大地","ja":"煮えたぎる溶岩の川が大地を裂く"},"map.n_12":{"ko":"천공의 섬","en":"Sky Island","zh-Hans":"天空之岛","zh-Hant":"天空之島","ja":"天空の島"},"map.n_12_mood":{"ko":"구름 위 금빛 돌섬","en":"Golden stone isles above the clouds","zh-Hans":"云上的金色石岛","zh-Hant":"雲上的金色石島","ja":"雲の上の金色の石の島"},"map.n_13":{"ko":"마법 결계","en":"Arcane Barrier","zh-Hans":"魔法结界","zh-Hant":"魔法結界","ja":"魔法結界"},"map.n_13_mood":{"ko":"룬 원진이 겹겹이 맴돈다","en":"Rune circles spin layer upon layer","zh-Hans":"符文法阵层层盘旋","zh-Hant":"符文法陣層層盤旋","ja":"ルーン陣が幾重にも巡る"},"map.n_14":{"ko":"폐허 도시","en":"Ruined City","zh-Hans":"废墟都市","zh-Hant":"廢墟都市","ja":"廃墟都市"},"map.n_14_mood":{"ko":"무너진 블록과 녹슨 철근","en":"Collapsed blocks and rusted rebar","zh-Hans":"崩塌的楼块与生锈的钢筋","zh-Hant":"崩塌的樓塊與生鏽的鋼筋","ja":"崩れたブロックと錆びた鉄筋"},"map.n_15":{"ko":"네온 도시","en":"Neon City","zh-Hans":"霓虹都市","zh-Hant":"霓虹都市","ja":"ネオン都市"},"map.n_15_mood":{"ko":"비 젖은 옥상의 네온","en":"Neon on rain-soaked rooftops","zh-Hans":"雨湿屋顶上的霓虹","zh-Hant":"雨濕屋頂上的霓虹","ja":"雨に濡れた屋上のネオン"},"map.n_16":{"ko":"궤도 정거장","en":"Orbital Station","zh-Hans":"轨道空间站","zh-Hant":"軌道太空站","ja":"軌道ステーション"},"map.n_16_mood":{"ko":"갑판 너머로 별이 흐른다","en":"Stars drift past the deck","zh-Hans":"甲板外星辰流动","zh-Hant":"甲板外星辰流動","ja":"デッキの向こうを星が流れる"},"map.n_17":{"ko":"소행성 대","en":"Asteroid Belt","zh-Hans":"小行星带","zh-Hant":"小行星帶","ja":"小惑星帯"},"map.n_17_mood":{"ko":"운석구 사이 별 먼지","en":"Stardust among the craters","zh-Hans":"陨石坑间的星尘","zh-Hant":"隕石坑間的星塵","ja":"クレーターの間の星くず"},"map.n_18":{"ko":"성운 회랑","en":"Nebula Corridor","zh-Hans":"星云回廊","zh-Hant":"星雲迴廊","ja":"星雲の回廊"},"map.n_18_mood":{"ko":"성운이 흐르는 회랑","en":"A corridor of flowing nebulae","zh-Hans":"星云流淌的回廊","zh-Hant":"星雲流淌的迴廊","ja":"星雲が流れる回廊"},"map.n_19":{"ko":"블랙홀 관측소","en":"Black Hole Outpost","zh-Hans":"黑洞观测站","zh-Hant":"黑洞觀測站","ja":"ブラックホール観測所"},"map.n_19_mood":{"ko":"강착원반이 대지를 휘감는다","en":"An accretion disk coils around the land","zh-Hans":"吸积盘缠绕着大地","zh-Hant":"吸積盤纏繞著大地","ja":"降着円盤が大地を取り巻く"},"map.n_20":{"ko":"창세의 성역","en":"Creation Sanctum","zh-Hans":"创世圣域","zh-Hant":"創世聖域","ja":"創世の聖域"},"map.n_20_mood":{"ko":"프리즘 빛과 별의 금문양","en":"Prism light and golden star patterns","zh-Hans":"棱镜之光与星辰金纹","zh-Hant":"稜鏡之光與星辰金紋","ja":"プリズムの光と星の金紋様"},"dummy.too_strong_toast":{"ko":"데미지 부족! 허수아비 단계를 내리세요","en":"Not enough damage! Lower the dummy level","zh-Hans":"伤害不足！请降低木桩等级","zh-Hant":"傷害不足！請降低木樁等級","ja":"ダメージ不足！木人の段階を下げよう"},"tutorial.main_2":{"ko":"친구랑 하고 싶다면 방을 만들거나 들어가요.\n같이 파티 보스를 잡을 수 있어요.","en":"Want to play with friends? Create or join a room.\nYou can take on party bosses together.","zh-Hans":"想和朋友一起玩？创建或加入房间吧。\n可以一起挑战组队首领。","zh-Hant":"想和朋友一起玩？建立或加入房間吧。\n可以一起挑戰組隊首領。","ja":"友だちと遊ぶなら、ルームを作るか参加しよう。\n一緒にパーティーボスを倒せるよ。"},"skinStat.atk":{"ko":"공격력 +{n}%","en":"ATK +{n}%","zh-Hans":"攻击力 +{n}%","zh-Hant":"攻擊力 +{n}%","ja":"攻撃力 +{n}%"},"skinStat.gold":{"ko":"골드 획득량 +{n}%","en":"Gold gain +{n}%","zh-Hans":"金币获取 +{n}%","zh-Hant":"金幣獲取 +{n}%","ja":"ゴールド獲得量 +{n}%"},"skinStat.exp":{"ko":"경험치 3종 +{n}%","en":"All XP +{n}%","zh-Hans":"三种经验 +{n}%","zh-Hant":"三種經驗 +{n}%","ja":"経験値3種 +{n}%"},"skinStat.pbDmg":{"ko":"개인 보스 피해 +{n}%","en":"Personal boss DMG +{n}%","zh-Hans":"个人首领伤害 +{n}%","zh-Hant":"個人首領傷害 +{n}%","ja":"個人ボスダメージ +{n}%"},"skinStat.zbDmg":{"ko":"파티 보스 피해 +{n}%","en":"Party boss DMG +{n}%","zh-Hans":"组队首领伤害 +{n}%","zh-Hant":"組隊首領傷害 +{n}%","ja":"パーティーボスダメージ +{n}%"},"hud.unit_align":{"ko":"유닛 정렬","en":"Line Up","zh-Hans":"整顿队列","zh-Hant":"整頓隊列","ja":"隊列整頓"},"hud.hunt_deploy":{"ko":"사냥 배치","en":"Deploy","zh-Hans":"派遣狩猎","zh-Hant":"派遣狩獵","ja":"狩場へ出撃"},"hud.base_return":{"ko":"본진 복귀","en":"Recall","zh-Hans":"返回本阵","zh-Hant":"返回本陣","ja":"本陣へ帰還"},"purify.tab":{"ko":"정화","en":"Purify","zh-Hans":"净化","zh-Hant":"淨化","ja":"浄化"},"purify.btn_selected":{"ko":"선택 유닛 정화","en":"Purify Selected","zh-Hans":"净化所选","zh-Hant":"淨化所選","ja":"選択を浄化"},"purify.auto":{"ko":"자동 정화","en":"Auto Purify","zh-Hans":"自动净化","zh-Hant":"自動淨化","ja":"自動浄化"},"purify.auto_by_tier":{"ko":"단계별 자동 정화","en":"Auto Purify by Tier","zh-Hans":"按阶段自动净化","zh-Hant":"按階段自動淨化","ja":"段階別自動浄化"},"purify.cost":{"ko":"정화 비용","en":"Purify Cost","zh-Hans":"净化费用","zh-Hant":"淨化費用","ja":"浄化コスト"},"purify.cost_each":{"ko":"정화 비용 1기 {g} G","en":"Purify cost: {g} G each","zh-Hans":"净化费用 每个{g} G","zh-Hant":"淨化費用 每個{g} G","ja":"浄化コスト 1体{g} G"},"purify.none":{"ko":"정화할 유닛이 없습니다.","en":"No units to purify.","zh-Hans":"没有可净化的单位。","zh-Hant":"沒有可淨化的單位。","ja":"浄化できるユニットがありません。"},"purify.hunt_blocked":{"ko":"사냥터 유닛은 본진으로 불러온 뒤 정화할 수 있습니다.","en":"Recall hunting units to base before purifying.","zh-Hans":"猎场单位需召回本阵后才能净化。","zh-Hant":"獵場單位需召回本陣後才能淨化。","ja":"狩場のユニットは本陣に戻してから浄化できます。"},"purify.result":{"ko":"{label} {n}기 정화","en":"Purified {label} ×{n}","zh-Hans":"净化 {label} ×{n}","zh-Hant":"淨化 {label} ×{n}","ja":"{label}を{n}体浄化"},"purify.result_short_gold":{"ko":"{want}기 중 {n}기 정화 · 골드 부족","en":"Purified {n} of {want} · Not enough gold","zh-Hans":"{want}个中净化了{n}个 · 金币不足","zh-Hant":"{want}個中淨化了{n}個 · 金幣不足","ja":"{want}体中{n}体浄化・ゴールド不足"},"purify.not_allowed":{"ko":"정화 불가","en":"Can't purify","zh-Hans":"无法净化","zh-Hant":"無法淨化","ja":"浄化不可"},"stat.purify_cost_down":{"ko":"정화 비용 감소","en":"Purify Cost Down","zh-Hans":"净化费用减少","zh-Hant":"淨化費用減少","ja":"浄化コスト減少"},"quest.cond.purify15":{"ko":"15강 이상 정화 {n}기","en":"Purify {n} units of +15 or higher","zh-Hans":"净化{n}个+15以上单位","zh-Hant":"淨化{n}個+15以上單位","ja":"+15以上を{n}体浄化"},"tutorial.tip_purify15":{"ko":"15강부터는 정화할 수 있어요.\n정화하면 숙련도가 올라요.","en":"From +15, you can purify units.\nPurifying raises Mastery.","zh-Hans":"从+15开始可以净化单位。\n净化后熟练度会提升。","zh-Hant":"從+15開始可以淨化單位。\n淨化後熟練度會提升。","ja":"+15から浄化できるよ。\n浄化すると熟練度が上がる。"},"quest.name.crystalUse":{"ko":"크리스탈 쓰기","en":"Use Crystals","zh-Hans":"使用水晶","zh-Hant":"使用水晶","ja":"クリスタル使用"},"quest.cond.crystalUse":{"ko":"크리스탈로 능력치 {n}단계 올리기","en":"Raise stats {n} levels with Crystals","zh-Hans":"用水晶提升属性{n}级","zh-Hant":"用水晶提升屬性{n}級","ja":"クリスタルで能力値を{n}段階上げる"},"quest.name.petTry":{"ko":"펫 강화 도전","en":"Pet Enhance Tries","zh-Hans":"宠物强化挑战","zh-Hant":"寵物強化挑戰","ja":"ペット強化チャレンジ"},"quest.cond.petTry":{"ko":"펫 강화 {n}회 시도","en":"Attempt {n} pet enhances","zh-Hans":"尝试强化宠物{n}次","zh-Hant":"嘗試強化寵物{n}次","ja":"ペット強化に{n}回挑戦"},"quest.name.crGet":{"ko":"카드 · 룬 얻기","en":"Get Cards & Runes","zh-Hans":"获得卡牌・符文","zh-Hant":"獲得卡牌・符文","ja":"カード・ルーン入手"},"quest.cond.crGet":{"ko":"카드 · 룬 {n}장 얻기","en":"Get {n} cards or runes","zh-Hans":"获得{n}张卡牌或符文","zh-Hant":"獲得{n}張卡牌或符文","ja":"カード・ルーンを{n}枚入手"},"quest.name.buffSec":{"ko":"버프 시간","en":"Buff Time","zh-Hans":"增益时间","zh-Hant":"增益時間","ja":"バフ時間"},"quest.cond.buffSec":{"ko":"×3 버프 {n}분 켜 두기","en":"Keep ×3 buffs on for {n} min","zh-Hans":"×3增益持续{n}分钟","zh-Hant":"×3增益持續{n}分鐘","ja":"×3バフを{n}分維持"},"quest.name.wqClaim":{"ko":"주간 미션 모으기","en":"Weekly Missions","zh-Hans":"收集每周任务","zh-Hant":"收集每週任務","ja":"ウィークリー達成"},"quest.cond.wqClaim":{"ko":"주간 미션 {n}개 받기","en":"Claim {n} weekly missions","zh-Hans":"领取{n}个每周任务","zh-Hant":"領取{n}個每週任務","ja":"ウィークリーミッションを{n}個受け取る"},"quest.name.dqClaim":{"ko":"일일 미션 모으기","en":"Daily Missions","zh-Hans":"收集每日任务","zh-Hant":"收集每日任務","ja":"デイリー達成"},"quest.cond.dqClaim":{"ko":"일일 미션 {n}개 받기","en":"Claim {n} daily missions","zh-Hans":"领取{n}个每日任务","zh-Hant":"領取{n}個每日任務","ja":"デイリーミッションを{n}個受け取る"},"quest.name.supply":{"ko":"보급","en":"Airdrop","zh-Hans":"空投","zh-Hant":"空投","ja":"補給"},"quest.cond.supply":{"ko":"보급 투하 {n}회","en":"{n} Airdrops","zh-Hans":"空投{n}次","zh-Hant":"空投{n}次","ja":"補給投下{n}回"},"quest.name.purify":{"ko":"정화","en":"Purify","zh-Hans":"净化","zh-Hant":"淨化","ja":"浄化"},"quest.name.enh":{"ko":"강화","en":"Enhance","zh-Hans":"强化","zh-Hant":"強化","ja":"強化"},"quest.cond.enh":{"ko":"강화 성공 {n}회","en":"{n} successful enhances","zh-Hans":"强化成功{n}次","zh-Hant":"強化成功{n}次","ja":"強化成功{n}回"},"quest.name.pboss_daily":{"ko":"보스","en":"Boss","zh-Hans":"首领","zh-Hant":"首領","ja":"ボス"},"quest.name.pboss":{"ko":"보스 사냥","en":"Boss Hunt","zh-Hans":"首领狩猎","zh-Hant":"首領狩獵","ja":"ボス狩り"},"quest.cond.pboss":{"ko":"개인 보스 처치 {n}회","en":"Defeat personal bosses {n} times","zh-Hans":"击败个人首领{n}次","zh-Hant":"擊敗個人首領{n}次","ja":"個人ボス撃破{n}回"},"quest.name.box":{"ko":"상자","en":"Boxes","zh-Hans":"宝箱","zh-Hant":"寶箱","ja":"箱"},"quest.cond.box":{"ko":"상자 열기 {n}개","en":"Open {n} boxes","zh-Hans":"开启{n}个宝箱","zh-Hant":"開啟{n}個寶箱","ja":"箱を{n}個開ける"},"quest.name.bounty_daily":{"ko":"긴급 현상수배","en":"Urgent Bounty","zh-Hans":"紧急悬赏","zh-Hant":"緊急懸賞","ja":"緊急賞金首"},"quest.name.bounty":{"ko":"현상수배","en":"Bounty","zh-Hans":"悬赏","zh-Hant":"懸賞","ja":"賞金首"},"quest.cond.bounty":{"ko":"현상수배 {n}회","en":"{n} Bounties","zh-Hans":"悬赏{n}次","zh-Hant":"懸賞{n}次","ja":"賞金首{n}回"},"quest.name.mapPiece":{"ko":"맵 조각","en":"Map Pieces","zh-Hans":"地图碎片","zh-Hant":"地圖碎片","ja":"マップピース"},"quest.cond.mapPiece":{"ko":"피스 맞추기 {n}개","en":"Place {n} map pieces","zh-Hans":"拼上{n}块地图碎片","zh-Hant":"拼上{n}塊地圖碎片","ja":"ピースを{n}個はめる"},"quest.name.roulette":{"ko":"돌림판","en":"Wheel","zh-Hans":"转盘","zh-Hant":"轉盤","ja":"ルーレット"},"quest.cond.roulette":{"ko":"돌림판 {n}회","en":"Turn the Wheel {n} times","zh-Hans":"转动转盘{n}次","zh-Hant":"轉動轉盤{n}次","ja":"ルーレット{n}回"},"quest.name.shell":{"ko":"구슬 찾기","en":"Orb Hunt","zh-Hans":"找珠子","zh-Hant":"找珠子","ja":"玉探し"},"quest.cond.shell":{"ko":"구슬 찾기 {n}회","en":"{n} Orb Hunts","zh-Hans":"找珠子{n}次","zh-Hant":"找珠子{n}次","ja":"玉探し{n}回"},"quest.name.zboss":{"ko":"파티","en":"Party","zh-Hans":"组队","zh-Hant":"組隊","ja":"パーティー"},"quest.cond.zboss":{"ko":"파티 보스 처치 {n}회","en":"Defeat party bosses {n} times","zh-Hans":"击败组队首领{n}次","zh-Hant":"擊敗組隊首領{n}次","ja":"パーティーボス撃破{n}回"},"quest.name.play":{"ko":"접속","en":"Online","zh-Hans":"在线","zh-Hant":"在線","ja":"オンライン"},"quest.cond.play_min":{"ko":"플레이 {n}분","en":"Play for {n} min","zh-Hans":"游玩{n}分钟","zh-Hant":"遊玩{n}分鐘","ja":"{n}分プレイ"},"quest.name.play_long":{"ko":"오래 접속","en":"Long Session","zh-Hans":"长时间在线","zh-Hant":"長時間在線","ja":"長時間プレイ"},"quest.cond.play_hours":{"ko":"플레이 누적 {n}시간","en":"Play {n} h in total","zh-Hans":"累计游玩{n}小时","zh-Hant":"累計遊玩{n}小時","ja":"累計{n}時間プレイ"},"quest.name.stat":{"ko":"능력치","en":"Stats","zh-Hans":"属性","zh-Hant":"屬性","ja":"能力値"},"quest.cond.stat":{"ko":"능력치 분배 {n}회","en":"Allocate stats {n} times","zh-Hans":"分配属性{n}次","zh-Hant":"分配屬性{n}次","ja":"能力値振り分け{n}回"},"quest.name.gaugeD3":{"ko":"꾸준히","en":"Consistency","zh-Hans":"持之以恒","zh-Hant":"持之以恆","ja":"コツコツ"},"quest.cond.gaugeD3":{"ko":"일일 3/3 받기 {n}일","en":"Claim daily 3/3 on {n} days","zh-Hans":"{n}天领取每日3/3","zh-Hant":"{n}天領取每日3/3","ja":"デイリー3/3を{n}日受け取る"}};
+    const L10N_DATA = {"rank.tab.dps":{"ko":"DPS","en":"DPS","zh-Hans":"DPS","zh-Hant":"DPS","ja":"DPS"},"rank.tab.level":{"ko":"레벨","en":"Level","zh-Hans":"等级","zh-Hant":"等級","ja":"レベル"},"rank.tab.mastery":{"ko":"숙련","en":"Mastery","zh-Hans":"熟练","zh-Hant":"熟練","ja":"熟練"},"rank.tab.dan":{"ko":"단수","en":"Grade","zh-Hans":"段位","zh-Hant":"段位","ja":"段位"},"rank.updated":{"ko":"갱신 {time}","en":"Updated {time}","zh-Hans":"更新于 {time}","zh-Hant":"更新於 {time}","ja":"{time} 更新"},"rank.outside":{"ko":"100위 밖","en":"Not in top 100","zh-Hans":"未上榜","zh-Hant":"未上榜","ja":"圏外"},"buff.gold3":{"ko":"골드 ×3","en":"Gold ×3","zh-Hans":"金币×3","zh-Hant":"金幣×3","ja":"ゴールド×3"},"buff.mastery3":{"ko":"숙련도 경험치 ×3","en":"Mastery XP ×3","zh-Hans":"熟练度经验×3","zh-Hant":"熟練度經驗×3","ja":"熟練度EXP×3"},"buff.dan3":{"ko":"단수 경험치 ×3","en":"Grade XP ×3","zh-Hans":"段位经验×3","zh-Hant":"段位經驗×3","ja":"段位EXP×3"},"buff.duration":{"ko":"{m}:{ss}","en":"{m}:{ss}","zh-Hans":"{m}:{ss}","zh-Hant":"{m}:{ss}","ja":"{m}:{ss}"},"buff.daily_limit":{"ko":"오늘 {n}/3","en":"Today {n}/3","zh-Hans":"今日 {n}/3","zh-Hant":"今日 {n}/3","ja":"本日 {n}/3"},"orbfind.maxlevel_note":{"ko":"만렙: 크레딧만 나와요","en":"Max level: Credits only","zh-Hans":"满级：只会出现信用点","zh-Hant":"滿級：只會出現信用點","ja":"Lv.MAX：クレジットのみ出現"},"mastery.cap_warn":{"ko":"숙련도 상한 {cap} (플레이어 Lv {lv}에 {next})","en":"Mastery cap {cap} (Player Lv {lv} → {next})","zh-Hans":"熟练度上限 {cap}（玩家Lv.{lv}时 {next}）","zh-Hant":"熟練度上限 {cap}（玩家Lv.{lv}時 {next}）","ja":"熟練度上限 {cap}（プレイヤーLv{lv}で{next}）"},"mastery.max":{"ko":"숙련도 최대","en":"Mastery maxed","zh-Hans":"熟练度已满","zh-Hant":"熟練度已滿","ja":"熟練度MAX"},"belt.none":{"ko":"무띠","en":"No Belt","zh-Hans":"无带","zh-Hant":"無帶","ja":"帯なし"},"belt.white":{"ko":"흰띠","en":"White Belt","zh-Hans":"白带","zh-Hant":"白帶","ja":"白帯"},"belt.yellow":{"ko":"노란띠","en":"Yellow Belt","zh-Hans":"黄带","zh-Hant":"黃帶","ja":"黄帯"},"belt.orange":{"ko":"주황띠","en":"Orange Belt","zh-Hans":"橙带","zh-Hant":"橙帶","ja":"オレンジ帯"},"belt.green":{"ko":"초록띠","en":"Green Belt","zh-Hans":"绿带","zh-Hant":"綠帶","ja":"緑帯"},"belt.skyblue":{"ko":"하늘띠","en":"Sky Belt","zh-Hans":"天蓝带","zh-Hant":"天藍帶","ja":"水色帯"},"belt.blue":{"ko":"파란띠","en":"Blue Belt","zh-Hans":"蓝带","zh-Hant":"藍帶","ja":"青帯"},"belt.purple":{"ko":"보라띠","en":"Purple Belt","zh-Hans":"紫带","zh-Hant":"紫帶","ja":"紫帯"},"belt.brown":{"ko":"갈색띠","en":"Brown Belt","zh-Hans":"棕带","zh-Hant":"棕帶","ja":"茶帯"},"belt.black":{"ko":"검은띠","en":"Black Belt","zh-Hans":"黑带","zh-Hant":"黑帶","ja":"黒帯"},"belt.redwhite":{"ko":"홍백띠","en":"Red-White Belt","zh-Hans":"红白带","zh-Hant":"紅白帶","ja":"紅白帯"},"belt.red":{"ko":"빨간띠","en":"Red Belt","zh-Hans":"红带","zh-Hant":"紅帶","ja":"紅帯"},"belt.dawn":{"ko":"여명띠","en":"Dawn Belt","zh-Hans":"黎明带","zh-Hant":"黎明帶","ja":"黎明帯"},"sub.name":{"ko":"월정액","en":"Monthly Card","zh-Hans":"月卡","zh-Hant":"月卡","ja":"月額カード"},"sub.coming_soon":{"ko":"준비 중","en":"Coming soon","zh-Hans":"敬请期待","zh-Hant":"敬請期待","ja":"準備中"},"sub.days_left":{"ko":"{d}일 남음","en":"{d} days left","zh-Hans":"还剩{d}天","zh-Hant":"還剩{d}天","ja":"あと{d}日"},"sub.expire_soon":{"ko":"월정액이 {d}일 뒤 끝나요","en":"Monthly Card ends in {d} days","zh-Hans":"月卡将在{d}天后到期","zh-Hant":"月卡將在{d}天後到期","ja":"月額カードはあと{d}日で終了します"},"sub.expire_today":{"ko":"월정액이 오늘 끝나요","en":"Monthly Card ends today","zh-Hans":"月卡今天到期","zh-Hant":"月卡今天到期","ja":"月額カードは本日終了します"},"belt.stripe":{"ko":"{belt} {n}줄","en":"{belt} Stripe {n}","zh-Hans":"{belt}·{n}杠","zh-Hant":"{belt}·{n}槓","ja":"{belt}{n}本"},"belt.dan":{"ko":"{belt} {n}단","en":"{belt} Dan {n}","zh-Hans":"{belt}{n}段","zh-Hant":"{belt}{n}段","ja":"{belt}{n}段"},"skin.gardener":{"ko":"꽃밭 정원사","en":"Blossom Gardener","zh-Hans":"花田园丁","zh-Hant":"花田園丁","ja":"花畑の庭師"},"skin.smith":{"ko":"견습 대장장이","en":"Apprentice Smith","zh-Hans":"见习铁匠","zh-Hant":"見習鐵匠","ja":"見習い鍛冶師"},"skin.archer":{"ko":"숲의 궁수","en":"Forest Archer","zh-Hans":"森林弓手","zh-Hant":"森林弓手","ja":"森の弓使い"},"skin.frostmage":{"ko":"서리 마법사","en":"Frost Mage","zh-Hans":"冰霜法师","zh-Hant":"冰霜法師","ja":"霜の魔法使い"},"skin.captain":{"ko":"바다 선장","en":"Sea Captain","zh-Hans":"海洋船长","zh-Hant":"海洋船長","ja":"大海の船長"},"skin.paladin":{"ko":"백은 성기사","en":"Silver Paladin","zh-Hans":"白银圣骑士","zh-Hant":"白銀聖騎士","ja":"白銀の聖騎士"},"skin.assassin":{"ko":"그림자 자객","en":"Shadow Assassin","zh-Hans":"暗影刺客","zh-Hant":"暗影刺客","ja":"影の刺客"},"skin.dragonknight":{"ko":"용비늘 기사","en":"Dragonscale Knight","zh-Hans":"龙鳞骑士","zh-Hant":"龍鱗騎士","ja":"竜鱗の騎士"},"skin.dancer":{"ko":"벚꽃 무희","en":"Sakura Dancer","zh-Hans":"樱花舞姬","zh-Hant":"櫻花舞姬","ja":"桜の舞姫"},"skin.deepqueen":{"ko":"심해 여왕","en":"Deep Sea Queen","zh-Hans":"深海女王","zh-Hant":"深海女王","ja":"深海の女王"},"skin.clockwork":{"ko":"태엽 마도사","en":"Clockwork Magus","zh-Hans":"发条魔导师","zh-Hant":"發條魔導師","ja":"からくり魔導士"},"skin.stormknight":{"ko":"폭풍 기사","en":"Storm Knight","zh-Hans":"风暴骑士","zh-Hant":"風暴騎士","ja":"嵐の騎士"},"skin.witch":{"ko":"흑요 마녀","en":"Obsidian Witch","zh-Hans":"黑曜魔女","zh-Hant":"黑曜魔女","ja":"黒曜の魔女"},"skin.archangel":{"ko":"성운 대천사","en":"Nebula Archangel","zh-Hans":"星云大天使","zh-Hant":"星雲大天使","ja":"星雲の大天使"},"pet.ember_puppy":{"ko":"불씨 강아지","en":"Ember Puppy","zh-Hans":"火苗小狗","zh-Hant":"火苗小狗","ja":"火種わんこ"},"pet.ginger_cat":{"ko":"치즈 길냥이","en":"Ginger Stray","zh-Hans":"流浪小橘","zh-Hant":"流浪小橘","ja":"野良の茶トラ"},"event.crossroads":{"ko":"갈림길 원정","en":"Crossroads Expedition","zh-Hans":"岔路远征","zh-Hant":"岔路遠征","ja":"分かれ道遠征"},"event.crossroads_tab":{"ko":"갈림길","en":"Crossroads","zh-Hans":"岔路","zh-Hant":"岔路","ja":"分かれ道"},"event.tab.roulette":{"ko":"돌림판","en":"Wheel","zh-Hans":"转盘","zh-Hant":"轉盤","ja":"ルーレット"},"event.tab.orbfind":{"ko":"구슬 찾기","en":"Orb Hunt","zh-Hans":"找珠子","zh-Hant":"找珠子","ja":"玉探し"},"event.tab.supply":{"ko":"보급 투하","en":"Airdrop","zh-Hans":"空投","zh-Hant":"空投","ja":"補給投下"},"event.tab.bounty":{"ko":"현상수배","en":"Bounty","zh-Hans":"悬赏","zh-Hant":"懸賞","ja":"賞金首"},"crossroads.charging":{"ko":"{mm:ss} 뒤 출발","en":"Departs in {mm:ss}","zh-Hans":"{mm:ss}后出发","zh-Hant":"{mm:ss}後出發","ja":"{mm:ss}後に出発"},"crossroads.choose":{"ko":"문을 골라요","en":"Choose a door","zh-Hans":"选择一扇门","zh-Hant":"選擇一扇門","ja":"扉を選ぼう"},"crossroads.pass":{"ko":"통과!","en":"Cleared!","zh-Hans":"通过！","zh-Hant":"通過！","ja":"突破！"},"crossroads.stage_reward":{"ko":"{n}단계 보상: {tier}","en":"Stage {n} reward: {tier}","zh-Hans":"第{n}关奖励：{tier}","zh-Hant":"第{n}關獎勵：{tier}","ja":"ステージ{n}報酬：{tier}"},"crossroads.btn_next":{"ko":"다음 문으로","en":"Next Door","zh-Hans":"下一扇门","zh-Hant":"下一扇門","ja":"次の扉へ"},"crossroads.btn_claim_reward":{"ko":"보상 받기","en":"Claim Reward","zh-Hans":"领取奖励","zh-Hant":"領取獎勵","ja":"受け取る"},"crossroads.complete":{"ko":"원정 완료!","en":"Expedition Complete!","zh-Hans":"远征完成！","zh-Hant":"遠征完成！","ja":"遠征完了！"},"crossroads.blocked":{"ko":"막힌 길이에요","en":"Dead end","zh-Hans":"此路不通","zh-Hant":"此路不通","ja":"行き止まり！"},"crossroads.toast_got":{"ko":"{item} ×{n} 받았어요","en":"Got {item} ×{n}","zh-Hans":"获得 {item} ×{n}","zh-Hant":"獲得 {item} ×{n}","ja":"{item} ×{n}を獲得"},"common.ok":{"ko":"확인","en":"OK","zh-Hans":"确定","zh-Hant":"確定","ja":"OK"},"wheel.top_reward":{"ko":"최고 보상!","en":"Top Reward!","zh-Hans":"最高奖励！","zh-Hant":"最高獎勵！","ja":"最高報酬！"},"rouletteSpin":{"ko":"돌리기","en":"Turn","zh-Hans":"转动","zh-Hant":"轉動","ja":"まわす"},"common.claim":{"ko":"받기","en":"Claim","zh-Hans":"领取","zh-Hant":"領取","ja":"受け取る"},"reward.title.purchase":{"ko":"{name} 구매","en":"Purchased {name}","zh-Hans":"购买：{name}","zh-Hant":"購買：{name}","ja":"{name}を購入"},"reward.title.attend":{"ko":"출석 {n}일차 보상","en":"Day {n} Check-in Reward","zh-Hans":"第{n}天签到奖励","zh-Hant":"第{n}天簽到獎勵","ja":"出席{n}日目の報酬"},"reward.title.mail":{"ko":"우편 수령","en":"Mail Claimed","zh-Hans":"领取邮件","zh-Hant":"領取郵件","ja":"メール受け取り"},"reward.title.mail_n":{"ko":"우편 {k}통 수령","en":"{k} Mails Claimed","zh-Hans":"领取 {k} 封邮件","zh-Hant":"領取 {k} 封郵件","ja":"メール{k}通受け取り"},"reward.title.coupon":{"ko":"쿠폰 보상","en":"Coupon Reward","zh-Hans":"兑换码奖励","zh-Hant":"兌換碼獎勵","ja":"クーポン報酬"},"reward.title.coupon_named":{"ko":"쿠폰 보상 · {title}","en":"Coupon Reward · {title}","zh-Hans":"兑换码奖励 · {title}","zh-Hant":"兌換碼獎勵 · {title}","ja":"クーポン報酬 · {title}"},"reward.title.bounty":{"ko":"현상수배 보상 · 경험치 ×{mult} · 상자 {k}개","en":"Bounty Reward · XP ×{mult} · {k} Boxes","zh-Hans":"悬赏奖励 · 经验×{mult} · 宝箱{k}个","zh-Hant":"懸賞獎勵 · 經驗×{mult} · 寶箱{k}個","ja":"賞金首報酬 · EXP×{mult} · 箱{k}個"},"reward.title.supply":{"ko":"보급 보상","en":"Airdrop Reward","zh-Hans":"空投奖励","zh-Hant":"空投獎勵","ja":"補給報酬"},"reward.title.supply_gold":{"ko":"황금 보급!","en":"Golden Airdrop!","zh-Hans":"黄金空投！","zh-Hant":"黃金空投！","ja":"黄金の補給！"},"reward.title.orbfind":{"ko":"구슬 찾기 보상","en":"Orb Hunt Reward","zh-Hans":"找珠子奖励","zh-Hant":"找珠子獎勵","ja":"玉探し報酬"},"reward.title.wheel_ticket":{"ko":"돌림판 · {label} 1장 (인벤토리 소비 탭)","en":"Wheel · {label} ×1 (Inventory › Consumables)","zh-Hans":"转盘 · {label} ×1（背包 › 消耗品）","zh-Hant":"轉盤 · {label} ×1（背包 › 消耗品）","ja":"ルーレット · {label}×1（所持品 › 消費）"},"reward.title.wheel_top":{"ko":"돌림판 최고 보상! 골드 · 숙련도 · 단수 ×3 동시 {min}분","en":"Wheel Top Reward! Gold · Mastery · Grade ×3 for {min} min","zh-Hans":"转盘最高奖励！金币·熟练度·段位 ×3 同时 {min}分钟","zh-Hant":"轉盤最高獎勵！金幣·熟練度·段位 ×3 同時 {min}分鐘","ja":"ルーレット最高報酬！ゴールド・熟練度・段位 ×3 同時{min}分"},"reward.title.wheel_buff":{"ko":"돌림판 · {label} {min}분 ({time} 남음)","en":"Wheel · {label} {min} min ({time} left)","zh-Hans":"转盘 · {label} {min}分钟（还剩 {time}）","zh-Hant":"轉盤 · {label} {min}分鐘（還剩 {time}）","ja":"ルーレット · {label} {min}分（あと {time}）"},"reward.title.shop":{"ko":"상점 · {label}","en":"Shop · {label}","zh-Hans":"商店 · {label}","zh-Hant":"商店 · {label}","ja":"ショップ · {label}"},"reward.title.sub_daily":{"ko":"월정액 · 오늘의 크레딧","en":"Monthly Card · Today's Credits","zh-Hans":"月卡 · 今日信用点","zh-Hant":"月卡 · 今日信用點","ja":"月額カード · 本日のクレジット"},"mail.sub_expire.title":{"ko":"월정액 만료 안내","en":"Monthly Card Notice","zh-Hans":"月卡到期提醒","zh-Hant":"月卡到期提醒","ja":"月額カード終了のお知らせ"},"mail.sub_expire_d3.body":{"ko":"월정액이 3일 뒤 끝나요.\n남은 기간에도 매일 우편으로 크레딧이 들어와요.","en":"Your Monthly Card ends in 3 days.\nCredits will keep arriving in your mail daily until then.","zh-Hans":"月卡将在3天后到期。\n剩余期间每天仍会通过邮件发放信用点。","zh-Hant":"月卡將在3天後到期。\n剩餘期間每天仍會透過郵件發放信用點。","ja":"月額カードはあと3日で終了します。\n残りの期間も毎日メールでクレジットが届きます。"},"mail.sub_expire_d0.body":{"ko":"월정액이 오늘 끝나요.\n우편함의 크레딧을 잊지 말고 받아 가세요.","en":"Your Monthly Card ends today.\nDon't forget to claim the Credits in your mailbox.","zh-Hans":"月卡今天到期。\n别忘了领取邮箱里的信用点。","zh-Hant":"月卡今天到期。\n別忘了領取信箱裡的信用點。","ja":"月額カードは本日終了します。\nメールボックスのクレジットを忘れずに受け取ってください。"},"wheel.stat_wait":{"ko":"돌림판 대기 시간","en":"Wheel Cooldown","zh-Hans":"转盘冷却时间","zh-Hant":"轉盤冷卻時間","ja":"ルーレット待ち時間"},"wheel.aria_turn":{"ko":"돌림판 돌리기","en":"Turn the wheel","zh-Hans":"转动转盘","zh-Hant":"轉動轉盤","ja":"ルーレットをまわす"},"event.btn_title":{"ko":"이벤트 (돌림판 · 구슬 찾기 · 보급 투하 · 현상수배 · 갈림길)","en":"Events (Wheel · Orb Hunt · Airdrop · Bounty · Crossroads)","zh-Hans":"活动（转盘 · 找珠子 · 空投 · 悬赏 · 岔路）","zh-Hant":"活動（轉盤 · 找珠子 · 空投 · 懸賞 · 岔路）","ja":"イベント（ルーレット・玉探し・補給投下・賞金首・分かれ道）"},"buff.section_sources":{"ko":"버프 (돌림판 · 이용권 · 일일 퀘스트)","en":"Buffs (Wheel · Tickets · Daily Quests)","zh-Hans":"增益（转盘 · 道具券 · 每日任务）","zh-Hant":"增益（轉盤 · 道具券 · 每日任務）","ja":"バフ（ルーレット・チケット・デイリー）"},"reward.title.quest_daily":{"ko":"일일 퀘스트 「{name}」 보상","en":"Daily Quest “{name}” Reward","zh-Hans":"每日任务「{name}」奖励","zh-Hant":"每日任務「{name}」獎勵","ja":"デイリークエスト「{name}」報酬"},"reward.title.quest_all_daily":{"ko":"일일 퀘스트 모두 받기 ({n})","en":"Daily Quests: Claim All ({n})","zh-Hans":"每日任务 全部领取（{n}）","zh-Hant":"每日任務 全部領取（{n}）","ja":"デイリークエスト一括受け取り（{n}）"},"reward.title.gauge_daily":{"ko":"일일 게이지 {i}/3 상자","en":"Daily Gauge {i}/3 Box","zh-Hans":"每日进度 {i}/3 宝箱","zh-Hant":"每日進度 {i}/3 寶箱","ja":"デイリーゲージ {i}/3 の箱"},"reward.title.quest_weekly":{"ko":"주간 퀘스트 「{name}」 보상","en":"Weekly Quest “{name}” Reward","zh-Hans":"每周任务「{name}」奖励","zh-Hant":"每週任務「{name}」獎勵","ja":"ウィークリークエスト「{name}」報酬"},"reward.title.quest_all_weekly":{"ko":"주간 퀘스트 모두 받기 ({n})","en":"Weekly Quests: Claim All ({n})","zh-Hans":"每周任务 全部领取（{n}）","zh-Hant":"每週任務 全部領取（{n}）","ja":"ウィークリークエスト一括受け取り（{n}）"},"reward.title.gauge_weekly":{"ko":"주간 게이지 {i}/3 상자","en":"Weekly Gauge {i}/3 Box","zh-Hans":"每周进度 {i}/3 宝箱","zh-Hant":"每週進度 {i}/3 寶箱","ja":"ウィークリーゲージ {i}/3 の箱"},"reward.title.quest_monthly":{"ko":"월간 퀘스트 「{name}」 보상","en":"Monthly Quest “{name}” Reward","zh-Hans":"每月任务「{name}」奖励","zh-Hant":"每月任務「{name}」獎勵","ja":"マンスリークエスト「{name}」報酬"},"reward.title.quest_all_monthly":{"ko":"월간 퀘스트 모두 받기 ({n})","en":"Monthly Quests: Claim All ({n})","zh-Hans":"每月任务 全部领取（{n}）","zh-Hant":"每月任務 全部領取（{n}）","ja":"マンスリークエスト一括受け取り（{n}）"},"reward.title.gauge_monthly":{"ko":"월간 게이지 {i}/3 상자","en":"Monthly Gauge {i}/3 Box","zh-Hans":"每月进度 {i}/3 宝箱","zh-Hant":"每月進度 {i}/3 寶箱","ja":"マンスリーゲージ {i}/3 の箱"},"reward.title.quest_mail_n":{"ko":"퀘스트 우편 {k}통 수령","en":"{k} Quest Mails Claimed","zh-Hans":"领取 {k} 封任务邮件","zh-Hant":"領取 {k} 封任務郵件","ja":"クエストメール{k}通受け取り"},"reward.title.choice":{"ko":"갈림길 원정","en":"Crossroads Expedition","zh-Hans":"岔路远征","zh-Hant":"岔路遠征","ja":"分かれ道遠征"},"wardrobe.slot.hat":{"ko":"모자","en":"Hat","zh-Hans":"帽子","zh-Hant":"帽子","ja":"帽子"},"wardrobe.slot.earring":{"ko":"귀걸이","en":"Earrings","zh-Hans":"耳环","zh-Hant":"耳環","ja":"イヤリング"},"wardrobe.slot.pet":{"ko":"꾸미기 펫","en":"Companion","zh-Hans":"伙伴","zh-Hant":"夥伴","ja":"おとも"},"wardrobe.slot.aura":{"ko":"오라","en":"Aura","zh-Hans":"光环","zh-Hant":"光環","ja":"オーラ"},"wardrobe.unequip":{"ko":"해제","en":"Remove","zh-Hans":"卸下","zh-Hant":"卸下","ja":"外す"},"wardrobe.item.cos_hat_1":{"ko":"금장 지휘모","en":"Gold Command Cap","zh-Hans":"金饰指挥帽","zh-Hant":"金飾指揮帽","ja":"金章の指揮帽"},"wardrobe.item.cos_hat_2":{"ko":"별빛 베레","en":"Starlight Beret","zh-Hans":"星光贝雷帽","zh-Hant":"星光貝雷帽","ja":"星明かりベレー"},"wardrobe.item.cos_hat_3":{"ko":"은빛 깃투구","en":"Silver Plumed Helm","zh-Hans":"银羽头盔","zh-Hant":"銀羽頭盔","ja":"銀の羽根兜"},"wardrobe.item.cos_hat_4":{"ko":"밤하늘 고깔","en":"Night Sky Cone Hat","zh-Hans":"夜空尖帽","zh-Hant":"夜空尖帽","ja":"夜空のとんがり帽"},"wardrobe.item.cos_hat_5":{"ko":"꼬마 왕관","en":"Tiny Crown","zh-Hans":"迷你王冠","zh-Hant":"迷你王冠","ja":"ちび王冠"},"wardrobe.item.cos_ear_1":{"ko":"금 고리","en":"Gold Hoops","zh-Hans":"金圈耳环","zh-Hant":"金圈耳環","ja":"金のフープ"},"wardrobe.item.cos_ear_2":{"ko":"청록 물방울","en":"Teal Droplet","zh-Hans":"青绿水滴","zh-Hant":"青綠水滴","ja":"青緑のしずく"},"wardrobe.item.cos_ear_3":{"ko":"별 조각","en":"Star Shard","zh-Hans":"星辰碎片","zh-Hant":"星辰碎片","ja":"星のかけら"},"wardrobe.item.cos_ear_4":{"ko":"은 초승달","en":"Silver Crescent","zh-Hans":"银色新月","zh-Hant":"銀色新月","ja":"銀の三日月"},"wardrobe.item.cos_ear_5":{"ko":"불씨 깃","en":"Ember Feather","zh-Hans":"火苗羽饰","zh-Hant":"火苗羽飾","ja":"火種の羽根"},"wardrobe.item.cos_pet_1":{"ko":"꼬마 드론","en":"Mini Drone","zh-Hans":"迷你无人机","zh-Hant":"迷你無人機","ja":"ちびドローン"},"wardrobe.item.cos_pet_2":{"ko":"아기 그리핀","en":"Baby Griffin","zh-Hans":"狮鹫宝宝","zh-Hant":"獅鷲寶寶","ja":"ベビーグリフォン"},"wardrobe.item.cos_pet_3":{"ko":"태엽 생쥐","en":"Clockwork Mouse","zh-Hans":"发条小鼠","zh-Hant":"發條小鼠","ja":"からくりネズミ"},"wardrobe.item.cos_pet_4":{"ko":"반딧불 정령","en":"Firefly Sprite","zh-Hans":"萤火精灵","zh-Hant":"螢火精靈","ja":"ホタルの精"},"wardrobe.item.cos_pet_5":{"ko":"아기 푸른 용","en":"Baby Blue Dragon","zh-Hans":"小蓝龙","zh-Hant":"小藍龍","ja":"ちび青ドラゴン"},"wardrobe.item.cos_aura_1":{"ko":"청록 물결","en":"Teal Ripple","zh-Hans":"青绿波纹","zh-Hant":"青綠波紋","ja":"青緑の波紋"},"wardrobe.item.cos_aura_2":{"ko":"금빛 불씨","en":"Golden Embers","zh-Hans":"金色火苗","zh-Hant":"金色火苗","ja":"金色の火の粉"},"wardrobe.item.cos_aura_3":{"ko":"별가루","en":"Stardust","zh-Hans":"星尘","zh-Hant":"星塵","ja":"星くず"},"wardrobe.item.cos_aura_4":{"ko":"보랏빛 안개","en":"Violet Mist","zh-Hans":"紫色薄雾","zh-Hant":"紫色薄霧","ja":"紫の霧"},"wardrobe.item.cos_aura_5":{"ko":"푸른 전류","en":"Blue Static","zh-Hans":"蓝色电流","zh-Hant":"藍色電流","ja":"青い電流"},"unitPanel.mySpecBasis":{"ko":"내 스펙 기준","en":"Based on your stats","zh-Hans":"按我的属性","zh-Hant":"按我的屬性","ja":"自分の能力値基準"},"rank.title":{"ko":"랭킹","en":"Ranking","zh-Hans":"排行榜","zh-Hant":"排行榜","ja":"ランキング"},"shop.title":{"ko":"상점","en":"Shop","zh-Hans":"商店","zh-Hant":"商店","ja":"ショップ"},"shop.tab.skin":{"ko":"스킨","en":"Skins","zh-Hans":"皮肤","zh-Hant":"造型","ja":"スキン"},"shop.tab.pet":{"ko":"펫","en":"Pets","zh-Hans":"宠物","zh-Hant":"寵物","ja":"ペット"},"shop.tab.buff":{"ko":"버프","en":"Buffs","zh-Hans":"增益","zh-Hant":"增益","ja":"バフ"},"shop.btn_buy":{"ko":"구매","en":"Buy","zh-Hans":"购买","zh-Hant":"購買","ja":"購入"},"shop.owned":{"ko":"보유","en":"Owned","zh-Hans":"持有","zh-Hant":"持有","ja":"所持"},"skin.c50a":{"ko":"견습 상인","en":"Novice Merchant","zh-Hans":"见习商人","zh-Hant":"見習商人","ja":"見習い商人"},"skin.c50b":{"ko":"견습 학자","en":"Apprentice Scholar","zh-Hans":"见习学者","zh-Hant":"見習學者","ja":"見習い学者"},"skin.c100a":{"ko":"홍련 검객","en":"Crimson Blade","zh-Hans":"红莲剑客","zh-Hant":"紅蓮劍客","ja":"紅蓮の剣士"},"skin.c100b":{"ko":"괴수 사냥꾼","en":"Beast Hunter","zh-Hans":"猛兽猎人","zh-Hant":"猛獸獵人","ja":"魔獣狩り"},"skin.c300":{"ko":"창공 발키리","en":"Sky Valkyrie","zh-Hans":"苍穹女武神","zh-Hant":"蒼穹女武神","ja":"蒼穹のヴァルキリー"},"skin.c500":{"ko":"달빛 여제","en":"Moonlight Empress","zh-Hans":"月光女帝","zh-Hant":"月光女帝","ja":"月光の女帝"},"pet.paid1":{"ko":"꼬마 흑룡","en":"Black Dragonling","zh-Hans":"小黑龙","zh-Hant":"小黑龍","ja":"ちび黒竜"},"pet.paid2":{"ko":"달토끼","en":"Moon Bunny","zh-Hans":"月兔","zh-Hant":"月兔","ja":"月うさぎ"},"pet.paid3":{"ko":"보물 여우","en":"Treasure Fox","zh-Hans":"寻宝狐狸","zh-Hant":"尋寶狐狸","ja":"お宝ギツネ"},"unitPanel.atk":{"ko":"공격력","en":"ATK","zh-Hans":"攻击力","zh-Hant":"攻擊力","ja":"攻撃力"},"unitPanel.spd":{"ko":"공속","en":"ASPD","zh-Hans":"攻速","zh-Hant":"攻速","ja":"攻撃速度"},"unitPanel.dps":{"ko":"DPS","en":"DPS","zh-Hans":"DPS","zh-Hant":"DPS","ja":"DPS"},"signup.nickTooLong":{"ko":"닉네임은 한글 {wide}자(영문 {narrow}자)까지 쓸 수 있어요","en":"Nickname: max {narrow} chars ({wide} CJK)","zh-Hans":"昵称最多{wide}个汉字（英文{narrow}个）","zh-Hant":"暱稱最多{wide}個中文字（英文{narrow}個）","ja":"ニックネームは全角{wide}字（半角{narrow}字）まで"},"sub.daily_mail_info":{"ko":"매일 우편으로 {n} 크레딧이 지급돼요","en":"{n} Credits sent to your mail daily","zh-Hans":"每天通过邮件发放{n}信用点","zh-Hant":"每天透過郵件發放{n}信用點","ja":"毎日メールで{n}クレジットが届きます"},"mail.sub_daily.title":{"ko":"월정액 일일 크레딧","en":"Monthly Card Daily Credits","zh-Hans":"月卡每日信用点","zh-Hant":"月卡每日信用點","ja":"月額カード デイリークレジット"},"mail.sub_daily.body":{"ko":"오늘의 월정액 크레딧 {n}개가 도착했어요.","en":"Today's {n} Monthly Card Credits have arrived.","zh-Hans":"今日月卡信用点{n}个已送达。","zh-Hant":"今日月卡信用點{n}個已送達。","ja":"本日の月額カードクレジット{n}個が届きました。"},"buff.use_toast":{"ko":"{name} 사용 · {time} 남음","en":"Used {name} · {time} left","zh-Hans":"已使用{name} · 还剩 {time}","zh-Hant":"已使用{name} · 還剩 {time}","ja":"{name}を使用 · あと {time}"},"inquiry.title":{"ko":"문의하기","en":"Contact Us","zh-Hans":"联系客服","zh-Hant":"聯絡客服","ja":"お問い合わせ"},"inquiry.placeholder":{"ko":"문의 내용을 적어 주세요","en":"Describe your issue","zh-Hans":"请输入咨询内容","zh-Hant":"請輸入諮詢內容","ja":"お問い合わせ内容を入力"},"inquiry.btn_send":{"ko":"보내기","en":"Send","zh-Hans":"发送","zh-Hant":"發送","ja":"送信"},"inquiry.limit":{"ko":"문의는 하루 {n}번까지 보낼 수 있어요","en":"Up to {n} inquiries per day","zh-Hans":"每天最多可提交{n}次咨询","zh-Hant":"每天最多可提交{n}次諮詢","ja":"お問い合わせは1日{n}回まで"},"mail.inquiry_reply.title":{"ko":"문의 답변이 도착했어요","en":"Reply to your inquiry","zh-Hans":"您的咨询已有回复","zh-Hant":"您的諮詢已有回覆","ja":"お問い合わせへの回答が届きました"},"mail.inquiry_reply.body":{"ko":"보낸 문의: {question}\n\n답변: {answer}","en":"Your inquiry: {question}\n\nReply: {answer}","zh-Hans":"您的咨询：{question}\n\n回复：{answer}","zh-Hant":"您的諮詢：{question}\n\n回覆：{answer}","ja":"お問い合わせ内容：{question}\n\n回答：{answer}"},"chat.placeholder":{"ko":"메시지 입력","en":"Type a message","zh-Hans":"输入消息","zh-Hant":"輸入訊息","ja":"メッセージを入力"},"chat.cooldown_toast":{"ko":"{s}초 뒤에 다시 보낼 수 있어요","en":"You can send again in {s}s","zh-Hans":"{s}秒后可再次发送","zh-Hant":"{s}秒後可再次發送","ja":"{s}秒後に再送信できます"},"wardrobe.equip_stats":{"ko":"성능 장착","en":"Equip Stats","zh-Hans":"装备属性","zh-Hant":"裝備屬性","ja":"性能で装備"},"wardrobe.equip_look":{"ko":"보이기 장착","en":"Equip Look","zh-Hans":"装备外观","zh-Hant":"裝備外觀","ja":"見た目で装備"},"map.tab.puzzle":{"ko":"퍼즐 맵","en":"Puzzle","zh-Hans":"拼图地图","zh-Hant":"拼圖地圖","ja":"パズル"},"map.tab.paid":{"ko":"유료 맵","en":"Paid","zh-Hans":"付费地图","zh-Hant":"付費地圖","ja":"有料"},"inquiry.status.pending":{"ko":"대기","en":"Pending","zh-Hans":"待处理","zh-Hant":"待處理","ja":"受付待ち"},"inquiry.status.processing":{"ko":"처리 중","en":"In progress","zh-Hans":"处理中","zh-Hant":"處理中","ja":"対応中"},"inquiry.status.answered":{"ko":"답변 완료","en":"Answered","zh-Hans":"已回复","zh-Hant":"已回覆","ja":"回答済み"},"wardrobe.item.cos_hat_6":{"ko":"보석 삼중관","en":"Gem Triple Crown","zh-Hans":"宝石三重冠","zh-Hant":"寶石三重冠","ja":"宝石の三重冠"},"wardrobe.item.cos_hat_7":{"ko":"황금 깃 투구","en":"Golden Plumed Helm","zh-Hans":"黄金羽盔","zh-Hant":"黃金羽盔","ja":"黄金の羽根兜"},"wardrobe.item.cos_hat_8":{"ko":"별무리 마도 모자","en":"Starfield Mage Hat","zh-Hans":"星群魔导帽","zh-Hant":"星群魔導帽","ja":"星団の魔導帽"},"wardrobe.item.cos_ear_6":{"ko":"루비 늘어진 귀걸이","en":"Ruby Drop Earrings","zh-Hans":"红宝石垂坠耳环","zh-Hant":"紅寶石垂墜耳環","ja":"ルビードロップ"},"wardrobe.item.cos_ear_7":{"ko":"달빛 진주 고리","en":"Moon Pearl Hoops","zh-Hans":"月光珍珠耳圈","zh-Hant":"月光珍珠耳圈","ja":"月光の真珠フープ"},"wardrobe.item.cos_ear_8":{"ko":"프리즘 결정","en":"Prism Crystal","zh-Hans":"棱镜水晶","zh-Hant":"稜鏡水晶","ja":"プリズム結晶"},"wardrobe.item.cos_pet_6":{"ko":"황금 날개 고양이","en":"Golden Winged Cat","zh-Hans":"金翼小猫","zh-Hant":"金翼小貓","ja":"金の翼ネコ"},"wardrobe.item.cos_pet_7":{"ko":"아기 불새","en":"Baby Firebird","zh-Hans":"火鸟宝宝","zh-Hant":"火鳥寶寶","ja":"炎の小鳥"},"wardrobe.item.cos_pet_8":{"ko":"보석 등껍질 거북","en":"Gem-Shell Turtle","zh-Hans":"宝石甲壳龟","zh-Hant":"寶石甲殼龜","ja":"宝石甲羅ガメ"},"wardrobe.item.cos_aura_6":{"ko":"꽃잎 바람","en":"Petal Breeze","zh-Hans":"花瓣微风","zh-Hant":"花瓣微風","ja":"花びらの風"},"wardrobe.item.cos_aura_7":{"ko":"황금 깃털","en":"Golden Feathers","zh-Hans":"金色羽毛","zh-Hant":"金色羽毛","ja":"黄金の羽根"},"wardrobe.item.cos_aura_8":{"ko":"얼음 결정","en":"Ice Crystals","zh-Hans":"冰晶","zh-Hant":"冰晶","ja":"氷の結晶"},"map.paid_1":{"ko":"벚꽃 정원","en":"Sakura Garden","zh-Hans":"樱花庭园","zh-Hant":"櫻花庭園","ja":"桜の庭園"},"map.paid_2":{"ko":"황혼 오아시스","en":"Twilight Oasis","zh-Hans":"黄昏绿洲","zh-Hant":"黃昏綠洲","ja":"黄昏のオアシス"},"map.paid_3":{"ko":"심해 산호 궁전","en":"Deep Coral Palace","zh-Hans":"深海珊瑚宫","zh-Hant":"深海珊瑚宮","ja":"深海珊瑚の宮殿"},"map.paid_4":{"ko":"별빛 시계탑 도시","en":"Starlit Clock City","zh-Hans":"星光钟楼之城","zh-Hant":"星光鐘樓之城","ja":"星降る時計塔の街"},"map.paid_5":{"ko":"무지개 폭포 왕궁","en":"Rainbowfall Palace","zh-Hans":"彩虹瀑布王宫","zh-Hant":"彩虹瀑布王宮","ja":"虹の滝の王宮"},"map.puzzle_21":{"ko":"극야 빙원","en":"Polar Night Tundra","zh-Hans":"极夜冰原","zh-Hant":"極夜冰原","ja":"極夜の氷原"},"map.puzzle_21_mood":{"ko":"긴 밤의 얼음판, 하늘에 첫 빛줄기가 희미하게","en":"Ice under a long night, a first faint light above","zh-Hans":"漫漫长夜的冰原，天边泛起第一缕微光","zh-Hant":"漫漫長夜的冰原，天邊泛起第一縷微光","ja":"長い夜の氷原、空に最初の光がかすかに"},"map.puzzle_22":{"ko":"온천 설산","en":"Hot Spring Peaks","zh-Hans":"温泉雪山","zh-Hant":"溫泉雪山","ja":"雪山温泉"},"map.puzzle_22_mood":{"ko":"눈밭 틈으로 김 오르는 온천","en":"Hot springs steaming through the snow","zh-Hans":"雪地缝隙间热气升腾的温泉","zh-Hant":"雪地縫隙間熱氣升騰的溫泉","ja":"雪原の隙間から湯けむりが立つ温泉"},"map.puzzle_23":{"ko":"유황 분기공 지대","en":"Sulfur Vents","zh-Hans":"硫磺喷气孔","zh-Hant":"硫磺噴氣孔","ja":"硫黄の噴気地帯"},"map.puzzle_23_mood":{"ko":"노란 유황 연기와 갈라진 대지","en":"Yellow sulfur smoke over cracked earth","zh-Hans":"黄色硫磺烟雾与龟裂的大地","zh-Hant":"黃色硫磺煙霧與龜裂的大地","ja":"黄色い硫黄の煙とひび割れた大地"},"map.puzzle_24":{"ko":"용암 지류 협로","en":"Lava Branch Pass","zh-Hans":"熔岩支流峡道","zh-Hant":"熔岩支流峽道","ja":"溶岩支流の峡路"},"map.puzzle_24_mood":{"ko":"가는 용암 줄기들이 모여드는 협곡","en":"A canyon where thin lava streams meet","zh-Hans":"细细熔岩汇聚的峡谷","zh-Hant":"細細熔岩匯聚的峽谷","ja":"細い溶岩の流れが集まる峡谷"},"map.puzzle_25":{"ko":"흑요석 다리","en":"Obsidian Bridge","zh-Hans":"黑曜石之桥","zh-Hant":"黑曜石之橋","ja":"黒曜石の橋"},"map.puzzle_25_mood":{"ko":"용암 위로 솟은 검은 유리 다리","en":"A black glass bridge rising over lava","zh-Hans":"横跨熔岩之上的黑色玻璃桥","zh-Hant":"橫跨熔岩之上的黑色玻璃橋","ja":"溶岩の上にそびえる黒いガラスの橋"},"map.puzzle_26":{"ko":"화산재 구름 봉우리","en":"Ashcloud Peak","zh-Hans":"火山灰云峰","zh-Hant":"火山灰雲峰","ja":"火山灰の雲峰"},"map.puzzle_26_mood":{"ko":"재 구름 위 금빛 봉우리","en":"A golden peak above clouds of ash","zh-Hans":"灰云之上的金色山峰","zh-Hant":"灰雲之上的金色山峰","ja":"灰の雲の上の金色の峰"},"map.puzzle_27":{"ko":"구름 계단 정원","en":"Cloudstair Garden","zh-Hans":"云阶庭园","zh-Hant":"雲階庭園","ja":"雲の階段庭園"},"map.puzzle_27_mood":{"ko":"떠 있는 바위 위 금빛 계단 정원","en":"A golden stair garden on floating rocks","zh-Hans":"浮空岩石上的金色阶梯庭园","zh-Hant":"浮空岩石上的金色階梯庭園","ja":"浮かぶ岩の上の金色の階段庭園"},"map.puzzle_28":{"ko":"떠도는 룬 섬","en":"Drifting Rune Isle","zh-Hans":"漂浮符文岛","zh-Hant":"漂浮符文島","ja":"漂うルーン島"},"map.puzzle_28_mood":{"ko":"떠 있는 섬들에 분홍 · 보라 룬 원진이 켜지기 시작","en":"Pink and violet rune circles wake on floating isles","zh-Hans":"浮空岛上，粉紫色符文法阵开始亮起","zh-Hant":"浮空島上，粉紫色符文法陣開始亮起","ja":"浮島にピンクと紫のルーン陣が灯り始める"},"map.puzzle_29":{"ko":"룬 탑 공방","en":"Rune Tower Forge","zh-Hans":"符文塔工坊","zh-Hant":"符文塔工坊","ja":"ルーン塔の工房"},"map.puzzle_29_mood":{"ko":"아직 룬이 살아 있는 보랏빛 탑 공방","en":"A violet tower workshop where runes still glow","zh-Hans":"符文仍在闪耀的紫色塔中工坊","zh-Hant":"符文仍在閃耀的紫色塔中工坊","ja":"まだルーンが生きている紫の塔の工房"},"map.puzzle_30":{"ko":"무너진 마도 성채","en":"Fallen Mage Keep","zh-Hans":"坍塌魔导要塞","zh-Hant":"坍塌魔導要塞","ja":"崩れた魔導城塞"},"map.puzzle_30_mood":{"ko":"꺼져 가는 룬과 무너진 성벽","en":"Fading runes and crumbled walls","zh-Hans":"渐熄的符文与崩塌的城墙","zh-Hant":"漸熄的符文與崩塌的城牆","ja":"消えゆくルーンと崩れた城壁"},"map.paid_1_mood":{"ko":"꽃잎 날리는 정원","en":"A garden of drifting petals","zh-Hans":"花瓣纷飞的庭园","zh-Hant":"花瓣紛飛的庭園","ja":"花びらが舞う庭園"},"map.paid_2_mood":{"ko":"물결 이는 황혼의 샘","en":"A rippling spring at dusk","zh-Hans":"泛起涟漪的黄昏之泉","zh-Hant":"泛起漣漪的黃昏之泉","ja":"さざ波立つ黄昏の泉"},"map.paid_3_mood":{"ko":"물빛과 거품이 흐르는 산호 궁전","en":"A coral palace of shimmering water and bubbles","zh-Hans":"水光与气泡流动的珊瑚宫殿","zh-Hant":"水光與氣泡流動的珊瑚宮殿","ja":"水の光と泡が流れる珊瑚の宮殿"},"map.paid_4_mood":{"ko":"톱니가 돌고 등불이 켜진 도시","en":"A city of turning gears and glowing lamps","zh-Hans":"齿轮转动、灯火通明的城市","zh-Hant":"齒輪轉動、燈火通明的城市","ja":"歯車が回り灯りがともる街"},"map.paid_5_mood":{"ko":"무지개 빛 폭포가 흐르는 금빛 왕궁","en":"A golden palace with rainbow waterfalls","zh-Hans":"彩虹瀑布流淌的金色王宫","zh-Hant":"彩虹瀑布流淌的金色王宮","ja":"虹色の滝が流れる金色の王宮"},"map.n_0":{"ko":"기본 전장","en":"Base Battlefield","zh-Hans":"基本战场","zh-Hant":"基本戰場","ja":"基本の戦場"},"map.n_0_mood":{"ko":"지금의 전장","en":"The battlefield as it is","zh-Hans":"当前的战场","zh-Hant":"當前的戰場","ja":"いつもの戦場"},"map.n_1":{"ko":"새벽 초원","en":"Dawn Meadow","zh-Hans":"黎明草原","zh-Hant":"黎明草原","ja":"夜明けの草原"},"map.n_1_mood":{"ko":"이슬 맺힌 풀밭, 고요한 시작","en":"Dewy grass, a quiet start","zh-Hans":"露珠点点的草地，宁静的开始","zh-Hant":"露珠點點的草地，寧靜的開始","ja":"露に濡れた草原、静かな始まり"},"map.n_2":{"ko":"이끼 숲","en":"Mossy Forest","zh-Hans":"苔藓森林","zh-Hant":"苔蘚森林","ja":"苔の森"},"map.n_2_mood":{"ko":"이끼 덮인 바위와 고사리 그늘","en":"Mossy rocks in fern shade","zh-Hans":"长满苔藓的岩石与蕨类树荫","zh-Hant":"長滿苔蘚的岩石與蕨類樹蔭","ja":"苔むした岩とシダの木陰"},"map.n_3":{"ko":"발광 버섯 숲","en":"Glowshroom Forest","zh-Hans":"发光蘑菇森林","zh-Hant":"發光蘑菇森林","ja":"光るキノコの森"},"map.n_3_mood":{"ko":"어둠 속에 청보라 버섯이 깜빡인다","en":"Blue-violet mushrooms flicker in the dark","zh-Hans":"黑暗中蓝紫色蘑菇忽明忽暗","zh-Hant":"黑暗中藍紫色蘑菇忽明忽暗","ja":"闇の中で青紫のキノコが瞬く"},"map.n_4":{"ko":"숲의 옛 유적","en":"Old Forest Ruins","zh-Hans":"森林古遗迹","zh-Hant":"森林古遺跡","ja":"森の古代遺跡"},"map.n_4_mood":{"ko":"덩굴에 감긴 돌판, 잊힌 문양","en":"Vine-wrapped slabs, forgotten patterns","zh-Hans":"藤蔓缠绕的石板，被遗忘的纹样","zh-Hant":"藤蔓纏繞的石板，被遺忘的紋樣","ja":"ツタに覆われた石板、忘れられた紋様"},"map.n_5":{"ko":"안개 호수","en":"Misty Lake","zh-Hans":"迷雾湖泊","zh-Hant":"迷霧湖泊","ja":"霧の湖"},"map.n_5_mood":{"ko":"잔잔한 물웅덩이와 갈대숲","en":"Still pools and reed beds","zh-Hans":"平静的水洼与芦苇丛","zh-Hant":"平靜的水窪與蘆葦叢","ja":"静かな水たまりと葦原"},"map.n_6":{"ko":"붉은 협곡","en":"Red Canyon","zh-Hans":"赤红峡谷","zh-Hant":"赤紅峽谷","ja":"赤い峡谷"},"map.n_6_mood":{"ko":"바람에 깎인 사암 협곡","en":"A sandstone canyon carved by wind","zh-Hans":"风蚀而成的砂岩峡谷","zh-Hant":"風蝕而成的砂岩峽谷","ja":"風に削られた砂岩の峡谷"},"map.n_7":{"ko":"수정 동굴","en":"Crystal Cave","zh-Hans":"水晶洞窟","zh-Hant":"水晶洞窟","ja":"水晶の洞窟"},"map.n_7_mood":{"ko":"결정이 빛을 머금은 동굴","en":"A cave of light-filled crystals","zh-Hans":"晶体蕴含光芒的洞窟","zh-Hant":"晶體蘊含光芒的洞窟","ja":"結晶が光を宿す洞窟"},"map.n_8":{"ko":"빙하 평원","en":"Glacier Plains","zh-Hans":"冰川平原","zh-Hant":"冰川平原","ja":"氷河の平原"},"map.n_8_mood":{"ko":"얼음판 아래로 금이 흐른다","en":"Cracks run beneath the ice","zh-Hans":"冰面下裂纹蔓延","zh-Hant":"冰面下裂紋蔓延","ja":"氷の下にひびが走る"},"map.n_9":{"ko":"오로라 설원","en":"Aurora Snowfield","zh-Hans":"极光雪原","zh-Hant":"極光雪原","ja":"オーロラ雪原"},"map.n_9_mood":{"ko":"설원 위 빛의 커튼","en":"Curtains of light over the snow","zh-Hans":"雪原上的光之帷幕","zh-Hant":"雪原上的光之帷幕","ja":"雪原にかかる光のカーテン"},"map.n_10":{"ko":"화산 평원","en":"Volcanic Plains","zh-Hans":"火山平原","zh-Hant":"火山平原","ja":"火山平原"},"map.n_10_mood":{"ko":"대지 틈으로 용암이 숨 쉰다","en":"Lava breathes through cracks in the earth","zh-Hans":"熔岩在大地裂缝中呼吸","zh-Hant":"熔岩在大地裂縫中呼吸","ja":"大地の裂け目で溶岩が息づく"},"map.n_11":{"ko":"용암 강","en":"Lava River","zh-Hans":"熔岩河","zh-Hant":"熔岩河","ja":"溶岩の川"},"map.n_11_mood":{"ko":"끓는 용암 강이 대지를 가른다","en":"A boiling lava river splits the land","zh-Hans":"沸腾的熔岩河劈开大地","zh-Hant":"沸騰的熔岩河劈開大地","ja":"煮えたぎる溶岩の川が大地を裂く"},"map.n_12":{"ko":"천공의 섬","en":"Sky Island","zh-Hans":"天空之岛","zh-Hant":"天空之島","ja":"天空の島"},"map.n_12_mood":{"ko":"구름 위 금빛 돌섬","en":"Golden stone isles above the clouds","zh-Hans":"云上的金色石岛","zh-Hant":"雲上的金色石島","ja":"雲の上の金色の石の島"},"map.n_13":{"ko":"마법 결계","en":"Arcane Barrier","zh-Hans":"魔法结界","zh-Hant":"魔法結界","ja":"魔法結界"},"map.n_13_mood":{"ko":"룬 원진이 겹겹이 맴돈다","en":"Rune circles spin layer upon layer","zh-Hans":"符文法阵层层盘旋","zh-Hant":"符文法陣層層盤旋","ja":"ルーン陣が幾重にも巡る"},"map.n_14":{"ko":"폐허 도시","en":"Ruined City","zh-Hans":"废墟都市","zh-Hant":"廢墟都市","ja":"廃墟都市"},"map.n_14_mood":{"ko":"무너진 블록과 녹슨 철근","en":"Collapsed blocks and rusted rebar","zh-Hans":"崩塌的楼块与生锈的钢筋","zh-Hant":"崩塌的樓塊與生鏽的鋼筋","ja":"崩れたブロックと錆びた鉄筋"},"map.n_15":{"ko":"네온 도시","en":"Neon City","zh-Hans":"霓虹都市","zh-Hant":"霓虹都市","ja":"ネオン都市"},"map.n_15_mood":{"ko":"비 젖은 옥상의 네온","en":"Neon on rain-soaked rooftops","zh-Hans":"雨湿屋顶上的霓虹","zh-Hant":"雨濕屋頂上的霓虹","ja":"雨に濡れた屋上のネオン"},"map.n_16":{"ko":"궤도 정거장","en":"Orbital Station","zh-Hans":"轨道空间站","zh-Hant":"軌道太空站","ja":"軌道ステーション"},"map.n_16_mood":{"ko":"갑판 너머로 별이 흐른다","en":"Stars drift past the deck","zh-Hans":"甲板外星辰流动","zh-Hant":"甲板外星辰流動","ja":"デッキの向こうを星が流れる"},"map.n_17":{"ko":"소행성 대","en":"Asteroid Belt","zh-Hans":"小行星带","zh-Hant":"小行星帶","ja":"小惑星帯"},"map.n_17_mood":{"ko":"운석구 사이 별 먼지","en":"Stardust among the craters","zh-Hans":"陨石坑间的星尘","zh-Hant":"隕石坑間的星塵","ja":"クレーターの間の星くず"},"map.n_18":{"ko":"성운 회랑","en":"Nebula Corridor","zh-Hans":"星云回廊","zh-Hant":"星雲迴廊","ja":"星雲の回廊"},"map.n_18_mood":{"ko":"성운이 흐르는 회랑","en":"A corridor of flowing nebulae","zh-Hans":"星云流淌的回廊","zh-Hant":"星雲流淌的迴廊","ja":"星雲が流れる回廊"},"map.n_19":{"ko":"블랙홀 관측소","en":"Black Hole Outpost","zh-Hans":"黑洞观测站","zh-Hant":"黑洞觀測站","ja":"ブラックホール観測所"},"map.n_19_mood":{"ko":"강착원반이 대지를 휘감는다","en":"An accretion disk coils around the land","zh-Hans":"吸积盘缠绕着大地","zh-Hant":"吸積盤纏繞著大地","ja":"降着円盤が大地を取り巻く"},"map.n_20":{"ko":"창세의 성역","en":"Creation Sanctum","zh-Hans":"创世圣域","zh-Hant":"創世聖域","ja":"創世の聖域"},"map.n_20_mood":{"ko":"프리즘 빛과 별의 금문양","en":"Prism light and golden star patterns","zh-Hans":"棱镜之光与星辰金纹","zh-Hant":"稜鏡之光與星辰金紋","ja":"プリズムの光と星の金紋様"},"dummy.too_strong_toast":{"ko":"데미지 부족! 허수아비 단계를 내리세요","en":"Not enough damage! Lower the dummy level","zh-Hans":"伤害不足！请降低木桩等级","zh-Hant":"傷害不足！請降低木樁等級","ja":"ダメージ不足！木人の段階を下げよう"},"tutorial.main_2":{"ko":"친구랑 하고 싶다면 방을 만들거나 들어가요.\n같이 파티 보스를 잡을 수 있어요.","en":"Want to play with friends? Create or join a room.\nYou can take on party bosses together.","zh-Hans":"想和朋友一起玩？创建或加入房间吧。\n可以一起挑战组队首领。","zh-Hant":"想和朋友一起玩？建立或加入房間吧。\n可以一起挑戰組隊首領。","ja":"友だちと遊ぶなら、ルームを作るか参加しよう。\n一緒にパーティーボスを倒せるよ。"},"skinStat.atk":{"ko":"공격력 +{n}%","en":"ATK +{n}%","zh-Hans":"攻击力 +{n}%","zh-Hant":"攻擊力 +{n}%","ja":"攻撃力 +{n}%"},"skinStat.gold":{"ko":"골드 획득량 +{n}%","en":"Gold gain +{n}%","zh-Hans":"金币获取 +{n}%","zh-Hant":"金幣獲取 +{n}%","ja":"ゴールド獲得量 +{n}%"},"skinStat.exp":{"ko":"경험치 3종 +{n}%","en":"All XP +{n}%","zh-Hans":"三种经验 +{n}%","zh-Hant":"三種經驗 +{n}%","ja":"経験値3種 +{n}%"},"skinStat.pbDmg":{"ko":"개인 보스 피해 +{n}%","en":"Personal boss DMG +{n}%","zh-Hans":"个人首领伤害 +{n}%","zh-Hant":"個人首領傷害 +{n}%","ja":"個人ボスダメージ +{n}%"},"skinStat.zbDmg":{"ko":"파티 보스 피해 +{n}%","en":"Party boss DMG +{n}%","zh-Hans":"组队首领伤害 +{n}%","zh-Hant":"組隊首領傷害 +{n}%","ja":"パーティーボスダメージ +{n}%"},"hud.unit_align":{"ko":"유닛 정렬","en":"Line Up","zh-Hans":"整顿队列","zh-Hant":"整頓隊列","ja":"隊列整頓"},"hud.hunt_deploy":{"ko":"사냥 배치","en":"Deploy","zh-Hans":"派遣狩猎","zh-Hant":"派遣狩獵","ja":"狩場へ出撃"},"hud.base_return":{"ko":"본진 복귀","en":"Recall","zh-Hans":"返回本阵","zh-Hant":"返回本陣","ja":"本陣へ帰還"},"purify.tab":{"ko":"정화","en":"Purify","zh-Hans":"净化","zh-Hant":"淨化","ja":"浄化"},"purify.btn_selected":{"ko":"선택 유닛 정화","en":"Purify Selected","zh-Hans":"净化所选","zh-Hant":"淨化所選","ja":"選択を浄化"},"purify.auto":{"ko":"자동 정화","en":"Auto Purify","zh-Hans":"自动净化","zh-Hant":"自動淨化","ja":"自動浄化"},"purify.auto_by_tier":{"ko":"단계별 자동 정화","en":"Auto Purify by Tier","zh-Hans":"按阶段自动净化","zh-Hant":"按階段自動淨化","ja":"段階別自動浄化"},"purify.cost":{"ko":"정화 비용","en":"Purify Cost","zh-Hans":"净化费用","zh-Hant":"淨化費用","ja":"浄化コスト"},"purify.cost_each":{"ko":"정화 비용 1기 {g} G","en":"Purify cost: {g} G each","zh-Hans":"净化费用 每个{g} G","zh-Hant":"淨化費用 每個{g} G","ja":"浄化コスト 1体{g} G"},"purify.none":{"ko":"정화할 유닛이 없습니다.","en":"No units to purify.","zh-Hans":"没有可净化的单位。","zh-Hant":"沒有可淨化的單位。","ja":"浄化できるユニットがありません。"},"purify.hunt_blocked":{"ko":"사냥터 유닛은 본진으로 불러온 뒤 정화할 수 있습니다.","en":"Recall hunting units to base before purifying.","zh-Hans":"猎场单位需召回本阵后才能净化。","zh-Hant":"獵場單位需召回本陣後才能淨化。","ja":"狩場のユニットは本陣に戻してから浄化できます。"},"purify.result":{"ko":"{label} {n}기 정화","en":"Purified {label} ×{n}","zh-Hans":"净化 {label} ×{n}","zh-Hant":"淨化 {label} ×{n}","ja":"{label}を{n}体浄化"},"purify.result_short_gold":{"ko":"{want}기 중 {n}기 정화 · 골드 부족","en":"Purified {n} of {want} · Not enough gold","zh-Hans":"{want}个中净化了{n}个 · 金币不足","zh-Hant":"{want}個中淨化了{n}個 · 金幣不足","ja":"{want}体中{n}体浄化・ゴールド不足"},"purify.not_allowed":{"ko":"정화 불가","en":"Can't purify","zh-Hans":"无法净化","zh-Hant":"無法淨化","ja":"浄化不可"},"stat.purify_cost_down":{"ko":"정화 비용 감소","en":"Purify Cost Down","zh-Hans":"净化费用减少","zh-Hant":"淨化費用減少","ja":"浄化コスト減少"},"quest.cond.purify15":{"ko":"15강 이상 정화 {n}기","en":"Purify {n} units of +15 or higher","zh-Hans":"净化{n}个+15以上单位","zh-Hant":"淨化{n}個+15以上單位","ja":"+15以上を{n}体浄化"},"tutorial.tip_purify15":{"ko":"15강부터는 정화할 수 있어요.\n정화하면 숙련도가 올라요.","en":"From +15, you can purify units.\nPurifying raises Mastery.","zh-Hans":"从+15开始可以净化单位。\n净化后熟练度会提升。","zh-Hant":"從+15開始可以淨化單位。\n淨化後熟練度會提升。","ja":"+15から浄化できるよ。\n浄化すると熟練度が上がる。"},"quest.name.crystalUse":{"ko":"크리스탈 쓰기","en":"Use Crystals","zh-Hans":"使用水晶","zh-Hant":"使用水晶","ja":"クリスタル使用"},"quest.cond.crystalUse":{"ko":"크리스탈로 능력치 {n}단계 올리기","en":"Raise stats {n} levels with Crystals","zh-Hans":"用水晶提升属性{n}级","zh-Hant":"用水晶提升屬性{n}級","ja":"クリスタルで能力値を{n}段階上げる"},"quest.name.petTry":{"ko":"펫 강화 도전","en":"Pet Enhance Tries","zh-Hans":"宠物强化挑战","zh-Hant":"寵物強化挑戰","ja":"ペット強化チャレンジ"},"quest.cond.petTry":{"ko":"펫 강화 {n}회 시도","en":"Attempt {n} pet enhances","zh-Hans":"尝试强化宠物{n}次","zh-Hant":"嘗試強化寵物{n}次","ja":"ペット強化に{n}回挑戦"},"quest.name.crGet":{"ko":"카드 · 룬 얻기","en":"Get Cards & Runes","zh-Hans":"获得卡牌・符文","zh-Hant":"獲得卡牌・符文","ja":"カード・ルーン入手"},"quest.cond.crGet":{"ko":"카드 · 룬 {n}장 얻기","en":"Get {n} cards or runes","zh-Hans":"获得{n}张卡牌或符文","zh-Hant":"獲得{n}張卡牌或符文","ja":"カード・ルーンを{n}枚入手"},"quest.name.buffSec":{"ko":"버프 시간","en":"Buff Time","zh-Hans":"增益时间","zh-Hant":"增益時間","ja":"バフ時間"},"quest.cond.buffSec":{"ko":"×3 버프 {n}분 켜 두기","en":"Keep ×3 buffs on for {n} min","zh-Hans":"×3增益持续{n}分钟","zh-Hant":"×3增益持續{n}分鐘","ja":"×3バフを{n}分維持"},"quest.name.wqClaim":{"ko":"주간 미션 모으기","en":"Weekly Missions","zh-Hans":"收集每周任务","zh-Hant":"收集每週任務","ja":"ウィークリー達成"},"quest.cond.wqClaim":{"ko":"주간 미션 {n}개 받기","en":"Claim {n} weekly missions","zh-Hans":"领取{n}个每周任务","zh-Hant":"領取{n}個每週任務","ja":"ウィークリーミッションを{n}個受け取る"},"quest.name.dqClaim":{"ko":"일일 미션 모으기","en":"Daily Missions","zh-Hans":"收集每日任务","zh-Hant":"收集每日任務","ja":"デイリー達成"},"quest.cond.dqClaim":{"ko":"일일 미션 {n}개 받기","en":"Claim {n} daily missions","zh-Hans":"领取{n}个每日任务","zh-Hant":"領取{n}個每日任務","ja":"デイリーミッションを{n}個受け取る"},"quest.name.supply":{"ko":"보급","en":"Airdrop","zh-Hans":"空投","zh-Hant":"空投","ja":"補給"},"quest.cond.supply":{"ko":"보급 투하 {n}회","en":"{n} Airdrops","zh-Hans":"空投{n}次","zh-Hant":"空投{n}次","ja":"補給投下{n}回"},"quest.name.purify":{"ko":"정화","en":"Purify","zh-Hans":"净化","zh-Hant":"淨化","ja":"浄化"},"quest.name.enh":{"ko":"강화","en":"Enhance","zh-Hans":"强化","zh-Hant":"強化","ja":"強化"},"quest.cond.enh":{"ko":"강화 성공 {n}회","en":"{n} successful enhances","zh-Hans":"强化成功{n}次","zh-Hant":"強化成功{n}次","ja":"強化成功{n}回"},"quest.name.pboss_daily":{"ko":"보스","en":"Boss","zh-Hans":"首领","zh-Hant":"首領","ja":"ボス"},"quest.name.pboss":{"ko":"보스 사냥","en":"Boss Hunt","zh-Hans":"首领狩猎","zh-Hant":"首領狩獵","ja":"ボス狩り"},"quest.cond.pboss":{"ko":"개인 보스 처치 {n}회","en":"Defeat personal bosses {n} times","zh-Hans":"击败个人首领{n}次","zh-Hant":"擊敗個人首領{n}次","ja":"個人ボス撃破{n}回"},"quest.name.box":{"ko":"상자","en":"Boxes","zh-Hans":"宝箱","zh-Hant":"寶箱","ja":"箱"},"quest.cond.box":{"ko":"상자 열기 {n}개","en":"Open {n} boxes","zh-Hans":"开启{n}个宝箱","zh-Hant":"開啟{n}個寶箱","ja":"箱を{n}個開ける"},"quest.name.bounty_daily":{"ko":"긴급 현상수배","en":"Urgent Bounty","zh-Hans":"紧急悬赏","zh-Hant":"緊急懸賞","ja":"緊急賞金首"},"quest.name.bounty":{"ko":"현상수배","en":"Bounty","zh-Hans":"悬赏","zh-Hant":"懸賞","ja":"賞金首"},"quest.cond.bounty":{"ko":"현상수배 {n}회","en":"{n} Bounties","zh-Hans":"悬赏{n}次","zh-Hant":"懸賞{n}次","ja":"賞金首{n}回"},"quest.name.mapPiece":{"ko":"맵 조각","en":"Map Pieces","zh-Hans":"地图碎片","zh-Hant":"地圖碎片","ja":"マップピース"},"quest.cond.mapPiece":{"ko":"피스 맞추기 {n}개","en":"Place {n} map pieces","zh-Hans":"拼上{n}块地图碎片","zh-Hant":"拼上{n}塊地圖碎片","ja":"ピースを{n}個はめる"},"quest.name.roulette":{"ko":"돌림판","en":"Wheel","zh-Hans":"转盘","zh-Hant":"轉盤","ja":"ルーレット"},"quest.cond.roulette":{"ko":"돌림판 {n}회","en":"Turn the Wheel {n} times","zh-Hans":"转动转盘{n}次","zh-Hant":"轉動轉盤{n}次","ja":"ルーレット{n}回"},"quest.name.shell":{"ko":"구슬 찾기","en":"Orb Hunt","zh-Hans":"找珠子","zh-Hant":"找珠子","ja":"玉探し"},"quest.cond.shell":{"ko":"구슬 찾기 {n}회","en":"{n} Orb Hunts","zh-Hans":"找珠子{n}次","zh-Hant":"找珠子{n}次","ja":"玉探し{n}回"},"quest.name.zboss":{"ko":"파티","en":"Party","zh-Hans":"组队","zh-Hant":"組隊","ja":"パーティー"},"quest.cond.zboss":{"ko":"파티 보스 처치 {n}회","en":"Defeat party bosses {n} times","zh-Hans":"击败组队首领{n}次","zh-Hant":"擊敗組隊首領{n}次","ja":"パーティーボス撃破{n}回"},"quest.name.play":{"ko":"접속","en":"Online","zh-Hans":"在线","zh-Hant":"在線","ja":"オンライン"},"quest.cond.play_min":{"ko":"플레이 {n}분","en":"Play for {n} min","zh-Hans":"游玩{n}分钟","zh-Hant":"遊玩{n}分鐘","ja":"{n}分プレイ"},"quest.name.play_long":{"ko":"오래 접속","en":"Long Session","zh-Hans":"长时间在线","zh-Hant":"長時間在線","ja":"長時間プレイ"},"quest.cond.play_hours":{"ko":"플레이 누적 {n}시간","en":"Play {n} h in total","zh-Hans":"累计游玩{n}小时","zh-Hant":"累計遊玩{n}小時","ja":"累計{n}時間プレイ"},"quest.name.stat":{"ko":"능력치","en":"Stats","zh-Hans":"属性","zh-Hant":"屬性","ja":"能力値"},"quest.cond.stat":{"ko":"능력치 분배 {n}회","en":"Allocate stats {n} times","zh-Hans":"分配属性{n}次","zh-Hant":"分配屬性{n}次","ja":"能力値振り分け{n}回"},"quest.name.gaugeD3":{"ko":"꾸준히","en":"Consistency","zh-Hans":"持之以恒","zh-Hant":"持之以恆","ja":"コツコツ"},"quest.cond.gaugeD3":{"ko":"일일 3/3 받기 {n}일","en":"Claim daily 3/3 on {n} days","zh-Hans":"{n}天领取每日3/3","zh-Hant":"{n}天領取每日3/3","ja":"デイリー3/3を{n}日受け取る"},"supply.next_in":{"ko":"다음 보급까지 {time}","en":"Next airdrop in {time}","zh-Hans":"距下次空投 {time}","zh-Hant":"距下次空投 {time}","ja":"次の補給まで {time}"},"supply.grade.normal":{"ko":"일반","en":"Normal","zh-Hans":"普通","zh-Hant":"普通","ja":"ノーマル"},"supply.grade.rare":{"ko":"고급","en":"Rare","zh-Hans":"高级","zh-Hant":"高級","ja":"レア"},"supply.grade.gold":{"ko":"황금","en":"Golden","zh-Hans":"黄金","zh-Hant":"黃金","ja":"黄金"},"hud.units":{"ko":"유닛","en":"Units","zh-Hans":"单位","zh-Hant":"單位","ja":"兵力"},"crossroads.tier.normal":{"ko":"일반","en":"Normal","zh-Hans":"普通","zh-Hant":"普通","ja":"ノーマル"},"crossroads.tier.rare":{"ko":"고급","en":"Rare","zh-Hans":"高级","zh-Hant":"高級","ja":"レア"},"crossroads.tier.gold":{"ko":"황금","en":"Golden","zh-Hans":"黄金","zh-Hant":"黃金","ja":"黄金"},"crossroads.stage_reward_short":{"ko":"{n}단계 보상: {tier}","en":"Stage {n}: {tier}","zh-Hans":"第{n}关奖励：{tier}","zh-Hant":"第{n}關獎勵：{tier}","ja":"ステージ{n}報酬：{tier}"}};
     const L10N_LANG = (() => { try { const q = new URLSearchParams(location.search).get("lang"); return ["en", "zh-Hans", "zh-Hant", "ja"].includes(q) ? q : "ko"; } catch (e) { return "ko"; } })();
     try { document.documentElement.lang = L10N_LANG; } catch (e) {} // 12-15 기획: <html lang>도 같이(간체 · 번체 · 일본식 자형 선택)
     const L10N_KO = {
@@ -15740,7 +15792,7 @@
       for (const d of [...PAID_PETS, ...PET_DEFS]) if (PET_K[d.id]) d.name = tk("pet." + PET_K[d.id]);
       for (const t of RANK_TABS) t.label = tk("rank.tab." + ({ dps: "dps", lv: "level", ms: "mastery", dan: "dan" })[t.id]);
       { const be = document.getElementById("btn-event"); if (be) be.title = tk("event.btn_title"); }
-      for (const el of document.querySelectorAll("[data-tk]")) el.textContent = tk(el.dataset.tk); // 12-15 정적 글자 = 로컬_03 키(세 버튼 hud.* · 정화 purify.*)
+      for (const el of document.querySelectorAll("[data-tk]")) { const t = tk(el.dataset.tk); if (t !== el.dataset.tk) el.textContent = t; } // 키가 아직 없으면 ko 글자 그대로 // 12-15 정적 글자 = 로컬_03 키(세 버튼 hud.* · 정화 purify.*)
       { // 12-15 정화 명칭(로컬_03 v0.39): tk보다 먼저 만들어진 표의 글자를 키로
         const tm = TICKET_TYPES.find((x) => x.type === "mastery"); if (tm) tm.label = tk("buff.mastery3");
         for (const g of Object.values(CRYSTAL_STAT_DEFS)) for (const d of g) if (d.key === "sellCut") d.label = tk("stat.purify_cost_down");
@@ -15992,18 +16044,7 @@
       if (mailId === "all" && state.sca.qMail && state.sca.qMail.length) window.claimQuestMail("all"); // 44 퀘스트 우편도 함께
       let targets = mailId === "all" ? unclaimedMail.slice() : unclaimedMail.filter((m) => m.id === mailId);
       if (!targets.length) return;
-      // 31-3: 유닛 우편은 본진 빈자리가 모자라면 받지 않는다(우편 유지 · 일부 수령 없음). 「모두 받기」는 들어가지 못하는 유닛 우편만 건너뛴다
-      {
-        let free = Math.max(0, MAX_TOTAL_UNITS - state.units.length), skipped = 0, short = 0;
-        targets = targets.filter((m) => {
-          const need = rewardUnitCount(m.items);
-          if (need <= free) { free -= need; return true; }
-          skipped++; short = Math.max(short, need - free);
-          return false;
-        });
-        if (skipped) showToast(`본진 빈자리 ${short}칸 부족${mailId === "all" ? ` — 유닛 우편 ${skipped}통은 남겨 둡니다` : " — 우편은 그대로 남습니다"}`, "warn");
-        if (!targets.length) return;
-      }
+      // 12-15 사용자 크리티컬(T-05): 유닛 우편도 한도와 관계없이 바로 수령(종전 「본진 빈자리 n칸 부족」 판정 · 토스트 삭제)
       mailClaimBusy = true;
       const gained = [];
       let readOnly = 0; // 12-14 보상 없는 알림 우편(sub_expire_* 등) = 확인 처리
@@ -17193,7 +17234,7 @@
       if (shellRound && shellRound.phase === "done") shellRound = null;
       if (supplyRound && supplyRound.phase !== "reveal") supplyRound = null;
       activeEventTab = null;
-      if (pendingSupply) { const p = pendingSupply; pendingSupply = null; startSupplyDropFx(p.c, p.res, p.got); if (!p.c.huntUp) rewardPopup(rt("reward.title.supply"), supplyRewardItems(p.res)); } // 41: 받기 = 닫는 순간 맵 낙하 · 12-14 통합 보상 팝업(황금 보급은 낙하 연출 끝에 따로)
+      if (pendingSupply) { const p = pendingSupply; pendingSupply = null; startSupplyDropFx(p.c, p.res, p.got); if (true) rewardPopup(rt("reward.title.supply"), supplyRewardItems(p.res)); } // 41: 받기 = 닫는 순간 맵 낙하 · 12-14 통합 보상 팝업(황금 보급은 낙하 연출 끝에 따로)
       if (pendingShellPopup) { const it = pendingShellPopup; pendingShellPopup = null; rewardPopup(rt("reward.title.orbfind"), it); }
     };
     // 12-12 상시 규칙(기획 승인): 탭 = 아이콘 + 짧은 글자. 남은 시간 · 진행 상태는 선택 탭 본문 맨 위 한 줄(#event-status)로 — 정보 삭제 없음
@@ -17434,7 +17475,7 @@
     window.closeShellGame = () => window.closeEventModal();
 
     // ── 17-B3 보급 투하: 캡슐 3개 중 1개 선택 → 3개 모두 공개(고른 것만 지급)
-    const SUPPLY_LABEL = { unit: "유닛 보급", box: "상자 보급", buff: "버프 보급", mix: "혼합 보급", elite: "정예 보급", special: "특급 보급", jackpot: "황금 보급" }; // 12-14 도박 연상 금지: 잭팟 → 황금 보급
+    const SUPPLY_LABEL = new Proxy({}, { get: (_, k) => { const r = SUPPLY_BY_KIND[k]; if (!r) return String(k); const t = tk(r.key); return t !== r.key ? t : r.label; } }); // 12-15 = SUPPLY_TABLE(로컬 키 · 없으면 label)
     let supplyRound = null; // { phase: "pick" | "reveal" | "done" }
     let pendingShellPopup = null; // 12-14 구슬 찾기 결과 → 받기(닫기) 때 통합 보상 팝업
     // 보급 지급 결과 → 보상 항목(유닛은 강별 · 상자 · 티켓은 id별)
@@ -17448,9 +17489,9 @@
     }
     let pendingSupply = null; // 41: 팝업에서 열어 본 뒤 「받기」(닫기)를 누르면 맵 낙하 연출 { c, res, got }
     // 41-3 등급(보이는 강조만 — 굴림 · 지급 불변): 일반 · 좋음 · 대박
-    const SUPPLY_GRADE = { unit: 0, box: 0, buff: 0, mix: 1, elite: 1, special: 2, jackpot: 2 };
+    const SUPPLY_GRADE = Object.fromEntries(SUPPLY_TABLE.map((r) => [r.kind, r.grade])); // 12-15 = SUPPLY_TABLE
     const SUPPLY_GRADE_COL = ["#38bdf8", "#c084fc", "#fde047"];
-    const SUPPLY_KIND_ICON = { unit: "swords", box: "gift", buff: "ticket", mix: "sparkle", elite: "star", special: "trophy", jackpot: "burst" };
+    const SUPPLY_KIND_ICON = Object.fromEntries(SUPPLY_TABLE.map((r) => [r.kind, r.icon])); // 12-15 = SUPPLY_TABLE
     // 보급 캡슐 그림(팝업 · 맵 낙하 공용) — 원점 = 캡슐 바닥 가운데, 높이 62 · 폭 34
     function supplyPodSvg(id) {
       return `<g class="sp-body">
@@ -17492,13 +17533,17 @@
       const x = i ? 196 : 104, open = view.pick === i && (view.phase === "open" || view.phase === "pass" || view.phase === "stop" || view.phase === "clear");
       const res = view.pick === i ? view.phase : "";
       const hue = i ? ["#6d28d9", "#c4b5fd", "#2e1065"] : ["#0e7490", "#a5f3fc", "#083344"];
-      const inner = res === "stop"
-        ? `<g class="cd-wall"><rect x="-30" y="-92" width="60" height="92" fill="#334155"/>${[0, 1, 2, 3, 4].map((r) => `<path d="M-30 ${-92 + r * 18.4} H30" stroke="#1e293b" stroke-width="2"/>${[0, 1, 2].map((c) => `<path d="M${-30 + c * 20 + (r % 2) * 10} ${-92 + r * 18.4} v18.4" stroke="#1e293b" stroke-width="2"/>`).join("")}`).join("")}</g>`
-        : `<g class="cd-light"><rect x="-30" y="-92" width="60" height="92" fill="url(#cd-glow)"/><path d="M0 -70 l4 10 10 1 -8 7 3 10 -9 -6 -9 6 3 -10 -8 -7 10 -1z" fill="#fff7d6" class="cd-star"/></g>`;
+      // 12-15 사용자: 안쪽 빛 · 벽은 아치 꼭대기(-105)까지 채움(위쪽 검은 띠 금지) · 12-15 기획(유저 피드백): 결과 전(고르기 · 열리는 중)엔 문 안쪽 = 어둠만(금빛 단서 금지) · 막힘 = 벽 · 1 · 2단계 통과 = 흰 · 하늘빛 · 3단계 통과(잭팟) = 문틀 · 문짝이 황금으로 물들며 열림 + 금빛 빛줄기
+      const gold = res === "clear";
+      const inner = res === "open" || !res ? ""
+        : res === "stop"
+        ? `<g class="cd-wall"><rect x="-30" y="-106" width="60" height="106" fill="#334155"/>${[0, 1, 2, 3, 4, 5].map((r) => `<path d="M-30 ${-106 + r * 17.7} H30" stroke="#1e293b" stroke-width="2"/>${[0, 1, 2].map((c) => `<path d="M${-30 + c * 20 + (r % 2) * 10} ${-106 + r * 17.7} v17.7" stroke="#1e293b" stroke-width="2"/>`).join("")}`).join("")}</g>`
+        : `<g class="cd-light"><rect x="-30" y="-106" width="60" height="106" fill="url(#${gold ? "cd-glow" : "cd-glow-pass"})"/><path d="M0 -70 l4 10 10 1 -8 7 3 10 -9 -6 -9 6 3 -10 -8 -7 10 -1z" fill="${gold ? "#fff7d6" : "#ffffff"}" class="cd-star"/></g>`;
+      const rays = gold ? `<g class="cd-rays">${[-75, -50, -25, 0, 25, 50, 75].map((a) => `<path d="M-3 -60 L0 -132 L3 -60 Z" fill="#fde047" opacity="${a % 50 ? 0.55 : 0.8}" transform="rotate(${a} 0 -60)"/>`).join("")}</g>` : "";
       return `<g transform="translate(${x} 168)" class="cd-door${open ? " is-open" : ""}${res ? " is-" + res : ""}" data-door="${i}">
           <ellipse cx="0" cy="3" rx="44" ry="6" fill="#000" opacity=".35"/>
-          <ellipse class="cd-aura" cx="0" cy="-50" rx="46" ry="62" fill="${hue[1]}" opacity=".0"/>
-          <path d="M-38 0 V-80 Q-38 -112 0 -116 Q38 -112 38 -80 V0 Z" fill="#1e293b" stroke="#0b1020" stroke-width="2.4"/>
+          <ellipse class="cd-aura" cx="0" cy="-50" rx="46" ry="62" fill="${hue[1]}" opacity=".0"/>${rays}
+          <path d="M-38 0 V-80 Q-38 -112 0 -116 Q38 -112 38 -80 V0 Z" fill="#1e293b" stroke="#0b1020" stroke-width="2.4"/>${gold ? `<path class="cd-gold" d="M-38 0 V-80 Q-38 -112 0 -116 Q38 -112 38 -80 V0 Z" fill="url(#cd-goldf)" stroke="#78350f" stroke-width="2.4"/>` : ""}
           <path d="M-30 0 V-76 Q-30 -102 0 -105 Q30 -102 30 -76 V0 Z" fill="#020617"/>
           <clipPath id="cd-clip-${i}"><path d="M-30 0 V-76 Q-30 -102 0 -105 Q30 -102 30 -76 V0 Z"/></clipPath>
           <g clip-path="url(#cd-clip-${i})">${open ? inner : ""}
@@ -17507,9 +17552,9 @@
               <path d="M-22 -8 V-70 Q-22 -92 0 -94 Q22 -92 22 -70 V-8 Z" fill="none" stroke="${hue[1]}" stroke-opacity=".45" stroke-width="1.6"/>
               <circle cx="0" cy="-56" r="11" fill="${hue[2]}" stroke="${hue[1]}" stroke-width="2"/>
               <path d="M0 -63 L5 -56 L0 -49 L-5 -56 Z" fill="${hue[1]}"/>
-              <circle cx="${i ? -20 : 20}" cy="-40" r="3" fill="#fbbf24" stroke="#78350f" stroke-width="1"/>
+              <circle cx="${i ? -20 : 20}" cy="-40" r="3" fill="#fbbf24" stroke="#78350f" stroke-width="1"/>${gold ? `<path class="cd-gold" d="M-30 0 V-76 Q-30 -102 0 -105 Q30 -102 30 -76 V0 Z" fill="url(#cd-goldf)" stroke="#92400e" stroke-width="2"/><path class="cd-gold" d="M-22 -8 V-70 Q-22 -92 0 -94 Q22 -92 22 -70 V-8 Z" fill="none" stroke="#fffbeb" stroke-opacity=".7" stroke-width="1.6"/>` : ""}
             </g></g>
-          <path d="M-38 -80 Q-38 -112 0 -116 Q38 -112 38 -80" fill="none" stroke="#94a3b8" stroke-width="2"/>
+          <path d="M-38 -80 Q-38 -112 0 -116 Q38 -112 38 -80" fill="none" stroke="${gold ? "#fde047" : "#94a3b8"}" stroke-width="2"/>
         </g>`;
     }
     function choiceTrackHtml(view) {
@@ -17520,7 +17565,7 @@
       }).join("")}<span class="choice-track__bar${done >= 3 ? " is-done" : ""}"></span><span class="choice-track__goal${done >= 3 ? " is-done" : ""}">${uiIcon("trophy", 14, done >= 3 ? "#fde047" : "#64748b")}</span></div>`;
     }
     function choiceSparkHtml() { // 3단계 통과 · 입자 10개(≤12) · 흔들림 없음
-      return Array.from({ length: 10 }, (_, k) => { const a = (k / 10) * Math.PI * 2, d = 46 + (k % 3) * 12; return `<span class="choice-spark" style="--dx:${Math.round(Math.cos(a) * d)}px;--dy:${Math.round(Math.sin(a) * d * 0.7)}px;animation-delay:${(k % 4) * 60}ms"></span>`; }).join("");
+      return Array.from({ length: 10 }, (_, k) => { const a = (k / 10) * Math.PI * 2, d = 46 + (k % 3) * 12; return `<span class="choice-spark" style="--dx:${Math.round(Math.cos(a) * d)}px;--dy:${Math.round(Math.sin(a) * d * 0.7)}px;animation-delay:${450 + (k % 4) * 60}ms"></span>`; }).join(""); // 12-15: 문이 황금으로 물든 뒤(0.45초) 터짐 · 끝 ≤ 1.45초
     }
     function renderChoicePane() {
       const v = choiceView, plate = document.getElementById("choice-plate");
@@ -17529,7 +17574,9 @@
       const st = document.getElementById("choice-stage");
       if (st) {
         st.className = `choice-stage relative mx-auto is-${v.phase}`;
-        st.innerHTML = `<svg viewBox="0 0 300 180" width="300" height="180" aria-label="${escapeHtml(tk("event.crossroads"))}"><defs><radialGradient id="cd-glow" cx=".5" cy=".7" r=".8"><stop offset="0" stop-color="#fffbeb"/><stop offset=".5" stop-color="#fbbf24"/><stop offset="1" stop-color="#78350f"/></radialGradient>
+        st.innerHTML = `<svg viewBox="0 0 300 180" width="300" height="180" aria-label="${escapeHtml(tk("event.crossroads"))}"><defs><radialGradient id="cd-glow" cx=".5" cy=".62" r=".85"><stop offset="0" stop-color="#fffbeb"/><stop offset=".5" stop-color="#fbbf24"/><stop offset="1" stop-color="#78350f"/></radialGradient>
+            <radialGradient id="cd-glow-pass" cx=".5" cy=".62" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#bae6fd"/><stop offset="1" stop-color="#0c4a6e"/></radialGradient>
+            <linearGradient id="cd-goldf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fef08a"/><stop offset=".5" stop-color="#f59e0b"/><stop offset="1" stop-color="#b45309"/></linearGradient>
             <linearGradient id="cd-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e293b"/><stop offset="1" stop-color="#0f172a"/></linearGradient></defs>
             <rect x="0" y="150" width="300" height="30" fill="url(#cd-floor)"/><path d="M0 150 H300" stroke="#334155" stroke-width="2"/>
             <path d="M150 150 V176" stroke="#475569" stroke-width="2" stroke-dasharray="3 4"/>
@@ -17563,7 +17610,7 @@
       Promise.resolve(choiceApi.pick(i)).then((r) => {
         choiceTimers.push(setTimeout(() => {
           // 12-14 기획 확정: 통과 = 등급 공개 + 「다음 문으로 / 보상 받기」(자동 진행 없음) · 3단계 통과 = 원정 완료 · 막힘 = 확인
-          if (r && r.pass) { v.done = r.stage; v.tier = r.tier; }
+          if (r && r.pass) { v.done = r.stage; v.tier = r.tierName || choiceTierName(r.tier); } // 12-15 표시 이름만
           v.phase = r && r.pass ? (r.last ? "clear" : "pass") : "stop";
           renderChoicePane(); renderEventTabs();
         }, 420)); // 문 열림 0.42초 뒤 결과
@@ -17803,6 +17850,9 @@
     };
     const choiceT = (k, p) => String(CHOICE_TEXT[k] || "").replace(/\{([^}]+)\}/g, (m, x) => (p && p[x] != null ? p[x] : m));
     const choiceTier = (k) => { const t = CHOICE.stages[k] && CHOICE.stages[k].tier; return t == null ? k + 1 : t; };
+    // 12-15 기획(내부 이름 노출 금지): 화면에는 등급 표시 이름(로컬 키)만 — 내부 값(숫자 · normal/rare/gold)은 그대로 쓰지 않는다
+    const CHOICE_TIER_KEY = ["normal", "rare", "gold"];
+    function choiceTierName(t) { const id = typeof t === "number" ? CHOICE_TIER_KEY[Math.max(0, Math.min(2, t - 1))] : String(t); const k = "crossroads.tier." + id, v = tk(k); if (v !== k) return v; const k2 = "supply.grade." + id, v2 = tk(k2); return v2 !== k2 ? v2 : id; }
     let choiceRun = null; // { stage: 다음에 고를 단계 0~2, held: 걸린 단계 번호(-1 = 없음), over: 끝남 } — 메모리(창을 닫아도 유지 · 새로고침이면 사라짐)
     function choiceSt() { return state.sca.choice && typeof state.sca.choice === "object" ? state.sca.choice : (state.sca.choice = { charge: 0, ready: false }); }
     function tickChoice(dt) {
@@ -17817,7 +17867,8 @@
       ready: () => CHOICE_OPEN && (!!choiceSt().ready || !!choiceRun),
       remain: () => (choiceRun ? null : Math.max(0, CHOICE.intervalSec - (choiceSt().charge || 0))),
       text: choiceT,
-      // 문 고르기 → { pass, stage(1~3 · 방금 고른 단계), tier(통과 시 걸린 등급), last(3단계 통과) }
+      // 문 고르기 → { pass, stage(1~3 · 방금 고른 단계), tier(통과 시 걸린 등급), last(3단계 통과), jackpot(= last && pass · 12-15 황금 문 연출 판단용) }
+      //  화면 노출 없음(토스트 · 팝업 없음) — 결과 공개는 UI(chooseDoor)가 문 열림 연출 뒤에. phase "open" 동안 결과를 그리지 않는다
       pick(i) {
         if (!CHOICE_OPEN || spectatingMemberKey) return { pass: false };
         if (!choiceRun) { // 첫 문 = 출발
@@ -17831,11 +17882,11 @@
         if (choiceRun.over) return { pass: false };
         const k = choiceRun.stage, st = CHOICE.stages[k];
         const pass = rollPct(st.pass == null ? 50 : st.pass); // 두 문 같은 확률(어느 문이든 고른 순간 굴림)
-        if (!pass) { choiceRun.held = -1; choiceRun.over = true; return { pass: false, stage: k + 1 }; }
+        if (!pass) { choiceRun.held = -1; choiceRun.over = true; return { pass: false, stage: k + 1, last: false, jackpot: false }; }
         choiceRun.held = k; choiceRun.stage = k + 1;
         const last = choiceRun.stage >= CHOICE.stages.length;
         if (last) choiceRun.over = true;
-        return { pass: true, stage: k + 1, tier: choiceTier(k), last };
+        return { pass: true, stage: k + 1, tier: choiceTier(k), tierName: choiceTierName(choiceTier(k)), last, jackpot: last };
       },
       // 「다음 문으로」 — 1 · 2단계 통과 뒤만(걸린 보상은 그대로 · 다음에 막히면 사라짐)
       next() { return !!choiceRun && !choiceRun.over && choiceRun.held >= 0; },
@@ -17927,7 +17978,7 @@
     }
     function supplyLabelHtml(kind, desc, picked) {
       const g = SUPPLY_GRADE[kind], col = picked ? SUPPLY_GRADE_COL[g] : "#64748b";
-      return `<div style="color:${col}">${uiIcon(SUPPLY_KIND_ICON[kind], 12, col)} ${SUPPLY_LABEL[kind]}</div><div class="${picked ? "text-slate-100" : "text-slate-500"} font-normal">${desc}</div>`;
+      return `<div style="color:${col}">${uiIcon(SUPPLY_KIND_ICON[kind], 12, col)} ${escapeHtml(SUPPLY_LABEL[kind])}</div><div class="sp-chips ${picked ? "" : "is-dim"}">${desc}</div>`;
     }
     function supplyShowLabels(rv, which) {
       const box = document.getElementById("supply-labels");
@@ -17936,7 +17987,7 @@
       for (let i = 0; i < 3; i++) {
         const el = box.children[i];
         const on = rv && which.includes(i);
-        if (on) el.innerHTML = supplyLabelHtml(rv.kinds[i], rv.descs[i], rv.picked === i);
+        if (on) el.innerHTML = supplyLabelHtml(rv.kinds[i], rv.chips ? rv.chips[i] : escapeHtml(rv.descs[i]), rv.picked === i);
         el.classList.toggle("is-on", !!on);
       }
     }
@@ -17946,44 +17997,41 @@
       if (!rv) { toggleHidden(res, true); return; }
       const k = rv.kinds[rv.picked], g = SUPPLY_GRADE[k];
       res.className = "w-full rounded-xl border py-2 px-3 text-center font-bold text-slate-100 " + (g === 2 ? "jackpot-glow border-amber-300 bg-amber-500/15" : g === 1 ? "border-violet-400/70 bg-violet-500/10" : "border-sky-500/50 bg-sky-500/10");
-      res.innerHTML = g === 2
-        ? `<div class="text-2xl font-black text-amber-300 tracking-wide">최고 보상! ${SUPPLY_LABEL[k]}</div><div class="text-sm mt-0.5">${rv.got}</div>`
-        : `<div class="text-sm"><span style="color:${SUPPLY_GRADE_COL[g]}">${SUPPLY_LABEL[k]}</span> — ${rv.got}</div>`;
+      res.innerHTML = `<div class="${g === 2 ? "text-xl font-black" : "text-sm"}" style="color:${SUPPLY_GRADE_COL[g]}">${escapeHtml(SUPPLY_LABEL[k])}</div><div class="sp-chips is-big">${rv.chips ? rv.chips[rv.picked] : escapeHtml(rv.got)}</div>`; // 12-15 머리말 · 긴 글자 삭제
     }
     let lastSupplyReveal = null; // { picked, kinds, descs, got } — 고른 뒤에만 이벤트 탭에 「다른 캡슐」 표시
     function rollSupply() {
       return rollWeighted(SUPPLY_ROWS);
     }
-    // 기준 강 = 사냥 군단 최저 강(없으면 보유 최고 강, 그것도 없으면 1)
-    function supplyBaseTier() {
-      const hunters = state.units.filter((u) => u.inHunt && !u.inZone);
-      if (hunters.length) return Math.min(...hunters.map((u) => u.tier));
-      return state.units.length ? Math.max(...state.units.map((u) => u.tier)) : 1;
-    }
-    function supplyTicketId(type, min) {
-      return `ticket_${type}_${min}`;
-    }
-    function rollSupplyTicketType() {
-      return TICKET_TYPES[rollWeighted(TICKET_TYPES.map((t, i) => [i, 1]))].type;
-    }
-    // 순수 굴림(게임·봇·모의 공용): 결과 1종의 내용물을 항목마다 따로 굴린다 → { kind, units: [강], boxes: [id], tickets: [id], huntUp }
-    function rollSupplyContents(kind, base, stage) {
-      const cl = (t) => Math.max(1, Math.min(SUPPLY_MAX_TIER, t));
-      const out = { kind, units: [], boxes: [], tickets: [], huntUp: false };
-      const nBox = (n) => { for (let i = 0; i < n; i++) out.boxes.push(rollHuntDropBox(stage)); };
-      if (kind === "unit") {
-        const n = rollWeighted(SUPPLY_N3_ROWS);
-        for (let i = 0; i < n; i++) out.units.push(cl(base + rollWeighted(SUPPLY_UNIT_OFF_ROWS)));
-      } else if (kind === "box") nBox(rollWeighted(SUPPLY_N3_ROWS));
-      else if (kind === "buff") out.tickets.push(supplyTicketId(rollSupplyTicketType(), rollWeighted(SUPPLY_TICKET_MIN_ROWS)));
-      else if (kind === "mix") { out.units.push(cl(base - 1)); nBox(1); out.tickets.push(supplyTicketId(rollSupplyTicketType(), 1)); }
-      else if (kind === "elite") { const n = rollWeighted(SUPPLY_ELITE_N_ROWS); for (let i = 0; i < n; i++) out.units.push(cl(base + 1)); }
-      else if (kind === "special") { out.units.push(cl(base + 2)); nBox(2); }
-      else if (kind === "jackpot") out.huntUp = true; // 사냥 중인 강화 유닛 전원 +1강(각 40강 상한)
+    // 순수 굴림(게임 · 봇 공용): best = 계정 최고 강 · stage = 지금 허수아비 단계 → { kind, units: [강], boxes: [id] }(82강+ = 유닛 대신 상자 k개)
+    function rollSupplyContents(kind, best, stage) {
+      const def = SUPPLY_BY_KIND[kind] || SUPPLY_TABLE[0];
+      const out = { kind, units: [], boxes: [] };
+      const high = best >= SUPPLY_HIGH_TIER && SUPPLY_HIGH_UNIT_BOXES > 0;
+      for (let i = 0; i < (def.units ? def.units.n : 0); i++) {
+        if (high) { for (let k = 0; k < SUPPLY_HIGH_UNIT_BOXES; k++) out.boxes.push(rollHuntDropBox(stage)); }
+        else out.units.push(supplyUnitTier(best * def.units.mult));
+      }
+      for (let i = 0; i < (def.boxes ? def.boxes.n : 0); i++) out.boxes.push(rollHuntDropBox(stage));
+      for (let i = 0; i < (def.upBox ? def.upBox.n : 0); i++) out.boxes.push(supplyUpBox(rollHuntDropBox(stage)));
       return out;
     }
+    // 12-15 사용자 피드백: 보급 결과 = 등급 이름 + 아이콘 · 개수만(유닛 아이콘 「n강」 ×n · 상자 ×n(가득 차 바뀐 몫 합침) · 이용권 ×n)
+    function supplyTally(units, items) {
+      const t = { tiers: {}, boxes: {} };
+      for (const tr of units) t.tiers[tr] = (t.tiers[tr] || 0) + 1;
+      for (const id of items) t.boxes[id] = (t.boxes[id] || 0) + 1;
+      return t;
+    }
+    function supplyChipsHtml(t) {
+      const ic = (svg) => `<span class="sp-chip__ic">${svg}</span>`, out = [];
+      for (const tr of Object.keys(t.tiers).map(Number).sort((a, b) => b - a)) out.push(`<span class="sp-chip">${ic((REWARD_ITEM_DEFS.unit || {}).icon || "")}<b>${tr}강</b>×${t.tiers[tr]}</span>`);
+      for (const id of UNIT_BOXES.map((b) => b.id).filter((id) => t.boxes[id])) out.push(`<span class="sp-chip">${ic((REWARD_ITEM_DEFS[id] || {}).icon || mysteryBoxIconSvg(UNIT_BOX_BY_ID[id].color, 18))}×${t.boxes[id]}</span>`);
+      return out.join("");
+    }
+    const supplyContentsTally = (c) => supplyTally(c.units, c.boxes);
+    const supplyResTally = (c, res) => supplyTally((res.spawned || []).map((u) => u.tier), res.items || []);
     function supplyContentsText(c) {
-      if (c.huntUp) return "사냥 유닛 전원 +1강";
       const parts = [];
       const tc = {};
       for (const t of c.units) tc[t] = (tc[t] || 0) + 1;
@@ -17991,37 +18039,18 @@
       const bc = {};
       for (const id of c.boxes) bc[id] = (bc[id] || 0) + 1;
       for (const id of Object.keys(bc)) parts.push(`${UNIT_BOX_BY_ID[id].name} 상자${bc[id] > 1 ? ` ${bc[id]}개` : ""}`);
-      for (const id of c.tickets) parts.push(INVENTORY_ITEMS[id] ? INVENTORY_ITEMS[id].label : id);
       return parts.join(" · ");
     }
-    // 지급: 유닛 상한(400)이면 그 유닛 수만큼 현재 허수아비 상자로 대체
-    let lastSupplyHuntUp = 0;
+    // 지급: 유닛은 한도와 관계없이 그대로(12-15 T-05) · 상자는 지급 순간 계정 하향(28-4)
     function grantSupplyContents(c, stage) {
-      const res = { spawned: [], items: [], huntUp: 0, replaced: 0 };
-      if (c.huntUp) {
-        for (const u of state.units) {
-          if (!u.inHunt || u.inZone || u.tier >= SUPPLY_MAX_TIER) continue;
-          u.tier += 1;
-          markCodex(u.tier); // [A]
-          res.huntUp++;
-        }
-        lastSupplyHuntUp = res.huntUp;
-        invalidateDPSCache();
-        return res;
-      }
-      for (const t of c.units) {
-        const u = state.units.length < MAX_TOTAL_UNITS ? spawnUnit(t) : null;
-        if (u) res.spawned.push(u);
-        else { const id = capBoxForAccount(rollHuntDropBox(stage)); addInventoryItem(id, 1, "supply"); res.items.push(id); res.replaced++; }
-      }
-      for (const id0 of c.boxes) { const id = capBoxForAccount(id0); addInventoryItem(id, 1, "supply"); res.items.push(id); } // 28-4 상자 하향
-      for (const id of c.tickets) { addInventoryItem(id, 1, "supply"); res.items.push(id); }
+      const res = { spawned: [], items: [] };
+      for (const t of c.units) { const u = spawnUnit(t, { force: true }); if (u) res.spawned.push(u); } // 12-15 T-05: 보상 유닛 = 한도 없이 유닛 그대로(상자로 바꾸지 않음)
+      for (const id0 of c.boxes) { const id = capBoxForAccount(id0); addInventoryItem(id, 1, "supply"); res.items.push(id); }
       invalidateDPSCache();
       return res;
     }
     function supplyGotText(c, res) {
-      if (c.huntUp) return res.huntUp ? `사냥 유닛 ${res.huntUp}기 +1강` : "사냥 유닛 없음(40강 상한)";
-      return supplyContentsText(c) + (res.replaced ? ` (유닛 가득 → 상자 ${res.replaced}개로 대체)` : "");
+      return supplyContentsText(c);
     }
     function showSupplyPane() {
       const stage = buildSupplyStage();
@@ -18052,20 +18081,17 @@
       const left = formatDuration(Math.max(0, supplyIntervalSec() - (state.sca.supplyCharge || 0)));
       const showTimer = waiting && !lastSupplyReveal;
       setText(document.getElementById("sp-timer"), showTimer ? left : "");
-      setText(document.getElementById("sp-timer-sub"), showTimer ? "다음 보급까지" : "");
+      const nextFull = tk("supply.next_in", { time: left }), nextL = tk("supply.next_in", { time: "" }).trim(); // 12-15 남길 글자: 「다음 보급까지 mm:ss」(로컬_03 supply.next_in) · 등급 이름 · 받기
+      setText(document.getElementById("sp-timer-sub"), showTimer ? nextL : "");
       const ph = supplyRound && supplyRound.phase;
-      setText(document.getElementById("supply-status"),
-        ph === "pick" ? `기준 ${Math.min(SUPPLY_MAX_TIER, supplyBaseTier())}강`
-        : ph === "reveal" ? "여는 중…"
-        : ph === "done" ? ""
-        : showTimer ? "" : `다음 보급까지 ${left}`); // 대기 화면은 하늘에 큰 시계
+      setText(document.getElementById("supply-status"), ph || showTimer ? "" : nextFull); // 12-15 「기준 n강」 · 「여는 중…」 삭제(여는 중 = 연출)
       toggleHidden(document.getElementById("supply-claim-btn"), !(ph === "done" && pendingSupply));
     }
     // 고르는 순간 세 캡슐을 모두 굴린다(§0: 결과는 이때 정해지고, 공개는 고른 뒤). 팝업을 닫고 맵에서 낙하 → 폭발 → 방출
     window.pickSupplyCapsule = function (i) {
       if (!supplyRound || supplyRound.phase !== "pick" || !state.sca.supplyReady) return;
       supplyRound = null;
-      const base = supplyBaseTier();
+      const base = accountBestTier(); // 12-15 = 계정 최고 강
       const stage = currentDummyStage();
       const all = [0, 1, 2].map(() => rollSupplyContents(rollSupply(), base, stage));
       state.sca.supplyReady = false;
@@ -18075,7 +18101,7 @@
       progCount("supply"); // 12-10 A
       countQuest("supply"); // 44
       const got = supplyGotText(c, res);
-      lastSupplyReveal = { picked: i, kinds: all.map((x) => x.kind), descs: all.map((x) => supplyContentsText(x)), got };
+      lastSupplyReveal = { picked: i, kinds: all.map((x) => x.kind), descs: all.map((x) => supplyContentsText(x)), got, chips: all.map((x, k) => supplyChipsHtml(k === i ? supplyResTally(x, res) : supplyContentsTally(x))) }; // 12-15 chips = 아이콘 · 개수
       writeJournal();
       saveCommanderRecord(null, true, true);
       // 41-3: 팝업 안에서 고른 캡슐 열림 → 나머지 2개 공개 → 「받기」(닫기) = 맵 낙하. 지급 시점은 종전 그대로(고르는 순간)
@@ -18129,15 +18155,16 @@
       }
       return best || far;
     }
-    function supplyToastText(c, got) {
-      return `보급 투하: ${SUPPLY_LABEL[c.kind]} — ${got}`;
+    function supplyToastText(c, got, res) { // 12-15 긴 나열 대신 등급 이름 · 개수
+      const t = res ? supplyResTally(c, res) : null;
+      if (!t) return SUPPLY_LABEL[c.kind];
+      const parts = Object.keys(t.tiers).map(Number).sort((a, b) => b - a).map((tr) => `${tr}강 ×${t.tiers[tr]}`);
+      const nb = Object.values(t.boxes).reduce((a, b) => a + b, 0); if (nb) parts.push(`상자 ×${nb}`);
+      return [SUPPLY_LABEL[c.kind], ...parts].join(" · ");
     }
     function finishSupplyFx(fx, burst) {
       for (const u of fx.res.spawned) delete u.supplyHide;
-      if (fx.c.kind === "jackpot") {
-        luckyFlash();
-        rewardPopup(rt("reward.title.supply_gold"), [{ type: "huntUp", amount: Math.max(1, fx.res.huntUp) }]);
-      } else showToast(supplyToastText(fx.c, fx.got), fx.c.kind === "special" || fx.c.kind === "elite" ? "celebrate" : "success", "parachute");
+      showToast(supplyToastText(fx.c, fx.got, fx.res), SUPPLY_GRADE[fx.c.kind] >= 1 ? "celebrate" : "success", "parachute");
       if (burst) supplyFx = null;
     }
     function startSupplyDropFx(c, res, got) {
@@ -20329,8 +20356,9 @@
     // 최초 n강 크레딧 지급은 중단(기획 지시서 04-A2). milestonesClaimed 세이브 필드는 데이터 보존용으로 남긴다
     function checkMilestone(tier) {}
 
-    function spawnUnit(tier) {
-      if (state.units.length >= MAX_TOTAL_UNITS) {
+    // 12-15 사용자 크리티컬(T-05 · 점검표 8): 150기 한도는 통상 동작(구매 · 자동 구매 · 상자 열기)에만 — 보상 유닛(보급 · 우편 · 쿠폰 · 관리자 지급)은 { force: true }로 한도 없이 그대로 지급
+    function spawnUnit(tier, opts) {
+      if (!(opts && opts.force) && unitTotalNow() >= MAX_TOTAL_UNITS) {
         return null;
       }
       const { x, y } = baseSpotForTier(tier); // 12-09: 같은 강 묶음 자리로
@@ -20360,7 +20388,7 @@
       const cfg = UNITS_DB[tier - 1];
       if (!cfg) return false;
       const qty = state.buyMultiplier;
-      const availableSlots = MAX_TOTAL_UNITS - state.units.length;
+      const availableSlots = MAX_TOTAL_UNITS - unitTotalNow();
       if (availableSlots <= 0) {
         if (!silent) {
           showToast(`최대 보유 유닛 수(${MAX_TOTAL_UNITS}기)에 도달했습니다!`, "warn");
@@ -23915,14 +23943,7 @@
             const dmg = Math.max(1, Math.round(cfg.atk * cfg.aspd * (isCrit ? 1.8 : 1)));
             spawnAttackFX({ x: sim.x, y: sim.y }, hitX, hitY, cfg, isCrit, false);
 
-            if (!watched.boss) {
-              const dummyCfg = DUMMIES[wDummyIdx] || DUMMIES[0];
-              const approxGold = Math.max(1, Math.round((cfg.atk * 0.12) * dummyCfg.goldPerDmg * 10));
-              if (!dummyCfg.isDan) dropFxGold(dropFxSpecGoldPerHit(cfg.tier), hitX, hitY, getDummyRadius(wDummyIdx), "spec"); // 36: 관전 = 상대 골드만
-              if (!dummyCfg.isDan && specTextTg) addTargetText(specTextTg, "gold", approxGold, "#34d399", isCrit); // 관전 단수 수련은 글자 없음(값을 모름)
-            } else if (specTextTg) {
-              addTargetText(specTextTg, "dmg", dmg, cfg.color, isCrit);
-            }
+            // 12-15 사용자 피드백: 관전 화면 = 골드 텍스트 · 골드 드랍 이펙트 · 보스 데미지 숫자 그리지 않음(관전자 로컬 계산이 상대 스펙과 달라 터무니없는 값이 보임 · 공격 연출만)
           }
         }
 
@@ -25016,6 +25037,7 @@
       const zoneCount = state.units.filter((u) => u.inZone).length;
       const baseCount = state.units.length - huntCount - zoneCount;
       setText(document.getElementById("hud-hunt-count"), `${huntCount} / ${getHuntCap()}`);
+      { const un = unitTotalNow(), uc = document.getElementById("hud-units-count"); setText(uc, `${un}/${MAX_TOTAL_UNITS}`); /* 12-15 375 한 줄(en Units) */ if (uc) { uc.classList.toggle("text-rose-300", un >= MAX_TOTAL_UNITS); uc.classList.toggle("text-slate-100", un < MAX_TOTAL_UNITS); } } // 12-15 총 유닛 수(한도 판정과 같은 함수)
       const huntBox = document.getElementById("hud-hunt-box");
       if (huntBox) huntBox.title = `사냥터 최대 ${getHuntCap()}기 제한 (업적으로 확장)`;
       const deployBtn = document.getElementById("btn-auto-deploy");
@@ -25232,6 +25254,21 @@
       return `<div class="stat-tabs grid gap-1" style="grid-template-columns:repeat(${pools.length + crys.length},minmax(0,1fr))">${pools.join("")}${crys.join("")}</div>`;
     }
 
+    // 12-15 기획(사용자도 같은 함정): 강화 확률 구간 줄 옆 「실제 적용 확률」(그 구간에서 지금 계정 최고 강 · 아직이면 구간 첫 강) · 사슬 상한에 묶이면 묶게 만드는 앞 구간 줄 강조
+    function enhSegView() {
+      const P = enhParts(), best = accountBestTier(), lines = {}, src = new Set();
+      const rawC = (t) => Math.max(0, Math.min(100, Number(enhRawOf(t, P).toFixed(2))));
+      const lineOfSeg = (sg) => { const S = ENH_SEGS.find((x) => x.id === sg); return S ? enhSegLine(S) : ENH_LEGACY_LINE; };
+      for (const S of ENH_SEGS) {
+        const ts = []; for (let t = S.from; t <= S.to; t++) if (FIXED_ENHANCE_RATES[t] == null && ENH_SEALED_RATES[t] == null) ts.push(t);
+        if (!ts.length) continue;
+        const t = best >= S.from ? ts.filter((x) => x <= best).pop() || ts[0] : ts[0];
+        const actual = enhChanceWith(t, P), capped = rawC(t) > actual + 0.004;
+        lines[enhSegLine(S)] = { t, actual, capped };
+        if (capped) { let cur = t; for (let g = 0; g < 8 && rawC(cur) > enhChanceWith(cur, P) + 0.004; g++) { const pv = ENH_SEG_PREV_LAST[enhSegOf(cur)]; if (pv == null) break; cur = pv; } src.add(lineOfSeg(enhSegOf(cur))); }
+      }
+      return { lines, src };
+    }
     function renderStatsBody(contentEl) {
       if (CRYSTAL_STAT_DEFS[activeStatTab]) { // 26-4 크리스탈 3탭
         setHtmlIfChanged(contentEl, `${statTabsRow()}${renderCrystalStatsBody(activeStatTab)}`);
@@ -25248,8 +25285,10 @@
         const rq = d.req && pool.defs.find((x) => x.key === d.req);
         return rq && rq.line !== d.line ? `「${rq.line}」 완료 필요` : gate.short || gate.reason;
       };
+      const ESV = enhSegView();
       const lineCard = (defs) => {
         const total = poolLineTotal(poolKey, defs[0].line);
+        const ev = ESV.lines[defs[0].line], evSrc = ESV.src.has(defs[0].line); // 12-15 실제 적용 확률 · 묶는 줄
         const first = defs[0], unit = first.unit;
         let i = defs.findIndex((d) => poolStat(poolKey, d.key) < d.cap);
         const allMax = i < 0 && !first.inf;
@@ -25263,9 +25302,11 @@
         const sub = allMax ? `<span class="text-emerald-300 font-bold">전 단계 MAX</span>`
           : !gate.unlocked ? `<span class="text-amber-300">잠금 · ${lockText(d, gate)}</span>`
           : `${step}<b class="text-slate-100">+${Number(d.per.toPrecision(4))}${unit}</b>/포인트 · ${cur.toLocaleString()} / ${d.inf ? "∞" : d.cap.toLocaleString()}`;
-        return `<div class="st-line rounded-xl px-2.5 py-2 border ${allMax ? "border-emerald-600/50 bg-emerald-950/25" : gate.unlocked ? "border-slate-700 bg-slate-900/90" : "border-slate-800 bg-slate-900/60 opacity-75"}">
+        const evChip = ev ? `<span class="shrink-0 inline-flex items-center gap-0.5 text-[11px] font-extrabold px-1.5 rounded-md border ${ev.capped ? "text-rose-200 border-rose-400/60 bg-rose-950/50" : "text-cyan-200 border-cyan-500/40 bg-cyan-950/40"}" title="${ev.t}강">${ev.capped ? uiIcon("lock", 11, "#fda4af") : ""}${ev.t}강 ${Number(ev.actual.toFixed(2))}%</span>` : "";
+        const srcIc = evSrc ? `<span class="shrink-0 inline-flex" title="상한">${uiIcon("warn", 13, "#fbbf24")}</span>` : "";
+        return `<div class="st-line rounded-xl px-2.5 py-2 border ${evSrc ? "border-amber-400/80 bg-amber-950/30 ring-1 ring-amber-400/40" : allMax ? "border-emerald-600/50 bg-emerald-950/25" : gate.unlocked ? "border-slate-700 bg-slate-900/90" : "border-slate-800 bg-slate-900/60 opacity-75"}">
           <div class="flex items-center justify-between gap-2">
-            <b class="text-[13px] text-slate-100 min-w-0 truncate">${d.line}</b>
+            <b class="text-[13px] text-slate-100 min-w-0 truncate inline-flex items-center gap-1">${srcIc}${d.line}</b>${evChip}
             <span class="shrink-0 text-[13px] font-extrabold ${total > 0 ? "text-amber-300" : "text-slate-500"}">+${Number(total.toFixed(2)).toLocaleString()}${unit}</span>
           </div>${enhFixedExcl(d) ? `<div class="text-[10px] text-slate-500 leading-tight">${enhFixedExcl(d)}</div>` : ""}
           <div class="text-[11px] text-slate-400 mt-0.5">${sub}${extra && gate.unlocked ? `<span class="text-slate-500">${extra}</span>` : ""}</div>
@@ -25910,18 +25951,20 @@
       { n: 12, at: "game", sel: "#btn-auto-deploy", go: "act", lines: ["강한 유닛을 사냥터로", "한 번에 보내요."], done: () => tutRt.clicked }
     ];
     // on: 표 한 줄로 켜고 끈다. when: 트리거(참이 되면 대기열에 넣고 30초 간격으로 1개씩)
+    // 12-15 기획(T-06 보충): 진행 안내 · 상황별 안내 문구 = 로컬 키(줄바꿈 \n 한 키) · 키가 오기 전 = ko 원문 그대로({n} 등 자리도 같이 치환)
+    function tkL(key, ko, v) { let t = tk(key, v); if (t === key) t = String(ko).replace(/\{([\w:]+)\}/g, (m0, k) => (v && v[k] != null ? v[k] : m0)); return t.split("\n"); }
     const TUTORIAL_TIPS = {
-      box: { on: true, at: "game", sel: "#btn-inv", lines: ["상자가 생겼어요!", "가방을 눌러 열어 보세요."], when: () => Object.keys(INVENTORY_ITEMS).some((id) => INVENTORY_ITEMS[id].kind === "box" && invCount(id) > 0) },
-      map: { on: true, at: "game", sel: "#btn-map", lines: ["맵 조각을 모으면", "새 맵이 열리고 더 강해져요."], when: () => mapPieceCount() > 0 || mapBestDone() > 0 },
-      event: { on: true, at: "game", sel: "#btn-event", lines: ["이벤트가 열렸어요!", "눌러서 선물을 받아 보세요."], when: () => EVENT_TABS.some((t) => t.avail() && t.ready()) },
+      box: { on: true, at: "game", sel: "#btn-inv", lines: tkL("tutorial.tip_box", "상자가 생겼어요!\n가방을 눌러 열어 보세요."), when: () => Object.keys(INVENTORY_ITEMS).some((id) => INVENTORY_ITEMS[id].kind === "box" && invCount(id) > 0) },
+      map: { on: true, at: "game", sel: "#btn-map", lines: tkL("tutorial.tip_map", "맵 조각을 모으면\n새 맵이 열리고 더 강해져요."), when: () => mapPieceCount() > 0 || mapBestDone() > 0 },
+      event: { on: true, at: "game", sel: "#btn-event", lines: tkL("tutorial.tip_event", "이벤트가 열렸어요!\n눌러서 선물을 받아 보세요."), when: () => EVENT_TABS.some((t) => t.avail() && t.ready()) },
       sell15: { on: true, at: "game", sel: "#tab-sell", lines: tk("tutorial.tip_purify15").split("\n"), when: () => tutTopTier() >= MASTERY_MIN_SELL_TIER },
-      stat: { on: true, at: "game", sel: "#btn-stats", lines: ["레벨이 올랐어요!", "여기서 능력치를 올려 보세요."], when: () => (state.sca.level || 1) >= 2 },
-      boss: { on: true, at: "game", sel: "#tab-boss", lines: ["보스를 잡으면 보상이 커요.", "도전해 보세요!"], when: () => !!PERSONAL_BOSSES[0] && personalBossDpsGrade(PERSONAL_BOSSES[0]) !== "low" },
-      auto: { on: true, at: "game", sel: "#tab-auto", lines: ["켜 두면 알아서 강화해 줘요."], when: () => tutTopTier() >= 2 },
-      pet: { on: true, at: "game", sel: "#btn-pet", lines: ["펫이 생겼어요!", "펫 코어로 키울 수 있어요."], when: () => Object.keys(state.sca.pets || {}).length > 0 },
-      card: { on: true, at: "game", sel: "#btn-gacha", lines: ["카드는 갖고만 있어도", "효과가 생겨요."], when: () => Object.values(state.sca.cards || {}).some((c) => c && c.n > 0) || Object.keys(state.sca.runes || {}).length > 0 },
-      crystal: { on: true, at: "game", sel: "#btn-inv", lines: ["크리스탈로 강화 성공률을", "올릴 수 있어요."], when: () => CRYSTAL_GRADE_IDS.some((g) => crystalCount(g) > 0) },
-      party: { on: true, at: "lobby", sel: "#lobby-room-area", lines: ["친구랑 방에서 같이 해 볼까요?", "파티 보스도 함께 잡을 수 있어요."], when: () => tutRt.partySession }
+      stat: { on: true, at: "game", sel: "#btn-stats", lines: tkL("tutorial.tip_stat", "레벨이 올랐어요!\n여기서 능력치를 올려 보세요."), when: () => (state.sca.level || 1) >= 2 },
+      boss: { on: true, at: "game", sel: "#tab-boss", lines: tkL("tutorial.tip_boss", "보스를 잡으면 보상이 커요.\n도전해 보세요!"), when: () => !!PERSONAL_BOSSES[0] && personalBossDpsGrade(PERSONAL_BOSSES[0]) !== "low" },
+      auto: { on: true, at: "game", sel: "#tab-auto", lines: tkL("tutorial.tip_auto", "켜 두면 알아서 강화해 줘요."), when: () => tutTopTier() >= 2 },
+      pet: { on: true, at: "game", sel: "#btn-pet", lines: tkL("tutorial.tip_pet", "펫이 생겼어요!\n펫 코어로 키울 수 있어요."), when: () => Object.keys(state.sca.pets || {}).length > 0 },
+      card: { on: true, at: "game", sel: "#btn-gacha", lines: tkL("tutorial.tip_card", "카드는 갖고만 있어도\n효과가 생겨요."), when: () => Object.values(state.sca.cards || {}).some((c) => c && c.n > 0) || Object.keys(state.sca.runes || {}).length > 0 },
+      crystal: { on: true, at: "game", sel: "#btn-stats", lines: tkL("tutorial.tip_crystal", "크리스탈이 생겼어요!\n능력치 창에서 써요."), when: () => CRYSTAL_GRADE_IDS.some((g) => crystalCount(g) > 0) }, // 12-15 T-06: 사용처 = 능력치 창(종전 가방을 가리킴)
+      party: { on: true, at: "lobby", sel: "#lobby-room-area", lines: tkL("tutorial.tip_party", "친구랑 방에서 같이 해 볼까요?\n파티 보스도 함께 잡을 수 있어요."), when: () => tutRt.partySession }
     };
     const TUT_TIP_KEYS = Object.keys(TUTORIAL_TIPS);
     // 판정 · 대기: 이 창들이 떠 있으면 튜토리얼은 숨었다가 닫힌 뒤 다시 띄운다
@@ -26327,27 +26370,38 @@
       tutShow(tutRt.tip, "t" + key, { next: "확인" });
     }
     setInterval(tutTick, 300);
-    // ── 진행 안내(12-12 기획 · 사용자 승인): 43강 · 60강 첫 도달 때 1회. 기존 계정도(이미 넘었으면 다음 접속 1회) — 저장 sca.guides { g43, g60, g78, g88, g98 }
+    // ── 진행 안내(12-12 기획 · 사용자 승인): 43강 · 60강 첫 도달 때 1회. 기존 계정도(이미 넘었으면 다음 접속 1회) — 저장 sca.guides { g43, g60, g78, g81, g88, g91, g98, g99 }
     //  튜토리얼 말풍선(tutUI)을 그대로 쓴다 · 「다음」으로만 넘김(행동 강제 없음) · 아웃게임 · 입장 대기열 · 첫 튜토리얼 · 상황별 안내가 끝난 뒤 · 43 → 60 순서
     //  12-12 보고 15: 크리스탈 5단계 → 문구는 등급 표(CRYSTAL_GRADES)에서 · 관문 줄 해금 강(78 · 88 · 98)마다 1개 추가(같은 방식)
     const guideGrade = (gid) => CRYSTAL_GRADES.find((g) => g.id === gid);
+    const guideGradeName = (gid) => { const k = "crystal.grade." + gid, v = tk(k); return v !== k ? v : guideGrade(gid).label; }; // 12-15 등급 이름 키(오기 전 = 등급 표 ko)
     const guideStatStep = (gid, key, tiersTxt) => ({
       sel: `[data-cry-key="${key}"] [data-cry-n="1"]`, prep: () => { if (activeModalType !== "stats") window.openModal("stats"); window.setStatTab(gid); },
-      lines: [`${tiersTxt}강 강화 확률이 열렸어요.`, `정화로 모은 ${guideGrade(gid).label}로 올려요.`]
+      lines: [...tkL("guide.gate_open", "{tiers}강 강화 확률이 열렸어요.", { tiers: tiersTxt }), ...tkL("guide.gate_use", "정화로 모은 {grade}로 올려요.", { grade: guideGradeName(gid) })]
     });
     const guideSellStep = (gid) => ({
       sel: "#auto-sell-grid", prep: () => { if (activeModalType) window.closeModal(); tutOpenConsoleTab("sell"); },
-      lines: [`${guideGrade(gid).from}~${guideGrade(gid).to}강을 정화하면 ${guideGrade(gid).label}이 모여요.`]
+      lines: tkL("guide.sell_range", "{from}~{to}강을 정화하면 {grade}이 모여요.", { from: guideGrade(gid).from, to: guideGrade(gid).to, grade: guideGradeName(gid) })
     });
+    // 12-15 T-06: 구간 줄 크리스탈 안내 — 등급 = ENH_SEG_TUNING.crystal[구간].g · 문구 = 등급 표 · 구간 표에서 생성(손으로 적지 않음)
+    const guideSegStep = (segId) => { const S = ENH_SEGS.find((x) => x.id === segId), gid = ENH_SEG_TUNING.crystal[segId].g; return {
+      sel: `[data-cry-key="enh${segId}"]`, prep: () => { if (activeModalType !== "stats") window.openModal("stats"); window.setStatTab(gid); },
+      lines: [...tkL("guide.seg_open", "{from}~{to}강 강화 확률 줄이 열렸어요.", { from: S.from, to: S.to }), ...tkL("guide.seg_use", "{grade}로 올려요.", { grade: guideGradeName(gid) })]
+    }; };
+    // 최하급 크리스탈의 쓰임 = 그 등급의 관문 줄(58 · 59강) + 일반 능력치 — 등급 표 · 관문 표에서 생성
+    const guideG1Use = () => { const gk = Object.keys(ENH_SEG_TUNING.gates).find((k) => ENH_SEG_TUNING.gates[k].g === "g1"); const t = gk ? ENH_SEG_TUNING.gates[gk].tiers.join(" · ") : ""; return t ? tkL("guide.g1_use", "능력치 창에서 {tiers}강 강화 확률 · 능력치를 올려요.", { tiers: t })[0] : tkL("guide.g1_use_plain", "능력치 창에서 능력치를 올려요.")[0]; };
     const GUIDE_DEFS = [
       { key: "g43", top: 43, steps: [
-        { sel: "#tab-sell", prep: () => tutOpenConsoleTab("sell"), lines: [`43강부터 정화하면 ${guideGrade("g1").label}이 나와요.`, "크리스탈로 강화 확률을 올려요."] },
-        { sel: "#auto-sell-grid", prep: () => tutOpenConsoleTab("sell"), lines: ["강을 켜 두면 자동으로 정화해요."] }
+        { sel: "#tab-sell", prep: () => tutOpenConsoleTab("sell"), lines: [...tkL("guide.g1_drop", "{from}강부터 정화하면 {grade}이 나와요.", { from: guideGrade("g1").from, grade: guideGradeName("g1") }), guideG1Use()] }, // 12-15 T-06: 「강화 확률을 올려요」(틀림) → 쓰임 그대로
+        { sel: "#auto-sell-grid", prep: () => tutOpenConsoleTab("sell"), lines: tkL("guide.auto_sell", "강을 켜 두면 자동으로 정화해요.") }
       ] },
-      { key: "g60", top: 60, steps: [guideStatStep("g1", "g5859", "58 · 59"), guideSellStep("g1")] },
+      { key: "g60", top: 60, steps: [guideStatStep("g1", "g5859", "58 · 59"), guideSellStep("g1"), guideSegStep(60), guideSellStep("g2")] }, // 12-15 T-06: 60~80강 구간 줄(하급) 추가
       { key: "g78", top: 78, steps: [guideStatStep("g2", "g7980", "79 · 80"), guideSellStep("g2")] },
+      { key: "g81", top: 81, steps: [guideSegStep(81), guideSellStep("g3")] }, // 12-15 T-06 신설: 81~90강 구간 줄(중급)
       { key: "g88", top: 88, steps: [guideStatStep("g3", "g8990", "89 · 90"), guideSellStep("g3")] },
-      { key: "g98", top: 98, steps: [guideStatStep("g4", "g99", "99 · 100 · 101"), guideSellStep("g4")] }
+      { key: "g91", top: 91, steps: [guideSegStep(91), guideSellStep("g4")] }, // 12-15 T-06 신설: 91~101강 구간 줄(상급)
+      { key: "g98", top: 98, steps: [guideStatStep("g4", "g99", "99 · 100 · 101"), guideSellStep("g4")] },
+      { key: "g99", top: 99, steps: [guideSellStep("g5"), guideSegStep(102)] } // 12-15 T-06 신설: 최상급 크리스탈 · 102~109강 구간 줄
     ];
     const guideRt = { def: null, i: 0, shownAt: 0 };
     function guideDone(k) { return !!(state.sca.guides && state.sca.guides[k]); }
@@ -26379,6 +26433,14 @@
       if (tutData && (tutData.main < TUTORIAL_MAIN.length || tutRt.endPending || tutRt.tip)) return;
       if (tutRt.shownKey || tutUI.active || tutBlocked() || state.zone.viewing || spectatingMemberKey) return;
       const top = atkTopEver();
+      // 12-15 기획(T-06 보충): 이미 지난 계정 = 밀린 안내를 다음 접속 때 1회씩 · 한 번에 4개 이상 밀렸으면 높은 강 쪽 마지막 2개만 남기고 나머지는 완료 처리
+      const due = GUIDE_DEFS.filter((g) => !guideDone(g.key) && top >= g.top);
+      if (due.length >= 4) {
+        if (!state.sca.guides || typeof state.sca.guides !== "object") state.sca.guides = {};
+        for (const g of due.slice(0, due.length - 2)) state.sca.guides[g.key] = 1;
+        progFirst("guide_skip", { n: due.length - 2 });
+        scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
+      }
       const d = GUIDE_DEFS.find((g) => !guideDone(g.key) && top >= g.top);
       if (!d) return;
       guideRt.def = d; guideRt.i = 0;
@@ -26537,7 +26599,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-15.236";
+    const BUILD_ID = "2026-12-15.237";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
