@@ -236,7 +236,7 @@
     #chat-peek b { color: #7dd3fc; font-weight: 700; }
     .cs-reply { border-left: 3px solid #34d399; } /* 12-15 문의 답변 = 왼쪽 색 띠 + 「답변」 칩 */
     .cs-reply__chip { font-size: 10.5px; font-weight: 800; color: #022c22; background: #34d399; border-radius: 999px; padding: 0 7px; line-height: 16px; }
-    #chat-panel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; flex-direction: column; min-height: 200px; border-radius: 12px 12px 0 0; background: rgba(2, 6, 23, 0.97); border: 1px solid rgba(103, 232, 249, 0.35); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+    #chat-panel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; box-sizing: border-box; display: flex; flex-direction: column; min-height: 200px; border-radius: 12px 12px 0 0; background: rgba(2, 6, 23, 0.97); border: 1px solid rgba(103, 232, 249, 0.35); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
     #chat-panel.hidden { display: none; }
     .chat-panel__head { display: flex; align-items: center; justify-content: space-between; padding: 5px 8px 3px 12px; font-size: 13px; font-weight: 700; color: #a5f3fc; }
     .chat-panel__head button { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #cbd5e1; }
@@ -244,7 +244,8 @@
     .chat-panel__log b { color: #7dd3fc; font-weight: 700; }
     .chat-panel__log .is-me b { color: #fcd34d; }
     .chat-panel__log > div { word-break: break-all; }
-    .chat-panel__form { display: flex; gap: 6px; padding: 6px 8px 8px; border-top: 1px solid rgba(51, 65, 85, 0.8); }
+    .chat-panel__form { display: flex; gap: 6px; padding: 6px 8px 8px; border-top: 1px solid rgba(51, 65, 85, 0.8); flex-shrink: 0; }
+    html:not(.is-portrait-frame) .chat-panel__form { padding-bottom: max(8px, env(safe-area-inset-bottom)); } /* 12-15 T-07: 가로 · 틀 없음 = 화면 아래 안전 영역(세로 틀은 이미 안전 영역 안) */
     .chat-panel__form input { flex: 1; min-width: 0; background: #020617; border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 10px; padding: 7px 10px; font-size: 14px; color: #f1f5f9; }
     .chat-panel__form button b { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
     #chat-send.is-cd > :not(b) { display: none !important; }
@@ -14306,16 +14307,29 @@
     }
     function chatRecv(who, text) { if (typeof text === "string") chatPush(who, text, false); }
     function chatPanelPlace() { // 12-15 기획: 열면 하단 탭(유닛 구매 등) 영역을 덮는 위 층 — 하단 콘솔 자리에 맞춤(최소 200px)
+      // 12-15 T-07(iOS 세로 입력줄 잘림): 세로 틀의 body(transform)가 fixed의 기준 상자 → 화면 좌표에서 기준 상자 좌표를 빼서 넣는다
+      //  높이를 명시(top ~ 보이는 영역 아래 끝) — 아래 끝 = 기준 상자 아래와 visualViewport 아래(키보드 · 주소창) 중 위쪽
       const pn = document.getElementById("chat-panel"); if (!pn) return;
       if (pn.parentElement !== document.body) document.body.appendChild(pn); // 전장 안(변형 · 잘림)에서 꺼냄
+      const vv = window.visualViewport, framed = document.documentElement.classList.contains("is-portrait-frame");
+      const cb = framed ? document.body.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+      const vBottom = vv ? vv.offsetTop + vv.height : window.innerHeight; // 화면 좌표 · 보이는 영역 아래 끝
+      const bottom = Math.min(cb.top + cb.height, vBottom);
       const ft = document.getElementById("bottom-console"), r = ft && ft.getBoundingClientRect();
-      const top = r && r.height ? Math.min(r.top, window.innerHeight - 200) : window.innerHeight - 260;
-      const L = r && r.width ? Math.max(0, r.left) : 0, W = Math.min(r && r.width ? r.width : window.innerWidth, window.innerWidth - L); // 화면 밖으로 넘지 않게
+      let top = r && r.height ? r.top : bottom - 260;
+      top = Math.max(cb.top, Math.min(top, bottom - 200));
+      const L = r && r.width ? Math.max(cb.left, r.left) : cb.left, W = Math.min(r && r.width ? r.width : cb.width, cb.left + cb.width - L); // 기준 상자 밖으로 넘지 않게
       const st = pn.style, px = (v) => Math.round(v) + "px";
-      if (st.top !== px(top)) st.top = px(top);
-      if (st.left !== px(L)) st.left = px(L);
-      if (st.width !== px(W)) { st.width = px(W); st.right = "auto"; }
+      const tR = Math.round(top - cb.top), want = { top: tR + "px", left: px(L - cb.left), width: px(W), height: Math.floor(bottom - cb.top - tR) + "px" }; // 아래 끝을 넘지 않게 내림
+      for (const k in want) if (st[k] !== want[k]) st[k] = want[k];
+      if (st.right !== "auto") st.right = "auto";
+      if (st.bottom !== "auto") st.bottom = "auto";
     }
+    // 12-15 T-07: 키보드 · 주소창(visualViewport 변화) · 회전 → 열려 있으면 다시 배치 · 입력칸 포커스 땐 입력줄이 보이게
+    { const re = () => { if (chatOpen) { chatPanelPlace(); setTimeout(chatPanelPlace, 120); } };
+      if (window.visualViewport) { window.visualViewport.addEventListener("resize", re); window.visualViewport.addEventListener("scroll", re); }
+      window.addEventListener("resize", re); window.addEventListener("orientationchange", () => setTimeout(re, 250));
+      document.addEventListener("focusin", (e) => { if (e.target && e.target.id === "chat-in") { re(); setTimeout(re, 350); } }); }
     let chatCdT = 0;
     function chatCdTick() { // 보내기 버튼 = 남은 초(3 · 2 · 1) · 끝나면 아이콘
       const b = document.getElementById("chat-send"), c = document.getElementById("chat-cd"); if (!b || !c) return;
@@ -26599,7 +26613,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-15.237";
+    const BUILD_ID = "2026-12-15.238";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
