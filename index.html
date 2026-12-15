@@ -25902,7 +25902,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-15.232";
+    const BUILD_ID = "2026-12-15.233";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
@@ -26060,12 +26060,16 @@
       <ol class="space-y-2 text-xs text-slate-100">
         <li class="flex items-center gap-2.5"><span class="shrink-0 w-8 h-8 rounded-lg bg-slate-800 border border-slate-600 flex items-center justify-center text-cyan-300"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V2M5.5 5.2L9 1.8l3.5 3.4M6 8H4v8h10V8h-2"/></svg></span><span><b class="text-cyan-200">1.</b> <span id="a2hs-step1">아래(또는 주소창 옆) 공유 버튼을 누릅니다</span></span></li>
         <li class="flex items-center gap-2.5"><span class="shrink-0 w-8 h-8 rounded-lg bg-slate-800 border border-slate-600 flex items-center justify-center text-cyan-300"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="2.5" y="2.5" width="13" height="13" rx="3"/><path d="M9 6v6M6 9h6"/></svg></span><span><b class="text-cyan-200">2.</b> 「홈 화면에 추가」를 누릅니다</span></li>
-        <li class="flex items-center gap-2.5"><span class="shrink-0 w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-700 flex items-center justify-center font-sc font-extrabold text-[10px] text-white">무강</span><span><b class="text-cyan-200">3.</b> 홈 화면의 아이콘으로 실행합니다</span></li>
+        <li class="flex items-center gap-2.5"><img data-app-icon class="shrink-0 w-8 h-8 rounded-lg" width="32" height="32" alt="무작정 강화하기" draggable="false" /><!-- 12-15 상시 규칙: 앱 아이콘 = <link rel="apple-touch-icon"> href를 런타임에 읽어 씀(따로 그리거나 복사본 금지) --><span><b class="text-cyan-200">3.</b> 홈 화면의 아이콘으로 실행합니다</span></li>
       </ol>
       <p class="text-[11px] text-slate-400">홈 화면 아이콘으로 처음 실행할 때는 로그인이 한 번 더 필요할 수 있습니다.</p>
       <button type="button" onclick="closeA2hsCard()" class="w-full sc-btn sc-btn-gold py-2.5 rounded-xl text-sm font-bold text-white">확인</button>
     </div>
   </div>
   <div id="toast-container" class="fixed left-1/2 -translate-x-1/2 z-[100] pointer-events-none w-[92%] max-w-md h-0" style="top:5rem"></div>
+  <script>
+    // 12-15 상시 규칙: 게임 안 앱 아이콘(data-app-icon)은 전부 <link rel="apple-touch-icon">의 href를 읽어 씀 — 아이콘 세트를 바꾸면 같이 바뀜
+    (function () { var l = document.querySelector('link[rel="apple-touch-icon"]'); if (!l) return; var h = l.getAttribute("href"); document.querySelectorAll("img[data-app-icon]").forEach(function (im) { im.src = h; }); })();
+  </script>
 </body>
 </html>

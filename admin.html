@@ -48,6 +48,7 @@
       <button data-tab="accounts" class="tab-btn btn bg-cyan-600 text-white">👤 계정 DB</button>
       <button data-tab="coupons" class="tab-btn btn bg-slate-800 text-slate-300">🎟️ 쿠폰 관리</button>
       <button data-tab="rankex" class="tab-btn btn bg-slate-800 text-slate-300">🚫 랭킹 제외</button>
+      <button data-tab="cs" class="tab-btn btn bg-slate-800 text-slate-300">💬 CS 문의</button>
       <button data-tab="danger" class="tab-btn btn bg-slate-800 text-rose-300">⚠️ 일괄 초기화</button>
     </nav>
 
@@ -144,6 +145,60 @@
       </div>
     </section>
 
+    <!-- CS 문의(서버 Cli 12-15): 접수는 게임 안 문의 창(함수 submitInquiry) · 여기서는 읽기 · 답장 · 상태 · 메모 -->
+    <section id="tab-cs" class="hidden panel p-4 space-y-3">
+      <div class="text-sm font-bold text-cyan-300">CS 문의</div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="cs-status" class="inp">
+          <option value="">전체</option><option value="wait">대기</option><option value="doing">처리 중</option><option value="done">답변 완료</option>
+        </select>
+        <input id="cs-search" class="inp w-56" placeholder="닉네임 · 아이디 · uid 검색" autocomplete="off" />
+        <button id="btn-cs-reload" class="btn bg-slate-700 text-slate-200">새로고침</button>
+        <span id="cs-count" class="text-xs text-slate-400"></span>
+      </div>
+      <div id="cs-msg" class="text-xs min-h-[1rem]"></div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs">
+          <thead class="text-slate-400 border-b border-slate-700">
+            <tr><th>접수 시각</th><th>상태</th><th>닉네임</th><th>아이디</th><th>제목</th><th>답변</th><th></th></tr>
+          </thead>
+          <tbody id="cs-tbody"></tbody>
+        </table>
+      </div>
+      <!-- 상세: 목록에서 「보기」를 누르면 열린다 -->
+      <div id="cs-detail" class="hidden pt-3 border-t border-slate-800 space-y-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="cs-d-title" class="flex-1 min-w-0 text-sm font-bold text-amber-300 break-words"></div>
+          <button id="btn-cs-close" class="btn bg-slate-700 text-slate-200">닫기</button>
+        </div>
+        <div id="cs-d-meta" class="text-xs text-slate-400 break-all"></div>
+        <div id="cs-d-body" class="text-sm whitespace-pre-wrap break-words rounded border border-slate-700 bg-slate-900/60 p-3"></div>
+        <div>
+          <div class="text-xs font-bold text-slate-300 mb-1">답변 기록</div>
+          <div id="cs-d-replies" class="space-y-1.5 text-xs"></div>
+        </div>
+        <div class="space-y-2">
+          <textarea id="cs-reply" class="inp w-full h-28" maxlength="1000" placeholder="답장 내용 — 보내면 이 유저의 우편으로 갑니다(제목 「문의 답변: …」)"></textarea>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="text-xs text-slate-400 flex items-center gap-1.5">보낸 뒤 상태
+              <select id="cs-reply-status" class="inp"><option value="done">답변 완료</option><option value="doing">처리 중</option><option value="wait">대기</option></select>
+            </label>
+            <button id="btn-cs-reply" class="btn bg-emerald-600 text-white">답장 보내기</button>
+            <span class="text-slate-600">|</span>
+            <label class="text-xs text-slate-400 flex items-center gap-1.5">상태만 변경
+              <select id="cs-set-status" class="inp"><option value="wait">대기</option><option value="doing">처리 중</option><option value="done">답변 완료</option></select>
+            </label>
+            <button id="btn-cs-status" class="btn bg-slate-700 text-slate-200">변경</button>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div class="text-xs font-bold text-slate-300">담당자 메모 <span class="font-normal text-slate-500">— 유저에게 보이지 않습니다</span></div>
+          <textarea id="cs-memo" class="inp w-full h-20" maxlength="2000" placeholder="메모"></textarea>
+          <button id="btn-cs-memo" class="btn bg-slate-700 text-slate-200">메모 저장</button>
+        </div>
+      </div>
+    </section>
+
     <!-- 일괄 초기화 -->
     <section id="tab-danger" class="hidden panel p-4 space-y-3 border-rose-500/50">
       <div class="text-sm font-bold text-rose-300">⚠️ 전체 계정 DB 일괄 초기화</div>
@@ -229,7 +284,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { initializeFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, increment, getCountFromServer, deleteField, query, where, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, increment, getCountFromServer, deleteField, query, where, limit, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // index.html 의 FIREBASE_CONFIG 와 같은 값
     const FIREBASE_CONFIG = {
@@ -361,12 +416,160 @@
     document.querySelectorAll(".tab-btn").forEach((b) => {
       b.onclick = () => {
         document.querySelectorAll(".tab-btn").forEach((x) => { x.className = `tab-btn btn ${x === b ? "bg-cyan-600 text-white" : "bg-slate-800 text-slate-300"}`; });
-        for (const t of ["accounts", "coupons", "rankex", "danger"]) $(`tab-${t}`).classList.toggle("hidden", t !== b.dataset.tab);
+        for (const t of ["accounts", "coupons", "rankex", "cs", "danger"]) $(`tab-${t}`).classList.toggle("hidden", t !== b.dataset.tab);
         if (b.dataset.tab === "coupons") loadCoupons();
         if (b.dataset.tab === "rankex") openRankExclude();
+        if (b.dataset.tab === "cs") loadCs();
       };
     });
     function openTab(name) { document.querySelector(`.tab-btn[data-tab="${name}"]`).click(); }
+
+    // ---------------------------------------------------------------- CS 문의
+    // === SERVER-API cs BEGIN === (원본: tests/rules/csApi.mjs — 고칠 때는 원본을 고치고 그대로 옮긴다 · tools/check_admin_api.py 가 대조)
+    const CS_STATUS = { wait: "대기", doing: "처리 중", done: "답변 완료" };
+    const CS_LIST_MAX = 300; // 최신 300건까지 불러와 화면에서 거른다(상태 · 검색 조합마다 색인을 만들지 않으려고)
+
+    function makeCsApi(fs) {
+      const { collection, doc, getDoc, getDocs, limit, orderBy, query, setDoc, writeBatch } = fs;
+      const row = (d) => {
+        const x = d.data();
+        return {
+          id: d.id, uid: x.uid || "", nickname: x.nickname || "", loginId: x.loginId || "", title: x.title || "", body: x.body || "",
+          status: CS_STATUS[x.status] ? x.status : "wait", createdAt: Number(x.createdAt) || 0, updatedAt: Number(x.updatedAt) || 0,
+          replies: Array.isArray(x.replies) ? x.replies : []
+        };
+      };
+
+      // 최신순 목록
+      async function list(db) {
+        const snap = await getDocs(query(collection(db, "cs"), orderBy("createdAt", "desc"), limit(CS_LIST_MAX)));
+        return snap.docs.map(row);
+      }
+      // 화면 거르기: status = "" (전체) | "wait" | "doing" | "done" · q = 닉네임 · 아이디 · uid 에 들어 있는 글(대소문자 무시)
+      function filter(rows, status, q) {
+        const k = String(q || "").trim().toLowerCase();
+        return rows.filter((r) => (!status || r.status === status)
+          && (!k || r.nickname.toLowerCase().includes(k) || r.loginId.toLowerCase().includes(k) || r.uid.toLowerCase().includes(k)));
+      }
+      async function get(db, id) {
+        const d = await getDoc(doc(db, "cs", id));
+        return d.exists() ? row(d) : null;
+      }
+
+      // 답장: 문의에 답변 기록을 더하고(상태 기본 = 답변 완료) 그 유저에게 우편(kind cs_reply · 아이템 없음)을 보낸다 — 한 묶음.
+      //   문의 문서는 새로 읽어 답변 기록을 잇는다(목록이 낡았을 수 있다). 반환: 갱신된 문의
+      async function reply(db, id, textInput, adminUid, statusInput) {
+        const text = String(textInput || "").trim().slice(0, 1000);
+        if (!text) throw new Error("답장 내용을 입력해 주세요");
+        const cur = await get(db, id);
+        if (!cur) throw new Error("문의를 찾지 못했습니다");
+        if (!cur.uid) throw new Error("보낼 계정이 없습니다");
+        const status = CS_STATUS[statusInput] ? statusInput : "done";
+        const now = Date.now();
+        const replies = cur.replies.concat([{ at: now, by: adminUid || "", text }]);
+        const batch = writeBatch(db);
+        batch.update(doc(db, "cs", id), { replies, status, updatedAt: now });
+        batch.set(doc(collection(db, "users", cur.uid, "mail")), {
+          title: `문의 답변: ${cur.title}`, body: text, items: [],
+          createdAt: now, claimedAt: null, from: "운영자", kind: "cs_reply", csId: id
+        });
+        await batch.commit();
+        return Object.assign({}, cur, { replies, status, updatedAt: now });
+      }
+
+      // 상태만 바꾸기
+      async function setStatus(db, id, status) {
+        if (!CS_STATUS[status]) throw new Error("상태 값이 올바르지 않습니다");
+        const batch = writeBatch(db);
+        batch.update(doc(db, "cs", id), { status, updatedAt: Date.now() });
+        await batch.commit();
+      }
+
+      // 담당자 메모(관리자만 읽고 쓴다)
+      async function loadMemo(db, id) {
+        const d = await getDoc(doc(db, "csNote", id));
+        return d.exists() ? String(d.data().memo || "") : "";
+      }
+      async function saveMemo(db, id, memo, adminUid) {
+        await setDoc(doc(db, "csNote", id), { memo: String(memo || "").slice(0, 2000), updatedAt: Date.now(), by: adminUid || "" });
+      }
+
+      return { list, filter, get, reply, setStatus, loadMemo, saveMemo };
+    }
+    // === SERVER-API cs END ===
+    const csApi = makeCsApi({ collection, doc, getDoc, getDocs, limit, orderBy, query, setDoc, writeBatch });
+    let csRows = [], csOpenId = "";
+    const csAdminUid = () => (auth && auth.currentUser ? auth.currentUser.uid : "");
+    function renderCsList() {
+      const rows = csApi.filter(csRows, $("cs-status").value, $("cs-search").value);
+      const wait = csRows.filter((r) => r.status === "wait").length;
+      $("cs-count").textContent = `${rows.length}건 표시 · 전체 ${csRows.length}건${csRows.length >= CS_LIST_MAX ? "(최신 " + CS_LIST_MAX + "건까지)" : ""} · 대기 ${wait}건`;
+      const tone = { wait: "text-amber-300", doing: "text-cyan-300", done: "text-slate-400" };
+      $("cs-tbody").innerHTML = rows.length
+        ? rows.map((r) => `<tr class="${r.id === csOpenId ? "outline outline-1 outline-cyan-500/60" : ""}"><td>${esc(fmtTime(r.createdAt))}</td><td class="font-bold ${tone[r.status]}">${esc(CS_STATUS[r.status])}</td><td>${esc(r.nickname)}</td><td class="text-slate-400">${esc(r.loginId)}</td><td class="whitespace-normal break-words max-w-xs">${esc(r.title)}</td><td>${r.replies.length ? r.replies.length + "회" : "-"}</td><td><button class="btn bg-cyan-700 text-white" data-cs-open="${esc(r.id)}">보기</button></td></tr>`).join("")
+        : `<tr><td colspan="7" class="text-slate-500">${csRows.length ? "조건에 맞는 문의가 없습니다." : "문의가 없습니다."}</td></tr>`;
+    }
+    function renderCsDetail(r, memo) {
+      $("cs-detail").classList.remove("hidden");
+      $("cs-d-title").textContent = r.title;
+      $("cs-d-meta").textContent = `${CS_STATUS[r.status]} · ${r.nickname || "-"} (${r.loginId || "-"}) · uid ${r.uid} · 접수 ${fmtTime(r.createdAt)} · 갱신 ${fmtTime(r.updatedAt)}`;
+      $("cs-d-body").textContent = r.body;
+      $("cs-d-replies").innerHTML = r.replies.length
+        ? r.replies.map((p) => `<div class="rounded border border-slate-700 px-2 py-1"><div class="text-slate-500">${esc(fmtTime(Number(p.at) || 0))}</div><div class="whitespace-pre-wrap break-words text-slate-200">${esc(p.text)}</div></div>`).join("")
+        : '<div class="text-slate-500">아직 답변이 없습니다.</div>';
+      $("cs-set-status").value = r.status;
+      if (memo != null) $("cs-memo").value = memo;
+    }
+    async function loadCs() {
+      try {
+        csRows = await csApi.list(db);
+        renderCsList();
+        if (csOpenId) { const r = csRows.find((x) => x.id === csOpenId); if (r) renderCsDetail(r, null); }
+      } catch (e) { say("cs-msg", `불러오지 못했습니다: ${e.message}`, false); }
+    }
+    async function openCs(id) {
+      const r = csRows.find((x) => x.id === id);
+      if (!r) return;
+      csOpenId = id;
+      $("cs-reply").value = ""; $("cs-reply-status").value = "done"; $("cs-memo").value = "";
+      renderCsList();
+      renderCsDetail(r, "");
+      say("cs-msg", "", true);
+      try { const memo = await csApi.loadMemo(db, id); if (csOpenId === id) $("cs-memo").value = memo; }
+      catch (e) { say("cs-msg", `메모를 불러오지 못했습니다: ${e.message}`, false); }
+    }
+    $("cs-tbody").addEventListener("click", (e) => { const b = e.target.closest("[data-cs-open]"); if (b) openCs(b.dataset.csOpen); });
+    $("cs-status").onchange = renderCsList;
+    $("cs-search").oninput = renderCsList;
+    $("btn-cs-reload").onclick = () => loadCs().then(() => say("cs-msg", "", true));
+    $("btn-cs-close").onclick = () => { csOpenId = ""; $("cs-detail").classList.add("hidden"); renderCsList(); };
+    $("btn-cs-reply").onclick = async () => {
+      const btn = $("btn-cs-reply");
+      if (!csOpenId) return;
+      if (!$("cs-reply").value.trim()) { say("cs-msg", "답장 내용을 입력해 주세요.", false); return; }
+      if (!confirm("이 답장을 유저 우편으로 보낼까요?")) return;
+      btn.disabled = true;
+      try {
+        const r = await csApi.reply(db, csOpenId, $("cs-reply").value, csAdminUid(), $("cs-reply-status").value);
+        $("cs-reply").value = "";
+        await loadCs();
+        say("cs-msg", `${r.nickname || r.loginId || "유저"}에게 답장을 보냈습니다(상태: ${CS_STATUS[r.status]}).`, true);
+      } catch (e) { say("cs-msg", `보내지 못했습니다: ${e.message}`, false); }
+      finally { btn.disabled = false; }
+    };
+    $("btn-cs-status").onclick = async () => {
+      if (!csOpenId) return;
+      try {
+        await csApi.setStatus(db, csOpenId, $("cs-set-status").value);
+        await loadCs();
+        say("cs-msg", `상태를 「${CS_STATUS[$("cs-set-status").value]}」로 바꿨습니다.`, true);
+      } catch (e) { say("cs-msg", `바꾸지 못했습니다: ${e.message}`, false); }
+    };
+    $("btn-cs-memo").onclick = async () => {
+      if (!csOpenId) return;
+      try { await csApi.saveMemo(db, csOpenId, $("cs-memo").value, csAdminUid()); say("cs-msg", "메모를 저장했습니다.", true); }
+      catch (e) { say("cs-msg", `메모를 저장하지 못했습니다: ${e.message}`, false); }
+    };
 
     // ---------------------------------------------------------------- 랭킹 제외
     // === SERVER-API rankExclude BEGIN === (원본: tests/rules/rankExcludeApi.mjs — 고칠 때는 원본을 고치고 그대로 옮긴다 · tools/check_admin_api.py 가 대조)
