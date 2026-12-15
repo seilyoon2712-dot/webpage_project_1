@@ -4684,10 +4684,10 @@
     // =========================================================================
     const PAID_SHOP_OPEN = true; // 12-11 사용자 결정: 결제 연동 전 · 크레딧 = 관리자 지급뿐 → 클라이언트 즉시 구매 허용(밸런스 확인용)
     const PAID_SKINS = [
-      { id: "skin_c50a", name: "견습 상인", cr: 50, stats: ["골드 획득량 +5%"] },
+      { id: "skin_c50a", name: "견습 상인", cr: 50, stats: ["골드 획득량 +10%"] }, // 12-15 크리티컬 BM 상향(같은 가격 · 같은 가치)
       { id: "skin_c50b", name: "견습 학자", cr: 50, stats: ["경험치 3종 +5%"] },
-      { id: "skin_c100a", name: "홍련 검객", cr: 100, stats: ["공격력 +10%"] },
-      { id: "skin_c100b", name: "괴수 사냥꾼", cr: 100, stats: ["골드 획득량 +5%", "개인 보스 피해 +25%"] },
+      { id: "skin_c100a", name: "홍련 검객", cr: 100, stats: ["공격력 +20%"] },
+      { id: "skin_c100b", name: "괴수 사냥꾼", cr: 100, stats: ["골드 획득량 +10%", "개인 보스 피해 +30%"] },
       { id: "skin_c300", name: "창공 발키리", cr: 300, stats: ["공격력 +15%", "골드 획득량 +15%", "경험치 3종 +5%"] },
       { id: "skin_c500", name: "달빛 여제", cr: 500, stats: ["공격력 +25%", "골드 획득량 +25%", "경험치 3종 +15%"] },
       // 12-15 병합: 스킨 14종 판매 열림(보고 18 §7 확정본 · 효과 문구 = SKIN_DEFS 값)
@@ -5975,10 +5975,10 @@
     // 지시서 42-1 유료 스킨 6종(보유만 해도 적용 · 장착 무관) — 값 = C-2 v6b. 스킨끼리 합 → 공격 · 골드 · 경험치 3종은 「스킨」 별도 곱, 개인 보스 피해는 카드와 같은 풀
     //  저장: sca.skins = { id: true }(true만 · 본인 삭제 없음). 구매 = 서버 함수(S-2) 배포 전까지 잠금 · 관리자 직접 편집으로만 지급
     const SKIN_DEFS = [
-      { id: "skin_c50a", name: "견습 상인", price: 50, stats: { gold: 5 } },
+      { id: "skin_c50a", name: "견습 상인", price: 50, stats: { gold: 10 } }, // 12-15 크리티컬 BM 상향(5 → 10)
       { id: "skin_c50b", name: "견습 학자", price: 50, stats: { exp: 5 } },
-      { id: "skin_c100a", name: "홍련 검객", price: 100, stats: { atk: 10 } },
-      { id: "skin_c100b", name: "괴수 사냥꾼", price: 100, stats: { gold: 5, pbDmg: 25 } },
+      { id: "skin_c100a", name: "홍련 검객", price: 100, stats: { atk: 20 } }, // 12-15 상향(10 → 20)
+      { id: "skin_c100b", name: "괴수 사냥꾼", price: 100, stats: { gold: 10, pbDmg: 30 } }, // 12-15 상향(골드 5 → 10 · 개인 보스 25 → 30)
       { id: "skin_c300", name: "창공 발키리", price: 300, stats: { atk: 15, gold: 15, exp: 5 } },
       { id: "skin_c500", name: "달빛 여제", price: 500, stats: { atk: 25, gold: 25, exp: 15 } },
       { id: "skin_c50c", name: "꽃밭 정원사", price: 50, stats: { gold: 10 } },
@@ -25902,7 +25902,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-15.233";
+    const BUILD_ID = "2026-12-15.234";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
