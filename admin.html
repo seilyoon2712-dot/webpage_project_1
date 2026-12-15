@@ -1161,7 +1161,7 @@
       const rows = (mailTargets || []).slice(0, 10).map((u) => {
         const a = accounts.find((x) => x.uid === u) || { nickname: u };
         const left = (Number(a.dropBoostUntil) || 0) - now;
-        return `<div>${esc(a.loginId || "")} · ${esc(a.nickname || "")} — 남은 시간 <b class="text-emerald-300">${left > 0 ? `${Math.floor(left / 60000)}분 ${Math.floor((left % 60000) / 1000)}초 (${fmtTime(a.dropBoostUntil)}까지)` : "없음"}</b></div>`;
+        return `<div>${esc(a.loginId || "")} · ${esc(a.nickname || "")} — <b class="text-emerald-300">${left > 0 ? `${Math.floor(left / 60000)}분 ${Math.floor((left % 60000) / 1000)}초 남음 (${fmtTime(a.dropBoostUntil)}까지)` : "없음"}</b></div>`;
       });
       $("boost-list").innerHTML = rows.join("") + ((mailTargets || []).length > 10 ? `<div class="text-slate-500">외 ${mailTargets.length - 10}개</div>` : "");
     }
@@ -1186,7 +1186,7 @@
     $("btn-mail-add-item").onclick = () => addItemRow("mail-items");
 
     // 12-14 월정액(테스트 지급) — 날짜 번호 = floor((ms + 9h) / 하루) · 게임의 출석 날짜 번호와 같다
-    // 12-14 월정액(서버 규칙 맞춤): users/{uid}.sub = { until(KST 날짜 번호 · 마지막 이용일), claim(본인 받기 날짜 번호) }
+    // 12-14 월정액(서버 규칙 맞춤): users/{uid}.sub = { until(KST 날짜 번호 · 마지막 이용일), claim(마지막 발송일 날짜 번호 — 12-15부터 일일 10 CR 은 우편 지급) }
     //  부여 = until ← max(until, 오늘−1) + 30 · claim 유지(점 경로) · 오늘 + 89를 넘으면 거절 · 회수 = sub 삭제
     //  부여 기록 = 최상위 subLog: [{ by, at, act, days, until }] 최근 20건(관리자만 씀 · sub 삭제 뒤에도 남음)
     const subDayNo = (ms) => Math.floor((ms + KST_MS) / 86400000);
@@ -1196,8 +1196,9 @@
     const SUB_ACT = { give: "부여", ext: "연장", take: "회수" };
     function subRowHtml(a, today) {
       const sb = subOf(a), until = Number(sb.until) || 0, left = until >= today ? until - today + 1 : 0, claim = Number(sb.claim) || 0;
+      const paid = Math.max(claim, Number(sb.mailDay) || 0); // 마지막 일일 우편 발송일(12-15: 받기 폐기 · 발송일은 sub.claim 칸에 적는다 — mailDay 칸이 생기면 큰 쪽)
       const log = (Array.isArray(a.subLog) ? a.subLog : []).slice(-3).reverse().map((e) => `<div class="text-slate-500">· ${esc(new Date(Number(e.at) || 0).toLocaleString())} ${esc(SUB_ACT[e.act] || e.act || "")}${e.days ? ` ${Number(e.days)}일` : ""}${e.act === "take" ? "" : ` → ${subDate(Number(e.until) || 0)}`} <span class="text-slate-600">(${esc(String(e.by || "").slice(0, 6))})</span></div>`).join("");
-      return `<div class="rounded border border-slate-700 px-2 py-1"><div class="flex items-center gap-2"><span class="flex-1">${esc(a.loginId || "")} · ${esc(a.nickname || "")} — ${left > 0 ? `<b class="text-emerald-300">남은 ${left}일</b>` : '<span class="text-slate-500">없음</span>'} · until ${subDate(until)} · 받기 ${claim === today ? "오늘" : subDate(claim)}</span>
+      return `<div class="rounded border border-slate-700 px-2 py-1"><div class="flex items-center gap-2"><span class="flex-1">${esc(a.loginId || "")} · ${esc(a.nickname || "")} — ${left > 0 ? `<b class="text-emerald-300">${left}일 남음</b>` : '<span class="text-slate-500">없음</span>'} · until ${subDate(until)} · 마지막 우편 ${paid === today ? "오늘" : subDate(paid)}</span>
         <button data-sub-one="give" data-uid="${esc(a.uid)}" class="btn bg-emerald-700 text-white text-[11px] px-1.5 py-0.5">+30일</button><button data-sub-one="take" data-uid="${esc(a.uid)}" ${"sub" in a ? "" : "disabled"} class="btn bg-rose-900 text-white text-[11px] px-1.5 py-0.5 disabled:opacity-40">회수</button></div>${log}</div>`;
     }
     function syncSubList() {
@@ -1210,6 +1211,30 @@
       const u = Number(subOf(a).until) || 0, until = Math.max(u, today - 1) + SUB_DAYS;
       return until > today + SUB_MAX_AHEAD ? null : { until, act: u >= today ? "ext" : "give" };
     }
+    // === SERVER-API subDaily BEGIN === (12-15 사용자 결정: 일일 10 CR 은 우편 지급. 형식 원본 = functions/subDaily.js dailyMail — functions/test/subDaily.test.js 가 대조)
+    function subDailyMail(day, nowMs) {
+      return {
+        title: "월정액 일일 보상 10 CR", body: "",
+        items: [{ type: "credits", amount: 10 }],
+        createdAt: nowMs, claimedAt: null, from: "운영자", kind: "sub_daily", n: 10, day
+      };
+    }
+    // === SERVER-API subDaily END ===
+    // 월정액 부여 · 연장 쓰기: 기간 + 기록, 그리고 오늘분을 아직 안 준 계정이면 당일분 우편 1통 + 발송일(sub.claim) = 오늘 을 한 묶음으로.
+    //   오늘분 지급 여부는 계정 문서를 새로 읽어 판단한다(목록이 낡았을 수 있다): sub.claim ≥ 오늘 이면 이미 준 것(종전 「받기」 포함) → 우편 없음.
+    //   우편 id = sub_daily_<날짜 번호> 고정 · 이미 있으면 다시 만들지 않는다(회수 뒤 같은 날 재부여해도 한 통) → 예약 함수 subDailyTick 과 중복 없음
+    async function subGiveWrite(uid, until, subLog, today) {
+      const userRef = doc(db, "users", uid);
+      const cur = await getDoc(userRef);
+      const paid = Number(((cur.exists() && cur.data().sub) || {}).claim) || 0;
+      if (paid >= today) return updateDoc(userRef, { "sub.until": until, subLog });
+      const mailRef = doc(db, "users", uid, "mail", `sub_daily_${today}`);
+      const had = await getDoc(mailRef);
+      const batch = writeBatch(db);
+      batch.update(userRef, { "sub.until": until, "sub.claim": today, subLog });
+      if (!had.exists()) batch.set(mailRef, subDailyMail(today, Date.now()));
+      return batch.commit();
+    }
     async function setSub(list, mode) {
       if (!list.length) return say("sub-msg", "대상 계정이 없습니다.", false);
       const today = subDayNo(Date.now()), by = auth && auth.currentUser ? auth.currentUser.uid : "";
@@ -1221,7 +1246,8 @@
       }
       const r = go.length ? await runBulk(go, ([a, e]) => {
         const subLog = (Array.isArray(a.subLog) ? a.subLog : []).concat([{ by, at: Date.now(), ...e }]).slice(-20);
-        return updateDoc(doc(db, "users", a.uid), mode === "take" ? { sub: deleteField(), subLog } : { "sub.until": e.until, subLog });
+        if (mode === "take") return updateDoc(doc(db, "users", a.uid), { sub: deleteField(), subLog });
+        return subGiveWrite(a.uid, e.until, subLog, today);
       }) : { ok: 0, fail: 0 };
       await loadAccounts().catch(() => {});
       syncSubList();
