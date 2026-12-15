@@ -126,6 +126,22 @@
           <tbody id="rx-tbody"></tbody>
         </table>
       </div>
+      <!-- 이상치 표시(12-15): 집계 함수가 남긴 기록. 표시된 계정도 랭킹에는 그대로 나온다 — 뺄지는 여기서 정한다 -->
+      <div class="pt-3 border-t border-slate-800 space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="text-sm font-bold text-amber-300">이상치 표시</div>
+          <span id="rf-count" class="text-xs text-slate-400"></span>
+        </div>
+        <div class="text-xs text-slate-400">성장이 기준보다 빠른 계정입니다. 표시만 하고 랭킹에서는 빼지 않습니다. 빼려면 「제외」를 누르세요.</div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead class="text-slate-400 border-b border-slate-700">
+              <tr><th>아이디</th><th>닉네임</th><th>사유</th><th>값</th><th>처음 표시</th><th></th></tr>
+            </thead>
+            <tbody id="rf-tbody"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- 일괄 초기화 -->
@@ -156,6 +172,7 @@
         <button data-gtab="item" class="gtab-btn btn bg-cyan-600 text-white">아이템</button>
         <button data-gtab="unit" class="gtab-btn btn bg-slate-800 text-slate-300">유닛</button>
         <button data-gtab="boost" class="gtab-btn btn bg-slate-800 text-slate-300">드랍 버프</button>
+        <button data-gtab="sub" class="gtab-btn btn bg-slate-800 text-slate-300">월정액</button>
       </div>
       <section id="gtab-item" class="space-y-3">
         <input id="mail-title" class="inp w-full" maxlength="60" placeholder="우편 제목" />
@@ -178,6 +195,15 @@
         </div>
         <button id="btn-unit-send" class="btn bg-emerald-600 text-white py-2 px-5 text-sm">우편 보내기</button>
         <div id="unit-msg" class="text-xs min-h-[1rem]"></div>
+      </section>
+      <!-- 12-14 월정액 지급(테스트용): users/{uid}.sub.until(KST 날짜 번호 · 마지막 이용일) — 남은 기간에 +30일 · 최대 90일 -->
+      <section id="gtab-sub" class="hidden space-y-3">
+        <div class="text-xs text-slate-400">월정액 부여 · 연장 · 회수(결제와 무관). 부여 = 남은 기간에 30일(오늘 포함 90일을 넘기면 거절) · 회수 = 월정액 삭제. 대상 = 계정 DB에서 고른 계정.</div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <button id="btn-sub-give" class="btn bg-emerald-600 text-white">+30일 부여 · 연장</button><button id="btn-sub-clear" class="btn bg-rose-800 text-white">회수</button>
+        </div>
+        <div id="sub-list" class="text-xs space-y-1.5"></div>
+        <div id="sub-msg" class="text-xs min-h-[1rem]"></div>
       </section>
       <section id="gtab-boost" class="hidden space-y-3">
         <div class="text-xs text-slate-400">유효한 동안 사냥 상자 추첨 확률 90%(60초 간격 · 10분 2개 상한 · 피해 조건은 그대로)</div>
@@ -350,7 +376,7 @@
     const RANK_EXCLUDE_SEED_ID = "_seeded"; // 「기본 계정을 한 번 넣었다」 표시 문서(uid 가 아니다 · 목록에 보이지 않는다)
 
     function makeRankExcludeApi(fs) {
-      const { collection, deleteDoc, doc, getDocs, limit, query, serverTimestamp, setDoc, where } = fs;
+      const { collection, deleteDoc, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, where } = fs;
 
       // 제외 목록 전체(최근 등록 순). 반환: [{ uid, loginId, nickname, reason, atMs }]
       async function list(db) {
@@ -412,17 +438,54 @@
         return { added, missing };
       }
 
-      return { list, findAccount, add, remove, seedDefaultsOnce };
+      // 이상치 표시 기록(집계 함수가 rankAudit/last.flags 에 쓴다 · 관리자만 읽는다). 표시는 순위에서 빼지 않는다 — 뺄지는 관리자가 정한다.
+      // 반환: { atMs: 마지막 집계 시각, flags: [{ uid, loginId, nickname, why, text, v, atMs }] } (최근 표시 순)
+      const FLAG_TEXT = { "fast:level": "최고 강 +3 미만인 10시간 안에 레벨 2배", "fast:dan": "최고 강 +3 미만인 10시간 안에 단수 2배", "jump:tier": "60강 이후 10시간 안에 10강 초과 상승" };
+      async function flags(db) {
+        const snap = await getDoc(doc(db, "rankAudit", "last"));
+        const x = snap.exists() ? snap.data() : {};
+        const rows = (Array.isArray(x.flags) ? x.flags : []).map((f) => {
+          const why = String(f.why || "");
+          const text = why.indexOf("early:") === 0 ? `${why.slice(6)}강 이른 도달` : (FLAG_TEXT[why] || why);
+          return { uid: f.uid || "", loginId: f.id || "", nickname: f.n || "", why, text, v: f.v == null ? "" : String(f.v), atMs: Number(f.at) || 0 };
+        });
+        return { atMs: x.at && x.at.toMillis ? x.at.toMillis() : 0, flags: rows };
+      }
+
+      return { list, findAccount, add, remove, seedDefaultsOnce, flags };
     }
     // === SERVER-API rankExclude END ===
-    const rankExApi = makeRankExcludeApi({ collection, deleteDoc, doc, getDocs, limit, query, serverTimestamp, setDoc, where });
+    const rankExApi = makeRankExcludeApi({ collection, deleteDoc, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, where });
     function renderRankExclude(rows) {
       $("rx-count").textContent = `등록 ${rows.length}개`;
       $("rx-tbody").innerHTML = rows.length
         ? rows.map((r) => `<tr><td class="font-bold text-cyan-200">${esc(r.loginId)}</td><td>${esc(r.nickname)}</td><td class="whitespace-normal">${esc(r.reason) || '<span class="text-slate-500">-</span>'}</td><td>${esc(fmtTime(r.atMs))}</td><td><button class="btn bg-rose-800 text-white" data-rx-remove="${esc(r.uid)}" data-rx-id="${esc(r.loginId)}">해제</button></td></tr>`).join("")
         : `<tr><td colspan="5" class="text-slate-500">등록된 계정이 없습니다.</td></tr>`;
     }
-    async function loadRankExclude() { renderRankExclude(await rankExApi.list(db)); }
+    let rankFlags = [];
+    async function loadRankExclude() {
+      const rows = await rankExApi.list(db);
+      renderRankExclude(rows);
+      const fl = await rankExApi.flags(db);
+      const out = new Set(rows.map((r) => r.uid));
+      rankFlags = fl.flags;
+      $("rf-count").textContent = fl.atMs ? `표시 ${rankFlags.length}건 · 마지막 집계 ${fmtTime(fl.atMs)}` : "집계 기록이 아직 없습니다";
+      $("rf-tbody").innerHTML = rankFlags.length
+        ? rankFlags.map((f, i) => `<tr><td class="font-bold text-amber-200">${esc(f.loginId) || "-"}</td><td>${esc(f.nickname)}</td><td class="whitespace-normal">${esc(f.text)}</td><td class="whitespace-normal">${esc(f.v)}</td><td>${esc(fmtTime(f.atMs))}</td><td>${out.has(f.uid) ? '<span class="text-slate-500">제외됨</span>' : `<button class="btn bg-cyan-700 text-white" data-rf-add="${i}">제외</button>`}</td></tr>`).join("")
+        : `<tr><td colspan="6" class="text-slate-500">표시된 계정이 없습니다.</td></tr>`;
+    }
+    $("rf-tbody").addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-rf-add]");
+      const f = b && rankFlags[Number(b.dataset.rfAdd)];
+      if (!f || !f.uid) return;
+      if (!confirm(`${f.loginId || f.nickname} 계정을 랭킹에서 제외할까요?`)) return;
+      b.disabled = true;
+      try {
+        await rankExApi.add(db, f, `이상치: ${f.text}`);
+        await loadRankExclude();
+        say("rx-msg", `${f.loginId || f.nickname} 계정을 랭킹에서 제외했습니다.`, true);
+      } catch (err) { b.disabled = false; say("rx-msg", `제외하지 못했습니다: ${err.message}`, false); }
+    });
     // 탭을 열 때: 기본 세 계정을 처음 한 번만 자동 등록한 뒤 목록을 그린다
     async function openRankExclude() {
       try {
@@ -580,7 +643,7 @@
         <table><tr class="text-slate-400">${PROG_SUMMARY_TIERS.map((T) => `<th class="px-2">${T}강</th>`).join("")}</tr><tr>${cells}</tr></table></div>`;
     }
     // ---- 기획 12-10 퍼널 로그(progLog.f · s · st · d) — 계정 상세 표 · 전체 중앙값 · 내보내기 ----
-    const FUNNEL_USE = { roulette: "룰렛", shell: "구슬 찾기", supply: "보급", bounty: "현상수배", dailyAll: "일일 퀘스트 전부 클리어", gacha: "뽑기", crBreak: "카드·룬 돌파", mapPiece: "맵 퍼즐 조각" }; // mapPiece · mp<n> = 지시서 29 자리
+    const FUNNEL_USE = { roulette: "돌림판", shell: "구슬 찾기", supply: "보급", bounty: "현상수배", dailyAll: "일일 퀘스트 전부 클리어", gacha: "뽑기", crBreak: "카드·룬 돌파", mapPiece: "맵 퍼즐 조각" }; // mapPiece · mp<n> = 지시서 29 자리
     const FUNNEL_PET = { fire: "불", water: "물", bolt: "번개" };
     const FUNNEL_CY = { low: "하급", mid: "중급", high: "상급" };
     const FUNNEL_ST = { player: "플레이어", dan: "단수", mastery: "숙련", cy_low: "하급 크리스탈", cy_mid: "중급 크리스탈", cy_high: "상급 크리스탈" };
@@ -692,7 +755,7 @@
         await loadAccounts();
       } catch (e) { alert(`저장 실패: ${e.message}`); }
     }
-    const PROG_COUNTER_LABEL = { enhM: "강화 시도(수동)", enhA: "강화 시도(자동)", buy: "구매(기)", sell: "판매(기)", box: "상자 개봉", roulette: "룰렛", shell: "구슬 찾기", supply: "보급", bounty: "현상수배", pboss: "개인 보스 처치", zboss: "파티 보스 처치", buffSec: "버프 가동", offSec: "오프라인 정산" };
+    const PROG_COUNTER_LABEL = { enhM: "강화 시도(수동)", enhA: "강화 시도(자동)", buy: "구매(기)", sell: "판매(기)", box: "상자 개봉", roulette: "돌림판", shell: "구슬 찾기", supply: "보급", bounty: "현상수배", pboss: "개인 보스 처치", zboss: "파티 보스 처치", buffSec: "버프 가동", offSec: "오프라인 정산" };
     function progLogHtml(pl, name = "account") {
       progDetailExport = pl && typeof pl === "object" ? { pl, name } : null;
       if (!pl || typeof pl !== "object") return `<div class="mt-2 text-[11px] text-slate-500">진행 기록 없음(이 빌드 이후 접속 시 생성)</div>`;
@@ -723,7 +786,7 @@
         <tr>
           <td><input type="checkbox" class="acc-check" value="${a.uid}" /></td>
           <td class="font-bold text-cyan-200">${esc(a.loginId)}</td>
-          <td>${esc(a.nickname)}</td>
+          <td>${esc(a.nickname)}${nickCols(a.nickname) > 20 ? ` <span class="text-amber-300 text-[10px] font-bold" title="게임 화면에서는 말줄임으로 표시(강제 변경 없음)">20칸 초과</span>` : ""}</td>
           <td>${a.level || 1}</td>
           <td>${(a.danLevel || 0).toLocaleString()}</td>
           <td>${(a.masteryLevel || 1).toLocaleString()}</td>
@@ -852,7 +915,7 @@
     ];
 
     // 지시서 27-2: 최근 획득 50건(상자 · 티켓 · 펫 코어 · 크리스탈 1회 1만 개 이상) — 게임이 save.sca.gainLog 에 남긴다. 읽기 전용
-    const GAIN_SRC_LABEL = { hunt: "사냥(허수아비)", pboss: "개인 보스", zone: "파티 보스 존", supply: "보급 투하", bounty: "현상수배", roulette: "룰렛", shell: "구슬 찾기", quest: "퀘스트", attend: "출석", daily: "일일 퀘스트 3/3", mail: "우편(관리자 지급 포함)", coupon: "쿠폰", admin: "관리자", gacha: "뽑기", sell: "유닛 판매", shop: "상점 구매" };
+    const GAIN_SRC_LABEL = { hunt: "사냥(허수아비)", pboss: "개인 보스", zone: "파티 보스 존", supply: "보급 투하", bounty: "현상수배", roulette: "돌림판", shell: "구슬 찾기", quest: "퀘스트", attend: "출석", daily: "일일 퀘스트 3/3", mail: "우편(관리자 지급 포함)", coupon: "쿠폰", admin: "관리자", gacha: "뽑기", sell: "유닛 판매", shop: "상점 구매" };
     function gainSrcText(src) {
       const [k, v] = String(src || "").split(":");
       const unit = k === "zone" ? "Lv." : "";
@@ -929,8 +992,11 @@
     // 상자 드랍 테스트 버프(지시서 07-B): users/{uid}.dropBoostUntil(밀리초) 만 쓴다. adminRev 는 올리지 않는다
     //  → 접속 중 게임은 재로드 없이 계정 문서 구독으로 반영. 유효한 동안 사냥 드랍 추첨 1회 확률 90%
 
+    // 12-15 닉네임 20칸 규칙(게임과 같은 계산 · 한글 · 한자 · 가나 등 전각 2칸 · 나머지 1칸) — 계정 목록에 「20칸 초과」 표시용
+    const NICK_WIDE_RE = /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA960-\uA97F\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/;
+    function nickCols(s) { let n = 0; for (const ch of String(s || "")) n += NICK_WIDE_RE.test(ch) ? 2 : 1; return n; }
     function resetFields() {
-      return { save: null, adminRev: increment(1), updatedAt: Date.now(), level: 1, danLevel: 0, masteryLevel: 1, gold: 0, credits: 0, topTier: 0, playTimeSec: 0 };
+      return { save: null, adminRev: increment(1), updatedAt: Date.now(), level: 1, danLevel: 0, masteryLevel: 1, gold: 0, credits: 0, topTier: 0, playTimeSec: 0, dps: deleteField(), lvAt: deleteField(), msAt: deleteField(), dnAt: deleteField() }; // 12-15 병합: 랭킹 필드(dps · 달성 시각 3종)도 지움 — 일반 · 하드 초기화 공통(하드는 이 값을 펼쳐 씀)
     }
 
     async function resetAccountCore(a) {
@@ -1048,15 +1114,16 @@
     // 31-1 직접 지급 팝업
     function setGrantTab(name) {
       document.querySelectorAll(".gtab-btn").forEach((x) => { x.className = `gtab-btn btn ${x.dataset.gtab === name ? "bg-cyan-600 text-white" : "bg-slate-800 text-slate-300"}`; });
-      for (const t of ["item", "unit", "boost"]) $(`gtab-${t}`).classList.toggle("hidden", t !== name);
+      for (const t of ["item", "unit", "boost", "sub"]) $(`gtab-${t}`).classList.toggle("hidden", t !== name);
       if (name === "boost") syncBoostList();
+      if (name === "sub") syncSubList();
     }
     document.querySelectorAll(".gtab-btn").forEach((b) => { b.onclick = () => setGrantTab(b.dataset.gtab); });
     function openGrant(uids) {
       setMailTargets(uids);
       syncUnitTierOptions();
       if (!$("mail-items").children.length) addItemRow("mail-items");
-      for (const id of ["mail-msg", "unit-msg", "boost-msg"]) $(id).textContent = "";
+      for (const id of ["mail-msg", "unit-msg", "boost-msg", "sub-msg"]) $(id).textContent = "";
       $("grant-modal").classList.remove("hidden");
       setGrantTab("item");
     }
@@ -1117,6 +1184,69 @@
       await setBoost(0, "해제");
     };
     $("btn-mail-add-item").onclick = () => addItemRow("mail-items");
+
+    // 12-14 월정액(테스트 지급) — 날짜 번호 = floor((ms + 9h) / 하루) · 게임의 출석 날짜 번호와 같다
+    // 12-14 월정액(서버 규칙 맞춤): users/{uid}.sub = { until(KST 날짜 번호 · 마지막 이용일), claim(본인 받기 날짜 번호) }
+    //  부여 = until ← max(until, 오늘−1) + 30 · claim 유지(점 경로) · 오늘 + 89를 넘으면 거절 · 회수 = sub 삭제
+    //  부여 기록 = 최상위 subLog: [{ by, at, act, days, until }] 최근 20건(관리자만 씀 · sub 삭제 뒤에도 남음)
+    const subDayNo = (ms) => Math.floor((ms + KST_MS) / 86400000);
+    const subDate = (n) => (n > 0 ? new Date(n * 86400000).toISOString().slice(0, 10) : "-");
+    const subOf = (a) => (a && a.sub && typeof a.sub === "object" ? a.sub : {});
+    const SUB_DAYS = 30, SUB_MAX_AHEAD = 89;
+    const SUB_ACT = { give: "부여", ext: "연장", take: "회수" };
+    function subRowHtml(a, today) {
+      const sb = subOf(a), until = Number(sb.until) || 0, left = until >= today ? until - today + 1 : 0, claim = Number(sb.claim) || 0;
+      const log = (Array.isArray(a.subLog) ? a.subLog : []).slice(-3).reverse().map((e) => `<div class="text-slate-500">· ${esc(new Date(Number(e.at) || 0).toLocaleString())} ${esc(SUB_ACT[e.act] || e.act || "")}${e.days ? ` ${Number(e.days)}일` : ""}${e.act === "take" ? "" : ` → ${subDate(Number(e.until) || 0)}`} <span class="text-slate-600">(${esc(String(e.by || "").slice(0, 6))})</span></div>`).join("");
+      return `<div class="rounded border border-slate-700 px-2 py-1"><div class="flex items-center gap-2"><span class="flex-1">${esc(a.loginId || "")} · ${esc(a.nickname || "")} — ${left > 0 ? `<b class="text-emerald-300">남은 ${left}일</b>` : '<span class="text-slate-500">없음</span>'} · until ${subDate(until)} · 받기 ${claim === today ? "오늘" : subDate(claim)}</span>
+        <button data-sub-one="give" data-uid="${esc(a.uid)}" class="btn bg-emerald-700 text-white text-[11px] px-1.5 py-0.5">+30일</button><button data-sub-one="take" data-uid="${esc(a.uid)}" ${"sub" in a ? "" : "disabled"} class="btn bg-rose-900 text-white text-[11px] px-1.5 py-0.5 disabled:opacity-40">회수</button></div>${log}</div>`;
+    }
+    function syncSubList() {
+      const today = subDayNo(Date.now());
+      const rows = (mailTargets || []).slice(0, 20).map((u) => accounts.find((x) => x.uid === u)).filter(Boolean).map((a) => subRowHtml(a, today));
+      $("sub-list").innerHTML = rows.length ? rows.join("") + ((mailTargets || []).length > 20 ? `<div class="text-slate-500">외 ${mailTargets.length - 20}개</div>` : "") : '<div class="text-slate-500">계정 DB에서 대상 계정을 고르세요.</div>';
+    }
+    // 부여 다음 until(넘으면 null = 거절)
+    function subGiveUntil(a, today) {
+      const u = Number(subOf(a).until) || 0, until = Math.max(u, today - 1) + SUB_DAYS;
+      return until > today + SUB_MAX_AHEAD ? null : { until, act: u >= today ? "ext" : "give" };
+    }
+    async function setSub(list, mode) {
+      if (!list.length) return say("sub-msg", "대상 계정이 없습니다.", false);
+      const today = subDayNo(Date.now()), by = auth && auth.currentUser ? auth.currentUser.uid : "";
+      const go = [], over = [];
+      for (const a of list) {
+        if (mode === "take") { if ("sub" in a) go.push([a, { act: "take", days: 0, until: 0 }]); continue; }
+        const nx = subGiveUntil(a, today);
+        if (nx) go.push([a, { act: nx.act, days: SUB_DAYS, until: nx.until }]); else over.push(a);
+      }
+      const r = go.length ? await runBulk(go, ([a, e]) => {
+        const subLog = (Array.isArray(a.subLog) ? a.subLog : []).concat([{ by, at: Date.now(), ...e }]).slice(-20);
+        return updateDoc(doc(db, "users", a.uid), mode === "take" ? { sub: deleteField(), subLog } : { "sub.until": e.until, subLog });
+      }) : { ok: 0, fail: 0 };
+      await loadAccounts().catch(() => {});
+      syncSubList();
+      say("sub-msg", `${mode === "take" ? "회수" : "부여 · 연장"} — 성공 ${r.ok} · 실패 ${r.fail}${over.length ? ` · 90일 초과로 거절 ${over.length}(${over.slice(0, 3).map((a) => esc(a.nickname || a.loginId || "")).join(", ")}${over.length > 3 ? " …" : ""})` : ""}${r.err ? ` (${r.err})` : ""}`, !r.fail && !over.length);
+    }
+    const subTargets = () => (mailTargets || []).map((u) => accounts.find((a) => a.uid === u)).filter(Boolean);
+    $("btn-sub-give").onclick = async () => {
+      const n = subTargets().length;
+      if (!(await dialog("월정액 부여 · 연장", `대상 ${n}개 계정에 30일을 더합니다. 오늘 포함 90일을 넘기는 계정은 거절됩니다.`, "부여", "bg-emerald-600"))) return;
+      await setSub(subTargets(), "give");
+    };
+    $("btn-sub-clear").onclick = async () => {
+      const n = subTargets().length;
+      if (!(await dialog("월정액 회수", `대상 ${n}개 계정의 월정액을 삭제합니다(받기 기록 포함).`, "회수", "bg-rose-700"))) return;
+      await setSub(subTargets(), "take");
+    };
+    $("sub-list").onclick = async (ev) => {
+      const b = ev.target.closest("[data-sub-one]");
+      if (!b || b.disabled) return;
+      const a = accounts.find((x) => x.uid === b.dataset.uid);
+      if (!a) return;
+      const take = b.dataset.subOne === "take";
+      if (!(await dialog(take ? "월정액 회수" : "월정액 부여 · 연장", `${a.loginId || ""} · ${a.nickname || ""} — ${take ? "월정액을 삭제합니다." : "30일을 더합니다(오늘 포함 90일을 넘기면 거절)."}`, take ? "회수" : "부여", take ? "bg-rose-700" : "bg-emerald-600"))) return;
+      await setSub([a], take ? "take" : "give");
+    };
 
     $("btn-mail-send").onclick = async () => {
       try {
