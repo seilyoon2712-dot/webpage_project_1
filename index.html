@@ -7902,7 +7902,7 @@
       });
     };
     function crystalInventoryRows() {
-      return CRYSTAL_GRADES.filter((g) => crystalCount(g.id) > 0).map((g) => `<div class="rounded-xl px-2.5 py-2 border bg-slate-900/85 border-slate-700 flex items-center gap-2"><span class="shrink-0">${crystalIconSvg(g.id, 30)}</span><span class="min-w-0 flex-1"><span class="block text-sm font-bold text-slate-100">${g.label}</span><span class="block text-[11px] text-slate-400">보유 ${crystalCount(g.id).toLocaleString()}개 · ${g.from}~${g.to}강 정화 · 스탯 분배에 사용${CRYSTAL_EXCHANGE[g.id] ? ` · ${CRYSTAL_EXCHANGE[g.id].rate.toLocaleString()}개 → ${CRYSTAL_GRADES.find((x) => x.id === CRYSTAL_EXCHANGE[g.id].to).short} 1개` : ""}</span></span>${crystalExchangeBtn(g.id, "shrink-0")}</div>`).join("");
+      return CRYSTAL_GRADES.filter((g) => crystalCount(g.id) > 0).map((g) => `<div class="rounded-xl px-2.5 py-2 border bg-slate-900/85 border-slate-700 flex items-center gap-2"><span class="shrink-0">${crystalIconSvg(g.id, 30)}</span><span class="min-w-0 flex-1"><span class="block text-sm font-bold text-slate-100">${g.label}</span><span class="block text-[11px] text-slate-400">보유 ${crystalCount(g.id).toLocaleString()}개 · ${g.from}~${g.to}강 정화 · 스탯 분배에 사용</span></span></div>`).join(""); // 12-16 T-10: .220에서 없앤 교환(CRYSTAL_EXCHANGE · crystalExchangeBtn) 참조 제거 — 남아 있던 참조가 재료 탭마다 오류 → HUD 갱신 중 루프 정지
     }
     function renderCrystalStatsBody(gid) {
       const g = CRYSTAL_GRADES.find((x) => x.id === gid);
@@ -7917,12 +7917,12 @@
         // 12-11 UI: 스탯 창 일반 탭과 같은 카드 규칙(제목 줄 오른쪽 = 현재 효과 · 회색 보조 줄 · 진행 막대 + 버튼)
         const pct = Math.min(100, (k / d.K) * 100);
         return `
-          <div data-cry-key="${d.key}" class="rounded-xl px-2.5 py-2 border ${maxed ? "border-emerald-600/50 bg-emerald-950/25" : "border-slate-700 bg-slate-900/90"}">
+          <div data-cry-key="${d.key}" class="rounded-xl px-2.5 py-2 border ${maxed ? "border-emerald-600/50 bg-emerald-950/25" : locked ? "border-slate-800 bg-slate-900/60 opacity-75" : "border-slate-700 bg-slate-900/90"}">
             <div class="flex items-center justify-between gap-2">
               <b class="text-[13px] text-slate-100 min-w-0 truncate">${d.label}</b>
               <span class="shrink-0 text-[13px] font-extrabold ${k > 0 ? "text-amber-300" : "text-slate-500"}">${crystalValText(d, k)}</span>
             </div>${d.enhSeg != null && enhFixedExcl(d) ? `<div class="text-[10px] text-slate-500 leading-tight">${enhFixedExcl(d)}</div>` : ""}
-            <div class="text-[11px] text-slate-400 mt-0.5">${maxed ? `<span class="text-emerald-300 font-bold">MAX</span> · ` : ""}<b class="text-slate-100">${d.minus ? "−" : "+"}${d.per}${d.unit}</b>/회 · ${k.toLocaleString()} / ${d.K.toLocaleString()}${maxed ? "" : ` · <span class="whitespace-nowrap">다음 <b class="${can ? "text-cyan-300" : "text-rose-300"}">${cost.toLocaleString()}개</b></span>`}</div>
+            ${locked && !maxed ? `<div class="text-[11px] mt-0.5"><span class="text-amber-300" title="최고 ${d.topReq}강 도달 시 해금">잠금 · ${d.topReq}강 달성 필요</span></div>` : ""}<div class="text-[11px] text-slate-400 mt-0.5">${maxed ? `<span class="text-emerald-300 font-bold">MAX</span> · ` : ""}<b class="text-slate-100">${d.minus ? "−" : "+"}${d.per}${d.unit}</b>/회 · ${k.toLocaleString()} / ${d.K.toLocaleString()}${maxed ? "" : ` · <span class="whitespace-nowrap">다음 <b class="${can ? "text-cyan-300" : "text-rose-300"}">${cost.toLocaleString()}개</b></span>`}</div>
             ${maxed ? "" : `<div class="flex items-center gap-2 mt-1"><div class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-cyan-500 rounded-full" style="width:${pct}%"></div></div><div class="flex gap-1 shrink-0">${cbtn(1, "+1")}${cbtn(10, "+10")}${cbtn(-1, "MAX")}</div></div>`}
           </div>`;
       };
@@ -8554,9 +8554,46 @@
       const up = r.top - cTop >= cBot - r.bottom;
       pop.style.maxHeight = Math.max(120, Math.floor((up ? r.top - cTop : cBot - r.bottom) - 10)) + "px";
       const pw = pop.offsetWidth, ph = pop.offsetHeight;
-      pop.style.left = Math.round(Math.max(cL + 4, Math.min(cR - pw - 4, r.right - pw)) - cb.left) + "px";
-      pop.style.top = Math.round((up ? Math.max(cTop + 4, r.top - 6 - ph) : Math.min(cBot - 4 - ph, r.bottom + 6)) - cb.top) + "px";
+      const wantL = Math.round(Math.max(cL + 4, Math.min(cR - pw - 4, r.right - pw))), wantT = Math.round(up ? Math.max(cTop + 4, r.top - 6 - ph) : Math.min(cBot - 4 - ph, r.bottom + 6));
+      // 12-16 T-10: 하단 버튼 줄 이동 뒤 기준 상자가 body가 아니라 버튼 줄(#hud-icons)일 수 있다 → 한 번 놓고 실제 화면 위치와의 차이만큼 바로잡는다(기준 상자 무관)
+      pop.style.left = "0px"; pop.style.top = "0px";
+      const p0 = pop.getBoundingClientRect();
+      pop.style.left = Math.round(wantL - p0.left) + "px";
+      pop.style.top = Math.round(wantT - p0.top) + "px";
     };
+    // 12-16 T-10: 팝업 바깥(어두운 배경) 누르기 = 닫기(X · 취소와 같은 함수 — 각 함수의 연출 중 보호도 그대로 탄다)
+    //  예외: 튜토리얼 · 안내 말풍선 진행 중 · 맵 연출 중 · 뽑기 공개 연출(모두 연 뒤 닫기 버튼이 보일 때만) · 로비(전체 화면) · 로그인 화면
+    //  이미 바깥 누르기로 닫히던 창(상점 · 랭킹 · 확률 · 카드 상세 · 방 나가기 · 로비 시트 · 출석 · 홈 화면 추가)은 그대로 둔다
+    const BACKDROP_CLOSE = {
+      "game-modal": () => { if (!(typeof mapAnim !== "undefined" && mapAnim)) window.closeModal(); },
+      "event-modal": () => window.closeEventModal(),
+      "gacha-modal": () => window.closeGacha(),
+      "gacha-confirm": () => window.closeGachaConfirm(),
+      "paid-confirm": () => window.closePaidConfirm(),
+      "cr-reveal": () => { const b = document.getElementById("cr-reveal-close"); if (b && !b.classList.contains("hidden")) window.closeCrReveal(); },
+      "reward-modal": () => window.closeRewardPopup(),
+      "sealed-enh-modal": () => window.closeSealedEnhance(),
+      "sell-confirm-modal": () => window.closeSellConfirm(),
+      "pet-confirm-modal": () => window.closePetConfirm(),
+      "pet-result-modal": () => window.closePetResult(),
+      "cr-bulk-modal": () => window.closeCrBulk(),
+      "cry-modal": () => window.closeCryModal(),
+      "stat-reset-modal": () => window.closeStatReset()
+    };
+    function backdropCloseBlocked() {
+      try { return !!(tutData && (tutData.main < TUTORIAL_MAIN.length || tutRt.tip || tutRt.endPending)); } catch (e) { return false; }
+    }
+    (function initBackdropClose() {
+      let downOn = null; // 누르기 시작도 배경이어야 한다(창 안에서 끌다가 바깥에서 뗀 경우는 닫지 않음)
+      document.addEventListener("pointerdown", (e) => { downOn = e.target && e.target.id && BACKDROP_CLOSE[e.target.id] ? e.target : null; }, true);
+      document.addEventListener("click", (e) => {
+        const t = e.target, f = t && t.id && BACKDROP_CLOSE[t.id];
+        const ok = f && downOn === t;
+        downOn = null;
+        if (!ok || t.classList.contains("hidden") || backdropCloseBlocked()) return;
+        try { f(); } catch (err) { console.error("[바깥 누르기 닫기]", err); }
+      });
+    })();
     // 12-15 사용자 피드백(접힌 더보기에 우편이 와도 점 없음): DOM 감지에만 기대지 않고 더보기 안 항목의 알림 판정을 직접 모은다(가로 · 세로 공통)
     //  우편 = 받을 우편 + 퀘스트 우편 · 업적 = 확인 안 한 달성 · 그 밖에 더보기 안에 그려진 점 · 배지(나중에 들어오는 항목 대비)
     function hudMoreAlerts() {
@@ -11164,6 +11201,8 @@
     //  UI 찾기: 전장 위를 24px 간격으로 찍어 맨 위 요소가 전장이 아니면 그 요소의 바깥 묶음(전장을 품지 않는 가장 큰 조상)을 구멍으로 · 0.25초마다 갱신
     const DROPFX_MASK_SEL = "#toast-container > *, #toast-low > *, #toast-stage > *, .tut-bubble";
     const dropFxMask = { at: 0, base: null, holes: [] };
+    // 12-16 T-10: 비행 층(날아가는 아이템 · 트레일)은 화면 전체에서 보인다(세로 틀 밖 검은 여백 · 하단 버튼 줄 포함) — 떠 있는 창 · 토스트 · 안내 말풍선만 지운다
+    const DROPFX_FLY_HOLE_SEL = "#toast-container, #toast-low, #toast-stage, .tut-bubble, #hud-more-pop, [role='dialog'], [id$='-modal'], [id$='-sheet'], [id$='-pop']";
     function dropFxMaskRefresh() {
       const now = performance.now();
       if (now - dropFxMask.at < 250) return dropFxMask;
@@ -11188,7 +11227,7 @@
       dropFxMask.holes = [];
       const hdr = document.querySelector("body > header");
       dropFxMask.top = hdr && !hdr.classList.contains("hidden") ? hdr.getBoundingClientRect() : null;
-      for (const e of set) { const r0 = e.getBoundingClientRect(); if (r0.width > 0 && r0.height > 0) dropFxMask.holes.push({ left: r0.left, top: r0.top, width: r0.width, height: r0.height, isTop: !!(hdr && hdr.contains(e)) }); }
+      for (const e of set) { const r0 = e.getBoundingClientRect(); if (r0.width > 0 && r0.height > 0) dropFxMask.holes.push({ left: r0.left, top: r0.top, width: r0.width, height: r0.height, isTop: !!(hdr && hdr.contains(e)), isPop: !!e.closest(DROPFX_FLY_HOLE_SEL) }); }
       return dropFxMask;
     }
     function dropFxMaskUi(g, W, H, fly = false) {
@@ -11197,12 +11236,11 @@
       g.globalCompositeOperation = "destination-out";
       g.globalAlpha = 1;
       g.fillStyle = "#000";
-      if (m.base) {
+      if (m.base && !fly) { // 바닥 층만 전장 밖을 지운다(비행 층은 화면 전체)
         g.beginPath(); g.rect(0, 0, W, H); g.rect(m.base.left, m.base.top, m.base.width, m.base.height);
-        if (fly && m.top) g.rect(m.top.left, m.top.top, m.top.width, Math.max(0, m.base.top - m.top.top)); // 비행 층: 상단 바 ~ 전장 위 끝까지 남긴다(그 사이 틈 포함 · 전장과 겹치지 않는 위쪽만)
         g.fill("evenodd");
       }
-      for (const q of m.holes) if (!(fly && q.isTop)) g.fillRect(q.left - 1, q.top - 1, q.width + 2, q.height + 2);
+      for (const q of m.holes) if (!fly || q.isPop) g.fillRect(q.left - 1, q.top - 1, q.width + 2, q.height + 2);
       g.restore();
     }
     function drawDropFxFrame() {
@@ -24838,17 +24876,17 @@
     }
 
     // 관전 화면: 이동은 0.1초 원격 샘플 기반 보간, 공격·대미지·골드 연출은 관전자 로컬에서 독립 시행
-    function syncSpectatedUnitsAndCombat(watched, dt, timeSec, hitX, hitY) {
+    function syncSpectatedUnitsAndCombat(watched, dt, timeSec, hitX, hitY, hitFn) {
       const prevOwner = fxOwner;
       fxOwner = watched.memberKey;
       try {
-        syncSpectatedUnitsInner(watched, dt, timeSec, hitX, hitY);
+        syncSpectatedUnitsInner(watched, dt, timeSec, hitX, hitY, hitFn);
       } finally {
         fxOwner = prevOwner;
       }
     }
 
-    function syncSpectatedUnitsInner(watched, dt, timeSec, hitX, hitY) {
+    function syncSpectatedUnitsInner(watched, dt, timeSec, hitX, hitY, hitFn) {
       const store = remoteSims.get(watched.memberKey);
       if (!store || store.size === 0) {
         ctx.font = `bold ${worldFontForScreenPx(14).toFixed(1)}px 'Noto Sans KR', sans-serif`;
@@ -24908,7 +24946,7 @@
 
             const isCrit = Math.random() < 0.25;
             const dmg = Math.max(1, Math.round(cfg.atk * cfg.aspd * (isCrit ? 1.8 : 1)));
-            { const hp = specHit(); spawnAttackFX({ x: sim.x, y: sim.y }, hp.x, hp.y, cfg, isCrit, false); }
+            { const hp = hitFn ? hitFn() : { x: hitX, y: hitY }; spawnAttackFX({ x: sim.x, y: sim.y }, hp.x, hp.y, cfg, isCrit, false); } // 12-16 T-09: 피격점 함수는 인자로(종전 = 다른 함수 범위의 specHit → 관전 중 공격마다 참조 오류 → 그 프레임이 배경만 그리고 중단 = 깜빡임)
 
             // 12-15 사용자 피드백: 관전 화면 = 골드 텍스트 · 골드 드랍 이펙트 · 보스 데미지 숫자 그리지 않음(관전자 로컬 계산이 상대 스펙과 달라 터무니없는 값이 보임 · 공격 연출만)
           }
@@ -25016,7 +25054,7 @@
         if (!rt) spectPetRt.set(watched.memberKey, (rt = {}));
         drawPetsWorld(ctx, dt, timeSec, rt, (id) => (typeof watched.pet[id] === "number" ? watched.pet[id] : -1));
       }
-      syncSpectatedUnitsAndCombat(watched, dt, timeSec, hitX, hitY);
+      syncSpectatedUnitsAndCombat(watched, dt, timeSec, hitX, hitY, specHit);
       if (watched.cmd) {
         const sp = commanderSpot(true);
         const rc = spectCommanders.get(watched.memberKey) || { x: sp.x, y: sp.y, cd: 1, recoil: 0, facing: 1, walkPhase: 0 };
@@ -25299,15 +25337,42 @@
 
     // 프레임 상한: 창에 포커스가 있으면 60fps, 다른 앱을 쓰는 중이면 30fps.
     // 120Hz 화면에서 rAF가 120번 돌며 GPU·메인 스레드를 다른 앱과 다투지 않게 한다
-    const renderErrSeen = new Set();
+    // 12-16 T-10 재발 방지: 같은 오류도 횟수를 센다 → 5초마다 「메시지 · 횟수」를 콘솔에 남김(처음 1회만 남던 것 보완)
+    //  진단 표시: 주소에 ?diag=1(한 번 켜면 이 기기에 기억 · ?diag=0으로 끔)이면 화면 구석에 작은 오류 표시
+    const loopErrs = new Map(); // msg → { n, logged, where }
+    let loopErrLogAt = 0, loopDiagEl = null;
+    const loopDiagOn = (() => { try { const q = new URLSearchParams(location.search).get("diag"); if (q === "1") localStorage.setItem("mjgh_diag", "1"); else if (q === "0") localStorage.removeItem("mjgh_diag"); return localStorage.getItem("mjgh_diag") === "1"; } catch (e) { return false; } })();
+    function loopErr(where, e) {
+      const msg = String((e && e.message) || e).slice(0, 160);
+      let r = loopErrs.get(msg);
+      if (!r) { r = { n: 0, logged: 0, where }; loopErrs.set(msg, r); console.error(`[그리기 오류 · 루프 계속] (${where})`, e); r.logged = 1; }
+      r.n++;
+    }
+    function loopErrReport(nowMs) {
+      if (nowMs - loopErrLogAt < 5000 || !loopErrs.size) return;
+      loopErrLogAt = nowMs;
+      let total = 0;
+      for (const [msg, r] of loopErrs) {
+        total += r.n;
+        if (r.n > r.logged) { console.error(`[그리기 오류 반복] (${r.where}) ${msg} · 누적 ${r.n}회 (+${r.n - r.logged})`); r.logged = r.n; }
+      }
+      if (loopDiagOn) {
+        if (!loopDiagEl) { loopDiagEl = document.createElement("div"); loopDiagEl.style.cssText = "position:fixed;left:4px;bottom:4px;z-index:2147483647;pointer-events:none;font:700 10px/1.3 monospace;color:#fecaca;background:rgba(127,29,29,.85);padding:2px 5px;border-radius:4px;max-width:60vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"; document.documentElement.appendChild(loopDiagEl); }
+        const [m1] = loopErrs.keys();
+        loopDiagEl.textContent = `오류 ${loopErrs.size}종 · ${total}회 · ${m1}`;
+      }
+    }
     function gameLoop(now) {
+      // 12-16 T-10: 루프 안 어느 단계(시뮬 · 그리기 · HUD)에서 예외가 나도 다음 프레임은 반드시 예약한다
+      try { gameLoopBody(now); } catch (e) { loopErr("loop", e); }
+      try { loopErrReport(performance.now()); } catch (e) {}
+      requestAnimationFrame(gameLoop);
+    }
+    function gameLoopBody(now) {
       // 화면이 멈췄다 돌아온 직후(절전 복귀·창 가림 해제) 첫 프레임: 밀린 시간을 먼저 정산한다
       if (performance.now() - lastSimWall > 250) backgroundTick();
       const targetFps = document.hasFocus() ? FPS_FOCUSED : FPS_BACKGROUND;
-      if (now - lastFrameTime < 1000 / targetFps - 2) {
-        requestAnimationFrame(gameLoop);
-        return;
-      }
+      if (now - lastFrameTime < 1000 / targetFps - 2) return;
       const dt = Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
       lastFrameTime = now;
       lastSimWall = performance.now();
@@ -25322,25 +25387,21 @@
         state.isDragging = false;
       }
 
-      simulate(dt, true);
-      stepEdgeScroll(dt); // 12-09 PC 가장자리 스크롤
-      syncBaseStacks(); // 12-10 본진 묶음 자리 맞춤
+      try { simulate(dt, true); } catch (e) { loopErr("sim", e); }
+      try { stepEdgeScroll(dt); syncBaseStacks(); } catch (e) { loopErr("view", e); } // 12-09 PC 가장자리 스크롤 · 12-10 본진 묶음 자리 맞춤
       // 그림 안전망(기획 12-10 전수): 그리기 중 예외가 나도 루프는 계속 돈다(.121 111강 그림 없음 → 루프 정지 재발 방지). 같은 오류는 1번만 기록
       try {
         if (!isOutGame()) renderFrame(dt, timeSec); // 아웃게임: 그리기만 건너뜀(시뮬 · 지급 · 저장 · 네트워크는 그대로)
       } catch (e) {
-        const msg = String((e && e.message) || e);
-        if (!renderErrSeen.has(msg)) { renderErrSeen.add(msg); console.error("[그리기 오류 · 루프 계속]", e); }
+        loopErr("render", e);
         try { if (typeof ctx.reset === "function") ctx.reset(); else ctx.setTransform(1, 0, 0, 1, 0, 0); } catch (e2) {}
       }
 
       hudSyncAccum += dt;
       if (hudSyncAccum >= 0.25) {
         hudSyncAccum = 0;
-        updateHUD();
+        try { updateHUD(); } catch (e) { loopErr("hud", e); }
       }
-
-      requestAnimationFrame(gameLoop);
     }
 
     function drawBossOrb(bx, by, timeSec, fill, stroke, hex, label, radius = 42) {
@@ -27707,7 +27768,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-16.240";
+    const BUILD_ID = "2026-12-16.241";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
