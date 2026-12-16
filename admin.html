@@ -1121,7 +1121,7 @@
     ];
 
     // 지시서 27-2: 최근 획득 50건(상자 · 티켓 · 펫 코어 · 크리스탈 1회 1만 개 이상) — 게임이 save.sca.gainLog 에 남긴다. 읽기 전용
-    const GAIN_SRC_LABEL = { hunt: "사냥(허수아비)", pboss: "개인 보스", zone: "파티 보스 존", supply: "보급 투하", bounty: "현상수배", roulette: "돌림판", shell: "구슬 찾기", quest: "퀘스트", attend: "출석", daily: "일일 퀘스트 3/3", mail: "우편(관리자 지급 포함)", coupon: "쿠폰", admin: "관리자", gacha: "뽑기", sell: "유닛 정화", shop: "상점 구매" };
+    const GAIN_SRC_LABEL = { hunt: "사냥(허수아비)", pboss: "개인 보스", zone: "파티 보스 존", supply: "보급 투하", bounty: "현상수배", roulette: "돌림판", shell: "구슬 찾기", quest: "퀘스트", attend: "출석", daily: "일일 퀘스트 3/3", mail: "우편(관리자 지급 포함)", coupon: "쿠폰", admin: "관리자", gacha: "뽑기", sell: "유닛 정화", shop: "상점 구매", crystalReset: "크리스탈 스탯 초기화", presetSlot: "프리셋 칸 열기" }; // 12-16 크레딧 사유 2개(.239) — 장부 ① 표에서도 이 이름을 쓴다
     function gainSrcText(src) {
       const [k, v] = String(src || "").split(":");
       const unit = k === "zone" ? "Lv." : "";
@@ -1134,6 +1134,21 @@
         <div id="gain-log" class="max-h-56 overflow-auto border border-slate-800 rounded-lg p-1.5"><table class="w-full text-[11px]"><thead><tr class="text-left text-slate-500"><th class="pr-2">시각</th><th class="pr-2">아이템</th><th class="pr-2 text-right">수량</th><th>출처</th></tr></thead><tbody>${body || `<tr><td colspan="4" class="py-2 text-center text-slate-500">기록 없음</td></tr>`}</tbody></table></div>`;
     }
 
+    // 12-16 스탯 프리셋(.239): sca.presets = [{ n, s: { player, dan, mastery }, c: { g1 … }, v }] · presetActive(0부터) · presetSlots(기본 2 · 최대 5 · 3번부터 50 CR). 읽기 전용
+    //   쓰는 중인 칸의 배분은 저장할 때 게임이 지금 배분으로 채운다. 관리자 편집은 이 필드를 건드리지 않고 그대로 되쓴다
+    function presetInfoHtml(sca) {
+      const list = Array.isArray(sca.presets) ? sca.presets.filter((p) => p && typeof p === "object") : [];
+      if (!list.length && sca.presetSlots == null) return "";
+      const sum = (o) => (o && typeof o === "object" ? Object.values(o).reduce((x, v) => x + (Number(v) > 0 ? Math.floor(Number(v)) : 0), 0) : 0);
+      const act = Math.max(0, Math.floor(Number(sca.presetActive) || 0));
+      const rows = list.map((p, i) => {
+        const s = p.s && typeof p.s === "object" ? p.s : {};
+        const c = p.c && typeof p.c === "object" ? Object.values(p.c).reduce((x, g) => x + sum(g), 0) : 0;
+        return `<tr class="border-t border-slate-800"><td class="py-0.5 pr-2">${i + 1}${i === act ? " ✔" : ""}</td><td class="pr-2">${esc(typeof p.n === "string" && p.n ? p.n : `프리셋 ${i + 1}`)}</td><td class="pr-2 text-right">${sum(s.player)}</td><td class="pr-2 text-right">${sum(s.dan)}</td><td class="pr-2 text-right">${sum(s.mastery)}</td><td class="text-right">${c}</td></tr>`;
+      }).join("");
+      return `<div class="mt-2 text-xs font-bold text-slate-200">스탯 프리셋 <span class="font-normal text-slate-500">(칸 ${esc(Math.floor(Number(sca.presetSlots) || 2))}/5 · 쓰는 중 ${act + 1}번 · 숫자 = 넣은 포인트 합 · 크리스탈은 단계 합)</span></div>
+        <div id="preset-info" class="border border-slate-800 rounded-lg p-1.5"><table class="w-full text-[11px]"><thead><tr class="text-left text-slate-500"><th class="pr-2">칸</th><th class="pr-2">이름</th><th class="pr-2 text-right">플레이어</th><th class="pr-2 text-right">단수</th><th class="pr-2 text-right">숙련</th><th class="text-right">크리스탈</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="py-2 text-center text-slate-500">기록 없음</td></tr>`}</tbody></table></div>`;
+    }
     async function editAccount(a) {
       const fresh = await getDoc(doc(db, "users", a.uid));
       if (!fresh.exists()) return alert("계정이 없습니다.");
@@ -1145,7 +1160,7 @@
         ${EDIT_FIELDS.map(([k, label, get]) => `<label class="flex items-center justify-between gap-2 text-xs"><span>${label}</span><input id="ed-${k}" class="inp w-44" value="${esc(get(save) ?? "")}" /></label>`).join("")}
         <div class="text-xs font-bold text-amber-200 mt-2">유료 스킨 · 유료 펫 (지시서 42 · 관리자 직접 지급 — 테스트용)</div>
         <div class="grid grid-cols-3 gap-1 text-xs">${PAID_ITEMS.map(([k, label, kind]) => `<label class="flex items-center gap-1"><input type="checkbox" id="ed-paid-${k}" ${kind === "skin" ? (save.sca.skins && save.sca.skins[k] === true ? "checked" : "") : (save.sca.pets && save.sca.pets[k] ? "checked" : "")} /> ${label}</label>`).join("")}</div>`;
-      if (!(await dialog("계정 편집", html + progLogHtml(save.sca.progLog) + gainLogHtml(save.sca.gainLog), "저장"))) return;
+      if (!(await dialog("계정 편집", html + presetInfoHtml(save.sca) + progLogHtml(save.sca.progLog) + gainLogHtml(save.sca.gainLog), "저장"))) return;
       try {
         const changed = [];
         for (const [k, label, get, set] of EDIT_FIELDS) {
