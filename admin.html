@@ -350,13 +350,32 @@
 
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    // 큰 수 표기 = 게임 index.html 의 formatNum 과 같은 규칙(사용자 지시 12-16: 관리자 화면에 지수 표기 금지).
+    //   출처: index.html function formatNum — 단위 표(K · M · B · T · Q · Qi · Sx · Sp · Oc · No · Dc · Ud · Dd · Td · Qad · Qid · Sxd · Spd · Ocd · Nod · Vg · Uvg · Dvg · Tvg)와 자릿수(K 는 1자리 · 그 위 2자리)를 그대로 옮겼다.
+    //   ★ 게임의 formatNum 단위 표가 바뀌면 여기도 같이 바꿀 것(tools/check_admin_api.py 가 두 표가 같은지 대조한다). 10^75 이상만 게임과 같이 지수 표기
+    const FMT_UNITS = ["Q", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "Ud", "Dd", "Td", "Qad", "Qid", "Sxd", "Spd", "Ocd", "Nod", "Vg", "Uvg", "Dvg", "Tvg"];
     const fmt = (n) => {
-      if (n == null || !Number.isFinite(Number(n))) return n == null ? "-" : "∞";
+      if (n == null || n === "") return "-";
       n = Number(n);
-      const u = [["e30", 1e30], ["e27", 1e27], ["e24", 1e24], ["e21", 1e21], ["e18", 1e18], ["e15", 1e15], ["T", 1e12], ["B", 1e9], ["M", 1e6], ["K", 1e3]];
-      for (const [s, v] of u) if (Math.abs(n) >= v) return s.startsWith("e") ? n.toExponential(2) : (n / v).toFixed(2) + s;
-      return Math.round(n).toLocaleString();
+      if (!Number.isFinite(n)) return n > 0 ? "∞" : "0";
+      const abs = Math.abs(n);
+      if (abs >= 1e15) {
+        const idx = Math.min(FMT_UNITS.length - 1, Math.floor(Math.log10(abs) / 3) - 5);
+        if (abs >= 1e75) return n.toExponential(2);
+        return (n / Math.pow(10, 15 + idx * 3)).toFixed(2) + FMT_UNITS[idx];
+      }
+      if (abs >= 1e12) return (n / 1e12).toFixed(2) + "T";
+      if (abs >= 1e9) return (n / 1e9).toFixed(2) + "B";
+      if (abs >= 1e6) return (n / 1e6).toFixed(2) + "M";
+      if (abs >= 1e3) return (n / 1e3).toFixed(1) + "K";
+      return Math.floor(n).toLocaleString();
     };
+    // 정확한 값(지수 없이 전체 자리). 저장된 수(배정도 실수)가 가리키는 정수를 그대로 적는다 — 다시 Number 로 읽으면 같은 값이 된다(손실 없음)
+    const exactNum = (n) => { n = Number(n); return !Number.isFinite(n) ? "" : Number.isInteger(n) ? BigInt(n).toString() : String(n); };
+    const exactComma = (n) => { const t = exactNum(n); const m = /^(-?)(\d+)(.*)$/.exec(t); return m ? m[1] + m[2].replace(/\B(?=(\d{3})+$)/g, ",") + m[3] : t; };
+    // 목록 칸: 게임 표기 + 마우스를 올리면 정확한 값
+    const numCell = (n) => (n == null ? "-" : `<span title="${esc(exactComma(n))}">${esc(fmt(n))}</span>`);
+    window.__admFmt = fmt; // 편집 창 입력 칸 옆 게임 표기 갱신용
     const fmtTime = (ms) => (ms ? new Date(ms).toLocaleString() : "-");
     const fmtPlay = (sec) => { sec = Math.floor(sec || 0); return `${Math.floor(sec / 3600)}시간 ${Math.floor((sec % 3600) / 60)}분`; };
 
@@ -881,7 +900,7 @@
     function funnelKeysSorted(keys) {
       return keys.slice().sort((a, b) => { const x = funnelSortKey(a), y = funnelSortKey(b); return x[0] - y[0] || x[1] - y[1] || (x[2] < y[2] ? -1 : 1); });
     }
-    const fmtBig = (v) => { v = Number(v) || 0; const u = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"]; let i = 0; while (Math.abs(v) >= 1000 && i < u.length - 1) { v /= 1000; i++; } return (i ? v.toFixed(2) : Math.round(v)) + u[i]; };
+    const fmtBig = (v) => fmt(Number(v) || 0); // 12-16 게임 표기로 통일(fmt)
     function funnelHtml(pl) {
       const f = pl.f && typeof pl.f === "object" ? pl.f : null;
       if (!f) return `<div class="mt-1 text-[11px] text-slate-500">퍼널 기록 없음(이 빌드 이후 접속 시 생성)</div>`;
@@ -993,11 +1012,11 @@
           <td><input type="checkbox" class="acc-check" value="${a.uid}" /></td>
           <td class="font-bold text-cyan-200">${esc(a.loginId)}</td>
           <td>${esc(a.nickname)}${nickCols(a.nickname) > 20 ? ` <span class="text-amber-300 text-[10px] font-bold" title="게임 화면에서는 말줄임으로 표시(강제 변경 없음)">20칸 초과</span>` : ""}</td>
-          <td>${a.level || 1}</td>
+          <td>${(a.level || 1).toLocaleString()}</td>
           <td>${(a.danLevel || 0).toLocaleString()}</td>
           <td>${(a.masteryLevel || 1).toLocaleString()}</td>
           <td>${a.topTier ? a.topTier + "강" : "-"}</td>
-          <td>${fmt(a.gold)}</td>
+          <td>${numCell(a.gold)}</td>
           <td>${(a.credits || 0).toLocaleString()}${(() => { const e = a.save && a.save.sca && a.save.sca.evCr; return e && (e.total || 0) > 0 ? `<div class="text-[11px] text-slate-400 whitespace-nowrap" title="이벤트 크레딧(구슬 찾기 등) — 오늘(서버 날짜 ${esc(e.day || "?")}) / 누계">이벤트 ${(e.today || 0).toLocaleString()} / ${(e.total || 0).toLocaleString()}</div>` : ""; })()}</td>
           <td>${fmtPlay(a.playTimeSec)}</td>
           <td>${fmtTime(a.updatedAt)}${(() => { const f = a.save && a.save.sca && a.save.sca.saveFail; return f && (f.n || 0) > 0 ? `<div class="text-[11px] text-rose-300 whitespace-nowrap" title="저장 실패 누적(성공해도 유지) — 마지막 실패 ${esc(fmtTime(f.last))} · 사유 ${esc(f.code || "?")}">저장 실패 ${Number(f.n).toLocaleString()}회 · ${esc(String(f.code || "?").split(":")[0])}</div>` : ""; })()}</td>
@@ -1129,7 +1148,7 @@
     }
     function gainLogHtml(log) {
       const rows = (Array.isArray(log) ? log : []).filter((e) => e && typeof e === "object").slice(-50).reverse();
-      const body = rows.map((e) => `<tr class="border-t border-slate-800"><td class="py-0.5 pr-2 whitespace-nowrap text-slate-400">${esc(fmtTime(e.t))}</td><td class="pr-2">${esc((e.id === "creditsOut" ? (e.src === "shop" ? "크레딧 사용" : "크레딧 회수") : "") || (PAID_ITEMS.find((x) => x[0] === e.id) || [])[1] || REWARD_ITEM_DEFS[e.id] || (/^unit_(\d+)$/.test(e.id) ? `${e.id.slice(5)}강 유닛` : e.id))}</td><td class="pr-2 text-right">${esc(Math.floor(Number(e.n) || 0).toLocaleString())}</td><td class="whitespace-nowrap">${esc(gainSrcText(e.src))}</td></tr>`).join("");
+      const body = rows.map((e) => `<tr class="border-t border-slate-800"><td class="py-0.5 pr-2 whitespace-nowrap text-slate-400">${esc(fmtTime(e.t))}</td><td class="pr-2">${esc((e.id === "creditsOut" ? (e.src === "shop" ? "크레딧 사용" : "크레딧 회수") : "") || (PAID_ITEMS.find((x) => x[0] === e.id) || [])[1] || REWARD_ITEM_DEFS[e.id] || (/^unit_(\d+)$/.test(e.id) ? `${e.id.slice(5)}강 유닛` : e.id))}</td><td class="pr-2 text-right">${numCell(Math.floor(Number(e.n) || 0))}</td><td class="whitespace-nowrap">${esc(gainSrcText(e.src))}</td></tr>`).join("");
       return `<div class="mt-2 text-xs font-bold text-slate-200">최근 획득 ${rows.length}건 <span class="font-normal text-slate-500">(최대 50 · 상자 · 티켓 · 펫 코어 · 크리스탈 1회 1만 개 이상)</span></div>
         <div id="gain-log" class="max-h-56 overflow-auto border border-slate-800 rounded-lg p-1.5"><table class="w-full text-[11px]"><thead><tr class="text-left text-slate-500"><th class="pr-2">시각</th><th class="pr-2">아이템</th><th class="pr-2 text-right">수량</th><th>출처</th></tr></thead><tbody>${body || `<tr><td colspan="4" class="py-2 text-center text-slate-500">기록 없음</td></tr>`}</tbody></table></div>`;
     }
@@ -1157,7 +1176,7 @@
       save.sca = save.sca || {};
       const html = `
         <div class="text-xs text-slate-400">${esc(a.loginId)} · ${esc(a.nickname)} — 저장하면 접속 중인 게임이 즉시 다시 불러옵니다.</div>
-        ${EDIT_FIELDS.map(([k, label, get]) => `<label class="flex items-center justify-between gap-2 text-xs"><span>${label}</span><input id="ed-${k}" class="inp w-44" value="${esc(get(save) ?? "")}" /></label>`).join("")}
+        ${EDIT_FIELDS.map(([k, label, get]) => `<label class="flex items-center justify-between gap-2 text-xs"><span>${label}</span><span class="flex items-center gap-1.5"><span id="ed-${k}-fmt" class="text-[10px] text-slate-500 whitespace-nowrap">${get(save) == null || Math.abs(Number(get(save))) < 1000 ? "" : "= " + esc(fmt(get(save)))}</span><input id="ed-${k}" class="inp w-64" value="${esc(get(save) == null ? "" : exactNum(get(save)))}" oninput="(function(i){var v=Number(i.value.trim());document.getElementById(i.id+'-fmt').textContent=i.value.trim()===''||!isFinite(v)||Math.abs(v)<1000?'':'= '+window.__admFmt(v);})(this)" /></span></label>`).join("")}
         <div class="text-xs font-bold text-amber-200 mt-2">유료 스킨 · 유료 펫 (지시서 42 · 관리자 직접 지급 — 테스트용)</div>
         <div class="grid grid-cols-3 gap-1 text-xs">${PAID_ITEMS.map(([k, label, kind]) => `<label class="flex items-center gap-1"><input type="checkbox" id="ed-paid-${k}" ${kind === "skin" ? (save.sca.skins && save.sca.skins[k] === true ? "checked" : "") : (save.sca.pets && save.sca.pets[k] ? "checked" : "")} /> ${label}</label>`).join("")}</div>`;
       if (!(await dialog("계정 편집", html + presetInfoHtml(save.sca) + progLogHtml(save.sca.progLog) + gainLogHtml(save.sca.gainLog), "저장"))) return;
@@ -1168,7 +1187,8 @@
           if (raw === "") continue;
           const v = Number(raw);
           if (!Number.isFinite(v) || v < 0) throw new Error(`${label} 값이 올바르지 않습니다.`);
-          if (Number(get(save)) !== v) changed.push(`${k}:${v}`);
+          if (Number(get(save)) === v) continue; // 12-16 안 바꾼 칸은 건드리지 않는다(값 그대로 · 레벨 칸의 경험치 0 되돌림도 바꾼 때만)
+          changed.push(`${k}:${exactNum(v)}`);
           set(save, v);
         }
         // 42: 유료 스킨(sca.skins = { id: true }) · 유료 펫(sca.pets[id] = { lv: 0 }, 해제하면 삭제)
