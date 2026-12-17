@@ -1225,6 +1225,7 @@
       const html = `
         <div class="text-xs text-slate-400">${esc(a.loginId)} · ${esc(a.nickname)} — 저장하면 접속 중인 게임이 즉시 다시 불러옵니다.</div>
         ${EDIT_FIELDS.map(([k, label, get]) => `<label class="flex items-center justify-between gap-2 text-xs"><span>${label}</span><span class="flex items-center gap-1.5"><span id="ed-${k}-fmt" class="text-[10px] text-slate-500 whitespace-nowrap">${get(save) == null || Math.abs(Number(get(save))) < 1000 ? "" : "= " + esc(fmt(get(save)))}</span><input id="ed-${k}" class="inp w-64" value="${esc(get(save) == null ? "" : exactNum(get(save)))}" oninput="(function(i){var v=Number(i.value.trim());document.getElementById(i.id+'-fmt').textContent=i.value.trim()===''||!isFinite(v)||Math.abs(v)<1000?'':'= '+window.__admFmt(v);})(this)" /></span></label>`).join("")}
+        <label class="flex items-start gap-2 text-xs mt-1" style="white-space:normal"><input type="checkbox" id="ed-respec" class="mt-0.5" /><span class="min-w-0">포인트 · 크리스탈 · 프리셋 다시 계산(다음 접속 때 게임이 처리)${save.sca.respecReq && typeof save.sca.respecReq === "object" ? ` <span id="ed-respec-wait" class="ml-1 px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 text-[11px] whitespace-nowrap" title="요청 ${esc(fmtTime(save.sca.respecReq.at))} · ${esc(String(save.sca.respecReq.by || "-"))} — 게임이 아직 처리 전">재계산 대기 중</span>` : ""}</span></label>
         <div class="text-xs font-bold text-amber-200 mt-2">유료 스킨 · 유료 펫 (지시서 42 · 관리자 직접 지급 — 테스트용)</div>
         <div class="grid grid-cols-3 gap-1 text-xs">${PAID_ITEMS.map(([k, label, kind]) => `<label class="flex items-center gap-1"><input type="checkbox" id="ed-paid-${k}" ${kind === "skin" ? (save.sca.skins && save.sca.skins[k] === true ? "checked" : "") : (save.sca.pets && save.sca.pets[k] ? "checked" : "")} /> ${label}</label>`).join("")}</div>`;
       if (!(await dialog("계정 편집", html + crLedgerHtml(save.sca) + presetInfoHtml(save.sca) + progLogHtml(save.sca.progLog) + gainLogHtml(save.sca.gainLog), "저장"))) return;
@@ -1251,6 +1252,12 @@
             if (on && !bag[k]) { bag[k] = { lv: 0 }; changed.push(`${k}:1`); }
             else if (!on && bag[k]) { delete bag[k]; changed.push(`${k}:0`); }
           }
+        }
+        // 12-17 재계산 요청(게임 .242 · tools/respec_account.js 와 같은 구조) — 게임이 다음 불러오기 때 자기 공식으로 1회 처리하고 지운다. 체크 안 하면 건드리지 않는다
+        if ($("ed-respec").checked) {
+          const u = auth && auth.currentUser ? auth.currentUser : null;
+          save.sca.respecReq = { stats: true, crystals: true, presets: true, at: Date.now(), by: String((u && (u.email ? u.email.split("@")[0] : u.uid)) || "admin").slice(0, 40) };
+          changed.push("respec");
         }
         // 12-10 B: 관리자 직접 편집도 진행에 영향 → 우편과 같이 표시하고 그 뒤 도달 강은 통계에서 뺀다
         const pl = save.sca.progLog;
