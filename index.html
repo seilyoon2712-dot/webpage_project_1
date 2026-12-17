@@ -467,6 +467,10 @@
       background: #ef4444;
       border: 1.5px solid #0b1020;
     }
+    /* 12-17 사용자 피드백: 받을 보상이 붙은 우편이 있으면 레드닷 · 숫자 대신 선물상자(예전 이벤트 버튼 그림 재사용) — 레드닷 자리 · 버튼을 가리지 않는 16px */
+    .icon-gift { position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7)); }
+    .icon-gift > svg { display: block; width: 100%; height: 100%; }
+    #btn-more > .icon-gift { right: -1px; } /* 세로 화면에서 더보기가 화면 오른쪽 끝 — 밖으로 잘리지 않게 */
     .icon-btn:disabled { opacity: 0.35; filter: grayscale(1); cursor: not-allowed; }
     body.is-portrait .icon-btn { width: 2.1rem; height: 2.1rem; font-size: 1.05rem; }
     body.is-portrait #hud-icons > .icon-btn { flex: 0 1 2.1rem; width: auto; min-width: 1.5rem; } /* 29: 맵 버튼 추가로 14개 — 375px에 들어가게 1.55 → 1.5rem */
@@ -611,7 +615,7 @@
     #hud-more-pop { max-height: calc(100dvh - 8px); overflow-y: auto; overscroll-behavior: contain; } /* 항목이 늘어 화면보다 길어지면 잘리지 않고 메뉴 안에서 스크롤 */
     #hud-more-pop > .more-item { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: auto !important; height: auto; min-height: 44px; padding: 0 12px 0 10px; flex: none !important; }
     #hud-more-pop .more-label { font-size: 13px; color: #e2e8f0; white-space: nowrap; }
-    #hud-more-pop .icon-reddot, #hud-more-pop .icon-dot, #hud-more-pop .icon-badge { left: 26px; right: auto; }
+    #hud-more-pop .icon-reddot, #hud-more-pop .icon-dot, #hud-more-pop .icon-badge, #hud-more-pop .icon-gift { left: 26px; right: auto; }
     /* 퀘스트 리뉴얼 · 출석(01c · 사용자 12-11) */
     .q-gauge-fill { background: linear-gradient(90deg, #22d3ee, #a78bfa 60%, #fbbf24); }
     .belt-ic { display: inline-block; vertical-align: middle; flex: none; image-rendering: pixelated; }
@@ -1479,14 +1483,14 @@
       <!-- 12-15 기획 시안 B: 채팅 = 더보기 왼쪽 · 하단 아이콘과 같은 말풍선 아이콘(숨김 조건 · 레드닷 chat-dot 그대로) -->
       <button type="button" id="chat-btn" class="icon-btn hidden" onclick="chatToggle()" aria-label="채팅" title="채팅"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M8 10 Q8 6 12 6 H36 Q40 6 40 10 V29 Q40 33 36 33 H22 L13 41 V33 H12 Q8 33 8 29 Z" fill="#e2e8f0" stroke="#7dd3fc" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 9 H35" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity=".7"/><circle cx="16.5" cy="19.5" r="3" fill="#0369a1"/><circle cx="24" cy="19.5" r="3" fill="#0369a1"/><circle cx="31.5" cy="19.5" r="3" fill="#0369a1"/></svg><span id="chat-dot" class="hidden"></span></button>
       <!-- 38 B1(기획 승인): 덜 쓰는 4개를 「더보기」로 — 묶인 것 중 알림이 있으면 더보기에 점 -->
-      <button id="btn-more" type="button" onclick="toggleHudMore()" class="icon-btn" title="더보기 (멀티플레이 · 종합 스테이터스 · 업적 · 우편함 · 쿠폰)" aria-label="더보기" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="2.2" fill="#cbd5e1"/><circle cx="12" cy="12" r="2.2" fill="#cbd5e1"/><circle cx="19" cy="12" r="2.2" fill="#cbd5e1"/></svg><span id="btn-more-dot" class="icon-reddot hidden"></span></button>
+      <button id="btn-more" type="button" onclick="toggleHudMore()" class="icon-btn" title="더보기 (멀티플레이 · 종합 스테이터스 · 업적 · 우편함 · 쿠폰)" aria-label="더보기" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="2.2" fill="#cbd5e1"/><circle cx="12" cy="12" r="2.2" fill="#cbd5e1"/><circle cx="19" cy="12" r="2.2" fill="#cbd5e1"/></svg><span id="btn-more-gift" class="icon-gift hidden"><svg viewBox="0 0 48 48" width="16" height="16" aria-hidden="true"><rect x="7" y="20" width="34" height="22" rx="3" fill="#be123c" stroke="#fecdd3" stroke-width="2.4"/><rect x="4" y="13" width="40" height="9" rx="2.5" fill="#e11d48" stroke="#fecdd3" stroke-width="2.4"/><path d="M24 13 V42" stroke="#fde68a" stroke-width="4.5"/><path d="M24 13 Q15 3 11 9 Q9 14 24 13 Q39 14 37 9 Q33 3 24 13 Z" fill="#fcd34d" stroke="#92400e" stroke-width="1.8" stroke-linejoin="round"/></svg></span><span id="btn-more-dot" class="icon-reddot hidden"></span></button>
       <div id="hud-more-pop" class="hidden" role="menu">
         <!-- 사용자 12-11: 멀티플레이 방/로비는 더보기로(상단 아이콘 1개 감소) · 출석 다시 보기 -->
         <button id="btn-room-info" onclick="openLobbyModal()" class="icon-btn more-item" title="멀티플레이어 방 / 로비" aria-label="멀티플레이어 방 / 로비"><i data-ic="globe" data-ic-size="22" data-ic-color="#67e8f9"></i><span class="more-label">멀티플레이</span><span id="hud-room-label" class="sr-only">열린 방</span></button>
         <button id="btn-attend" onclick="openAttendance()" class="icon-btn more-item hidden" title="출석" aria-label="출석"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" fill="#1e293b" stroke="#a5f3fc" stroke-width="1.6"/><path d="M4 9h16M8 3v4M16 3v4" stroke="#a5f3fc" stroke-width="1.6"/><path d="M8.5 14l2.5 2.5 4.5-5" stroke="#6ee7b7" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span class="more-label">출석</span></button>
         <button onclick="openModal('buffs')" id="btn-status" class="icon-btn more-item" title="종합 스테이터스 (단축키 P)" aria-label="종합 스테이터스"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="4" fill="#0f766e" stroke="#99f6e4" stroke-width="2.4"/><circle cx="17" cy="21" r="5" fill="#ccfbf1" stroke="#134e4a" stroke-width="1.6"/><path d="M9 34 Q9 27 17 27 Q25 27 25 34 Z" fill="#ccfbf1" stroke="#134e4a" stroke-width="1.6" stroke-linejoin="round"/><path d="M29 18 H38 M29 24 H38 M29 30 H35" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round"/></svg><span class="more-label">종합 스테이터스</span></button>
         <button onclick="openModal('ach')" id="btn-ach" class="icon-btn more-item" title="업적 (달성마다 사냥터 배치 +1)" aria-label="업적"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M15 7 H33 V20 Q33 30 24 31 Q15 30 15 20 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 11 H8 Q8 21 16 22 M33 11 H40 Q40 21 32 22" fill="none" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round"/><path d="M24 31 V37 M16 41 H32 M18 37 H30 V41 H18 Z" stroke="#fde68a" stroke-width="2.4" fill="#b45309" stroke-linejoin="round"/><path d="M20 13 L22 18" stroke="#fff7d6" stroke-width="2" stroke-linecap="round" opacity=".8"/></svg><span id="btn-ach-dot" class="icon-reddot hidden"></span><span class="more-label">업적</span></button>
-        <button onclick="openModal('mail')" class="icon-btn more-item" title="우편함" aria-label="우편함"><i data-ic="mail" data-ic-size="22" data-ic-color="#fca5a5"></i><span id="hud-mail-badge" class="hidden icon-badge">0</span><span class="more-label">우편함</span></button>
+        <button onclick="openModal('mail')" class="icon-btn more-item" title="우편함" aria-label="우편함"><i data-ic="mail" data-ic-size="22" data-ic-color="#fca5a5"></i><span id="hud-mail-badge" class="hidden icon-badge">0</span><span id="hud-mail-gift" class="icon-gift hidden"><svg viewBox="0 0 48 48" width="16" height="16" aria-hidden="true"><rect x="7" y="20" width="34" height="22" rx="3" fill="#be123c" stroke="#fecdd3" stroke-width="2.4"/><rect x="4" y="13" width="40" height="9" rx="2.5" fill="#e11d48" stroke="#fecdd3" stroke-width="2.4"/><path d="M24 13 V42" stroke="#fde68a" stroke-width="4.5"/><path d="M24 13 Q15 3 11 9 Q9 14 24 13 Q39 14 37 9 Q33 3 24 13 Z" fill="#fcd34d" stroke="#92400e" stroke-width="1.8" stroke-linejoin="round"/></svg></span><span class="more-label">우편함</span></button>
         <button onclick="openRanking()" id="btn-rank" class="icon-btn more-item" title="랭킹" aria-label="랭킹"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M2 44.5 H46" stroke="#334155" stroke-width="2" stroke-linecap="round"/><rect x="5" y="33" width="12" height="11" fill="#cbd5e1" stroke="#475569" stroke-width="1.8"/><rect x="3.5" y="30" width="15" height="3.4" rx="0.8" fill="#f1f5f9" stroke="#475569" stroke-width="1.6"/><rect x="31" y="37" width="12" height="7" fill="#f59e0b" stroke="#7c2d12" stroke-width="1.8"/><rect x="29.5" y="34" width="15" height="3.4" rx="0.8" fill="#fdba74" stroke="#7c2d12" stroke-width="1.6"/><rect x="17.5" y="28" width="13" height="16" fill="#fbbf24" stroke="#92400e" stroke-width="2"/><rect x="16" y="25" width="16" height="3.6" rx="0.8" fill="#fde68a" stroke="#92400e" stroke-width="1.8"/><path d="M16.5 5 H31.5 Q31.5 14.5 24 16.5 Q16.5 14.5 16.5 5 Z" fill="#fcd34d" stroke="#92400e" stroke-width="2" stroke-linejoin="round"/><path d="M16.8 7 Q11.5 7 12.5 11 Q13.5 14 17.8 13.5 M31.2 7 Q36.5 7 35.5 11 Q34.5 14 30.2 13.5" fill="none" stroke="#92400e" stroke-width="1.8" stroke-linecap="round"/><path d="M22.3 16.5 H25.7 V20.5 H22.3 Z" fill="#f59e0b" stroke="#92400e" stroke-width="1.3"/><rect x="19.5" y="20.5" width="9" height="3" rx="0.8" fill="#b45309" stroke="#92400e" stroke-width="1.2"/><path d="M19.6 7.5 Q20 11.5 22.3 13" fill="none" stroke="#fffbeb" stroke-width="1.6" stroke-linecap="round" opacity="0.9"/></svg><span class="more-label">랭킹</span></button>
         <button onclick="openModal('coupon')" class="icon-btn more-item" title="쿠폰 입력" aria-label="쿠폰 입력"><i data-ic="ticket" data-ic-size="22" data-ic-color="#fcd34d"></i><span class="more-label">쿠폰 입력</span></button>
         <button id="btn-inquiry" onclick="openModal('inquiry')" class="icon-btn more-item" title="문의하기" aria-label="문의하기"><i data-ic="help" data-ic-size="22" data-ic-color="#93c5fd"></i><span class="more-label">문의하기</span></button>
@@ -8714,11 +8718,20 @@
         return mail > 0 || getAchievedCount() > (sca.achSeen || 0);
       } catch (e) { return false; }
     }
+    // 12-17: 받을 보상(items)이 붙은 미수령 우편(서버 우편 + 퀘스트 우편)이 1통이라도 있나
+    function mailRewardOn() {
+      try {
+        const has = (m) => !!m && Array.isArray(m.items) && m.items.length > 0;
+        return unclaimedMail.some(has) || ((state && state.sca && state.sca.qMail) || []).some(has);
+      } catch (e) { return false; }
+    }
     function syncHudMoreDot() {
-      const pop = document.getElementById("hud-more-pop"), dot = document.getElementById("btn-more-dot");
+      const pop = document.getElementById("hud-more-pop"), dot = document.getElementById("btn-more-dot"), gift = document.getElementById("btn-more-gift");
       if (!pop || !dot) return;
-      const domOn = [...pop.querySelectorAll(".icon-reddot, .icon-dot, .icon-badge")].some((e) => !e.classList.contains("hidden") && getComputedStyle(e).display !== "none");
-      dot.classList.toggle("hidden", !(hudMoreAlerts() || domOn));
+      const domOn = [...pop.querySelectorAll(".icon-reddot, .icon-dot, .icon-badge, .icon-gift")].some((e) => !e.classList.contains("hidden") && getComputedStyle(e).display !== "none");
+      const giftOn = mailRewardOn(); // 12-17: 보상 우편이 있으면 레드닷 대신 선물상자
+      if (gift) gift.classList.toggle("hidden", !giftOn);
+      dot.classList.toggle("hidden", giftOn || !(hudMoreAlerts() || domOn));
     }
     setInterval(() => { if (state.sca) syncHudMoreDot(); }, 1000); // 12-15 감시가 놓쳐도 1초 안에 맞춤
     (function initHudMore() {
@@ -15854,6 +15867,16 @@
       if (perfMs > srvMs * 1.2) { spd.srvScale = Math.max(0.02, srvMs / perfMs); spd.srvAt = performance.now(); cheatFlag("speedSrv", `perf/srv ${(perfMs / srvMs).toFixed(2)}`); setTimeout(syncServerClock, 60000); }
       else spd.srvScale = 1;
     }
+    // 12-17 크리티컬(ki27712 저장 영구 거부 · cap-playTime 8,487/245): 보내는 playTimeSec = min(로컬 값, 서버 마지막 값 + 그 뒤 경과초 + 100)
+    //  규칙 「증가 ≤ 경과 + 120초」를 넘으면 양쪽이 같이 늘어 차이가 안 줄어 영구 거부 — 로컬 값은 그대로 두고 보내는 값만 깎는다
+    //  서버 마지막 값 · 시점 = 로그인 스냅샷(문서 최상위 playTimeSec) · 성공 저장마다 갱신. 경과 = performance.now()(기기 시계와 무관 · 실제 경과보다 길어지지 않음)
+    let srvPlaySec = null, srvPlayAt = 0;
+    function notePlaySecSaved(v) { if (Number.isFinite(Number(v))) { srvPlaySec = Math.floor(Number(v)); srvPlayAt = performance.now(); } }
+    function playTimeSecToSend() {
+      const loc = Math.floor(state.sca.playTimeSec || 0);
+      if (srvPlaySec == null) return loc;
+      return Math.max(srvPlaySec, Math.min(loc, srvPlaySec + Math.floor((performance.now() - srvPlayAt) / 1000) + 100));
+    }
     // 클라우드에 쓰는 필드 묶음(SDK 저장·keepalive 저장 공용). saveSession = 이 저장을 보낸 세션(보안 규칙이 activeSession과 대조)
     function buildCloudSaveFields() {
       return {
@@ -15867,7 +15890,7 @@
         gold: Number.isFinite(state.gold) ? state.gold : Number.MAX_VALUE,
         credits: state.sca.credits || 0,
         topTier: state.units.reduce((m, u) => Math.max(m, u.tier), 0),
-        playTimeSec: Math.floor(state.sca.playTimeSec || 0),
+        playTimeSec: playTimeSecToSend(),
         build: buildNo() // 12-17 점검 · 하위 버전 차단: 모든 저장(즉시 · 주기 · 넘겨주기 · 로그아웃 전 · 닫기 keepalive)이 이 함수를 거친다
       };
     }
@@ -15993,7 +16016,10 @@
         if (!silent) showToast("로그인 후 저장할 수 있습니다.", "warn", "", { outgame: true });
         return false;
       }
-      if (accountReloading) return false;
+      if (accountReloading) {
+        if (!silent) showToast("계정을 다시 불러오는 중이에요. 잠시 뒤 다시 저장해 주세요.", "warn", "", { outgame: true }); // 12-17 크리티컬(ki27712 무반응): 수동 저장은 반드시 결과를 보인다
+        return false;
+      }
       if (silent && !force && Date.now() - lastCloudSaveAt < CLOUD_SAVE_MIN_INTERVAL_MS) {
         scheduleBackgroundSave();
         return true;
@@ -16005,7 +16031,14 @@
         const fields = buildCloudSaveFields();
         const badPath = findFirestoreUnsafe(fields);
         if (badPath) throw Object.assign(new Error(`Firestore 비허용 값: ${badPath}`), { code: "invalid-argument" });
-        await updateDoc(doc(db, "users", uid), { ...fields, buildAt: serverTimestamp() }); // 12-17 실검증 정정: buildAt = 이 저장의 서버 시각(규칙이 build 를 이 요청에서 새로 쓴 값으로 판정 — 문서에 남은 build 로 구판이 통과하던 허점)
+        // 12-17 크리티컬(ki27712 수동 저장 무반응): 연결이 끊기면 updateDoc 이 끝나지 않아 성공 · 실패 안내가 둘 다 없었다 → 10초 무응답 = 실패(offline-timeout) · 다음 저장 때 다시 시도
+        //  (보낸 쓰기는 Firestore 대기열에 남아 연결되면 들어갈 수 있다 — 그래도 지금은 실패로 알리고 기록한다)
+        let saveTo = 0;
+        await Promise.race([
+          updateDoc(doc(db, "users", uid), { ...fields, buildAt: serverTimestamp() }),
+          new Promise((_, rej) => { saveTo = setTimeout(() => rej(Object.assign(new Error("save-timeout"), { code: "offline-timeout" })), SAVE_TIMEOUT_MS); })
+        ]).finally(() => clearTimeout(saveTo)); // 12-17 실검증 정정: buildAt = 이 저장의 서버 시각(규칙이 build 를 이 요청에서 새로 쓴 값으로 판정 — 문서에 남은 build 로 구판이 통과하던 허점)
+        notePlaySecSaved(fields.playTimeSec); // 12-17: 서버가 받은 값 = 다음 상한의 기준
         if (!silent) {
           showToast(`[${name}] 계정 서버에 저장되었습니다.`, "success", "save");
           setNicknameStatus(`마지막 저장 ${new Date().toLocaleTimeString()}`, "ok");
@@ -16026,7 +16059,13 @@
           } catch (e2) {}
           if (kicked) handleSessionKicked();
           else if (cd && (Number(cd.adminRev) || 0) > (Number(accountAdminRev) || 0)) reloadForAdminChange();
-          else saveDeniedKeepPlaying(cd);
+          else {
+            const why = saveDeniedKeepPlaying(cd);
+            if (!silent) showToast(`저장하지 못했어요 · ${SAVE_DENY_LABEL[why] || SAVE_DENY_LABEL.other} (${why})`, "error", "", { outgame: true }); // 12-17: 거부도 수동 저장이면 사유를 보인다
+          }
+        } else if (e && e.code === "offline-timeout") {
+          saveLastFailCode = "offline-timeout";
+          if (!silent) showToast("서버에 연결되지 않았어요. 연결을 확인하고 다시 저장해 주세요.", "error", "", { outgame: true });
         } else if (!silent) {
           showToast("서버 저장에 실패했습니다. 네트워크 상태를 확인하세요.", "error", "", { outgame: true });
         }
@@ -16036,7 +16075,8 @@
 
     // ── 12-17 크리티컬: 세션 · 관리자 변경이 아닌 저장 거부 = 게임 계속 · 사유 기록(saveFail.code) · 1분 간격 재시도(같은 거부가 이어지는 동안 자동 저장은 쉰다)
     //  사유: maint(점검) · build(하위 버전) · cap-topTier · cap-playTime(저장 상한 · 규칙 capsOk와 같은 식) · other — 보낸 값 · 서버 값은 ?diag=1 콘솔과 사유 글에
-    let saveDenyUntil = 0, saveDenyCode = "", saveDenyTimer = null;
+    let saveDenyUntil = 0, saveDenyCode = "", saveDenyTimer = null, saveLastFailCode = "";
+    const SAVE_TIMEOUT_MS = 10000; // 12-17: 저장 10초 무응답 = 실패(offline-timeout)
     const SAVE_DENY_RETRY_MS = 60000;
     function saveDeniedKeepPlaying(cd) {
       let code = "other", det = "";
@@ -16049,17 +16089,28 @@
         const ot = Number(o.topTier) || 0, op = Number(o.playTimeSec) || 0, gr = Number(o.ttGrant) || 0;
         const topLim = el == null ? Infinity : Math.max(ot + 5 + el / 50, ot + 5 + (elS || 0) / 50, gr);
         const playLim = el == null ? Infinity : Math.max(el, elS || 0) + 120;
+        const isTs = (v) => v == null || (v && typeof v === "object" && !Array.isArray(v) && !Number.isFinite(Number(v)) && typeof v.isEqual === "function"); // serverTimestamp() 표시값
         if (st.maint && !st.allowed) code = "maint";
         else if (st.old) code = "build";
+        else if (o.activeSession && f.saveSession !== o.activeSession) code = "session";
+        else if ("adminRev" in f && (Number(f.adminRev) || 0) !== (Number(o.adminRev) || 0)) code = "adminRev";
+        else if (("loginId" in f && f.loginId !== o.loginId) || ("nickname" in f && f.nickname !== o.nickname)) code = "fmt-id";
+        else if (["sub", "subLog", "ttGrant"].some((k) => k in f && JSON.stringify(f[k]) !== JSON.stringify(o[k]))) code = "fmt-sub";
+        else if (["lvAt", "msAt", "dnAt"].some((k) => k in f && !isTs(f[k]))) code = "fmt-at";
+        else if ("dps" in f && typeof f.dps !== "number") code = "fmt-dps";
         else if (f.topTier > topLim) code = "cap-topTier";
         else if (f.playTimeSec - op > playLim) code = "cap-playTime";
         det = `top ${f.topTier}/${ot}(+${el == null ? "?" : Math.round(el)}s) play ${Math.round(f.playTimeSec)}/${Math.round(op)} saved ${curS || "?"}/${base || "?"}`;
       } catch (e) {}
+      if (code === "cap-playTime" && cd && Number.isFinite(Number(cd.playTimeSec))) notePlaySecSaved(cd.playTimeSec); // 12-17: 거부 때 읽은 서버 값으로 기준을 다시 잡아 1분 뒤 재시도가 통하게
       saveDenyCode = `${code} ${det}`.slice(0, 80);
       saveDenyUntil = Date.now() + SAVE_DENY_RETRY_MS;
       if (DIAG_ON) console.warn("[저장] 거부 — 새로고침하지 않고 게임 계속", saveDenyCode);
       if (!saveDenyTimer) saveDenyTimer = setTimeout(() => { saveDenyTimer = null; saveDenyUntil = 0; saveCommanderRecord(null, true, true); }, SAVE_DENY_RETRY_MS);
+      return code;
     }
+    // 수동 저장 거부 안내의 사유 글(분류 code → 짧은 글)
+    const SAVE_DENY_LABEL = { maint: "점검 중이에요", build: "새 버전이 있어요 — 새로고침해 주세요", session: "다른 기기에서 접속 중이에요", adminRev: "계정 정보가 바뀌었어요 — 새로고침해 주세요", "cap-topTier": "저장 한도를 넘었어요", "cap-playTime": "저장 한도를 넘었어요", "fmt-id": "기록 형식이 맞지 않아요", "fmt-sub": "기록 형식이 맞지 않아요", "fmt-at": "기록 형식이 맞지 않아요", "fmt-dps": "기록 형식이 맞지 않아요", other: "서버가 저장을 받지 않았어요" };
     // ── 12-12 기획: 저장 실패 추적 — sca.saveFail = { n: 누적 실패 수, last: 마지막 실패 시각(ms), code: 사유 }
     //  saveCommanderRecord 본문(S-1 고정)은 건드리지 않고 바깥에서 감싼다: 실제 시도(lastCloudSaveAt 갱신) 뒤 false = 실패
     //  사유 = 저장 직전 검사 경로(invalid-argument:경로) · 세션/관리자 거부(permission-denied) · 오프라인(offline) · 그 밖(unknown)
@@ -16087,8 +16138,8 @@
         const ok = await saveInner(...args);
         if (ok === true && lastCloudSaveAt !== t0) { saveDenyUntil = 0; saveDenyCode = ""; } // 저장이 통하면 거부 상태 해제
         if (ok === false && lastCloudSaveAt !== t0 && accountProfile) {
-          let code = "unknown";
-          try { const bad = findFirestoreUnsafe(buildCloudSaveFields()); if (bad) code = `invalid-argument:${bad}`; } catch (e) {}
+          let code = saveLastFailCode || "unknown"; saveLastFailCode = "";
+          if (code === "unknown") try { const bad = findFirestoreUnsafe(buildCloudSaveFields()); if (bad) code = `invalid-argument:${bad}`; } catch (e) {}
           if (code === "unknown") code = accountKicked || accountReloading ? "permission-denied" : saveDenyUntil > Date.now() && saveDenyCode ? `denied:${saveDenyCode}` : navigator.onLine === false ? "offline" : "unknown"; // 12-17 거부 사유
           noteSaveFail(code);
         }
@@ -16265,6 +16316,7 @@
       accountProfile = { uid: user.uid, loginId: d.loginId || "", nickname: d.nickname || "Commander" };
       tutLoadFromAccount(d.tut, tutNewSignupUid === user.uid); // 37: tut 없음 = 기존 계정(완료 간주)
       accountAdminRev = d.adminRev || 0;
+      srvPlaySec = null; notePlaySecSaved(d.playTimeSec); // 12-17: 로그인 스냅샷의 서버 값(없으면 깎지 않음)
       activeCommanderNickname = accountProfile.nickname;
       state.sca.nickname = accountProfile.nickname;
       refreshIdToken();
@@ -17050,7 +17102,9 @@
       if (!badge) return;
       const n = unclaimedMail.length + ((state.sca && state.sca.qMail) || []).length; // 44 퀘스트 우편 포함
       setText(badge, String(n));
-      toggleHidden(badge, n === 0);
+      const giftOn = mailRewardOn(), gift = document.getElementById("hud-mail-gift"); // 12-17: 보상 우편이면 숫자 대신 선물상자 · 일반 우편만이면 종전 숫자
+      toggleHidden(badge, n === 0 || giftOn);
+      if (gift) toggleHidden(gift, !giftOn);
       syncHudMoreDot(); // 12-15
     }
 
@@ -28551,7 +28605,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-17.247";
+    const BUILD_ID = "2026-12-17.248";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
