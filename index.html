@@ -15943,13 +15943,18 @@
         console.error("[저장] 서버 저장 실패", e && e.code, e && e.message);
         if (e && e.code === "permission-denied") {
           // 다른 기기가 접속을 가져갔거나(세션 불일치), 관리자가 먼저 계정을 고쳤다(adminRev 불일치)
-          let kicked = false;
+          // 12-17 크리티컬(ko27712 반복 새로고침): 그 밖의 거부(저장 상한 · 점검 · 하위 버전 등)는 새로고침하지 않는다
+          //  — 종전엔 무조건 reloadForAdminChange → 재로그인 → 같은 저장 거부 → 새로고침 무한 반복. adminRev가 실제로 올랐을 때만 새로고침
+          let kicked = false, cd = null;
           try {
             const cur = await getDoc(doc(db, "users", uid));
-            kicked = cur.exists() && !!cur.data().activeSession && cur.data().activeSession !== SESSION_ID;
+            const cd0 = cur.exists() ? cur.data() : null;
+            cd = cd0;
+            kicked = !!cd0 && !!cd0.activeSession && cd0.activeSession !== SESSION_ID;
           } catch (e2) {}
           if (kicked) handleSessionKicked();
-          else reloadForAdminChange();
+          else if (cd && (Number(cd.adminRev) || 0) > (Number(accountAdminRev) || 0)) reloadForAdminChange();
+          else saveDeniedKeepPlaying(cd);
         } else if (!silent) {
           showToast("서버 저장에 실패했습니다. 네트워크 상태를 확인하세요.", "error", "", { outgame: true });
         }
@@ -15957,6 +15962,32 @@
       }
     }
 
+    // ── 12-17 크리티컬: 세션 · 관리자 변경이 아닌 저장 거부 = 게임 계속 · 사유 기록(saveFail.code) · 1분 간격 재시도(같은 거부가 이어지는 동안 자동 저장은 쉰다)
+    //  사유: maint(점검) · build(하위 버전) · cap-topTier · cap-playTime(저장 상한 · 규칙 capsOk와 같은 식) · other — 보낸 값 · 서버 값은 ?diag=1 콘솔과 사유 글에
+    let saveDenyUntil = 0, saveDenyCode = "", saveDenyTimer = null;
+    const SAVE_DENY_RETRY_MS = 60000;
+    function saveDeniedKeepPlaying(cd) {
+      let code = "other", det = "";
+      try {
+        const f = buildCloudSaveFields(), o = cd || {};
+        const st = opsState();
+        const base = o.save && typeof o.save.savedAt === "number" ? o.save.savedAt : null, curS = f.save && typeof f.save.savedAt === "number" ? f.save.savedAt : null;
+        const el = base != null && curS != null ? (curS - base) / 1000 : null;
+        const elS = base != null ? (Date.now() - base) / 1000 : null;
+        const ot = Number(o.topTier) || 0, op = Number(o.playTimeSec) || 0, gr = Number(o.ttGrant) || 0;
+        const topLim = el == null ? Infinity : Math.max(ot + 5 + el / 50, ot + 5 + (elS || 0) / 50, gr);
+        const playLim = el == null ? Infinity : Math.max(el, elS || 0) + 120;
+        if (st.maint && !st.allowed) code = "maint";
+        else if (st.old) code = "build";
+        else if (f.topTier > topLim) code = "cap-topTier";
+        else if (f.playTimeSec - op > playLim) code = "cap-playTime";
+        det = `top ${f.topTier}/${ot}(+${el == null ? "?" : Math.round(el)}s) play ${Math.round(f.playTimeSec)}/${Math.round(op)} saved ${curS || "?"}/${base || "?"}`;
+      } catch (e) {}
+      saveDenyCode = `${code} ${det}`.slice(0, 80);
+      saveDenyUntil = Date.now() + SAVE_DENY_RETRY_MS;
+      if (DIAG_ON) console.warn("[저장] 거부 — 새로고침하지 않고 게임 계속", saveDenyCode);
+      if (!saveDenyTimer) saveDenyTimer = setTimeout(() => { saveDenyTimer = null; saveDenyUntil = 0; saveCommanderRecord(null, true, true); }, SAVE_DENY_RETRY_MS);
+    }
     // ── 12-12 기획: 저장 실패 추적 — sca.saveFail = { n: 누적 실패 수, last: 마지막 실패 시각(ms), code: 사유 }
     //  saveCommanderRecord 본문(S-1 고정)은 건드리지 않고 바깥에서 감싼다: 실제 시도(lastCloudSaveAt 갱신) 뒤 false = 실패
     //  사유 = 저장 직전 검사 경로(invalid-argument:경로) · 세션/관리자 거부(permission-denied) · 오프라인(offline) · 그 밖(unknown)
@@ -15979,12 +16010,14 @@
     {
       const saveInner = saveCommanderRecord;
       saveCommanderRecord = async function (...args) {
+        if (saveDenyUntil > Date.now() && args[1] === true) return false; // 12-17: 거부가 이어지는 1분 동안 자동 · 즉시(silent) 저장은 보내지 않는다(1분 뒤 재시도 · 수동 저장은 시도)
         const t0 = lastCloudSaveAt;
         const ok = await saveInner(...args);
+        if (ok === true && lastCloudSaveAt !== t0) { saveDenyUntil = 0; saveDenyCode = ""; } // 저장이 통하면 거부 상태 해제
         if (ok === false && lastCloudSaveAt !== t0 && accountProfile) {
           let code = "unknown";
           try { const bad = findFirestoreUnsafe(buildCloudSaveFields()); if (bad) code = `invalid-argument:${bad}`; } catch (e) {}
-          if (code === "unknown") code = accountKicked || accountReloading ? "permission-denied" : navigator.onLine === false ? "offline" : "unknown";
+          if (code === "unknown") code = accountKicked || accountReloading ? "permission-denied" : saveDenyUntil > Date.now() && saveDenyCode ? `denied:${saveDenyCode}` : navigator.onLine === false ? "offline" : "unknown"; // 12-17 거부 사유
           noteSaveFail(code);
         }
         return ok;
@@ -28424,7 +28457,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-17.244";
+    const BUILD_ID = "2026-12-17.245";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
