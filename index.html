@@ -11842,6 +11842,7 @@
     }
     // 28-4(C-2 §4-c ③): 로드 직후 기준 계정으로 E20 · 파티 E를 다시 재서 고정값과 5% 넘게 어긋나면 콘솔 경고
     function checkBalanceAnchors() {
+      if (!DIAG_ON) return; // 12-17: 개발용 자가 점검 = ?diag=1 일 때만(디버그 전역이 닫힌 일반 접속에서는 돌지 않음 · .243 경고 한 줄 정리)
       try {
         // 계정을 불러오기 전(새 상태 · 펫 · 크리스탈 없음)에 잰다 — 고정값을 잰 조건과 같다
         const d = window.ganghwaSim.dummy20E([BALANCE_ANCHOR_TIER]), z = window.ganghwaSim.zoneE110();
@@ -15863,7 +15864,7 @@
       // 12-14: 점 경로(sub.claim)는 중첩 맵 + 마스크 경로로 · 달성 시각(lvAt 등)은 서버 시각 변환(REQUEST_TIME)으로 — commit 한 번
       const paths = Object.keys(fields);
       if ("sub.claim" in fields) { fields.sub = { claim: fields["sub.claim"] }; delete fields["sub.claim"]; }
-      const transforms = Object.keys(rankPend || {}).map((k) => ({ fieldPath: k + "At", setToServerValue: "REQUEST_TIME" }));
+      const transforms = [...Object.keys(rankPend || {}).map((k) => ({ fieldPath: k + "At", setToServerValue: "REQUEST_TIME" })), { fieldPath: "buildAt", setToServerValue: "REQUEST_TIME" }]; // 12-17 buildAt(닫기 저장도 같은 판정)
       const docName = `projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents/users/${accountProfile.uid}`;
       const body = JSON.stringify({ writes: [{ update: { name: docName, fields: toFsValue(fields).mapValue.fields }, updateMask: { fieldPaths: paths }, currentDocument: { exists: true }, updateTransforms: transforms }] });
       // keepalive 요청 본문 상한(64KB) — 넘으면 일반 저장·로컬 저널에 맡긴다
@@ -15932,7 +15933,7 @@
         const fields = buildCloudSaveFields();
         const badPath = findFirestoreUnsafe(fields);
         if (badPath) throw Object.assign(new Error(`Firestore 비허용 값: ${badPath}`), { code: "invalid-argument" });
-        await updateDoc(doc(db, "users", uid), fields);
+        await updateDoc(doc(db, "users", uid), { ...fields, buildAt: serverTimestamp() }); // 12-17 실검증 정정: buildAt = 이 저장의 서버 시각(규칙이 build 를 이 요청에서 새로 쓴 값으로 판정 — 문서에 남은 build 로 구판이 통과하던 허점)
         if (!silent) {
           showToast(`[${name}] 계정 서버에 저장되었습니다.`, "success", "save");
           setNicknameStatus(`마지막 저장 ${new Date().toLocaleTimeString()}`, "ok");
@@ -16148,6 +16149,7 @@
       try {
         d = await claimSession(user.uid, d);
       } catch (e) {
+        if (opsRejectPopup(e)) { setAuthStatus(""); return false; } // 12-17 실검증: 점검 중 목록 밖 계정 = 규칙이 세션 쓰기를 거부 → 「네트워크 확인」 대신 점검 팝업
         setAuthStatus("접속 세션을 확보하지 못했습니다. 네트워크를 확인하세요.", "err");
         return false;
       }
@@ -16377,8 +16379,9 @@
     }
     // 서버(로그인 · 가입 · 우편 · 쿠폰 · 문의)가 거부했을 때: 점검 중이거나 거부 사유가 점검이면 오류 토스트 대신 점검 팝업
     function opsRejectPopup(e) {
-      const txt = `${(e && e.code) || ""} ${(e && e.message) || ""} ${JSON.stringify((e && (e.details || e.customData)) || "")}`;
-      if (!opsState().maint && !/maint/i.test(txt)) return false;
+      const code = String((e && e.code) || ""), txt = `${code} ${(e && e.message) || ""} ${JSON.stringify((e && (e.details || e.customData)) || "")}`;
+      // 12-17 실검증 정정: 거부 사유가 점검(maint)이거나, 점검 중의 서버 거부(권한 · 사용 불가 · 전제 조건)만 — 비밀번호 불일치 같은 인증 오류(auth/…)는 원래 안내 그대로
+      if (!/maint/i.test(txt) && !(opsState().maint && /permission-denied|unavailable|failed-precondition/.test(code))) return false;
       opsPopup("maint", opsState().info);
       return true;
     }
@@ -17475,7 +17478,7 @@
     window.lobbyOpenSheet = function (kind, code) {
       const sh = document.getElementById("lobby-sheet");
       if (!sh) return;
-      if (kind === "make" && typeof tutData !== "undefined" && tutData && tutData.main < 3) { window.createMultiplayerRoom(); return; } // 튜토리얼 로비 단계: 시트 없이 공개 방 바로 생성(기획 승인)
+      if (kind === "make" && typeof tutData !== "undefined" && tutData && tutData.main < TUTORIAL_MAIN.length) { window.createMultiplayerRoom(); return; } // 튜토리얼 로비 단계: 시트 없이 공개 방 바로 생성(기획 승인) · 12-17 실검증: 게임 단계가 저장된 계정이 로비로 돌아온 경우(점검 · 재접속)도 — 종전 main < 3 이라 시트가 열리고 시트 버튼을 튜토리얼 덮개가 막아 진행 불가
       lobbySheetKind = kind; lobbySheetCode = code || "";
       sh.classList.remove("is-make", "is-code", "is-pw");
       sh.classList.add("is-" + kind);
@@ -28421,7 +28424,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-17.243";
+    const BUILD_ID = "2026-12-17.244";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
