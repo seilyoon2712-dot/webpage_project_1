@@ -44,11 +44,13 @@
       </div>
     </header>
 
-    <nav class="flex gap-2">
+    <nav class="flex flex-wrap gap-2 [&>button]:whitespace-nowrap">
       <button data-tab="accounts" class="tab-btn btn bg-cyan-600 text-white">👤 계정 DB</button>
       <button data-tab="coupons" class="tab-btn btn bg-slate-800 text-slate-300">🎟️ 쿠폰 관리</button>
       <button data-tab="rankex" class="tab-btn btn bg-slate-800 text-slate-300">🚫 랭킹 제외</button>
       <button data-tab="cs" class="tab-btn btn bg-slate-800 text-slate-300">💬 CS 문의</button>
+      <button data-tab="ops" class="tab-btn btn bg-slate-800 text-slate-300">🛠️ 점검 관리</button>
+      <button data-tab="cheat" class="tab-btn btn bg-slate-800 text-slate-300">🚩 치트 의심</button>
       <button data-tab="danger" class="tab-btn btn bg-slate-800 text-rose-300">⚠️ 일괄 초기화</button>
     </nav>
 
@@ -200,6 +202,63 @@
     </section>
 
     <!-- 일괄 초기화 -->
+    <!-- 점검 관리(서버 Cli 12-17): config/ops = { maint: { on, title, body, startText, endText, allowUids, startedAt, by }, minBuild, minBuildAt, by } -->
+    <section id="tab-ops" class="hidden panel p-4 space-y-4">
+      <div class="flex flex-wrap items-center gap-2"><span class="text-sm font-bold text-cyan-300">점검 관리</span><span id="ops-state" class="text-xs"></span></div>
+      <div class="space-y-2 border border-slate-800 rounded-lg p-3">
+        <div class="text-xs font-bold text-slate-200">점검</div>
+        <div class="text-[11px] text-slate-400">점검을 시작하면 접속 중인 유저는 저장한 뒤 로그아웃되고, 60초 뒤부터 허용 계정이 아닌 계정의 저장 · 로그인 · 가입 · 우편 받기 · 쿠폰 · 문의가 막힙니다.</div>
+        <div class="text-[11px] text-slate-500">점검 팝업 문구 — 비운 칸은 게임 기본 문구가 나옵니다.</div>
+        <input id="ops-title" class="inp w-full" maxlength="60" placeholder="제목 (60자 이하)" autocomplete="off" />
+        <textarea id="ops-body" class="inp w-full" rows="3" maxlength="300" placeholder="내용 (300자 이하 · 줄바꿈 가능)"></textarea>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <label class="flex items-center gap-1.5">점검 시간 <input id="ops-start-text" class="inp w-40" maxlength="40" placeholder="시작 (예: 12-17 14:00)" autocomplete="off" /></label>
+          <label class="flex items-center gap-1.5">~ <input id="ops-end-text" class="inp w-40" maxlength="40" placeholder="종료 (예: 15:00)" autocomplete="off" /></label>
+        </div>
+        <div class="text-xs text-slate-300">점검 중 허용 계정 <span class="text-[11px] text-slate-500">(최대 50개)</span></div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="ops-allow-id" class="inp w-44" maxlength="40" placeholder="아이디" autocomplete="off" />
+          <button id="btn-ops-allow-add" class="btn bg-slate-700 text-slate-100">추가</button>
+          <span class="text-[11px] text-slate-500">점검 중 시험 계정 새 로그인: 게임 주소 끝에 ?maint=1</span>
+        </div>
+        <div id="ops-allow-list" class="flex flex-wrap gap-1.5 text-xs"></div>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button id="btn-maint-start" class="btn bg-rose-700 text-white">점검 시작</button>
+          <button id="btn-maint-end" class="btn bg-emerald-700 text-white">점검 종료</button>
+          <button id="btn-maint-save" class="btn bg-slate-700 text-slate-100">문구 · 허용 계정 저장</button>
+        </div>
+        <div id="ops-maint-out" class="text-xs min-h-[1rem]"></div>
+      </div>
+      <div class="space-y-2 border border-slate-800 rounded-lg p-3">
+        <div class="text-xs font-bold text-slate-200">하위 버전 차단</div>
+        <div class="text-[11px] text-slate-400">입력한 번호 이하의 빌드는 저장이 거부되고 새로고침 안내가 뜹니다. 점검으로 먼저 내보낸 뒤 올리는 순서를 권합니다. 차단을 켜면 빌드 번호를 싣지 않는 구판(.242 이하)의 저장도 함께 거부됩니다.</div>
+        <div id="ops-build" class="text-xs text-slate-300 flex flex-wrap gap-x-4 gap-y-1"></div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <label class="flex items-center gap-1.5">이 번호 이하 차단 <input id="ops-minbuild" class="inp w-24" inputmode="numeric" autocomplete="off" /></label>
+          <button id="btn-minbuild-set" class="btn bg-amber-700 text-white">차단 적용</button>
+          <button id="btn-minbuild-clear" class="btn bg-slate-700 text-slate-100">차단 해제</button>
+          <button id="btn-build-refresh" class="btn bg-slate-700 text-slate-100">번호 다시 받기</button>
+        </div>
+        <div id="ops-build-out" class="text-xs min-h-[1rem]"></div>
+      </div>
+      <div class="space-y-2 border border-slate-800 rounded-lg p-3">
+        <div class="text-xs font-bold text-slate-200">미수령 유닛 우편</div>
+        <div class="text-[11px] text-slate-400">저장 상한 규칙은 최고 강이 한 번에 크게 오르는 저장을 거부합니다. 유닛 우편을 아직 받지 않은 계정은 「유닛 지급 표시」가 그 강 이상이어야 받은 뒤 저장이 됩니다. 조회는 계정마다 미수령 우편을 읽습니다(읽기 = 계정 수 + 미수령 우편 수).</div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-unitmail-scan" class="btn bg-slate-700 text-slate-100">미수령 유닛 우편 조회</button>
+          <button id="btn-unitmail-fix" class="btn bg-emerald-700 text-white hidden">표시가 모자란 계정 올리기</button>
+        </div>
+        <div id="ops-unitmail" class="text-xs"></div>
+      </div>
+    </section>
+
+    <!-- 치트 의심(서버 Cli 12-17): users/{uid}.cheatFlags — 게임이 추가만 한다. 자동 정지 없음 · 처리는 GM 직접 -->
+    <section id="tab-cheat" class="hidden panel p-4 space-y-3">
+      <div class="flex flex-wrap items-center gap-2"><span class="text-sm font-bold text-cyan-300">치트 의심 기록</span><button id="btn-cheat-reload" class="btn bg-slate-700 text-slate-100">새로고침</button></div>
+      <div class="text-[11px] text-slate-400">게임이 남긴 의심 기록입니다(값 변조 · 속도 조작). 자동으로 정지하지 않습니다 — 확인 뒤 계정 DB 탭 · 랭킹 제외 탭에서 직접 처리하세요.</div>
+      <div id="cheat-list"></div>
+    </section>
+
     <section id="tab-danger" class="hidden panel p-4 space-y-3 border-rose-500/50">
       <div class="text-sm font-bold text-rose-300">⚠️ 전체 계정 DB 일괄 초기화</div>
       <ul class="text-xs text-slate-300 list-disc pl-5 space-y-1">
@@ -435,13 +494,194 @@
     document.querySelectorAll(".tab-btn").forEach((b) => {
       b.onclick = () => {
         document.querySelectorAll(".tab-btn").forEach((x) => { x.className = `tab-btn btn ${x === b ? "bg-cyan-600 text-white" : "bg-slate-800 text-slate-300"}`; });
-        for (const t of ["accounts", "coupons", "rankex", "cs", "danger"]) $(`tab-${t}`).classList.toggle("hidden", t !== b.dataset.tab);
+        for (const t of ["accounts", "coupons", "rankex", "cs", "ops", "cheat", "danger"]) $(`tab-${t}`).classList.toggle("hidden", t !== b.dataset.tab);
+        if (b.dataset.tab === "ops") loadOps();
+        if (b.dataset.tab === "cheat") renderCheat();
         if (b.dataset.tab === "coupons") loadCoupons();
         if (b.dataset.tab === "rankex") openRankExclude();
         if (b.dataset.tab === "cs") loadCs();
       };
     });
     function openTab(name) { document.querySelector(`.tab-btn[data-tab="${name}"]`).click(); }
+
+    // ---------------------------------------------------------------- 점검 관리(12-17)
+    //  config/ops 는 통째로 다시 쓴다(규칙: 키 고정 · 점검 시작 시각은 서버 시각만 · 켜진 채 고칠 때는 그대로)
+    const OPS_REPO_INDEX = "https://raw.githubusercontent.com/seilyoon2712-dot/webpage_project_1/main/index.html"; // 배포 저장소(공개)의 게임 파일 — 환경 분리 때 환경 표로 옮긴다
+    const OPS_LIVE_INDEX = "./index.html"; // 이 관리자 페이지와 같은 자리에 배포된 게임
+    let opsCur = null, opsAllow = [], opsBuild = { repo: null, live: null, busy: false };
+    const adminIdNow = () => { const u = auth && auth.currentUser ? auth.currentUser : null; return String((u && (u.email ? u.email.split("@")[0] : u.uid)) || "admin").slice(0, 40); };
+    const opsMs = (t) => (t && typeof t.toMillis === "function" ? t.toMillis() : typeof t === "number" ? t : 0);
+    const opsStr = (v, n) => (typeof v === "string" ? v.slice(0, n) : ""); // 길이 상한 = 규칙 · 게임이 읽는 상한(제목 60 · 내용 300 · 시각 글 40)
+    const opsNorm = (d) => {
+      const o = d && typeof d === "object" ? d : {}, m = o.maint && typeof o.maint === "object" ? o.maint : {};
+      return { maint: { on: m.on === true, title: opsStr(m.title, 60), body: opsStr(m.body, 300) || opsStr(m.msg, 300), startText: opsStr(m.startText, 40), endText: opsStr(m.endText, 40), allowUids: (Array.isArray(m.allowUids) ? m.allowUids : []).filter((x) => typeof x === "string").slice(0, 50), startedAt: m.startedAt || null, by: typeof m.by === "string" ? m.by.slice(0, 40) : "" },
+        minBuild: Number.isInteger(o.minBuild) && o.minBuild > 0 ? o.minBuild : 0, minBuildAt: Number(o.minBuildAt) || 0, by: typeof o.by === "string" ? o.by.slice(0, 40) : "" };
+    };
+    async function opsFetchBuild(url) {
+      try {
+        const r = await fetch(`${url}?t=${Date.now()}`, { cache: "no-store" });
+        if (!r.ok) return null;
+        const m = /const BUILD_ID = "([^"]+)"/.exec(await r.text());
+        const n = m ? parseInt(m[1].split(".").pop(), 10) : NaN;
+        return m && Number.isInteger(n) && n > 0 ? { id: m[1], n } : null;
+      } catch (e) { return null; }
+    }
+    async function opsLoadBuild() {
+      opsBuild.busy = true; renderOps();
+      const [repo, live] = await Promise.all([opsFetchBuild(OPS_REPO_INDEX), opsFetchBuild(OPS_LIVE_INDEX)]);
+      opsBuild = { repo, live, busy: false };
+      renderOps();
+    }
+    function renderOps() {
+      if (!opsCur) return;
+      const m = opsCur.maint, at = opsMs(m.startedAt);
+      $("ops-state").innerHTML = m.on
+        ? `<span class="px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 whitespace-nowrap">점검 중</span> <span class="text-slate-400">시작 ${esc(fmtTime(at))}${m.by ? ` · ${esc(m.by)}` : ""}</span>`
+        : `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 whitespace-nowrap">점검 아님</span>`;
+      $("btn-maint-start").disabled = m.on; $("btn-maint-end").disabled = !m.on;
+      $("btn-maint-start").classList.toggle("opacity-40", m.on); $("btn-maint-end").classList.toggle("opacity-40", !m.on);
+      $("ops-allow-list").innerHTML = opsAllow.map((uid) => {
+        const a = accounts.find((x) => x.uid === uid);
+        return `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200 whitespace-nowrap">${a ? `${esc(a.nickname)} <span class="text-slate-500">${esc(a.loginId)}</span>` : `<span class="text-slate-400" title="계정 목록에 없는 uid">${esc(uid.slice(0, 6))}…</span>`} <button class="text-rose-300 ml-1" data-ops-del="${esc(uid)}" title="빼기">✕</button></span>`;
+      }).join("") || `<span class="text-slate-500">없음 — 점검 중에는 관리자 페이지만 쓸 수 있습니다</span>`;
+      const b = (x) => (x ? `<b class="text-slate-100">${esc(String(x.n))}</b> <span class="text-slate-500">(${esc(x.id)})</span>` : opsBuild.busy ? `<span class="text-slate-500">받는 중…</span>` : `<span class="text-amber-300">받지 못함</span>`);
+      $("ops-build").innerHTML = `<span>저장소 최신 ${b(opsBuild.repo)}</span><span>배포 중 ${b(opsBuild.live)}</span><span>현재 차단 ${opsCur.minBuild > 0 ? `<b class="text-amber-300">${esc(String(opsCur.minBuild))} 이하</b>${opsCur.minBuildAt ? ` <span class="text-slate-500">(${esc(fmtTime(opsCur.minBuildAt))}${opsCur.by ? ` · ${esc(opsCur.by)}` : ""})</span>` : ""}` : `<b class="text-slate-100">없음</b>`}</span>`;
+      const lock = !opsBuild.live; // 배포 중 번호를 못 받으면 잠근다(지금 도는 빌드까지 막는 실수 방지)
+      $("btn-minbuild-set").disabled = lock; $("btn-minbuild-set").classList.toggle("opacity-40", lock);
+      $("btn-minbuild-set").title = lock ? "배포 중 번호를 받지 못해 잠겼습니다 — 「번호 다시 받기」" : "";
+    }
+    async function loadOps() {
+      try {
+        const snap = await getDoc(doc(db, "config", "ops"));
+        opsCur = opsNorm(snap.exists() ? snap.data() : null);
+        opsAllow = opsCur.maint.allowUids.slice();
+        $("ops-title").value = opsCur.maint.title; $("ops-body").value = opsCur.maint.body; $("ops-start-text").value = opsCur.maint.startText; $("ops-end-text").value = opsCur.maint.endText;
+        if (!$("ops-minbuild").value && opsCur.minBuild > 0) $("ops-minbuild").value = String(opsCur.minBuild);
+        renderOps();
+        if (!opsBuild.live && !opsBuild.busy) opsLoadBuild();
+      } catch (e) { say("ops-maint-out", `불러오기 실패: ${e.message}`, false); }
+    }
+    // 최신 문서를 다시 읽고 바꿀 부분만 고쳐 통째로 쓴다
+    async function writeOps(mut) {
+      const snap = await getDoc(doc(db, "config", "ops"));
+      const next = opsNorm(snap.exists() ? snap.data() : null);
+      mut(next);
+      next.by = adminIdNow();
+      await setDoc(doc(db, "config", "ops"), next);
+      await loadOps();
+    }
+    const opsForm = () => ({ title: $("ops-title").value.trim().slice(0, 60), body: $("ops-body").value.replace(/\r\n?/g, "\n").trim().slice(0, 300), startText: $("ops-start-text").value.trim().slice(0, 40), endText: $("ops-end-text").value.trim().slice(0, 40), allowUids: opsAllow.slice(0, 50) });
+    $("ops-allow-list").onclick = (e) => { const b = e.target.closest("[data-ops-del]"); if (!b) return; opsAllow = opsAllow.filter((u) => u !== b.dataset.opsDel); renderOps(); say("ops-maint-out", "허용 계정을 바꿨습니다 — 「문구 · 허용 계정 저장」을 눌러야 반영됩니다.", false); };
+    $("btn-ops-allow-add").onclick = () => {
+      const id = $("ops-allow-id").value.trim().toLowerCase();
+      const a = accounts.find((x) => String(x.loginId || "").toLowerCase() === id);
+      if (!id || !a) return say("ops-maint-out", "그 아이디의 계정이 없습니다(계정 DB 탭에서 새로고침 후 다시).", false);
+      if (opsAllow.includes(a.uid)) return say("ops-maint-out", "이미 들어 있습니다.", false);
+      if (opsAllow.length >= 50) return say("ops-maint-out", "허용 계정은 50개까지입니다.", false);
+      opsAllow.push(a.uid); $("ops-allow-id").value = ""; renderOps();
+      say("ops-maint-out", "허용 계정을 바꿨습니다 — 「문구 · 허용 계정 저장」 또는 「점검 시작」을 눌러야 반영됩니다.", false);
+    };
+    $("btn-maint-start").onclick = async () => {
+      const f = opsForm();
+      if (!(await dialog("점검 시작", `<div class="text-xs text-slate-300" style="white-space:normal">지금 점검을 시작합니다.<br>· 접속 중인 유저는 저장한 뒤 로그아웃됩니다.<br>· 60초 뒤부터 허용 계정(${f.allowUids.length}개)이 아닌 계정의 저장 · 로그인 · 가입 · 우편 받기 · 쿠폰 · 문의가 막힙니다.<br>· 제목: ${f.title ? esc(f.title) : "<span class=\"text-slate-500\">(게임 기본 문구)</span>"}<br>· 내용: ${f.body ? esc(f.body).replace(/\n/g, "<br>") : "<span class=\"text-slate-500\">(게임 기본 문구)</span>"}<br>· 점검 시간: ${f.startText || f.endText ? `${esc(f.startText)} ~ ${esc(f.endText)}` : "<span class=\"text-slate-500\">(표시 안 함)</span>"}</div>`, "점검 시작", "bg-rose-700"))) return;
+      try { await writeOps((o) => { o.maint = { on: true, ...f, startedAt: o.maint.on && o.maint.startedAt ? o.maint.startedAt : serverTimestamp(), by: adminIdNow() }; }); say("ops-maint-out", "✅ 점검을 시작했습니다."); }
+      catch (e) { say("ops-maint-out", `실패: ${e.message}`, false); }
+    };
+    $("btn-maint-end").onclick = async () => {
+      if (!(await dialog("점검 종료", `<div class="text-xs text-slate-300" style="white-space:normal">점검을 끝냅니다. 모든 계정이 바로 접속 · 저장할 수 있습니다.</div>`, "점검 종료", "bg-emerald-700"))) return;
+      const f = opsForm();
+      try { await writeOps((o) => { o.maint = { on: false, ...f, startedAt: null, by: adminIdNow() }; }); say("ops-maint-out", "✅ 점검을 끝냈습니다."); }
+      catch (e) { say("ops-maint-out", `실패: ${e.message}`, false); }
+    };
+    $("btn-maint-save").onclick = async () => {
+      const f = opsForm();
+      try { await writeOps((o) => { o.maint = { ...o.maint, ...f }; }); say("ops-maint-out", "✅ 문구 · 허용 계정을 저장했습니다."); }
+      catch (e) { say("ops-maint-out", `실패: ${e.message}`, false); }
+    };
+    $("btn-build-refresh").onclick = () => opsLoadBuild();
+    $("btn-minbuild-set").onclick = async () => {
+      const raw = $("ops-minbuild").value.trim(), n = Number(raw);
+      if (!opsBuild.live) return say("ops-build-out", "배포 중 번호를 받지 못해 적용할 수 없습니다 — 「번호 다시 받기」.", false);
+      if (!/^\d+$/.test(raw) || !Number.isInteger(n) || n < 1) return say("ops-build-out", "차단 번호는 1 이상의 정수입니다(예: 241).", false);
+      if (n >= opsBuild.live.n) return say("ops-build-out", `배포 중인 번호(${opsBuild.live.n})보다 낮아야 합니다 — 같거나 높으면 지금 빌드까지 막힙니다.`, false);
+      if (!(await dialog("하위 버전 차단", `<div class="text-xs text-slate-300" style="white-space:normal">빌드 <b>${n} 이하</b>의 저장을 거부합니다(배포 중 ${opsBuild.live.n}).<br>· 그 빌드로 접속 중인 유저는 마지막 저장 뒤의 진행을 잃고 새로고침 안내를 받습니다.<br>· 점검으로 먼저 내보낸 뒤 적용하는 순서를 권합니다.</div>`, "차단 적용", "bg-amber-700"))) return;
+      try { await writeOps((o) => { o.minBuild = n; o.minBuildAt = Date.now(); }); say("ops-build-out", `✅ 빌드 ${n} 이하를 차단했습니다.`); }
+      catch (e) { say("ops-build-out", `실패: ${e.message}`, false); }
+    };
+    $("btn-minbuild-clear").onclick = async () => {
+      if (!(await dialog("하위 버전 차단 해제", `<div class="text-xs text-slate-300" style="white-space:normal">하위 버전 차단을 해제합니다(차단 번호 0). 모든 빌드가 다시 저장할 수 있습니다.</div>`, "차단 해제"))) return;
+      try { await writeOps((o) => { o.minBuild = 0; o.minBuildAt = Date.now(); }); $("ops-minbuild").value = ""; say("ops-build-out", "✅ 차단을 해제했습니다."); }
+      catch (e) { say("ops-build-out", `실패: ${e.message}`, false); }
+    };
+
+    // 미수령 유닛 우편(12-17): 계정별 받지 않은 우편 중 유닛이 든 것 · 지급한 최고 강과 ttGrant(유닛 지급 표시) 비교
+    let unitMailRows = [];
+    async function scanUnitMail() {
+      const out = [];
+      for (const a of accounts) {
+        const snap = await getDocs(query(collection(db, "users", a.uid, "mail"), where("claimedAt", "==", null)));
+        let n = 0, top = 0;
+        snap.forEach((d) => { const tiers = (Array.isArray(d.data().items) ? d.data().items : []).filter((it) => it && it.type === "unit").map((it) => Math.floor(Number(it.tier) || 0)); if (tiers.length) { n++; top = Math.max(top, ...tiers); } });
+        if (n) out.push({ a, n, top, grant: Math.floor(Number(a.ttGrant) || 0) });
+      }
+      return out;
+    }
+    function renderUnitMail() {
+      const need = unitMailRows.filter((r) => r.grant < r.top);
+      $("btn-unitmail-fix").classList.toggle("hidden", !need.length);
+      if (!unitMailRows.length) { $("ops-unitmail").innerHTML = `<span class="text-emerald-300">미수령 유닛 우편이 있는 계정이 없습니다(${accounts.length}개 계정 조회).</span>`; return; }
+      const body = unitMailRows.map((r) => `<tr class="border-t border-slate-800"><td>${esc(r.a.nickname)}</td><td class="text-slate-400">${esc(r.a.loginId)}</td><td class="text-slate-500">${esc(r.a.uid.slice(0, 6))}</td><td class="text-right">${r.n}</td><td class="text-right">${r.top}강</td><td class="text-right ${r.grant < r.top ? "text-amber-300" : "text-emerald-300"}">${r.grant ? `${r.grant}강` : "없음"}${r.grant < r.top ? " · 모자람" : ""}</td></tr>`).join("");
+      $("ops-unitmail").innerHTML = `<div class="text-slate-400 mb-1">${unitMailRows.length}개 계정 · 표시가 모자란 계정 ${need.length}개</div><div class="overflow-x-auto"><table class="text-xs" style="display:table;width:100%"><thead><tr class="text-left text-slate-500"><th>닉네임</th><th>아이디</th><th>uid</th><th class="text-right">우편</th><th class="text-right">최고 강</th><th class="text-right">유닛 지급 표시</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    }
+    $("btn-unitmail-scan").onclick = async () => {
+      $("btn-unitmail-scan").disabled = true; $("ops-unitmail").textContent = "조회 중…";
+      try { if (!accounts.length) await loadAccounts(); unitMailRows = await scanUnitMail(); renderUnitMail(); }
+      catch (e) { $("ops-unitmail").textContent = `조회 실패: ${e.message}`; }
+      finally { $("btn-unitmail-scan").disabled = false; }
+    };
+    $("btn-unitmail-fix").onclick = async () => {
+      const need = unitMailRows.filter((r) => r.grant < r.top);
+      if (!need.length) return;
+      if (!(await dialog("유닛 지급 표시 올리기", `<div class="text-xs text-slate-300" style="white-space:normal">${need.length}개 계정의 유닛 지급 표시를 미수령 우편의 최고 강으로 올립니다. 게임 진행 데이터는 바꾸지 않고, 접속 중인 게임을 다시 불러오지도 않습니다.</div>`, "올리기", "bg-emerald-700"))) return;
+      try {
+        for (let i = 0; i < need.length; i += 400) { const batch = writeBatch(db); for (const r of need.slice(i, i + 400)) batch.update(doc(db, "users", r.a.uid), { ttGrant: r.top }); await batch.commit(); }
+        for (const r of need) { r.a.ttGrant = r.top; r.grant = r.top; }
+        renderUnitMail();
+      } catch (e) { alert(`실패: ${e.message}`); }
+    };
+
+    // ---------------------------------------------------------------- 치트 의심(12-17) — 이미 불러온 users 문서만 쓴다(추가 읽기 0)
+    //  cheatFlags = [{ k: 종류, at: 서버 시각 ms, v: 값, b: 빌드 }] · 종류는 게임 index.html 의 cheatFlag 호출과 같다
+    const CHEAT_KIND_LABEL = { mem: "값 변조(메모리)", speed: "속도 조작(기기 시계)", speedSrv: "속도 조작(서버 시각 대비)" };
+    const cheatKindText = (k) => CHEAT_KIND_LABEL[k] || String(k || "-");
+    const cheatFlagsOf = (a) => (Array.isArray(a.cheatFlags) ? a.cheatFlags.filter((f) => f && typeof f === "object") : []);
+    function renderCheat() {
+      const rows = accounts.map((a) => ({ a, fl: cheatFlagsOf(a) })).filter((x) => x.fl.length).map((x) => ({ ...x, last: x.fl.reduce((m, f) => Math.max(m, Number(f.at) || 0), 0) })).sort((x, y) => y.last - x.last);
+      if (!rows.length) { $("cheat-list").innerHTML = `<div class="text-xs text-slate-500 py-4 text-center">의심 기록이 있는 계정이 없습니다.</div>`; return; }
+      const body = rows.map(({ a, fl, last }) => {
+        const kinds = {};
+        for (const f of fl) kinds[f.k] = (kinds[f.k] || 0) + 1;
+        const kt = Object.keys(kinds).sort((x, y) => kinds[y] - kinds[x]).map((k) => `<span class="mr-2 inline-block whitespace-nowrap">${esc(cheatKindText(k))} <b>${kinds[k]}</b></span>`).join("");
+        return `<tr class="border-t border-slate-800"><td>${esc(a.nickname)}</td><td class="text-slate-400">${esc(a.loginId)}</td><td class="text-right"><b>${fl.length}</b></td><td style="white-space:normal">${kt}</td><td class="text-slate-400">${esc(fmtTime(last))}</td>
+          <td class="space-x-1"><button class="btn bg-slate-700 text-slate-100" data-cheat="detail" data-uid="${esc(a.uid)}">상세</button><button class="btn bg-rose-800 text-white" data-cheat="clear" data-uid="${esc(a.uid)}">기록 비우기</button></td></tr>`;
+      }).join("");
+      $("cheat-list").innerHTML = `<div class="text-xs text-slate-400 mb-1">${rows.length}개 계정</div><div class="overflow-x-auto"><table class="text-xs" style="display:table;width:100%"><thead><tr class="text-left text-slate-500"><th>닉네임</th><th>아이디</th><th class="text-right">건수</th><th>종류</th><th>마지막</th><th></th></tr></thead><tbody>${body}</tbody></table></div>`;
+    }
+    $("btn-cheat-reload").onclick = async () => { await loadAccounts(); renderCheat(); };
+    $("cheat-list").onclick = async (e) => {
+      const b = e.target.closest("[data-cheat]");
+      const a = b && accounts.find((x) => x.uid === b.dataset.uid);
+      if (!a) return;
+      const fl = cheatFlagsOf(a).slice().sort((x, y) => (Number(y.at) || 0) - (Number(x.at) || 0));
+      if (b.dataset.cheat === "detail") {
+        const rows = fl.map((f) => `<tr class="border-t border-slate-800"><td class="py-0.5 pr-2 whitespace-nowrap text-slate-400">${esc(fmtTime(Number(f.at) || 0))}</td><td class="pr-2" style="white-space:normal">${esc(cheatKindText(f.k))}</td><td class="pr-2" style="white-space:normal;overflow-wrap:anywhere">${esc(String(f.v == null ? "" : f.v))}</td><td class="text-right text-slate-400">${esc(String(f.b == null ? "-" : f.b))}</td></tr>`).join("");
+        await dialog("치트 의심 기록", `<div class="text-xs text-slate-400">${esc(a.loginId)} · ${esc(a.nickname)} — ${fl.length}건(최근 먼저)</div><div id="cheat-detail" class="max-h-96 overflow-auto border border-slate-800 rounded-lg p-1.5"><table class="text-[11px]" style="display:table;width:100%"><thead><tr class="text-left text-slate-500"><th class="pr-2">시각</th><th class="pr-2">종류</th><th class="pr-2">값</th><th class="text-right">빌드</th></tr></thead><tbody>${rows}</tbody></table></div>`, "닫기");
+      } else if (b.dataset.cheat === "clear") {
+        if (!(await dialog("기록 비우기", `<div class="text-xs text-slate-300" style="white-space:normal">${esc(a.loginId)} · ${esc(a.nickname)} 의 의심 기록 ${fl.length}건을 지웁니다. 되돌릴 수 없습니다.</div>`, "비우기", "bg-rose-700"))) return;
+        try { await updateDoc(doc(db, "users", a.uid), { cheatFlags: [] }); await loadAccounts(); renderCheat(); }
+        catch (err) { alert(`실패: ${err.message}`); }
+      }
+    };
 
     // ---------------------------------------------------------------- CS 문의
     // === SERVER-API cs BEGIN === (원본: tests/rules/csApi.mjs — 고칠 때는 원본을 고치고 그대로 옮긴다 · tools/check_admin_api.py 가 대조)
@@ -1443,6 +1683,10 @@
         if (!targets.length) throw new Error("대상 계정이 없습니다.");
         if (!(await dialog("유닛 우편 보내기", `대상 <b class="text-cyan-300">${targets.length}개</b> 계정 · <b class="text-amber-300">${tier}강 × ${amount}기</b><br/>제목: ${esc(title)}`, "보내기", "bg-emerald-600"))) return;
         $("btn-unit-send").disabled = true;
+        // 12-17 저장 상한(규칙): 유닛 지급으로 최고 강이 한 번에 뛰어도 저장이 거부되지 않게, 우편보다 먼저 ttGrant(지급한 최고 강 · 관리자만 씀)를 올린다
+        const up = targets.filter((uid) => { const a = accounts.find((x) => x.uid === uid); return !(a && Number(a.ttGrant) >= tier); });
+        for (let i = 0; i < up.length; i += 400) { const batch = writeBatch(db); for (const uid of up.slice(i, i + 400)) batch.update(doc(db, "users", uid), { ttGrant: tier }); await batch.commit(); }
+        for (const uid of up) { const a = accounts.find((x) => x.uid === uid); if (a) a.ttGrant = tier; }
         await sendMailTo(targets, { title, body: "", items: [{ type: "unit", tier, amount }] });
         say("unit-msg", `✅ ${targets.length}개 계정에 ${tier}강 × ${amount}기 우편을 보냈습니다.`);
       } catch (e) {
