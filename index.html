@@ -22118,6 +22118,18 @@
       unitsToMove = unitsToMove.filter((u) => !u.inZone);
       let currentHuntCount = state.units.filter((u) => !u.inZone && (u.inHunt || u.tx >= dividerX)).length;
       let blockedCount = 0;
+      // 12-17 테스터 피드백: 드래그로 고른 수가 사냥터 빈자리보다 많으면 최고 강부터 빈자리만큼만 보낸다(사냥 배치 autoDeployTop20과 같은 순서 · 같은 비교 b.tier - a.tier · 같은 강은 고른 순서) — 나머지는 본진에 그대로(목표 자리 안 바꿈)
+      //  빈자리 이하면 종전과 같다. 자리 = 아래 종전 이동 방식(보내는 유닛만으로 펼침)
+      if (goingToHunt) {
+        const isHunting = (u) => u.inHunt || u.tx >= dividerX;
+        const entrants = unitsToMove.filter((u) => !isHunting(u));
+        const free = Math.max(0, getHuntCap() - currentHuntCount);
+        if (entrants.length > free) {
+          const keep = new Set(entrants.map((u, i) => [u, i]).sort((a, b) => b[0].tier - a[0].tier || a[1] - b[1]).slice(0, free).map((x) => x[0]));
+          blockedCount = entrants.length - keep.size;
+          unitsToMove = unitsToMove.filter((u) => isHunting(u) || keep.has(u));
+        }
+      }
 
       unitsToMove.forEach((u, idx) => {
         const wasGoingHunt = u.inHunt || u.tx >= dividerX;
@@ -22125,7 +22137,7 @@
         let finalY = destY;
 
         if (goingToHunt && !wasGoingHunt) {
-          if (currentHuntCount >= getHuntCap()) {
+          if (currentHuntCount >= getHuntCap()) { // 위에서 이미 빈자리만큼 골랐다 — 안전장치
             blockedCount++;
             return;
           }
@@ -28539,7 +28551,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-17.246";
+    const BUILD_ID = "2026-12-17.247";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
