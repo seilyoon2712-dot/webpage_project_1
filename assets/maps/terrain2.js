@@ -20,9 +20,21 @@
     craters: (r, p) => { const cs = []; for (let k = 0; k < (p.n || 8); k++) cs.push([r(), r(), (p.rmin || 0.04) + r() * ((p.rmax || 0.12) - (p.rmin || 0.04))]); const asp = 40 / 23, n = fbm(r() * 1e6 | 0, 6, 4);
       return (u, v) => Math.max(...cs.map(([x, y, rr]) => 1 - Math.hypot((u - x) * asp, v - y) / rr)) + (n(u, v) - 0.5) * 0.25; },
     rooms: (r, p) => { const gx = p.gx || 6, gy = p.gy || 4, cells = []; for (let i = 0; i < gx * gy; i++) cells.push(r()); const n = fbm(r() * 1e6 | 0, 8, 5);
-      return (u, v) => { const ci = Math.min(gx - 1, Math.floor(u * gx)), cj = Math.min(gy - 1, Math.floor(v * gy)), fu = u * gx - ci, fv = v * gy - cj, m = Math.min(fu, 1 - fu, fv, 1 - fv); return cells[cj * gx + ci] + (m > 0.18 ? 0.5 : 0) + (n(u, v) - 0.5) * 0.05; }; },
+      // 12-16 기획(맵 정리 ③) · 선택 값 — jit: 방 크기 ±비율 · drop: 빼는 방 비율 · stagger: 홀수 줄 반 칸 어긋남. 안 주면 종전과 같다
+      const jit = p.jit || 0, drop = p.drop || 0, stg = p.stagger ? 0.5 : 0, sz = [], dr = [];
+      if (jit || drop) for (let i = 0; i < gx * gy; i++) { sz.push(1 + jit * (r() * 2 - 1)); dr.push(r() < drop); }
+      return (u, v) => { const cj = Math.min(gy - 1, Math.floor(v * gy)), uu = u * gx + (cj % 2 ? stg : 0), ci = Math.min(gx - 1, Math.max(0, Math.floor(uu))), fu = uu - Math.floor(uu), fv = v * gy - cj, m = Math.min(fu, 1 - fu, fv, 1 - fv), q = cj * gx + ci;
+        if (dr.length && dr[q]) return -1 + (n(u, v) - 0.5) * 0.05;
+        const mg = sz.length ? 0.5 - 0.32 * sz[q] : 0.18;
+        return cells[q] + (m > mg ? 0.5 : 0) + (n(u, v) - 0.5) * 0.05; }; },
     grid: (r, p) => { const sx = p.sx || 5, sy = p.sy || 3, ox = r(), oy = r(); // 직교 도로망
-      return (u, v) => { const a = Math.abs(((u * sx + ox) % 1) - 0.5), b = Math.abs(((v * sy + oy) % 1) - 0.5); return Math.max(a * (p.kx ?? 1), b * (p.ky ?? 1)); }; },
+      // 12-16 선택 값 — stagger: 줄마다 세로 길을 어긋나게(0~1 비율) · drop: 끊는 길 토막 비율. 안 주면 종전과 같다
+      const st = p.stagger || 0, drop = p.drop || 0, rowOff = [], cut = {};
+      if (st || drop) { for (let k = 0; k < sy + 2; k++) rowOff.push((r() - 0.5) * st); for (let k = 0; k < (sx + 2) * (sy + 2) * 2; k++) cut[k] = r() < drop; }
+      return (u, v) => { const vy = v * sy + oy, cj = Math.floor(vy), off = rowOff.length ? rowOff[cj % rowOff.length] : 0, ux = u * sx + ox + off, ci = Math.floor(ux);
+        let a = Math.abs((ux % 1) - 0.5), b = Math.abs(((vy % 1) + 1) % 1 - 0.5);
+        if (drop) { if (cut[((cj * (sx + 2) + ci) * 2) % ((sx + 2) * (sy + 2) * 2)]) a = 0; if (cut[((cj * (sx + 2) + ci) * 2 + 1) % ((sx + 2) * (sy + 2) * 2)]) b = 0; }
+        return Math.max(a * (p.kx ?? 1), b * (p.ky ?? 1)); }; },
     frame: (r, p) => { const n = fbm(r() * 1e6 | 0, 5, 3); return (u, v) => -Math.min(u, 1 - u, (v) * 0.6, (1 - v) * 0.6) + (n(u, v) - 0.5) * (p.wob ?? 0.18); },
     streak: (r, p) => { const a = p.angle ?? 0.6, f = p.freq || 3, n = fbm(r() * 1e6 | 0, 4, 3); return (u, v) => Math.sin((u * Math.cos(a) + v * Math.sin(a)) * 6.28 * f + n(u, v) * 4) ; },
   };
@@ -49,6 +61,13 @@
     const look = {}; for (const [key, st] of Object.entries(o.sets)) { look[key] = {}; st.meta.tileset_data.tiles.forEach((t) => { const c = t.corners, f = (x) => (x === st.otherIs ? 1 : 0); look[key][`${f(c.NW)}${f(c.NE)}${f(c.SW)}${f(c.SE)}`] = [st.img, t.bounding_box]; }); }
     const cv = document.createElement("canvas"); cv.width = C * T; cv.height = R * T; const g = cv.getContext("2d"); g.imageSmoothingEnabled = false;
     const baseSrc = Object.values(look).map((l) => l["0000"]).filter(Boolean);
+    // 12-16 기획(맵 정리 ①) · 선택 값 deco.tile = { shift: ["G","A",…], flip: [...], blot, blotCell } — 안 주면 종전과 같다
+    //  shift = 그 지형의 꽉 찬 칸을 타일 2×2 이음 그림에서 무작위 위치로 잘라 그림(무늬 위상이 칸마다 달라짐) · flip = 좌우 뒤집기 무작위
+    //  (index.html은 프로필의 deco만 넘기므로 deco 안에 둔다)
+    const TO = (o.deco && o.deco.tile) || {}, TV = {};
+    for (const k of TO.shift || []) (TV[k] = TV[k] || {}).shift = true;
+    for (const k of TO.flip || []) (TV[k] = TV[k] || {}).flip = true;
+    const moC = new Map(), mosaic = (img, b) => { const key = img.src + b.x + "," + b.y; let m = moC.get(key); if (!m) { m = document.createElement("canvas"); m.width = m.height = T * 2; const mg = m.getContext("2d"); mg.imageSmoothingEnabled = false; for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) mg.drawImage(img, b.x, b.y, b.width, b.height, x * T, y * T, T, T); moC.set(key, m); } return m; };
     const cellKey = []; // 칸마다 지형(장식 규칙용)
     for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) {
       const cs = [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)], o2 = cs.find((k) => k !== "G");
@@ -58,13 +77,21 @@
       if (!o2 || cs.every((k) => k === o2)) rot = o.noRotate ? 0 : Math.floor(rnd() * 4);
       cellKey.push(!o2 ? "G" : cs.every((k) => k === o2) ? o2 : "E"); // E = 경계
       const [img, b] = src;
-      g.save(); g.translate(i * T + T / 2, j * T + T / 2); g.rotate((rot * Math.PI) / 2); g.drawImage(img, b.x, b.y, b.width, b.height, -T / 2, -T / 2, T, T); g.restore();
+      const full = cellKey[cellKey.length - 1], tv = TV[full];
+      g.save(); g.translate(i * T + T / 2, j * T + T / 2); g.rotate((rot * Math.PI) / 2);
+      if (tv && tv.flip && rnd() < 0.5) g.scale(-1, 1);
+      if (tv && tv.shift) { const mo = mosaic(img, b), sx2 = Math.floor(rnd() * 8) * (T / 8), sy2 = Math.floor(rnd() * 8) * (T / 8); g.drawImage(mo, sx2, sy2, T, T, -T / 2, -T / 2, T, T); }
+      else g.drawImage(img, b.x, b.y, b.width, b.height, -T / 2, -T / 2, T, T);
+      g.restore();
     }
+    // 12-16 기획(맵 정리 ①): 칸보다 큰(약 tile.blotCell칸) 밝기 얼룩 — 같은 타일이 되풀이될 때 격자감을 낮춘다. 안 주면 그리지 않는다
+    if (TO.blot) { const bc = TO.blotCell || 5, bn = fbm(seed + 29, Math.max(2, Math.round(C / bc)), Math.max(2, Math.round(R / bc))), q = 8;
+      for (let y = 0; y < R * T; y += q) for (let x = 0; x < C * T; x += q) { const v = (bn(x / (C * T), y / (R * T)) - 0.5) * 2; g.fillStyle = v > 0 ? `rgba(255,250,235,${(v * TO.blot).toFixed(3)})` : `rgba(0,6,16,${(-v * TO.blot * 1.4).toFixed(3)})`; g.fillRect(x, y, q, q); } }
     const sh = fbm(seed + 5, 2, 2), shA = o.shade ?? 1;
     for (let j = 0; j < R * 2; j++) for (let i = 0; i < C * 2; i++) { const v = sh(i / (C * 2), j / (R * 2)) - 0.5; g.fillStyle = v > 0 ? `rgba(255,240,200,${v * 0.18 * shA})` : `rgba(0,10,20,${-v * 0.35 * shA})`; g.fillRect(i * T / 2, j * T / 2, T / 2, T / 2); }
     // 장식
     const D = o.deco || {}, allow = new Set(D.allow || ["G"]), used = new Set(); let n = 0; const target = Math.floor(C * R * (D.rate ?? 0.1));
-    const sp = D.spacing ?? 2, ck = (i, j) => cellKey[j * C + i];
+    const sp = D.spacing ?? 2, ck = (i, j) => cellKey[j * C + i], placed = [];
     const nearEdge = (i, j) => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < C && y < R && ck(x, y) !== "G") return true; } return false; };
     const centers = []; for (let q = 0; q < (D.clumps || 7); q++) centers.push([rnd() * C, rnd() * R]);
     const pickCell = () => {
@@ -78,13 +105,16 @@
       if (D.mode === "mix" && D.edgeBias && !nearEdge(i, j) && rnd() < D.edgeBias) continue;
       let near = false; for (let dj = -sp; dj <= sp && !near; dj++) for (let di = -sp; di <= sp; di++) if (used.has(`${i + di},${j + dj}`)) { near = true; break; }
       if (near) continue;
-      const pick = o.decos[Math.floor(Math.pow(rnd(), D.bias ?? 1.2) * o.decos.length)];
+      // 12-16 기획(맵 정리 ②) · 선택 값 — huntK: 사냥터(오른쪽) 받아들일 비율 · sameGap: 같은 장식끼리 띄울 칸 수. 안 주면 종전과 같다
+      if (D.huntK != null && i / C > div && rnd() > D.huntK) continue;
+      const pi = Math.floor(Math.pow(rnd(), D.bias ?? 1.2) * o.decos.length), pick = o.decos[pi];
+      if (D.sameGap) { let same = false; for (const [x, y, q] of placed) if (q === pi && Math.abs(x - i) <= D.sameGap && Math.abs(y - j) <= D.sameGap) { same = true; break; } if (same) continue; }
       const sc = (D.scale || [1, 1]), k = sc[0] + rnd() * (sc[1] - sc[0]);
       const s = (pick.w * k) / Math.max(pick.img.width, pick.img.height), w = pick.img.width * s, h = pick.img.height * s;
       g.save(); g.translate(i * T + T / 2 + (rnd() - 0.5) * 12, j * T + T / 2 + (rnd() - 0.5) * 12); if (rnd() < 0.5) g.scale(-1, 1);
       if (!D.noShadow) { g.fillStyle = "rgba(0,0,0,0.22)"; g.beginPath(); g.ellipse(0, h * 0.28, w * 0.42, h * 0.16, 0, 0, Math.PI * 2); g.fill(); }
       g.drawImage(pick.img, -w / 2, -h / 2, w, h); g.restore();
-      used.add(`${i},${j}`); n++;
+      used.add(`${i},${j}`); placed.push([i, j, pi]); n++;
     }
     cv.__decoCount = n; cv.__cells = C * R; cv.__cover = ["A", "B", "C"].map((k) => +(K.filter((x) => x === k).length / K.length).toFixed(2));
     return cv;
