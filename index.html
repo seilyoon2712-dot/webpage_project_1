@@ -244,7 +244,8 @@
     #chat-btn { position: relative; }
     #chat-dot { position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: #f43f5e; box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.9); }
     #chat-peek { position: absolute; left: 0; width: 60%; bottom: 0; z-index: 11; pointer-events: none; font-size: 12px; line-height: 17px; color: #e2e8f0; text-shadow: 0 1px 2px #000, 0 0 3px #000; padding: 14px 10px 6px 8px; background: linear-gradient(to top, rgba(2, 6, 23, 0.62), rgba(2, 6, 23, 0.38) 60%, rgba(2, 6, 23, 0)); border-top-right-radius: 10px; } /* 12-15 UI 승인: 옅은 어두운 그라데이션 띠 · 전장 왼쪽 60% 이하 · 하단 패널 바로 위 */
-    #chat-peek > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+    #chat-peek > div { white-space: normal; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; flex-shrink: 0; } /* 12-18 사용자 피드백(세로 「PENTOKING : 인…」): 한 메시지 최대 2줄 · 넘칠 때만 끝에 … */
+    #chat-peek { width: min(100%, 560px); } /* 12-18: 줄 폭 = 게임 화면(맵 틀) 폭 · 아주 넓은 화면은 560px — 종전 60% */
     .chat-ts { color: #94a3b8; font-size: 12px; font-weight: 400; margin-right: 4px; font-variant-numeric: tabular-nums; } /* 12-15 채팅 시각 = 흐린 회색 · 작게(닉네임 색 그대로) */
     #chat-peek { transform: translateY(calc(-1 * (var(--peek-lift, 0px) + var(--drawer-lift, 0px)))); }
     body.drawer-up #chat-peek { padding-top: 0; padding-bottom: 2px; } /* 서랍 위 좁은 자리: 띠 여백을 줄여 한 줄이라도 */
@@ -778,6 +779,7 @@
     body.is-portrait #hud-icons > .icon-btn:hover { background: transparent; border-color: transparent; }
     body.is-portrait #hud-icons > .icon-btn:hover::before { background: rgba(30, 41, 59, 0.95); border-color: rgba(103, 232, 249, 0.8); }
     body.is-portrait #hud-icons > .icon-btn svg { width: 24px; height: 24px; }
+    body.is-portrait #hud-icons > .icon-btn > .icon-gift > svg { width: 16px; height: 16px; } /* 12-17: 우편 보상 선물상자는 우편함 쪽과 같은 16px(세로 아이콘 24px 규칙에서 뺌) */
     body.is-portrait #hud-icons > .icon-btn > .icon-reddot, body.is-portrait #hud-icons > .icon-btn > .icon-dot { top: 2px; right: 2px; }
     body.is-portrait #hud-icons > .icon-btn > .icon-badge { top: 0; right: 0; }
     body.is-portrait #hud-icons > .icon-btn > .icon-sub { bottom: -1px; font-size: 11px !important; line-height: 1.15; }
@@ -953,6 +955,17 @@
     .is-tut-hidden { visibility: hidden !important; } /* 튜토리얼 구멍과 겹친 패널(선택 유닛 패널)을 그 말풍선 동안만 */
     #tut-layer .tut-block { position: fixed; pointer-events: auto; }
     #tut-layer .tut-shield { position: fixed; inset: 0; pointer-events: auto; display: none; } /* hold · 구멍 이동 · 대상이 잠깐 사라진 동안 화면 전체 막이 */
+    /* 12-17 초보자 가이드 1 · 2 · 3(사용자 · 초보 테스터): 튜토리얼 강조 테두리와 같은 빛 · 화면 어둡게 하기 없음 · 클릭 막기 없음 · 손가락이 작게 까딱임 */
+    #nb-guide { position: fixed; inset: 0; z-index: 8990; pointer-events: none; }
+    #nb-guide .nb-ring { position: fixed; box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.55), 0 0 10px 1px rgba(103, 232, 249, 0.22); border-radius: 10px; pointer-events: none; }
+    /* 손가락 = UI/UX Cli P134 확정(20×22 도트 2배 = 40×44 고정 · 축소 금지) · 방향 = --rot · 까딱임 3위치(0 → 2 → 4 → 2px · 손끝 쪽) · 클릭 통과 */
+    #nb-guide .guide-finger { position: fixed; width: 40px; height: 44px; pointer-events: none; --rot: rotate(0deg); transform: var(--rot); animation: gfBob .8s steps(1, end) infinite; image-rendering: pixelated; }
+    #nb-guide .guide-finger > svg { display: block; width: 100%; height: 100%; }
+    #nb-guide .guide-finger[data-dir="right"] { --rot: rotate(90deg); }
+    #nb-guide .guide-finger[data-dir="down"] { --rot: rotate(180deg); }
+    #nb-guide .guide-finger[data-dir="left"] { --rot: scaleX(-1) rotate(90deg); }
+    @keyframes gfBob { 0% { transform: var(--rot) translateY(0); } 25% { transform: var(--rot) translateY(-2px); } 50% { transform: var(--rot) translateY(-4px); } 75% { transform: var(--rot) translateY(-2px); } }
+    @media (prefers-reduced-motion: reduce) { #nb-guide .guide-finger { animation: none; } }
     #tut-layer .tut-hole.is-moving { transition: left .2s ease, top .2s ease, width .2s ease, height .2s ease, border-radius .2s ease; }
     @media (prefers-reduced-motion: reduce) { #tut-layer .tut-hole.is-moving { transition: none; } }
     #tut-layer .tut-bubble { position: fixed; left: 0; top: 0; pointer-events: auto; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 10px 12px; border-radius: 10px; background: #2a3a52; border: 1px solid rgba(103, 232, 249, 0.7); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); color: #f8fafc; font-size: 14px; line-height: 1.5; font-weight: 600; word-break: keep-all; }
@@ -15086,17 +15099,29 @@
       toggleHidden(document.getElementById("chat-panel"), !(ok && chatOpen));
       if (ok && chatOpen) chatPanelPlace();
       toggleHidden(document.getElementById("chat-peek"), !(ok && !chatOpen && chatLog.length));
+      if (ok && !chatOpen && chatLog.length) chatPeekTrim(); // 12-18: 다시 보일 때도 4줄 상한
       toggleHidden(document.getElementById("chat-dot"), !(ok && chatUnread && !chatOpen));
       if (ok && !chatOpen) { const zp = document.getElementById("zone-panel"), pk = document.getElementById("chat-peek"); if (pk) { const b = zp && !zp.classList.contains("hidden") && zp.offsetHeight ? zp.offsetHeight + 12 : 0; if (pk.style.bottom !== b + "px") pk.style.bottom = b + "px"; } } // 하단 패널 바로 위(존 패널이 있으면 그 위)
     }
+    // 12-18: 미리보기 전체 높이 상한 = 4줄(2줄 메시지 2개 · 1줄 메시지는 3개까지) — 넘치면 오래된 메시지부터 통째로 뺀다(윗줄이 반만 비치지 않게)
+    const CHAT_PEEK_LINES = 4;
+    function chatPeekTrim() {
+      const pk = document.getElementById("chat-peek");
+      if (!pk || pk.classList.contains("hidden") || !pk.getClientRects().length) return;
+      const lh = parseFloat(getComputedStyle(pk).lineHeight) || 17;
+      const sum = () => [...pk.children].reduce((a, c) => a + c.offsetHeight, 0);
+      while (pk.children.length > 1 && sum() > lh * CHAT_PEEK_LINES + 1) pk.firstElementChild.remove();
+    }
+    addEventListener("resize", () => { if (typeof chatRender === "function") chatRender(true); });
     const chatHm = (at) => { const d = new Date(at || Date.now()), z = (n) => String(n).padStart(2, "0"); return `${z(d.getHours())}:${z(d.getMinutes())}`; };
     function chatLine(m) { return `<div class="${m.me ? "is-me" : ""}"><span class="chat-ts">[${chatHm(m.at)}]</span><b>${escapeHtml(m.nick)}</b> : ${escapeHtml(m.text)}</div>`; }
     function chatRender(changed) {
       const lg = document.getElementById("chat-log");
       if (lg && chatOpen && changed) { const atEnd = lg.scrollHeight - lg.scrollTop - lg.clientHeight < 40; lg.innerHTML = chatLog.map(chatLine).join(""); if (atEnd || changed === "open") lg.scrollTop = lg.scrollHeight; }
       const pk = document.getElementById("chat-peek");
-      if (pk && changed) pk.innerHTML = chatLog.slice(-CHAT_PEEK).map(chatLine).join(""); // 넘치면 「닉네임 : 내용…」(CSS 말줄임)
+      if (pk && changed) pk.innerHTML = chatLog.slice(-CHAT_PEEK).map(chatLine).join(""); // 한 메시지 최대 2줄 · 넘치면 끝에 …(CSS)
       chatSync();
+      if (pk && changed) chatPeekTrim();
     }
     window.chatToggle = function (v) {
       chatOpen = typeof v === "boolean" ? v : !chatOpen;
@@ -28319,6 +28344,120 @@
       guideShowStep();
     }
     setInterval(guideTick, 700);
+    // 12-17 초보자 가이드 1 · 2 · 3(사용자 · 초보 테스터 피드백 · 기획 지시): 첫 튜토리얼 완료 · 플레이어 Lv 40 미만 계정만
+    //  상황이 15초 계속되면 대상 버튼에 강조 테두리 + 손가락(문구 없음 · 어둡게 하기 · 클릭 막기 없음) · 해소되면 바로 지움 · 해소 뒤 3분은 같은 가이드 다시 안 띄움
+    //  튜토리얼 · 진행 안내 · 팝업 · 모달 중에는 띄우지 않고 15초도 처음부터 다시 잰다 · 한 번에 하나(2와 3이 같이 성립하면 2 먼저)
+    //  1 = 본진 난잡 → 사냥 배치 · 2 = 1강 자동 구매 과다 → 1강 자동 구매 끄기(구매 탭 → 1강 칸) · 3 = 자동 강화 미설정 → 모두 ON(자동 강화 탭 → 모두 ON)
+    //  손가락 그림 = UI/UX Cli P134 확정 · 기본 「위에서 아래로 가리킴」 · 대상이 화면 위쪽 끝이라 넘칠 때만 아래에서 위로
+    const NB_WAIT_MS = 15000, NB_COOL_MS = 180000, NB_LV_MAX = 40;
+    const NB_FINGER_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 22" width="40" height="44" shape-rendering="crispEdges" aria-hidden="true"><rect x="7" y="0" width="2" height="1" fill="#facc15" fill-opacity=".4"/><rect x="6" y="1" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="7" y="1" width="2" height="1" fill="#fbbf24"/><rect x="9" y="1" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="5" y="2" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="6" y="2" width="1" height="1" fill="#fbbf24"/><rect x="7" y="2" width="2" height="1" fill="#1e1b2e"/><rect x="9" y="2" width="1" height="1" fill="#fbbf24"/><rect x="10" y="2" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="4" y="3" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="5" y="3" width="1" height="1" fill="#fbbf24"/><rect x="6" y="3" width="1" height="1" fill="#1e1b2e"/><rect x="7" y="3" width="2" height="1" fill="#f8fafc"/><rect x="9" y="3" width="1" height="1" fill="#1e1b2e"/><rect x="10" y="3" width="1" height="1" fill="#fbbf24"/><rect x="11" y="3" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="4" y="4" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="5" y="4" width="1" height="1" fill="#fbbf24"/><rect x="6" y="4" width="1" height="1" fill="#1e1b2e"/><rect x="7" y="4" width="2" height="1" fill="#f8fafc"/><rect x="9" y="4" width="1" height="1" fill="#1e1b2e"/><rect x="10" y="4" width="1" height="1" fill="#fbbf24"/><rect x="11" y="4" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="4" y="5" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="5" y="5" width="1" height="1" fill="#fbbf24"/><rect x="6" y="5" width="1" height="1" fill="#1e1b2e"/><rect x="7" y="5" width="2" height="1" fill="#f8fafc"/><rect x="9" y="5" width="1" height="1" fill="#1e1b2e"/><rect x="10" y="5" width="2" height="1" fill="#fbbf24"/><rect x="12" y="5" width="3" height="1" fill="#facc15" fill-opacity=".4"/><rect x="4" y="6" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="5" y="6" width="1" height="1" fill="#fbbf24"/><rect x="6" y="6" width="1" height="1" fill="#1e1b2e"/><rect x="7" y="6" width="2" height="1" fill="#f8fafc"/><rect x="9" y="6" width="3" height="1" fill="#1e1b2e"/><rect x="12" y="6" width="3" height="1" fill="#fbbf24"/><rect x="15" y="6" width="2" height="1" fill="#facc15" fill-opacity=".4"/><rect x="3" y="7" width="2" height="1" fill="#facc15" fill-opacity=".4"/><rect x="5" y="7" width="1" height="1" fill="#fbbf24"/><rect x="6" y="7" width="1" height="1" fill="#1e1b2e"/><rect x="7" y="7" width="2" height="1" fill="#f8fafc"/><rect x="9" y="7" width="1" height="1" fill="#1e1b2e"/><rect x="10" y="7" width="2" height="1" fill="#f8fafc"/><rect x="12" y="7" width="3" height="1" fill="#1e1b2e"/><rect x="15" y="7" width="2" height="1" fill="#fbbf24"/><rect x="17" y="7" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="2" y="8" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="3" y="8" width="3" height="1" fill="#fbbf24"/><rect x="6" y="8" width="1" height="1" fill="#1e1b2e"/><rect x="7" y="8" width="2" height="1" fill="#f8fafc"/><rect x="9" y="8" width="1" height="1" fill="#1e1b2e"/><rect x="10" y="8" width="2" height="1" fill="#f8fafc"/><rect x="12" y="8" width="1" height="1" fill="#1e1b2e"/><rect x="13" y="8" width="2" height="1" fill="#f8fafc"/><rect x="15" y="8" width="2" height="1" fill="#1e1b2e"/><rect x="17" y="8" width="1" height="1" fill="#fbbf24"/><rect x="18" y="8" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="1" y="9" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="2" y="9" width="1" height="1" fill="#fbbf24"/><rect x="3" y="9" width="2" height="1" fill="#1e1b2e"/><rect x="5" y="9" width="1" height="1" fill="#fbbf24"/><rect x="6" y="9" width="1" height="1" fill="#1e1b2e"/><rect x="7" y="9" width="2" height="1" fill="#f8fafc"/><rect x="9" y="9" width="1" height="1" fill="#1e1b2e"/><rect x="10" y="9" width="2" height="1" fill="#f8fafc"/><rect x="12" y="9" width="1" height="1" fill="#1e1b2e"/><rect x="13" y="9" width="2" height="1" fill="#f8fafc"/><rect x="15" y="9" width="1" height="1" fill="#1e1b2e"/><rect x="16" y="9" width="1" height="1" fill="#f8fafc"/><rect x="17" y="9" width="1" height="1" fill="#1e1b2e"/><rect x="18" y="9" width="1" height="1" fill="#fbbf24"/><rect x="19" y="9" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="0" y="10" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="1" y="10" width="1" height="1" fill="#fbbf24"/><rect x="2" y="10" width="1" height="1" fill="#1e1b2e"/><rect x="3" y="10" width="2" height="1" fill="#f8fafc"/><rect x="5" y="10" width="2" height="1" fill="#1e1b2e"/><rect x="7" y="10" width="2" height="1" fill="#f8fafc"/><rect x="9" y="10" width="1" height="1" fill="#b8c4d6"/><rect x="10" y="10" width="2" height="1" fill="#f8fafc"/><rect x="12" y="10" width="1" height="1" fill="#b8c4d6"/><rect x="13" y="10" width="2" height="1" fill="#f8fafc"/><rect x="15" y="10" width="1" height="1" fill="#b8c4d6"/><rect x="16" y="10" width="1" height="1" fill="#f8fafc"/><rect x="17" y="10" width="1" height="1" fill="#1e1b2e"/><rect x="18" y="10" width="1" height="1" fill="#fbbf24"/><rect x="19" y="10" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="0" y="11" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="1" y="11" width="1" height="1" fill="#fbbf24"/><rect x="2" y="11" width="1" height="1" fill="#1e1b2e"/><rect x="3" y="11" width="3" height="1" fill="#f8fafc"/><rect x="6" y="11" width="1" height="1" fill="#1e1b2e"/><rect x="7" y="11" width="9" height="1" fill="#f8fafc"/><rect x="16" y="11" width="1" height="1" fill="#b8c4d6"/><rect x="17" y="11" width="1" height="1" fill="#1e1b2e"/><rect x="18" y="11" width="1" height="1" fill="#fbbf24"/><rect x="19" y="11" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="1" y="12" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="2" y="12" width="1" height="1" fill="#fbbf24"/><rect x="3" y="12" width="1" height="1" fill="#1e1b2e"/><rect x="4" y="12" width="2" height="1" fill="#f8fafc"/><rect x="6" y="12" width="1" height="1" fill="#1e1b2e"/><rect x="7" y="12" width="9" height="1" fill="#f8fafc"/><rect x="16" y="12" width="1" height="1" fill="#b8c4d6"/><rect x="17" y="12" width="1" height="1" fill="#1e1b2e"/><rect x="18" y="12" width="1" height="1" fill="#fbbf24"/><rect x="19" y="12" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="2" y="13" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="3" y="13" width="1" height="1" fill="#fbbf24"/><rect x="4" y="13" width="1" height="1" fill="#1e1b2e"/><rect x="5" y="13" width="11" height="1" fill="#f8fafc"/><rect x="16" y="13" width="1" height="1" fill="#b8c4d6"/><rect x="17" y="13" width="1" height="1" fill="#1e1b2e"/><rect x="18" y="13" width="1" height="1" fill="#fbbf24"/><rect x="19" y="13" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="2" y="14" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="3" y="14" width="1" height="1" fill="#fbbf24"/><rect x="4" y="14" width="1" height="1" fill="#1e1b2e"/><rect x="5" y="14" width="1" height="1" fill="#b8c4d6"/><rect x="6" y="14" width="9" height="1" fill="#f8fafc"/><rect x="15" y="14" width="1" height="1" fill="#b8c4d6"/><rect x="16" y="14" width="1" height="1" fill="#1e1b2e"/><rect x="17" y="14" width="1" height="1" fill="#fbbf24"/><rect x="18" y="14" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="3" y="15" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="4" y="15" width="1" height="1" fill="#fbbf24"/><rect x="5" y="15" width="1" height="1" fill="#1e1b2e"/><rect x="6" y="15" width="1" height="1" fill="#b8c4d6"/><rect x="7" y="15" width="7" height="1" fill="#f8fafc"/><rect x="14" y="15" width="2" height="1" fill="#b8c4d6"/><rect x="16" y="15" width="1" height="1" fill="#1e1b2e"/><rect x="17" y="15" width="1" height="1" fill="#fbbf24"/><rect x="18" y="15" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="4" y="16" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="5" y="16" width="1" height="1" fill="#fbbf24"/><rect x="6" y="16" width="1" height="1" fill="#1e1b2e"/><rect x="7" y="16" width="8" height="1" fill="#b8c4d6"/><rect x="15" y="16" width="1" height="1" fill="#1e1b2e"/><rect x="16" y="16" width="1" height="1" fill="#fbbf24"/><rect x="17" y="16" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="4" y="17" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="5" y="17" width="1" height="1" fill="#fbbf24"/><rect x="6" y="17" width="1" height="1" fill="#1e1b2e"/><rect x="7" y="17" width="8" height="1" fill="#e2e8f0"/><rect x="15" y="17" width="1" height="1" fill="#1e1b2e"/><rect x="16" y="17" width="1" height="1" fill="#fbbf24"/><rect x="17" y="17" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="4" y="18" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="5" y="18" width="1" height="1" fill="#fbbf24"/><rect x="6" y="18" width="1" height="1" fill="#1e1b2e"/><rect x="7" y="18" width="8" height="1" fill="#94a3b8"/><rect x="15" y="18" width="1" height="1" fill="#1e1b2e"/><rect x="16" y="18" width="1" height="1" fill="#fbbf24"/><rect x="17" y="18" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="4" y="19" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="5" y="19" width="1" height="1" fill="#fbbf24"/><rect x="6" y="19" width="10" height="1" fill="#1e1b2e"/><rect x="16" y="19" width="1" height="1" fill="#fbbf24"/><rect x="17" y="19" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="5" y="20" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="6" y="20" width="10" height="1" fill="#fbbf24"/><rect x="16" y="20" width="1" height="1" fill="#facc15" fill-opacity=".4"/><rect x="6" y="21" width="10" height="1" fill="#facc15" fill-opacity=".4"/></svg>'; // UI/UX Cli P134 guide_finger_snippet(GF_SVG)
+    const NB_TIP = { up: [16, 0], down: [24, 44], right: [42, 18], left: [-2, 18] }; // 손가락 요소(40×44) 안 손끝 좌표(P134 GF_TIP)
+    // 12-17 기획(375 가이드 3): 위에서 가리킬 때 손가락이 다른 버튼 위에 얹히면 그 버튼을 가리키는 것처럼 보인다 → 옆(왼쪽에서 오른쪽으로) · 아래 · 오른쪽 순으로 바꾼다
+    function nbFingerBox(r, dir) {
+      const GAP = 4, [tx, ty] = NB_TIP[dir];
+      const px = dir === "right" ? r.left - GAP : dir === "left" ? r.right + GAP : r.left + r.width / 2;
+      const py = dir === "down" ? r.top - GAP : dir === "up" ? r.bottom + GAP : r.top + r.height / 2;
+      const L = px - tx, T = py - ty, cx = L + 20, cy = T + 22, side = dir === "right" || dir === "left"; // 옆 방향은 90° 돌아 보이는 상자가 44×40
+      const w = side ? 44 : 40, h = side ? 40 : 44;
+      return { L, T, box: { left: cx - w / 2, top: cy - h / 2, right: cx + w / 2, bottom: cy + h / 2 } };
+    }
+    // 겹침 점수: 0 = 깨끗 · 화면 밖 = 무한 · 다른 버튼과 겹친 넓이 합 · 다른 가이드의 대상 버튼(사냥 배치 · 1강 칸 · 모두 ON)과 겹치면 큰 벌점(기획 12-18 (나))
+    const NB_AVOID = ["#btn-auto-deploy", '#tier-buy-grid [data-tier="1"]', "#btn-auto-all-on"];
+    function nbFingerClash(b, target) {
+      const SL = 8; // 손가락 그림 가장자리의 투명 · 빛 여백만큼은 화면 밖으로 나가도 된다
+      if (b.left < -SL || b.top < -SL || b.right > innerWidth + SL || b.bottom > innerHeight + SL) return Infinity; // 화면 밖으로 넘침
+      const avoid = NB_AVOID.flatMap((q) => [...document.querySelectorAll(q)]); // 같은 버튼이 도크 · 위 줄 두 곳에 있을 수 있다
+      let score = 0;
+      for (const e of document.querySelectorAll("button, [onclick], a[href]")) {
+        if (e === target || e.contains(target) || target.contains(e) || e.closest("#nb-guide")) continue;
+        const q = e.getBoundingClientRect();
+        if (q.width < 1 || q.height < 1 || q.right <= b.left + 2 || q.left >= b.right - 2 || q.bottom <= b.top + 2 || q.top >= b.bottom - 2) continue;
+        const ix = (Math.max(q.left, b.left) + Math.min(q.right, b.right)) / 2, iy = (Math.max(q.top, b.top) + Math.min(q.bottom, b.bottom)) / 2; // 겹친 부분의 가운데
+        const hit = document.elementFromPoint(Math.min(Math.max(ix, 0), innerWidth - 1), Math.min(Math.max(iy, 0), innerHeight - 1));
+        if (!(hit && (hit === e || e.contains(hit)))) continue; // 그 자리에 실제로 보이는 다른 버튼만
+        const area = (Math.min(q.right, b.right) - Math.max(q.left, b.left)) * (Math.min(q.bottom, b.bottom) - Math.max(q.top, b.top));
+        score += area + (avoid.some((a) => a === e || a.contains(e) || e.contains(a)) ? 1e6 : 0);
+      }
+      return score;
+    }
+    const nbHunting = (u) => u.inHunt || u.tx >= dividerX;
+    const nbPanelOpen = (tab) => state.activeTab === tab && !state.consoleCollapsed;
+    // 탭 → 안쪽 버튼 순서. 가로 화면에서 콘솔이 접혀 있으면 탭을 눌러도 열리지 않으므로(세로 서랍만 탭으로 열림) 탭이 이미 골라져 있을 때는 「▲ 펼치기」를 가리킨다
+    const nbStep = (tab, inner) => (nbPanelOpen(tab) ? inner : state.activeTab === tab && state.consoleCollapsed && !isPortrait ? "#btn-collapse-console" : "#tab-" + tab);
+    const NB_DEFS = [
+      { id: 1, when: () => {
+          const pool = state.units.filter((u) => !u.inZone && !u.supplyHide), hunt = pool.filter(nbHunting);
+          if (hunt.length >= getHuntCap()) return false;
+          const low = hunt.length ? Math.min(...hunt.map((u) => u.tier)) : 0;
+          return pool.some((u) => !nbHunting(u) && u.tier > low);
+        }, target: () => "#btn-auto-deploy" },
+      { id: 2, when: () => {
+          if (!(state.autoBuyEnabled && state.autoBuyTier === 1)) return false;
+          if (unitTotalNow() >= MAX_TOTAL_UNITS) return true;
+          const base = state.units.filter((u) => !u.inZone && !nbHunting(u)); if (!base.length) return false;
+          const top = Math.max(...base.map((u) => u.tier));
+          return top < MAX_UNIT_TIER && getEnhanceCostPaid(top) > state.gold;
+        }, target: () => nbStep("buy", '#tier-buy-grid [data-tier="1"]') },
+      { id: 3, when: () => {
+          if (Object.keys(state.autoEnhanceTiers || {}).some((t) => Number(t) >= 2 && state.autoEnhanceTiers[t])) return false;
+          if (unitTotalNow() < MAX_TOTAL_UNITS) return false;
+          const base = state.units.filter((u) => !u.inZone && !nbHunting(u) && u.tier < MAX_UNIT_TIER);
+          if (!base.length) return false;
+          return state.gold >= Math.min(...base.map((u) => getEnhanceCostPaid(u.tier)));
+        }, target: () => nbStep("auto", "#btn-auto-all-on") }
+    ];
+    const nbRt = { since: {}, coolUntil: {}, shown: 0, els: null };
+    function nbBlocked() {
+      if (!accountProfile && !window.__dbgRun) return true;
+      if (document.hidden || isOutGame() || outGameQueue.size || tutLobbyOpen()) return true;
+      if (!tutData || tutData.main < TUTORIAL_MAIN.length || tutRt.endPending || tutRt.tip || tutRt.shownKey || tutUI.active || guideRt.def) return true;
+      if ((state.sca.level || 1) >= NB_LV_MAX) return true;
+      if (activeModalType || tutBlocked() || state.zone.viewing || spectatingMemberKey) return true;
+      for (const e of document.querySelectorAll('[id$="-modal"]')) if (!e.classList.contains("hidden") && e.offsetParent !== null) return true;
+      return false;
+    }
+    function nbHide() {
+      if (nbRt.els) nbRt.els.root.style.display = "none";
+      nbRt.shown = 0;
+    }
+    function nbDraw(sel) {
+      const el = document.querySelector(sel); const r = el && el.getBoundingClientRect();
+      if (!r || r.width < 1 || r.height < 1) { if (nbRt.els) nbRt.els.root.style.display = "none"; return; }
+      if (!nbRt.els) {
+        const root = document.createElement("div"); root.id = "nb-guide";
+        root.innerHTML = `<div class="nb-ring"></div><div class="guide-finger" data-dir="down">${NB_FINGER_SVG}</div>`;
+        document.documentElement.appendChild(root);
+        nbRt.els = { root, ring: root.querySelector(".nb-ring"), finger: root.querySelector(".guide-finger") };
+      }
+      const { root, ring, finger } = nbRt.els, P = 4;
+      root.style.display = "";
+      Object.assign(ring.style, { left: Math.round(r.left - P) + "px", top: Math.round(r.top - P) + "px", width: Math.round(r.width + P * 2) + "px", height: Math.round(r.height + P * 2) + "px" });
+      // 손가락(P134 placeFinger와 같은 식 · 틈 4px = 까딱임 최대 4px에 손끝이 테두리에 닿음): 기본 down = 대상 위에서 아래로
+      //  손가락이 화면 밖으로 넘치거나 다른 버튼 위에 얹히면 right(왼쪽에서) → up(아래에서) → left(오른쪽에서) · 모두 겹치면 down 그대로
+      //  모두 막히면 겹침 점수가 가장 작은 쪽(다른 가이드 대상 위는 피함 · 손끝은 늘 대상 쪽) — 기획 12-18 (나)
+      let dir = "down", best = Infinity;
+      for (const d of ["down", "right", "up", "left"]) { const sc = nbFingerClash(nbFingerBox(r, d).box, el); if (sc < best) { best = sc; dir = d; } if (sc === 0) break; }
+      const fb = nbFingerBox(r, dir);
+      if (finger.dataset.dir !== dir) finger.dataset.dir = dir;
+      finger.style.left = Math.round(fb.L) + "px"; finger.style.top = Math.round(fb.T) + "px";
+    }
+    function nbTick() {
+      const now = performance.now();
+      if (nbBlocked()) { nbRt.since = {}; if (nbRt.shown) nbHide(); return; }
+      let pick = null;
+      for (const d of NB_DEFS) {
+        let ok = false; try { ok = !!d.when(); } catch (e) {}
+        if (!ok) { if (nbRt.shown === d.id) { nbRt.coolUntil[d.id] = now + NB_COOL_MS; nbHide(); } delete nbRt.since[d.id]; continue; }
+        if (nbRt.since[d.id] == null) nbRt.since[d.id] = now;
+        if (!pick && (nbRt.shown === d.id || (now - nbRt.since[d.id] >= NB_WAIT_MS && !(now < (nbRt.coolUntil[d.id] || 0))))) pick = d;
+      }
+      if (nbRt.shown && (!pick || pick.id !== nbRt.shown)) nbHide();
+      if (!pick) return;
+      if (nbRt.shown !== pick.id) progFirst("nbguide_" + pick.id);
+      nbRt.shown = pick.id;
+      nbDraw(pick.target());
+    }
+    setInterval(nbTick, 250);
     // 자가 점검: 모든 대상 선택자가 실제로 있는지(로드 · 하네스). 없으면 콘솔 경고 + 퍼널 tut_chk(관리자 「튜토 점검」)
     function tutSelfCheck() {
       const miss = [];
@@ -28605,7 +28744,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-17.248";
+    const BUILD_ID = "2026-12-18.249";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
