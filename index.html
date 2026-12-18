@@ -13164,8 +13164,8 @@
                 if (!(Number(sim.pbChg) >= 1)) { if (!ev.bWait) { ev.bWait = true; acq.bountyNoChg = (acq.bountyNoChg || 0) + 1; } ev.b = (BOUNTY_WAIT_MS / 1000) * evMul; } // 의뢰 1건당 1회로 센다
                 else {
                   ev.b = 0; ev.bWait = false; L.bounty++; bf("u_bounty");
-                  let st = 0;
-                  for (let s0 = Math.max(1, Math.min(PERSONAL_BOSSES.length, bestBoss || 1)); s0 >= 1 && !st; s0--) { const bb = PERSONAL_BOSSES[s0 - 1], eff = dpsVs(bossCritResist(bb)) * cBdm - bb.defenseDPS; if (eff > 0 && bb.hp / eff <= BOUNTY_KILL_SEC) st = s0; }
+                  // 12-18 .256: 실게임과 같은 선택(pickBountyStage) — 녹색 = 봇 개인 보스 처치 판정과 같은 식(권장 DPS = 방어 + 체력 ÷ 제한 시간) · G~G−2 균등 · 없으면 1
+                  const st = pickBountyStage((bb) => dpsVs(bossCritResist(bb)) * cBdm >= bb.defenseDPS + bb.hp / bb.fightWindowSec);
                   if (!st) { L.bounty--; acq.bountyNone = (acq.bountyNone || 0) + 1; } else {
                   sim.pbChg -= 1; kills++; acq.pbossKills++; acq.bountyKills = (acq.bountyKills || 0) + 1;
                   sim.exp += PERSONAL_BOSSES[st - 1].rewardExp * (opts.expMult || 1) * pbExpMult() * playerExpMult(); // 개인 보스 처치 경험치(칸 소모)
@@ -18519,14 +18519,11 @@
     //  단계 = min(최고 처치 단계(없으면 1), 「지금 DPS로 원래 체력을 (30 − 4)초 × 0.85 = 22.1초 안에 잡는 가장 높은 단계」) · 잡을 단계가 없으면 null(발급하지 않음)
     //  DPS = 군단 DPS(그 보스 치명 저항) × 개인 보스 피해 − 그 보스 방어(관통 반영) — 실제 전투 · 권장 DPS와 같은 식
     const BOUNTY_KILL_SEC = (BOUNTY_FIGHT_SEC - BOUNTY_APPROACH_SEC) * BOUNTY_HP_RATIO;
+    // 12-18 사용자 피드백(.256): 단계 선택은 12-08 규칙으로 되돌림 — 개인 보스 탭과 같은 녹색 판정(personalBossDpsGrade === "ok" = 권장 DPS 이상)의 최고 단계 G 기준
+    //  G · G−1 · G−2 중 균등 1종(pickBountyStage · DT.bounty.pickSpan) · 녹색 없으면 1단계 · 최고 처치 단계 · 22.1초 상한은 걷음(.250에서 선택 규칙까지 바꾼 것은 범위 초과)
+    //  보스 = 그 단계 개인 보스 원래 스펙(T-19 유지) · 개인 보스 탭에는 단계 잠금이 없다(전체 비활성만)
     function bountyIssueSpec() {
-      const cap = Math.max(1, Math.min(PERSONAL_BOSSES.length, Math.floor(Number(state.sca.bossMax) || 0) || 1));
-      for (let st = cap; st >= 1; st--) {
-        const cfg = PERSONAL_BOSSES[st - 1];
-        const eff = getArmyDPS(bossCritResist(cfg)) * getPersonalBossDmgMult() - personalBossDefense(cfg);
-        if (Number.isFinite(eff) && eff > 0 && cfg.hp / eff <= BOUNTY_KILL_SEC) return { stage: st };
-      }
-      return null;
+      return { stage: pickBountyStage((b) => personalBossDpsGrade(b) === "ok") };
     }
     // 12-17 현상수배 안전장치(사용자 결정 · T-16): 활성 의뢰를 발급 3분 안에 처치하지 못했으면 다시 발급(최고 처치 단계 · 지금 DPS) · hp 없는 옛 의뢰는 즉시
     //  의뢰 보스와 싸우는 중이면 전투가 끝난 뒤 · 토스트 · 팝업 없음(포스터 · 강조 버튼만) · seen 유지 · 칸 · 보상 · 5분 대기 규칙은 그대로
@@ -18682,7 +18679,7 @@
       const modal = document.getElementById("event-modal");
       if (!modal) return;
       const pick = (tabId && EVENT_TABS.find((t) => t.id === tabId && t.avail()))
-        || EVENT_TABS.find((t) => t.ready())
+        || EVENT_TABS.find((t) => eventCanDo(t)) // 12-18 사용자 피드백(.256): 레드닷과 같은 판정(eventCanDo) — 레드닷 탭이 바로 열림(여럿이면 왼쪽부터) · 종전 ready 단독 분기 삭제
         || EVENT_TABS.find((t) => t.avail())
         || EVENT_TABS[0];
       modal.classList.remove("hidden");
@@ -28882,7 +28879,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-18.256";
+    const BUILD_ID = "2026-12-18.257";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
