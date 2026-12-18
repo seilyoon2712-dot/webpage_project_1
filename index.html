@@ -2288,6 +2288,12 @@
     checkEnhanceCurveWidths();
     // 지시서 16 §1-2: 고정 확률 단계 — 모든 보너스 무시, 대성공 없음, 구매가 계산도 이 값(하한 미적용)
     const FIXED_ENHANCE_RATES = { 42: 15, 58: 2, 59: 0.5, 79: 0.5, 80: 0.5, 89: 0.5, 90: 0.5, 99: 0.5, 100: 0.3, 101: 0.2, 110: 0.5, 111: 0.08 }; // 30-1: 110 · 111강(봉인 — ENH_SEALED_RATES) · 20-A: 42강 고정 15% · 22-4: 89·90·99·100·101강 · 26-2: 79·80강
+    // 12-18 .266(크리티컬 · 사용자 · 테스터): 대성공 구간 표 — 한 곳. 능력치 줄 이름 · 카드 · 룬 · 펫 라벨 · 능력치 요약 · getGreatSuccessPcts · 봇이 모두 여기서 읽는다
+    //  효과 강 = 범위 안에서 고정 강(FIXED_ENHANCE_RATES)과 그 바로 앞 강(대성공이 나와도 다음 고정 강에서 잘리는 강: 41 · 57 · 78 · 88 · 98 · 109)을 뺀 강
+    const gsTierOk = (t) => FIXED_ENHANCE_RATES[t] == null && FIXED_ENHANCE_RATES[t + 1] == null;
+    const GS_RANGES = { gs2a: [[1, 30]], gs3a: [[1, 30]], gs2b: [[31, 40]], gs2c: [[43, 50]], gs2d: [[51, 56]], gs2e: [[60, 69]], crGs1: [[1, 30]], crGs2: [[31, 40]], petGs2: [[1, 40], [43, 56]], b5: [[31, 39]] };
+    const gsIn = (k, t) => gsTierOk(t) && GS_RANGES[k].some(([a, b]) => t >= a && t <= b);
+    const gsRangeText = (k) => GS_RANGES[k].map(([a, b]) => (a === b ? `${a}` : `${a}~${b}`)).join(" · ") + "강";
 
     // =========================================================================
     // 지시서 21-B · 21-G 카드 102종 · 룬 52종 — 카드는 보유만 해도 전부, 룬은 장착한 것만 적용
@@ -2303,8 +2309,8 @@
     const CR_EFFECTS = {
       enh: { label: "강화 확률", unit: "%p", cap: 20, fam: "hammer" },
       gold: { label: "골드 획득", unit: "%p", fam: "gold" },
-      gs1: { label: "대성공 +2 (1~30강)", unit: "%p", cap: 15, fam: "bolt" },
-      gs2: { label: "대성공 +2 (31~40강)", unit: "%p", cap: 15, fam: "bolt" },
+      gs1: { label: `대성공 +2 (${gsRangeText("crGs1")})`, unit: "%p", cap: 15, fam: "bolt" },
+      gs2: { label: `대성공 +2 (${gsRangeText("crGs2")})`, unit: "%p", cap: 15, fam: "bolt" },
       atk: { label: "공격력", unit: "%p", fam: "sword" },
       critDmg: { label: "치명 피해", unit: "%p", fam: "crit" },
       crit: { label: "치명타 확률", unit: "%p", fam: "crit" },
@@ -2871,12 +2877,12 @@
         ["mexp", "숙련도 경험치 획득량", "%p", [[10, 2], [30, 1], [60, 0.5], [100, 0.2]]],
         ["ecut", "41강 이상 강화 비용 감소", "%p", [[4, 1], [8, 0.5], [20, 0.2], [30, 0.1]]],
         // 지시서 15-B: 대성공(강화 성공 뒤 +2 · +3). 구간 = 강화 전 강. gs2a 기본 2%는 코드에서 더한다(GREAT_SUCCESS_BASE_P2) · 키는 getGreatSuccessPcts가 직접 읽는다
-        ["gs2a", "대성공 +2 확률 (1~30강)", "%p", [[125, 0.2]], { group: "대성공" }], // 보고 10-2
-        ["gs3a", "대성공 +3 확률 (1~30강)", "%p", [[250, 0.1]], { group: "대성공", req: "gs2a" }], // 보고 10-2
-        ["gs2b", "대성공 +2 확률 (31~40강)", "%p", [[30, 0.5]], { group: "대성공" }],
-        ["gs2c", "대성공 +2 확률 (41~50강)", "%p", [[75, 0.2]], { group: "대성공" }],
-        ["gs2d", "대성공 +2 확률 (51~57강)", "%p", [[125, 0.1]], { group: "대성공" }],
-        ["gs2e", "대성공 +2 확률 (60~69강)", "%p", [[50, 0.1]], { group: "대성공" }] // 12-16 사용자 확정: 효과 범위 61~80 → 60~69(수치 · 비용 · 투자분 그대로)
+        ["gs2a", `대성공 +2 확률 (${gsRangeText("gs2a")})`, "%p", [[125, 0.2]], { group: "대성공" }], // 보고 10-2
+        ["gs3a", `대성공 +3 확률 (${gsRangeText("gs3a")})`, "%p", [[250, 0.1]], { group: "대성공", req: "gs2a" }], // 보고 10-2
+        ["gs2b", `대성공 +2 확률 (${gsRangeText("gs2b")})`, "%p", [[30, 0.5]], { group: "대성공" }],
+        ["gs2c", `대성공 +2 확률 (${gsRangeText("gs2c")})`, "%p", [[75, 0.2]], { group: "대성공" }],
+        ["gs2d", `대성공 +2 확률 (${gsRangeText("gs2d")})`, "%p", [[125, 0.1]], { group: "대성공" }],
+        ["gs2e", `대성공 +2 확률 (${gsRangeText("gs2e")})`, "%p", [[50, 0.1]], { group: "대성공" }] // 12-16 사용자 확정: 효과 범위 61~80 → 60~69(수치 · 비용 · 투자분 그대로)
       ]
     };
     const buildStatDefs = (rows) => rows.flatMap(([p, line, unit, depths, extra]) => depths.map(([cap, per], i) => {
@@ -6366,7 +6372,7 @@
       ] },
       { id: "water", name: "물방울 요정", unlock: 200, col: "#22d3ee", col2: "#3b82f6", stats: [
         { key: "enh", label: "강화 확률", max: 10, unit: "%p" },
-        { key: "gs2", label: "대성공 +2 확률(1~57강)", max: 5, unit: "%p" },
+        { key: "gs2", label: `대성공 +2 확률(${gsRangeText("petGs2")})`, max: 5, unit: "%p" },
         { key: "enhCost", label: "강화 비용 감소", max: 10, unit: "%p" },
         { key: "mexp", label: "숙련도 경험치", max: 50, unit: "%p" }
       ] },
@@ -8073,7 +8079,7 @@
         const maxed = k >= d.K;
         const cost = maxed ? 0 : crystalCost(d, k + 1);
         const locked = crystalDefLocked(d);
-        const can = !maxed && !locked && have >= cost; // 1단계도 못 사면 3버튼 모두 비활성
+        const can = crystalRowCanInvest(gid, d); // 1단계도 못 사면 3버튼 모두 비활성 · 12-18 .266: 레드닷과 같은 판정
         const cbtn = (n, label) => `<button type="button" data-cry-n="${n}" onclick="investCrystalStat('${gid}','${d.key}',${n})" ${can ? "" : "disabled"} class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">${label}</button>`;
         // 12-11 UI: 스탯 창 일반 탭과 같은 카드 규칙(제목 줄 오른쪽 = 현재 효과 · 회색 보조 줄 · 진행 막대 + 버튼)
         const pct = Math.min(100, (k / d.K) * 100);
@@ -8469,14 +8475,19 @@
     function getGreatSuccessPcts(preTier) {
       const m = (k) => poolStat("mastery", k) * (MASTERY_STAT_DEFS.find((d) => d.key === k) || { per: 0 }).per;
       let p2 = 0, p3 = 0;
-      if (FIXED_ENHANCE_RATES[preTier] != null) return { p2, p3 }; // 고정 확률 단계(42 · 58 · 59강)는 대성공 없음
-      if (preTier >= 1 && preTier <= 30) { p2 = GREAT_SUCCESS_BASE_P2 + m("gs2a") + crEff("gs1"); p3 = m("gs3a"); } // 21-B 카드·룬
-      else if (preTier >= 31 && preTier <= 40) p2 = (preTier <= 39 && !simLuckOff ? (simKnobB5 != null ? simKnobB5 : GREAT_SUCCESS_BASE_P2_31_39) : 0) + m("gs2b") + crEff("gs2"); // 17-B5
-      else if (preTier >= 41 && preTier <= 50) p2 = m("gs2c");
-      else if (preTier >= 51 && preTier <= 57) p2 = m("gs2d"); // 지시서 16 §1-2: 58·59강(고정)은 대성공 없음
-      else if (preTier >= 60 && preTier <= 69) p2 = m("gs2e"); // 22-6 · 12-16 사용자 확정: 61~80 → 60~69
+      if (!gsTierOk(preTier)) return { p2, p3 }; // 12-18 .266: 고정 강 · 그 바로 앞 강(잘리는 강)은 대성공 없음
+      const t = preTier; // 구간 = GS_RANGES 한 곳
+      if (gsIn("gs2a", t)) p2 += GREAT_SUCCESS_BASE_P2 + m("gs2a");
+      if (gsIn("crGs1", t)) p2 += crEff("gs1"); // 21-B 카드·룬
+      if (gsIn("gs3a", t)) p3 += m("gs3a");
+      if (gsIn("b5", t) && !simLuckOff) p2 += simKnobB5 != null ? simKnobB5 : GREAT_SUCCESS_BASE_P2_31_39; // 17-B5 행운
+      if (gsIn("gs2b", t)) p2 += m("gs2b");
+      if (gsIn("crGs2", t)) p2 += crEff("gs2");
+      if (gsIn("gs2c", t)) p2 += m("gs2c");
+      if (gsIn("gs2d", t)) p2 += m("gs2d");
+      if (gsIn("gs2e", t)) p2 += m("gs2e"); // 22-6 · 12-16 사용자 확정 60~69
       // 12-16 사용자 결정(보고 23 §7): 81~110강 대성공(상급 gs81) 폐기 → 상급 「최종 피해 증폭」으로 교체
-      if (preTier >= 1 && preTier <= 57) p2 += petEff("gs2"); // 23 물 펫(1~57강, 고정 단계는 위에서 이미 제외)
+      if (gsIn("petGs2", t)) p2 += petEff("gs2"); // 23 물 펫
       p3 = Math.max(0, Math.min(100, Number(p3.toFixed(3))));
       p2 = Math.max(0, Math.min(100 - p3, Number(p2.toFixed(3))));
       return { p2, p3 };
@@ -20036,6 +20047,12 @@
       const pcts = [];
       const rowsNow = shellRowsNow();
       for (let i = 0; i < N; i++) pcts.push(i === cup ? pct : rollWeighted(rowsNow));
+      // 12-18 .266(보류 T-1 · 사용자 · 테스터): 고르지 않은 컵이 전부 「보상 없음」이면 그중 1개를 보상 있는 값으로(공개 연출 전용 · 지급 · 확률 · 확률표 · 고른 컵 결과 불변)
+      if (N > 1 && pcts.every((v, i) => i === cup || !v)) {
+        const pos = rowsNow.filter(([v, w]) => v && w > 0), rowsShow = pos.length ? pos : SHELL_REWARD_ROWS.filter(([v]) => v && !shellIsCr(v));
+        const idx = [...Array(N).keys()].filter((i) => i !== cup);
+        pcts[idx[randIndex(idx.length)]] = rollWeighted(rowsShow);
+      }
       // 보상량 = 현재 레벨 필요 경험치 × 비율, addExp 1회(남는 양은 다음 레벨로 이월, 버프 미적용) · 크레딧 칸이면 crGain(출처 shell)
       const crN = SHELL_CR_REWARD[pct] || 0;
       const amount = crN ? 0 : Math.round(getExpNeeded(state.sca.level) * pct / 100);
@@ -27282,30 +27299,28 @@
       renderModalBody("stats");
     };
 
-    // 사용자 12-10: 스탯 탭 레드닷 — 그 탭에서 「지금 1회 이상 분배 가능」할 때만(거짓 레드닷 금지)
-    //  포인트 탭 = 남은 포인트 > 0 이고 잠금 해제된 미만렙 항목 1개 이상(무한 스탯은 유한 스탯 전부 만렙일 때만)
-    //  크리스탈 탭 = 미만렙 항목 중 다음 분배 비용 ≤ 보유 크리스탈인 것이 1개 이상
+    // 12-18 .266(사용자 · 테스터): 레드닷 = 「+1 버튼이 눌리는 줄이 1개 이상」 — 능력치 창 +1 버튼과 같은 함수(따로 식 두지 않음)
+    const statLinesOf = (defs) => { const m = new Map(); for (const d of defs) { if (!m.has(d.line)) m.set(d.line, []); m.get(d.line).push(d); } return [...m.values()]; };
+    function poolLineCanInvest(poolKey, defs) { // 줄 카드의 +1 버튼 활성 판정
+      const pts = Math.floor(state.sca[STAT_POOLS[poolKey].pointsKey] || 0);
+      let i = defs.findIndex((d) => poolStat(poolKey, d.key) < d.cap);
+      const allMax = i < 0 && !defs[0].inf;
+      if (i < 0) i = defs.length - 1;
+      return pts > 0 && !allMax && getStatGate(poolKey, defs[i]).unlocked;
+    }
+    function crystalRowCanInvest(gid, d) { // 크리스탈 줄의 +1 버튼 활성 판정
+      const k = Math.min(d.K, crystalStatK(gid, d.key));
+      if (k >= d.K || crystalDefLocked(d)) return false;
+      return crystalCount(gid) >= crystalCost(d, k + 1);
+    }
     function statTabCanAlloc(tab) {
       const pool = STAT_POOLS[tab];
       if (pool) {
-        if (Math.floor(state.sca[pool.pointsKey] || 0) <= 0) return false;
-        let infOpen = null;
-        for (const d of pool.defs) {
-          if (poolStat(tab, d.key) >= d.cap) continue;
-          if (d.inf && !(infOpen === null ? (infOpen = poolFiniteMaxed(tab)) : infOpen)) continue;
-          if (getStatGate(tab, d).unlocked) return true;
-        }
-        return false;
+        const infOpen = poolFiniteMaxed(tab); // 무한 줄은 유한 줄 전부 완료 뒤에만 창에 나온다
+        return statLinesOf(pool.defs.filter((d) => !d.inf || infOpen)).some((defs) => poolLineCanInvest(tab, defs));
       }
       const defs = CRYSTAL_STAT_DEFS[tab];
-      if (!defs) return false;
-      const have = crystalCount(tab);
-      if (have <= 0) return false;
-      for (const d of defs) {
-        const k = crystalStatK(tab, d.key);
-        if (k < d.K && have >= crystalCost(d, k + 1)) return true;
-      }
-      return false;
+      return !!defs && defs.some((d) => crystalRowCanInvest(tab, d));
     }
     function anyStatTabCanAlloc() {
       for (const k in STAT_POOLS) if (statTabCanAlloc(k)) return true;
@@ -27406,7 +27421,7 @@
         const allMax = i < 0 && !first.inf;
         if (i < 0) i = defs.length - 1;
         const d = defs[i], cur = poolStat(poolKey, d.key), gate = getStatGate(poolKey, d);
-        const can = pts > 0 && !allMax && gate.unlocked;
+        const can = poolLineCanInvest(poolKey, defs); // 12-18 .266: 레드닷과 같은 판정
         const extra = d.line === "치명타 확률" ? ` · 기본 ${CRIT_CHANCE_BASE}% · 합계 ${Number(getPlayerCritChance().toFixed(2))}%` : d.key === "gs2a" ? ` · 기본 ${GREAT_SUCCESS_BASE_P2}%` : d.key === "gs2b" ? ` · 31~39강 기본 ${GREAT_SUCCESS_BASE_P2_31_39}%` : "";
         const step = defs.length > 1 ? `${i + 1}/${defs.length}단계 · ` : "";
         const pct = d.inf ? 0 : Math.min(100, (cur / d.cap) * 100);
@@ -27488,7 +27503,7 @@
       Object.keys(ENH_SEG_TUNING.gates).forEach((gk) => { const gt = ENH_SEG_TUNING.gates[gk]; const v = EP.g[gt.tiers[0]] || 0; enhLineRows.push([gt.tiers[0], row(enhGateLine(gk), `+${f2(v)}${unitText("%p")}`, "", v > 0 ? "text-purple-300" : "text-slate-500")]); });
       const segRows = enhLineRows.sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(""), gateRows = "";
       const goldSrc = src("골드 획득량");
-      const gsRanges = [["1~30강", 1], ["31~40강", 31], ["41~50강", 41], ["51~57강", 51], ["60~69강", 60]].map(([label, t]) => {
+      const gsRanges = ["gs2a", "gs2b", "gs2c", "gs2d", "gs2e"].map((k) => [gsRangeText(k), GS_RANGES[k][0][0]]).map(([label, t]) => { // 12-18 .266: 구간 = GS_RANGES
         const g = getGreatSuccessPcts(t);
         return row(`대성공 ${label}`, `+2 ${f2(g.p2)}%${g.p3 > 0 ? ` · +3 ${f2(g.p3)}%` : ""}`, "", g.p2 > 0 || g.p3 > 0 ? "text-amber-300" : "text-slate-500");
       }).join("");
@@ -29021,7 +29036,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-18.265";
+    const BUILD_ID = "2026-12-18.266";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
