@@ -13154,18 +13154,21 @@
               // 19-H 현상수배: 수령 5분 뒤 발주 → 초록(권장 DPS 이상) 최고 단계·아래 2단계 중 균등 1종을 1회 처치(전투 30초 이내는 무시) → 바로 수령
               ev.b += dt;
               if (ev.b >= (BOUNTY_WAIT_MS / 1000) * evMul) {
-                // 12-17 실게임 방식(bountyIssueSpec): 의뢰 보스 = 최고 처치 단계(없으면 1) · 체력 = 발급 시점 개인 보스 DPS × (30 − 4) × 0.85 → 발급 DPS로 늘 처치
+                // 12-18 T-19 실게임 방식(bountyIssueSpec): 의뢰 보스 = 그 단계 개인 보스 원래 스펙 · 단계 = min(최고 처치 단계(없으면 1), 지금 DPS로 22.1초 안에 잡는 가장 높은 단계) · 없으면 발급하지 않고 다시 5분 대기
                 //  칸이 있어야 소환(칸 0이면 칸이 찰 때까지 미룸 · acq.bountyNoChg) · 처치 = 1칸 소모 + 그 단계 개인 보스 처치 경험치(handleBossDefeated) + 의뢰 보상(최고 처치 단계 표)
                 if (!(Number(sim.pbChg) >= 1)) { if (!ev.bWait) { ev.bWait = true; acq.bountyNoChg = (acq.bountyNoChg || 0) + 1; } ev.b = (BOUNTY_WAIT_MS / 1000) * evMul; } // 의뢰 1건당 1회로 센다
                 else {
                   ev.b = 0; ev.bWait = false; L.bounty++; bf("u_bounty");
-                  const st = Math.max(1, Math.min(PERSONAL_BOSSES.length, bestBoss || 1));
+                  let st = 0;
+                  for (let s0 = Math.max(1, Math.min(PERSONAL_BOSSES.length, bestBoss || 1)); s0 >= 1 && !st; s0--) { const bb = PERSONAL_BOSSES[s0 - 1], eff = dpsVs(bossCritResist(bb)) * cBdm - bb.defenseDPS; if (eff > 0 && bb.hp / eff <= BOUNTY_KILL_SEC) st = s0; }
+                  if (!st) { L.bounty--; acq.bountyNone = (acq.bountyNone || 0) + 1; } else {
                   sim.pbChg -= 1; kills++; acq.pbossKills++; acq.bountyKills = (acq.bountyKills || 0) + 1;
                   sim.exp += PERSONAL_BOSSES[st - 1].rewardExp * (opts.expMult || 1) * pbExpMult() * playerExpMult(); // 개인 보스 처치 경험치(칸 소모)
                   const r = rollBountyReward(st);
                   sim.exp += r.exp * (opts.expMult || 1) * playerExpMult(); // 12-16 T-12 = grantBounty → addExp
                   acq.boxBounty += r.boxes.length;
                   pend.push(...r.boxes);
+                  }
                 }
               }
             }
@@ -13957,7 +13960,7 @@
       { const bt = sca.bounty && typeof sca.bounty === "object" ? sca.bounty : {};
         const raw = Math.floor(num(bt.stage));
         const st = raw >= 1 && raw <= PERSONAL_BOSS_COUNT ? raw : 0; // 범위 밖 = 의뢰 없음(대기)
-        sca.bounty = { stage: st, issuedAt: num(bt.issuedAt), done: st > 0 && bt.done === true, nextAt: num(bt.nextAt), seen: bt.seen === true }; }
+        sca.bounty = { stage: st, issuedAt: num(bt.issuedAt), done: st > 0 && bt.done === true, nextAt: num(bt.nextAt), seen: bt.seen === true, ...(bt.v === 2 ? { v: 2 } : {}) }; } // 12-18 T-19: v 2 = 원래 스펙 규칙으로 발급한 의뢰(없는 진행 중 의뢰는 즉시 재발급)
       const ach = sca.achievements && typeof sca.achievements === "object" ? sca.achievements : {};
       sca.achievements = {};
       for (const a of ACHIEVEMENTS) if (Number(ach[a.id]) > 0) sca.achievements[a.id] = Number(ach[a.id]);
@@ -18412,11 +18415,18 @@
     //  체력 = 발급 시점 개인 보스 DPS × (기본 제한 30초 − 접근 4초) × BOUNTY_HP_RATIO(0.85) → 전투 22.1초 + 접근 ≈ 26초(12-17 기획: 접근 시간 반영 · 카드 시간 보너스는 넣지 않음). 개인 보스 DPS = 군단 DPS × 개인 보스 피해 · 치명타 기대값(버프 제외)
     //  방어 0 · 치명 저항 = 최고 처치 단계(bossMax) 값 · 생김새 · 보상 표 = 최고 처치 단계(없으면 1단계). 발급 때 1회 계산해 저장(뒤의 DPS 변동과 무관)
     const BOUNTY_HP_RATIO = 0.85, BOUNTY_FIGHT_SEC = 30, BOUNTY_APPROACH_SEC = 4;
+    // 12-18 크리티컬 정정(T-19 · 기획 설계 오류): 의뢰 보스 = 그 단계 개인 보스 원래 스펙(체력 · 방어 · 그림 전부) — 별도 체력(hp · 방어 0) 폐기
+    //  단계 = min(최고 처치 단계(없으면 1), 「지금 DPS로 원래 체력을 (30 − 4)초 × 0.85 = 22.1초 안에 잡는 가장 높은 단계」) · 잡을 단계가 없으면 null(발급하지 않음)
+    //  DPS = 군단 DPS(그 보스 치명 저항) × 개인 보스 피해 − 그 보스 방어(관통 반영) — 실제 전투 · 권장 DPS와 같은 식
+    const BOUNTY_KILL_SEC = (BOUNTY_FIGHT_SEC - BOUNTY_APPROACH_SEC) * BOUNTY_HP_RATIO;
     function bountyIssueSpec() {
-      const stage = Math.max(1, Math.min(PERSONAL_BOSSES.length, Math.floor(Number(state.sca.bossMax) || 0) || 1));
-      const cfg = PERSONAL_BOSSES[stage - 1];
-      const dps = getArmyDPS(bossCritResist(cfg)) * getPersonalBossDmgMult();
-      return { stage, hp: Math.max(1, Math.round((Number.isFinite(dps) ? dps : 0) * (BOUNTY_FIGHT_SEC - BOUNTY_APPROACH_SEC) * BOUNTY_HP_RATIO)) };
+      const cap = Math.max(1, Math.min(PERSONAL_BOSSES.length, Math.floor(Number(state.sca.bossMax) || 0) || 1));
+      for (let st = cap; st >= 1; st--) {
+        const cfg = PERSONAL_BOSSES[st - 1];
+        const eff = getArmyDPS(bossCritResist(cfg)) * getPersonalBossDmgMult() - personalBossDefense(cfg);
+        if (Number.isFinite(eff) && eff > 0 && cfg.hp / eff <= BOUNTY_KILL_SEC) return { stage: st };
+      }
+      return null;
     }
     // 12-17 현상수배 안전장치(사용자 결정 · T-16): 활성 의뢰를 발급 3분 안에 처치하지 못했으면 다시 발급(최고 처치 단계 · 지금 DPS) · hp 없는 옛 의뢰는 즉시
     //  의뢰 보스와 싸우는 중이면 전투가 끝난 뒤 · 토스트 · 팝업 없음(포스터 · 강조 버튼만) · seen 유지 · 칸 · 보상 · 5분 대기 규칙은 그대로
@@ -18424,8 +18434,9 @@
     function bountyReissue(now) {
       const b = state.sca.bounty;
       if (!b || !(b.stage > 0) || b.done) return false;
-      const { stage, hp } = bountyIssueSpec();
-      state.sca.bounty = { ...b, stage, hp, issuedAt: Math.round(now != null ? now : Date.now()), done: false };
+      const sp = bountyIssueSpec(), t = Math.round(now != null ? now : Date.now());
+      const { hp: _oldHp, ...rest } = b; // 12-18: 옛 별도 체력 필드는 버린다
+      state.sca.bounty = sp ? { ...rest, stage: sp.stage, issuedAt: t, done: false, v: 2 } : { stage: 0, issuedAt: 0, done: false, nextAt: t + bountyWaitMs(), seen: false }; // 잡을 단계가 없으면 의뢰를 거두고 대기
       scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
       try { syncBountyPane(); } catch (e) {}
       return true;
@@ -18434,7 +18445,7 @@
       const b = state.sca.bounty;
       if (!b || !(b.stage > 0) || b.done) return;
       if (state.personalBoss && state.personalBoss.bounty) return; // 진행 중인 의뢰 전투는 무효로 만들지 않는다
-      if (!(Number(b.hp) > 0)) { bountyReissue(now); return; } // 옛 방식(hp 없음) = 즉시
+      if (b.v !== 2) { bountyReissue(now); return; } // 12-18 T-19: 옛 규칙(별도 체력) 의뢰 = 판 표시(v 2) 없음 → 즉시 새 규칙으로
       if (now != null && Number(b.issuedAt) > 0 && now - Number(b.issuedAt) >= BOUNTY_REFRESH_MS) bountyReissue(now);
     }
     function tickBounty() {
@@ -18446,8 +18457,10 @@
       if (now == null || b.stage > 0) return; // 서버 시각이 없으면 발주하지 않는다(19-B)
       if (!b.nextAt) { b.nextAt = Math.round(now + bountyWaitMs()); return; } // 처음 시작
       if (now < b.nextAt) return;
-      const { stage, hp } = bountyIssueSpec();
-      state.sca.bounty = { stage, hp, issuedAt: Math.round(now), done: false, nextAt: 0, seen: false };
+      const sp = bountyIssueSpec();
+      if (!sp) { b.nextAt = Math.round(now + bountyWaitMs()); return; } // 12-18: 지금 DPS로 잡을 단계가 없으면 발급하지 않고 다시 대기
+      const stage = sp.stage;
+      state.sca.bounty = { stage, issuedAt: Math.round(now), done: false, nextAt: 0, seen: false, v: 2 };
       showToast(`긴급 현상수배: ${PERSONAL_BOSSES[stage - 1].fullName} 처치 의뢰가 들어왔습니다 (이벤트)`, "info", "target");
       scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
     }
@@ -18499,10 +18512,11 @@
       const b = state.sca.bounty;
       if (!b || !b.stage || b.done) return;
       if (pbChgGet() < 1) { showToast(tkL("expcharge.help_3", "칸이 없으면 보스를 부를 수 없어요.").join(" "), "warn"); return; } // 12-17 충전 개편
-      if (!(Number(b.hp) > 0)) bountyReissue(serverNowMs()); // 12-17 T-16: hp 없는 옛 의뢰는 소환 전에 다시 발급(「그 단계 체력 그대로」 분기 삭제)
+      if (b.v !== 2) bountyReissue(serverNowMs()); // 12-18 T-19: 옛 규칙 의뢰는 소환 전에 새 규칙으로 다시 발급
       const nb = state.sca.bounty;
+      if (!nb || !(nb.stage > 0)) { syncBountyPane(); syncEventUI(); return; } // 지금 잡을 단계가 없어 의뢰가 거둬졌다
       closeEventModal();
-      window.summonPersonalBoss(nb.stage, { bounty: true, hp: Number(nb.hp) }); // 의뢰 보스 = 저장한 체력 · 방어 0
+      window.summonPersonalBoss(nb.stage, { bounty: true }); // 12-18: 의뢰 보스 = 그 단계 개인 보스 원래 스펙
     };
     // 41-3 현상수배 포스터 — 버튼은 고정 요소(속성만 바꾼다 · innerHTML 교체 금지)
     // 사용자 12-11 롤백: 받기 버튼 없음 — 처치 순간 자동 지급(grantBounty(true) · 보스 자리 드랍 연출) · 포스터는 다음 의뢰가 오기 전까지 「완료」 도장 기록만
@@ -23284,7 +23298,7 @@
       }
       const base = PERSONAL_BOSSES[stage - 1];
       if (!base) return;
-      const bty = !!(opt && opt.bounty === true), cfg = bty ? { ...base, bounty: true, ...(opt.hp ? { hp: opt.hp, defenseDPS: 0 } : {}) } : base; // 12-17 의뢰 보스 = 저장한 체력 · 방어 0
+      const bty = !!(opt && opt.bounty === true), cfg = bty ? { ...base, bounty: true } : base; // 12-18 T-19: 의뢰 보스 = 그 단계 개인 보스 원래 스펙(체력 · 방어 · 그림) · 별도 체력 폐기
       const limit = personalBossTimeLimit();
       saveCamFor("boss"); // 12-11: 복귀 때 되돌릴 카메라
       state.personalBoss = { ...cfg, maxHp: cfg.hp, timer: limit, limit };
@@ -28744,7 +28758,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-18.249";
+    const BUILD_ID = "2026-12-18.250";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
