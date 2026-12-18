@@ -1102,6 +1102,9 @@
     #selection-info.is-cmd .sel-detail { display: block !important; }
     #selection-info.is-cmd #sel-summary { white-space: normal; color: #fde68a; font-size: 13px; }
     #selection-info.is-cmd .cm-sub { color: #94a3b8; font-size: 11px; font-weight: 400; margin-left: 4px; }
+    #selection-info.is-cmd .cm-title { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; } /* 12-18: (단수 아이콘) Lv.n 이름 지휘관 — 한 줄 */
+    #selection-info.is-cmd .cm-belt { display: inline-flex; flex-shrink: 0; }
+    #selection-info.is-cmd .cm-nick { color: #f8fafc; }
     #selection-info .cm-grid { display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 2px; margin-top: 4px; }
     #selection-info .cm-c { display: flex; flex-direction: column; min-width: 0; }
     #selection-info .cm-c i { font-style: normal; font-size: 11px; color: #94a3b8; white-space: nowrap; }
@@ -22619,7 +22622,9 @@
         if (act) act.classList.add("hidden");
         if (detBtn) detBtn.classList.add("hidden");
         toggleHidden(document.getElementById("sel-enh-rate"), true);
-        setHtmlIfChanged(document.getElementById("sel-summary"), `${escapeHtml(tt("cmdPanel.title", "지휘관"))}<span class="cm-sub">Lv.${(state.sca.level || 1).toLocaleString()} · 숙련 ${(state.sca.masteryLevel || 1).toLocaleString()} · ${(state.sca.danLevel || 0).toLocaleString()}단</span>`);
+        // 12-18 사용자 피드백: 제목 = (단수 아이콘) Lv.n (플레이어 이름) 지휘관 · 숙련 표기 뺌
+        const cmdNick = (accountProfile && accountProfile.nickname) || activeCommanderNickname || state.sca.nickname || "";
+        setHtmlIfChanged(document.getElementById("sel-summary"), `<span class="cm-title"><span class="cm-belt">${beltIconSvg(state.sca.danLevel || 0, 18, { anim: false })}</span>Lv.${(state.sca.level || 1).toLocaleString()} <span class="cm-nick">${escapeHtml(cmdNick)}</span> ${escapeHtml(tt("cmdPanel.title", "지휘관"))}</span>`);
         const det = document.getElementById("sel-detail");
         setHtmlIfChanged(det, `<div class="cm-grid"><div class="cm-c"><i>${escapeHtml(tk("unitPanel.atk"))}</i><b class="text-amber-300">${formatNum(getCommanderDPS())}</b></div>` +
           `<div class="cm-c"><i>${escapeHtml(tt("cmdPanel.aspd", "공격 속도"))}</i><b class="text-cyan-300">${(1 / COMMANDER_ATK_SEC).toFixed(2)}/s</b></div>` +
@@ -22647,9 +22652,9 @@
 
         // 38 B2: 1줄 = 강 · 이름(같은 강만이면 ×n, 섞였으면 「n기 · 최고」) — 확률 · 비용은 #sel-enh-rate가 같은 줄에
         const oneTier = selected.every((u) => u.tier === strongestUnit.tier);
-        setText(document.getElementById("sel-summary"), oneTier
+        setHtmlIfChanged(document.getElementById("sel-summary"), escapeHtml(oneTier // 12-18: setText → setHtmlIfChanged(지휘관 · 상대 패널과 같은 교체 기록을 써야 전환 때 제목이 바뀐다)
           ? `${strongestUnit.tier}강 ${cfg.name}${selected.length > 1 ? ` ×${selected.length}` : ""}`
-          : `${selected.length}기 · 최고 ${strongestUnit.tier}강 ${cfg.name}`);
+          : `${selected.length}기 · 최고 ${strongestUnit.tier}강 ${cfg.name}`));
         setHtmlIfChanged(document.getElementById("sel-detail"),
           `<span class="whitespace-nowrap text-amber-300">${tk("unitPanel.atk")} ${formatNum(effAtk)}</span> · ` +
           `<span class="whitespace-nowrap text-cyan-300">${tk("unitPanel.spd")} ${effAspd.toFixed(2)}/s</span> · ` +
@@ -27707,18 +27712,23 @@
     window.setMapTab = function (k) {
       if (k !== "puzzle" && k !== "paid" || mapTab === k || (typeof mapAnim !== "undefined" && mapAnim)) return;
       mapTab = k;
-      mapSel = k === "paid" ? (MAP_PAID.find((d) => d.id === getEquippedMapNo()) || MAP_PAID[0]).id : null;
+      // 12-18 크리티컬(.255): 종전 퍼즐 탭 = mapSel null → renderMapBody 첫 열기 분기가 장착 유료 맵을 골라 탭을 유료로 되돌렸다(퍼즐 탭이 안 눌림)
+      //  → 퍼즐 탭은 퍼즐 맵 중에서 바로 고른다(장착 퍼즐 맵 → 진행 중 → 미완료 첫 맵 → 1번 · 종전 규칙) · 「장착 맵이 유료면 유료 탭」은 첫 열기(mapSel null)에만 · 장착은 바꾸지 않음
+      mapSel = k === "paid" ? (MAP_PAID.find((d) => d.id === getEquippedMapNo()) || MAP_PAID[0]).id : mapPuzzlePick();
       const el = document.getElementById("modal-content"); const root = document.getElementById("map-root"); if (root) root.remove();
       if (el) renderMapBody(el);
     };
+    function mapPuzzlePick() { // 퍼즐 맵 중 보여 줄 맵: 장착 퍼즐 맵 → 진행 중 → 미완료 첫 맵 → 1번
+      const cur = getEquippedMapNo();
+      let pick = cur && !mapIsPaid(cur) ? cur : 0;
+      if (!pick) { for (const n of MAP_ORDER_LIST) { const v = mapProg(n); if (v > 0 && v < MAP_PIECES) { pick = n; break; } } }
+      if (!pick) { pick = 1; for (const n of MAP_ORDER_LIST) if (!mapDone(n)) { pick = n; break; } }
+      return pick;
+    }
     function renderMapBody(el) {
-      if (mapSel == null) {
+      if (mapSel == null) { // 첫 열기(불러온 뒤): 장착 맵이 유료면 유료 탭 · 아니면 퍼즐 맵 규칙
         const cur = getEquippedMapNo();
-        let pick = cur;
-        if (mapIsPaid(pick)) mapTab = "paid";
-        if (!pick) { for (const n of MAP_ORDER_LIST) { const v = mapProg(n); if (v > 0 && v < MAP_PIECES) { pick = n; break; } } }
-        if (!pick) { pick = 1; for (const n of MAP_ORDER_LIST) if (!mapDone(n)) { pick = n; break; } }
-        mapSel = pick;
+        if (mapIsPaid(cur)) { mapTab = "paid"; mapSel = cur; } else { mapTab = "puzzle"; mapSel = mapPuzzlePick(); }
       }
       if (!el.querySelector("#map-root")) {
         el.__lastHtml = null;
@@ -28872,7 +28882,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-18.254";
+    const BUILD_ID = "2026-12-18.255";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
