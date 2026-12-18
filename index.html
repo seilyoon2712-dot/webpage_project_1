@@ -956,7 +956,7 @@
     #tut-layer .tut-block { position: fixed; pointer-events: auto; }
     #tut-layer .tut-shield { position: fixed; inset: 0; pointer-events: auto; display: none; } /* hold · 구멍 이동 · 대상이 잠깐 사라진 동안 화면 전체 막이 */
     /* 12-17 초보자 가이드 1 · 2 · 3(사용자 · 초보 테스터): 튜토리얼 강조 테두리와 같은 빛 · 화면 어둡게 하기 없음 · 클릭 막기 없음 · 손가락이 작게 까딱임 */
-    #nb-guide { position: fixed; inset: 0; z-index: 8990; pointer-events: none; }
+    #nb-guide { position: fixed; inset: 0; z-index: 25; pointer-events: none; } /* 12-18: 모달(50~) · 채팅 창(30) · 더보기(70) · 오버레이보다 아래 · 게임 화면 · 버튼 줄보다 위 */
     #nb-guide .nb-ring { position: fixed; box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.55), 0 0 10px 1px rgba(103, 232, 249, 0.22); border-radius: 10px; pointer-events: none; }
     /* 손가락 = UI/UX Cli P134 확정(20×22 도트 2배 = 40×44 고정 · 축소 금지) · 방향 = --rot · 까딱임 3위치(0 → 2 → 4 → 2px · 손끝 쪽) · 클릭 통과 */
     #nb-guide .guide-finger { position: fixed; width: 40px; height: 44px; pointer-events: none; --rot: rotate(0deg); transform: var(--rot); animation: gfBob .8s steps(1, end) infinite; image-rendering: pixelated; }
@@ -28428,7 +28428,20 @@
       if ((state.sca.level || 1) >= NB_LV_MAX) return true;
       if (activeModalType || tutBlocked() || state.zone.viewing || spectatingMemberKey) return true;
       for (const e of document.querySelectorAll('[id$="-modal"]')) if (!e.classList.contains("hidden") && e.offsetParent !== null) return true;
+      // 12-18(사용자 캡처 · 채팅 입력칸 위 겹침): 하단을 덮는 창 · 서랍 = 채팅 창 · 더보기 메뉴 · 로비 시트 · 화면 덮개(.fx-cover) — 열려 있으면 숨기고 15초도 멈춘다
+      if (typeof chatOpen !== "undefined" && chatOpen) return true;
+      for (const id of NB_BLOCK_PANELS) { const e = document.getElementById(id); if (e && !e.classList.contains("hidden") && e.getClientRects().length) return true; }
+      for (const e of document.querySelectorAll(".fx-cover")) if (!e.classList.contains("hidden") && e.getClientRects().length) return true;
       return false;
+    }
+    const NB_BLOCK_PANELS = ["chat-panel", "hud-more-pop", "lobby-sheet", "cr-reveal", "cr-ticket-fx", "cr-detail", "gacha-odds", "gacha-confirm", "paid-confirm"];
+    // 대상 버튼이 다른 요소에 가려졌나(위 목록 밖의 창 · 패널이 대상 자리를 덮는 경우 대비) — 가려지면 숨김
+    function nbTargetCovered(sel) {
+      const el = document.querySelector(sel); if (!el) return true;
+      const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return true;
+      const x = Math.min(Math.max(r.left + r.width / 2, 0), innerWidth - 1), y = Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1);
+      const h = document.elementFromPoint(x, y);
+      return !(h && (h === el || el.contains(h) || h.contains(el)));
     }
     function nbHide() {
       if (nbRt.els) nbRt.els.root.style.display = "none";
@@ -28468,8 +28481,10 @@
       if (nbRt.shown && (!pick || pick.id !== nbRt.shown)) nbHide();
       if (!pick) return;
       if (nbRt.shown !== pick.id) progFirst("nbguide_" + pick.id);
+      const tsel = pick.target();
+      if (nbTargetCovered(tsel)) { if (nbRt.shown) nbHide(); delete nbRt.since[pick.id]; return; } // 12-18: 대상이 가려지면 숨기고 그 가이드의 15초를 처음부터
       nbRt.shown = pick.id;
-      nbDraw(pick.target());
+      nbDraw(tsel);
     }
     setInterval(nbTick, 250);
     // 자가 점검: 모든 대상 선택자가 실제로 있는지(로드 · 하네스). 없으면 콘솔 경고 + 퍼널 tut_chk(관리자 「튜토 점검」)
@@ -28758,7 +28773,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-18.250";
+    const BUILD_ID = "2026-12-18.251";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
