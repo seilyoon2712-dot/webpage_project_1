@@ -1455,6 +1455,7 @@
               <span id="sel-summary" class="font-bold text-emerald-300 whitespace-nowrap">0기</span>
               <button id="btn-sel-detail" type="button" onclick="toggleSelDetail()" class="sel-detail-btn" aria-label="능력치 보기" aria-expanded="false" title="능력치 보기"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 L6 8 L9.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
               <span id="sel-enh-rate" class="hidden text-[11px] font-sc font-bold text-amber-300 whitespace-nowrap"></span>
+              <span id="sel-purify" class="hidden text-[11px] font-bold whitespace-nowrap"></span>
             </div>
             <div id="sel-detail" class="sel-detail hidden text-[11px] mt-0.5"></div>
           </div>
@@ -14780,7 +14781,7 @@
     function getAliveMembers(now = Date.now()) {
       const list = [];
       for (const m of Object.values(net.members)) {
-        if (now - m.lastSeen <= MEMBER_TIMEOUT_MS) list.push(m);
+        if (now - m.lastSeen <= MEMBER_TIMEOUT_MS && !memberOpsBlocked(m.memberKey, m)) list.push(m); // 12-18 T-23: 하위 버전 · 점검 중 목록 밖 구성원은 방장 자리 · 인원에서 뺀다(.253 판별)
       }
       if (state.roomCode) list.push(buildMyMemberSnapshot(now));
       list.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0) || String(a.memberKey).localeCompare(String(b.memberKey)));
@@ -14870,11 +14871,21 @@
       }
     }
 
+    // 12-18 크리티컬(T-23 · X09A 교차 표시): 같은 코드에 방장이 다른 알림(구판이 저장 없이 남아 retained 알림을 번갈아 덮어씀)
+    //  → 방장별로 따로 들고, 유효(v 있음 · v > minBuild) 알림 중 최근 1개만 목록에 · 유효한 게 없으면 숨김(hidden — 방 만들기 코드 중복 검사에는 남김)
+    function lobbyRoomValid(r) { const o = opsData || {}, minB = Number.isFinite(Number(o.minBuild)) ? Math.floor(Number(o.minBuild)) : 0; return !!r && r.v > 0 && (minB <= 0 || r.v > minB); }
+    function lobbyPickRoom(code) {
+      const alts = net.lobbyAlts && net.lobbyAlts[code]; if (!alts) return;
+      const all = Object.values(alts), ok = all.filter(lobbyRoomValid);
+      const best = (ok.length ? ok : all).reduce((a, b) => (!a || b.seenAt > a.seenAt ? b : a), null);
+      if (best) net.lobbyRooms[code] = { ...best, hidden: !ok.length };
+    }
     function netOnLobby(code, data, retained, broker = "") {
       if (!code) return;
       const now = Date.now();
       if (!data) {
         delete net.lobbyRooms[code];
+        if (net.lobbyAlts) delete net.lobbyAlts[code];
       } else {
         const updatedAt = Number(data.updatedAt) || 0;
         // 12-16 (c): 저장된(retained) 알림의 나이 = 서버 시각 기준(st: 1 · 내 서버 시각이 있을 때) · 옛 알림(st 없음)은 종전대로 기기 시각. 남의 방 알림은 지우지 않는다
@@ -14882,11 +14893,13 @@
         const age = !retained ? 0 : data.st && sv != null ? sv - updatedAt : now - updatedAt;
         if (retained && age > LOBBY_GC_MS) {
           // 주인 없이 남은 오래된 방 요약 = 목록에서만 뺀다(12-16: 브로커의 알림을 지우던 종전 처리 삭제 — 시계가 빠른 기기가 살아 있는 방을 지웠다)
-          if (code !== state.roomCode && net.lobbyRooms[code] && net.lobbyRooms[code].retainedOnly) delete net.lobbyRooms[code];
+          if (net.lobbyAlts && net.lobbyAlts[code]) { const h0 = String(data.host || "사령관").slice(0, 14), al = net.lobbyAlts[code][h0]; if (al && al.retainedOnly && code !== state.roomCode) delete net.lobbyAlts[code][h0]; } // 12-18 T-23: 그 방장의 오래된 알림만 뺀다
+          if (code !== state.roomCode && net.lobbyRooms[code] && net.lobbyRooms[code].retainedOnly) { delete net.lobbyRooms[code]; lobbyPickRoom(code); }
         } else {
-          const prev = net.lobbyRooms[code];
+          const host0 = String(data.host || "사령관").slice(0, 14), alts = ((net.lobbyAlts = net.lobbyAlts || {})[code] = net.lobbyAlts[code] || {});
+          const prev = alts[host0] || null;
           const seenAt = retained ? now - Math.max(0, age) : now;
-          if (!prev || seenAt >= prev.seenAt || !retained) net.lobbyRooms[code] = {
+          if (!prev || seenAt >= prev.seenAt || !retained) alts[host0] = {
             code,
             host: String(data.host || "사령관").slice(0, 14),
             count: clampInt(data.count, 0, 4),
@@ -14895,8 +14908,10 @@
             b: MQTT_BROKERS.some((x) => x.name === data.b) ? data.b : broker || (prev && prev.b) || "", // 방장 브로커(없으면 받은 곳)
             lock: !!data.ph, locked: !!data.ph, ph: typeof data.ph === "string" ? data.ph.slice(0, 64) : "", // 비밀번호 방(해시만 · UI = locked)
             retainedOnly: retained && (!prev || prev.retainedOnly),
+            v: Number.isInteger(data.v) && data.v > 0 ? data.v : 0, // 12-18 T-23
             seenAt
           };
+          lobbyPickRoom(code);
         }
       }
       // 12-16 비밀번호 방: 목록에 없던 코드로 들어갔는데 방 알림에 비밀번호가 있고 내가 가진 해시와 다르면 → 나와서 입력 창
@@ -15251,6 +15266,7 @@
         members: list.slice(0, 4).map((m) => m.nickname),
         b: net.mode === "mqtt" ? net.brokerName : "", // 12-16 (a) 방장 브로커 — 다른 브로커의 참가자가 이 브로커로 옮겨 들어온다
         ...(net.roomPh ? { ph: net.roomPh } : {}),
+        v: buildNo(), // 12-18 T-23: 빌드 번호 — 받는 쪽이 v 없음 · v ≤ minBuild 방 알림을 목록에서 숨긴다
         updatedAt: lobbyNowSv() != null ? Math.round(lobbyNowSv()) : Date.now(), st: lobbyNowSv() != null ? 1 : 0 // 12-16 (c) 서버 시각
       };
       net.lastLobbyPub = Date.now();
@@ -17680,7 +17696,8 @@
       const auxMissing = net.mode === "mqtt" && !net.aux && now - (net.attachedAt || now) > 10000;
       const stLine = auxMissing ? `<div class="lobby-net-state text-center py-0.5 text-[10px] text-slate-500">${escapeHtml(lbT("lobby.net_partial", "일부 방만 보일 수 있어요"))}</div>` : ""; // 대체 연결(전부 안 보임)은 위 「연결하지 못했어요」 상태가 맡는다
       const rooms = Object.values(net.lobbyRooms)
-        .filter((r) => r.count > 0 && now - r.seenAt <= LOBBY_STALE_MS)
+        .filter((r) => { if (net.lobbyAlts && net.lobbyAlts[r.code]) lobbyPickRoom(r.code); const x = net.lobbyRooms[r.code]; return x && !x.hidden && lobbyRoomValid(x) && x.count > 0 && now - x.seenAt <= LOBBY_STALE_MS; }) // 12-18 T-23: v 없음 · v ≤ minBuild 방 숨김
+        .map((r) => net.lobbyRooms[r.code])
         .sort((a, b) => a.code.localeCompare(b.code));
       if (rooms.length === 0) {
         setState(`${stLine}<div class="lb-state"><svg style="color:#67e8f9" aria-hidden="true"><use href="#ic-lb-globe"/></svg><span>${escapeHtml(lbT("lobby.no_rooms", "지금 열린 방이 없어요"))}</span><button type="button" onclick="lobbyOpenSheet('make')" class="lb-state__btn lb-empty-make sc-btn sc-btn-emerald"><svg aria-hidden="true"><use href="#ic-lb-plus"/></svg>${escapeHtml(lbT("lobby.create_room", "내 방 만들기"))}</button></div>`, true);
@@ -18119,6 +18136,31 @@
     //  선택 · 전체 정화 = 대상에서 뺌(남는 게 없으면 실행 안 함 · 안내) · 자동 정화 = 그 강 토글 회색 잠금 · 켜 둔 설정은 지우지 않고 건너뜀 · 플레이어 레벨 업으로 상한이 풀리면 바로 다시
     const purifyCapped = () => { const sca = state.sca; const ms = sca.masteryLevel || 1; return ms >= MASTERY_MAX || ms >= masteryLevelCap(sca.level || 1); };
     const purifyNoGain = (tier) => !CRYSTAL_SELL[tier] && purifyCapped();
+    // 12-18 사용자 · 테스터 피드백(.259): 정화 1기에서 얻는 것 — sellUnitsInternal · addMasteryExp와 같은 표 · 같은 식(숙련 = 표 값 × 숙련 버프 × masteryExpMult · Lv 상한이면 × overCapMult · 최대면 0 / 크리스탈 = crystalGradeOfTier · CRYSTAL_SELL)
+    // 표 숙련 합(raw)을 정화로 넣었을 때 실제로 들어가는 양 — addMasteryExp(raw, false, false, true)와 같은 순서를 상태를 바꾸지 않고 따라간다
+    //  버프 · 배수 → 양동이(capFailMasteryExp · 1레벨분) → 레벨 · Lv 상한(creditMasteryExp · 상한 위 × overCapMult)
+    function purifyExpOf(raw, now0) { // now0 = true: 지금 양동이(바로 정화할 때) · 없으면 양동이가 찬 상태(칸 · 도감 = 고정 1기 지급량)
+      const sca = state.sca;
+      if (!(raw > 0) || (sca.masteryLevel || 1) >= MASTERY_MAX) return 0;
+      let v = raw * (isBuffActive("mastery") ? BUFF_MULT : 1) * masteryExpMult();
+      const need = getMasteryExpNeeded(sca.masteryLevel), now = sca.playTimeSec || 0;
+      const bucket = !now0 || failMsT < 0 ? need : Math.min(need, failMsBucket + Math.max(0, now - failMsT) * need / BT.mastery.failCapSec);
+      v = Math.max(0, Math.min(v, bucket));
+      return creditMasteryExp({ masteryLevel: sca.masteryLevel || 1, masteryExp: sca.masteryExp || 0, masteryPoints: 0 }, v, sca.level || 1).got;
+    }
+    function purifyGainOf(tier) {
+      if (tier < MASTERY_MIN_SELL_TIER || tier > SELL_MAX_TIER || !UNITS_DB[tier - 1]) return null;
+      const sca = state.sca, maxed = (sca.masteryLevel || 1) >= MASTERY_MAX, capped = purifyCapped();
+      const exp = maxed ? 0 : purifyExpOf(UNITS_DB[tier - 1].masteryExp);
+      const cg = crystalGradeOfTier(tier), n = cg ? CRYSTAL_SELL[tier] || 0 : 0;
+      return { exp, capped, cry: n > 0 ? { gid: cg.id, n } : null };
+    }
+    const purifyNum = (v) => (v > 0 && v < 10 ? String(Math.round(v * 10) / 10) : formatNum(v)); // 10 미만은 소수 한 자리(15강 0.5 → 「+0」 방지)
+    function purifyGainHtml(g, iconPx = 11) { // 숫자 · 아이콘 한 줄: 숙련 +N · (크리스탈) +M
+      if (!g) return "";
+      const ms = `<span class="${g.capped ? "text-slate-500" : "text-violet-300"}">${escapeHtml(tk("rank.tab.mastery"))} +${purifyNum(g.exp)}</span>`;
+      return g.cry ? `${ms} · <span class="inline-flex items-center gap-0.5 align-middle">${crystalIconSvg(g.cry.gid, iconPx)}<b class="text-cyan-200">+${formatNum(g.cry.n)}</b></span>` : ms;
+    }
     function purifyCapText() {
       const sca = state.sca, ms = sca.masteryLevel || 1;
       if (ms >= MASTERY_MAX) return uiStr("sellCapMax");
@@ -18200,16 +18242,19 @@
       if (grid.children.length !== total) {
         let html = "";
         for (let t = MASTERY_MIN_SELL_TIER; t <= SELL_MAX_TIER; t++) {
-          html += `<button type="button" data-sell-tier="${t}" onpointerdown="handleAutoSellPointerDown(event, ${t})" class="py-1 px-1 rounded text-[11px] font-sc font-bold border transition">${t}강</button>`;
+          html += `<button type="button" data-sell-tier="${t}" onpointerdown="handleAutoSellPointerDown(event, ${t})" class="py-1 px-0.5 rounded text-[11px] font-sc font-bold border transition leading-tight">${t}강<span class="block text-[9px] font-normal whitespace-nowrap" data-pm></span><span class="flex items-center justify-center gap-0.5 text-[9px] font-normal whitespace-nowrap" data-pc></span></button>`; // 12-18 .259: 정화 1기 = 숙련 +N · 크리스탈(43강~)
         }
         grid.innerHTML = html;
       }
       for (const btn of grid.children) {
         const t = Number(btn.dataset.sellTier);
+        { const g = purifyGainOf(t), pm = btn.querySelector("[data-pm]"), pc = btn.querySelector("[data-pc]");
+          if (pm && g) setHtmlIfChanged(pm, `<span class="${g.capped ? "opacity-60" : ""}">+${purifyNum(g.exp)}</span>`);
+          if (pc) setHtmlIfChanged(pc, g && g.cry ? `${crystalIconSvg(g.cry.gid, 9)}${formatNum(g.cry.n)}` : ""); } // 43강 미만 = 비움
         const isOn = !!state.autoSellTiers[t], lockT = purifyNoGain(t);
         btn.setAttribute("aria-disabled", lockT ? "true" : "false");
-        if (lockT) { setClass(btn, `py-1 px-1 rounded text-[11px] font-sc font-bold border transition bg-slate-800/70 border-slate-700 text-slate-500 opacity-60${isOn ? " ring-1 ring-violet-400/50" : ""}`); continue; } // 12-15 잠금(켜 둔 것은 옅은 테두리로 표시)
-        setClass(btn, `py-1 px-1 rounded text-[11px] font-sc font-bold border transition ${isOn ? "bg-violet-600/90 border-violet-300 text-white" : "bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500"}`);
+        if (lockT) { setClass(btn, `py-1 px-0.5 rounded text-[11px] font-sc font-bold border transition leading-tight bg-slate-800/70 border-slate-700 text-slate-500 opacity-60${isOn ? " ring-1 ring-violet-400/50" : ""}`); continue; } // 12-15 잠금(켜 둔 것은 옅은 테두리로 표시)
+        setClass(btn, `py-1 px-0.5 rounded text-[11px] font-sc font-bold border transition leading-tight ${isOn ? "bg-violet-600/90 border-violet-300 text-white" : "bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500"}`);
       }
       setText(document.getElementById("auto-sell-on-count"), Object.keys(state.autoSellTiers).filter((t) => state.autoSellTiers[t] && Number(t) <= SELL_MAX_TIER).length); // 30-2
     }
@@ -22608,7 +22653,7 @@
         box.classList.remove("hidden", "is-cmd"); box.classList.add("is-remote");
         if (act) act.classList.add("hidden");
         if (detBtn) detBtn.classList.add("hidden");
-        toggleHidden(document.getElementById("sel-enh-rate"), true);
+        toggleHidden(document.getElementById("sel-enh-rate"), true); toggleHidden(document.getElementById("sel-purify"), true);
         setHtmlIfChanged(document.getElementById("sel-summary"), r.sum);
         const det = document.getElementById("sel-detail"); setHtmlIfChanged(det, r.detail); det.classList.remove("hidden");
         fitSelActions();
@@ -22620,7 +22665,7 @@
         box.classList.remove("hidden"); box.classList.add("is-cmd");
         if (act) act.classList.add("hidden");
         if (detBtn) detBtn.classList.add("hidden");
-        toggleHidden(document.getElementById("sel-enh-rate"), true);
+        toggleHidden(document.getElementById("sel-enh-rate"), true); toggleHidden(document.getElementById("sel-purify"), true);
         // 12-18 사용자 피드백: 제목 = (단수 아이콘) Lv.n (플레이어 이름) 지휘관 · 숙련 표기 뺌
         const cmdNick = (accountProfile && accountProfile.nickname) || activeCommanderNickname || state.sca.nickname || "";
         setHtmlIfChanged(document.getElementById("sel-summary"), `<span class="cm-title"><span class="cm-belt">${beltIconSvg(state.sca.danLevel || 0, 18, { anim: false })}</span>Lv.${(state.sca.level || 1).toLocaleString()} <span class="cm-nick">${escapeHtml(cmdNick)}</span> ${escapeHtml(tt("cmdPanel.title", "지휘관"))}</span>`);
@@ -22694,11 +22739,24 @@
         const sellable = sellAll.filter((u) => !purifyNoGain(u.tier)); // 12-15 얻는 게 없는 강 제외
         const n = sellable.length;
         toggleHidden(sellBtn, sellAll.length === 0);
+        { // 12-18 .259: 정화 한 줄 = 고른 유닛 중 정화할 수 있는 것 합계(숙련 +N · 등급별 크리스탈 +M) — 정화 지급과 같은 식
+          const sp = document.getElementById("sel-purify");
+          if (sp) {
+            if (!n) { if (!sp.classList.contains("hidden")) sp.classList.add("hidden"); }
+            else {
+              const cry = {}, capped = purifyCapped();
+              const exp = purifyExpOf(sellable.reduce((a, u) => a + UNITS_DB[u.tier - 1].masteryExp, 0), true); // 여러 기 = 한 번에 넣는 정화와 같게 합계로 1회 계산 · 지금 양동이
+              for (const u of sellable) { const cg = crystalGradeOfTier(u.tier); if (cg && CRYSTAL_SELL[u.tier]) cry[cg.id] = (cry[cg.id] || 0) + CRYSTAL_SELL[u.tier]; }
+              const cryHtml = CRYSTAL_GRADES.filter((cg) => cry[cg.id] > 0).map((cg) => ` · <span class="inline-flex items-center gap-0.5 align-middle">${crystalIconSvg(cg.id, 11)}<b class="text-cyan-200">+${formatNum(cry[cg.id])}</b></span>`).join("");
+              setHtmlIfChanged(sp, `<span class="text-slate-400">${escapeHtml(tk("purify.tab"))}</span> <span class="${capped ? "text-slate-500" : "text-violet-300"}">${escapeHtml(tk("rank.tab.mastery"))} +${purifyNum(exp)}</span>${cryHtml}`);
+              sp.classList.remove("hidden");
+            }
+          }
+        }
         if (!n && sellAll.length) { setHtmlIfChanged(sellBtn, `<span class="sel-long">${escapeHtml(tk("purify.btn_selected"))} · </span>${escapeHtml(purifyCapText())}`); sellBtn.classList.add("opacity-60"); }
         if (n) {
           // 사용자 12-04: 판매로 얻는 숙련도 경험치(버프 반영, 만렙이면 0)를 버튼 문구에 편입
-          const maxed = (state.sca.masteryLevel || 1) >= MASTERY_MAX;
-          const exp = maxed ? 0 : sellable.reduce((a, u) => a + UNITS_DB[u.tier - 1].masteryExp, 0) * (isBuffActive("mastery") ? BUFF_MULT : 1);
+          const exp = purifyExpOf(sellable.reduce((a, u) => a + UNITS_DB[u.tier - 1].masteryExp, 0), true); // 12-18 .259: 정화 지급과 같은 식(카드 · 룬 · 양동이 · Lv 상한 반영)
           const sc = sellCostTotal(sellable);
           setHtmlIfChanged(sellBtn, `<span class="sel-long">선택 유닛 </span>정화 (${n}기 · 숙련 +${formatNum(exp)} · 정화 비용 ${formatNum(sc)} G)`);
           sellBtn.classList.toggle("opacity-60", state.gold < sellCostOf(sellable[0].tier));
@@ -27584,8 +27642,8 @@
               const st = (k, v) => `<span class="whitespace-nowrap">${k} <b class="text-slate-200">${v}</b></span>`;
               const stats = [st("공격력", formatNum(u.atk)), st("공속", `${u.aspd}/s`), st("DPS", formatNum(u.baseDPS))];
               if (atkSegPct(u.tier) > 0) stats.push(st("구간 공격력", `+${Number(atkSegPct(u.tier).toFixed(2))}%`)); // 43
+              if (u.tier >= MASTERY_MIN_SELL_TIER && u.tier <= SELL_MAX_TIER) stats.push(`<span class="whitespace-nowrap">${escapeHtml(tk("purify.tab"))} ${purifyGainHtml(purifyGainOf(u.tier))}</span>`); // 12-18 .259: 정화 = 숙련 +N · (크리스탈) +M(15강~ · 43강 미만은 숙련만)
               if (u.tier >= 61) {
-                stats.push(st("정화", cg && CRYSTAL_SELL[u.tier] ? `${cg.short} ${formatNum(CRYSTAL_SELL[u.tier])}` : "-"));
                 stats.push(`<span class="whitespace-nowrap">강화 <b class="text-amber-300">${u.tier < MAX_UNIT_TIER ? fmtTierRate(u.tier) : "MAX"}</b></span>`);
               }
               return `
@@ -28907,7 +28965,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-18.258";
+    const BUILD_ID = "2026-12-18.259";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
