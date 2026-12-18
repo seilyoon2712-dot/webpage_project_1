@@ -1642,6 +1642,7 @@
   <!-- ==================== ① 로그인 / 회원가입 ==================== -->
   <div id="auth-screen" class="fixed inset-0 z-[60] bg-slate-950 flex items-center justify-center p-4">
     <div class="sc-panel rounded-2xl w-full max-w-sm p-5 border-cyan-400/50 shadow-2xl space-y-4">
+      <div id="auth-maint" class="hidden rounded-xl border border-amber-400/60 bg-amber-950/40 px-3 py-2.5 text-center space-y-1" role="status"></div>
       <div class="text-center">
         <h1 class="font-sc font-extrabold text-2xl text-cyan-300 tracking-wider">무작정 강화하기</h1>
       </div>
@@ -15572,6 +15573,7 @@
     }
 
     window.setAuthTab = function (tab) {
+      if (tab === "signup" && typeof opsLoginLock !== "undefined" && opsLoginLock) { opsPopupKeep("maint"); return; } // 12-18 .254: 점검 중 회원가입 버튼 = 점검 팝업 · 가입 입력창은 열지 않음
       const login = tab !== "signup";
       toggleHidden(document.getElementById("auth-form-login"), !login);
       toggleHidden(document.getElementById("auth-form-signup"), login);
@@ -16351,7 +16353,7 @@
       try {
         d = await claimSession(user.uid, d);
       } catch (e) {
-        if (opsRejectPopup(e)) { setAuthStatus(""); return false; } // 12-17 실검증: 점검 중 목록 밖 계정 = 규칙이 세션 쓰기를 거부 → 「네트워크 확인」 대신 점검 팝업
+        if (opsRejectPopup(e)) { setAuthStatus(""); try { await signOut(auth); } catch (e2) {} return false; } // 12-17 실검증: 점검 중 목록 밖 계정 = 규칙이 세션 쓰기를 거부 → 점검 팝업 · 12-18 .254: 인증도 로그아웃(새로고침 때 자동 로그인 반복 방지)
         setAuthStatus("접속 세션을 확보하지 못했습니다. 네트워크를 확인하세요.", "err");
         return false;
       }
@@ -16410,7 +16412,7 @@
     }
 
     window.submitLogin = async function () {
-      if (opsLoginLock && !OPS_TESTER_URL) return; // 12-17 점검 중 로그인 잠금(엔터 제출 포함) · ?maint=1 이면 시험 계정 로그인 허용
+      // 12-18 .254: 점검 중에도 로그인 버튼(엔터 포함)은 열림 — 인증 뒤 판정(allowUids = 진입 · 목록 밖 = 로그아웃 + 점검 팝업)
       if (authBusy) return;
       if (!auth) {
         setAuthStatus("계정 서버가 준비되지 않았습니다.", "err");
@@ -16438,7 +16440,7 @@
     };
 
     window.submitSignup = async function () {
-      if (opsLoginLock) return; // 12-17 점검 중 로그인 · 가입 잠금(엔터 제출 포함)
+      if (opsLoginLock) { opsPopupKeep("maint"); return; } // 12-18 .254: 점검 중 가입 = 점검 팝업(규칙이 가입을 막는다)
       if (authBusy) return;
       if (!auth) {
         setAuthStatus("계정 서버가 준비되지 않았습니다.", "err");
@@ -16545,7 +16547,6 @@
     //  · 점검 중 allowUids 계정 = 그대로 진입 · 상단에 「점검 중(시험 계정)」 작게 · 해제되면 팝업 · 표시 자동으로 걷힘
     let opsData = null, opsUnsub = null, opsForcing = false, opsLoginLock = false;
     // 12-17 기획: 점검 중 시험 계정의 새 로그인 = 주소에 ?maint=1 이 있을 때만 로그인 영역을 열어 둔다(가입은 잠금 · 화면 · 문구에 노출하지 않음 · 기억하지 않음)
-    const OPS_TESTER_URL = (() => { try { return new URLSearchParams(location.search).get("maint") === "1"; } catch (e) { return false; } })();
     // 12-18 크리티컬(T-21 · 쩍쩍떡 점검 뒤에도 플레이): 구독이 오류로 끊기면 조용히 멈춰 있었다 → 오류 때 해제 후 5 · 15 · 60초 간격 재구독
     //  + 구독과 별도로 60초마다 config/ops 직접 조회(이중 확인 · 읽기 1회/분)
     let opsRetryN = 0, opsRetryT = 0, opsPollT = 0;
@@ -16575,12 +16576,33 @@
       const str = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
       return { maint: m.on === true, allowed: !!(accountProfile && allow.includes(accountProfile.uid)), old: minB > 0 && buildNo() <= minB, info: { title: str(m.title, 60), body: str(m.body, 300) || str(m.msg, 300), start: str(m.startText, 40), end: str(m.endText, 40) } };
     }
+    // 12-18 사용자 지시(.254): 점검 중 로그인 화면 = 팝업 없음 · 타이틀 위 점검 영역(config/ops 문구 · 시간) · 로그인 버튼은 열림(인증 뒤 allowUids = 진입 · 목록 밖 = 저장 없이 로그아웃 + 점검 팝업)
+    //  회원가입 버튼 = 점검 중이면 누를 때 점검 팝업(규칙이 가입을 막는다 · 입력창은 열지 않음) · ?maint=1 분기는 걷음(누구나 로그인 버튼으로 시험 가능)
+    function opsAuthArea(st) {
+      const el = document.getElementById("auth-maint"); if (!el) return;
+      const on = !accountProfile && st.maint;
+      if (!on) { if (!el.classList.contains("hidden")) { el.classList.add("hidden"); el.innerHTML = ""; } return; }
+      const f = st.info || {}, title = f.title ? [f.title] : tkL("maint.title", "점검 중이에요"), body = f.body ? f.body.split("\n") : tkL("maint.body", "점검이 끝나면 다시 접속해 주세요");
+      const when = f.start || f.end ? `${f.start}${f.start && f.end ? " ~ " : ""}${f.end}` : "";
+      const html = `<div class="font-sc font-bold text-sm text-amber-300">${escapeHtml(title.join(" "))}</div><div class="text-xs text-slate-200 whitespace-pre-line">${escapeHtml(body.join("\n"))}</div>${when ? `<div class="text-[11px] text-amber-200/90">${escapeHtml(when)}</div>` : ""}`;
+      if (el.innerHTML !== html) el.innerHTML = html;
+      el.classList.remove("hidden");
+    }
+    function opsPopupKeep(kind) { opsPopup(kind, opsState().info); const m = document.getElementById("ops-modal"); if (m) m.dataset.keep = "1"; }
+    const OPS_ONCE_KEY = "mjgh_ops_popup_once"; // 목록 밖 계정을 로그아웃시킨 뒤 새로고침된 로그인 화면에서 점검 팝업 1회
     function opsApply(entering) {
       const st = opsState();
       opsBadge(st.maint && st.allowed);
       const kind = st.old ? "update" : st.maint && !st.allowed ? "maint" : null;
-      opsSetLoginLock(!accountProfile && kind === "maint"); // 12-17 기획 정정: 점검 중 로그인 버튼 잠금(닫기 없음)
+      opsSetLoginLock(!accountProfile && st.maint); // 점검 중(로그인 화면) = 회원가입만 잠금 · 로그인은 열림
+      opsAuthArea(st);
       if (!kind) { opsPopup(null); return; }
+      if (!accountProfile && kind === "maint") { // 로그인 화면: 팝업 없음(점검 영역만) · 방금 로그아웃시킨 목록 밖 계정이면 1회 팝업
+        let once = ""; try { once = sessionStorage.getItem(OPS_ONCE_KEY) || ""; } catch (e) {}
+        if (!once) { const m = document.getElementById("ops-modal"); if (m && !m.dataset.keep) opsPopup(null); return; }
+        try { sessionStorage.removeItem(OPS_ONCE_KEY); } catch (e) {}
+        opsPopupKeep("maint"); return;
+      }
       opsPopup(kind, st.info);
       if (accountProfile && !opsForcing) opsForceOut(entering === true && kind === "maint");
     }
@@ -16597,12 +16619,15 @@
       opsForcing = true;
       // 인게임: 진행 멈춤 · 입력 차단 · 10초 카운트다운(팝업 안 한 줄) — 로그인 화면(계정 없음)에서는 여기 오지 않는다
       opsFreeze = true;
-      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
-      try { history.pushState(null, "", location.href); } catch (e) {}
-      for (let n = OPS_COUNT_SEC; n > 0; n--) {
-        const c = document.getElementById("ops-count");
-        if (c) c.textContent = tkL("ops.countdown", "{n}초 뒤 로그인 화면으로 이동해요", { n }).join(" ");
-        await new Promise((r) => setTimeout(r, 1000));
+      if (noSave) { try { sessionStorage.setItem(OPS_ONCE_KEY, "maint"); } catch (e) {} } // 12-18 .254: 로그인 직후 목록 밖 = 카운트다운 없이 로그아웃 → 새로고침된 로그인 화면에서 점검 팝업 1회
+      else {
+        try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+        try { history.pushState(null, "", location.href); } catch (e) {}
+        for (let n = OPS_COUNT_SEC; n > 0; n--) {
+          const c = document.getElementById("ops-count");
+          if (c) c.textContent = tkL("ops.countdown", "{n}초 뒤 로그인 화면으로 이동해요", { n }).join(" ");
+          await new Promise((r) => setTimeout(r, 1000));
+        }
       }
       try { netLeaveRoom(); } catch (e) {}
       if (!noSave) {
@@ -16620,7 +16645,7 @@
       const code = String((e && e.code) || ""), txt = `${code} ${(e && e.message) || ""} ${JSON.stringify((e && (e.details || e.customData)) || "")}`;
       // 12-17 실검증 정정: 거부 사유가 점검(maint)이거나, 점검 중의 서버 거부(권한 · 사용 불가 · 전제 조건)만 — 비밀번호 불일치 같은 인증 오류(auth/…)는 원래 안내 그대로
       if (!/maint/i.test(txt) && !(opsState().maint && /permission-denied|unavailable|failed-precondition/.test(code))) return false;
-      opsPopup("maint", opsState().info);
+      opsPopupKeep("maint"); // 12-18 .254: 로그인 화면 점검 영역 갱신으로 지워지지 않게
       return true;
     }
     function opsBadge(on) {
@@ -16639,7 +16664,7 @@
       opsLockButtons();
     }
     // 잠금 대상: 점검 중 가입은 늘 · 로그인은 ?maint=1 이 없을 때만
-    function opsBtnLocked(b) { return opsLoginLock && !(OPS_TESTER_URL && b.closest("#auth-form-login")); }
+    function opsBtnLocked(b) { return opsLoginLock && !!b.closest("#auth-form-signup"); } // 12-18 .254: 로그인은 열림 · 가입만 잠금
     function opsLockButtons() { document.querySelectorAll("#auth-screen button[data-auth-submit]").forEach((b) => { b.disabled = authBusy || opsBtnLocked(b); }); }
     // 12-17 기획 정정: 점검 팝업 = config/ops.maint 의 title · body · 점검 시간(startText ~ endText) · 닫기 버튼 없음(해제되면 자동으로 닫힘)
     //  칸을 비웠을 때만 기본 문구 maint.title · maint.body. 업데이트 팝업은 「새로고침」 버튼 유지
@@ -16651,14 +16676,15 @@
       if (el && el.dataset.key === key) return;
       if (!el) { el = document.createElement("div"); el.id = "ops-modal"; document.documentElement.appendChild(el); } // 12-18: 문서 최상위 — 세로 화면은 body가 쌓임 맥락(고정 · 변형)이라 body 안이면 튜토리얼 레이어(z 9000) 아래로 그려졌다
       el.dataset.key = key;
-      const pass = !up && OPS_TESTER_URL && !accountProfile; // ?maint=1: 팝업은 그대로 · 아래 로그인 영역만 누를 수 있게(덮개 통과 · 패널은 위쪽)
+      const pass = false; // 12-18 .254: ?maint=1 분기 걷음(로그인 화면은 팝업 대신 점검 영역)
       el.className = `fixed inset-0 ${pass ? "bg-slate-950/40 items-start pt-3" : "bg-slate-950/85 items-center"} flex justify-center p-4 outgame-ok`; // 로그인 · 로비 화면에서도 보이게(아웃게임 숨김 규칙 예외)
       el.style.zIndex = "2147480001"; // 출석 · 오프라인 보상 · 이벤트 · 튜토리얼보다 위
       el.style.pointerEvents = pass ? "none" : "";
       const title = up ? tkL("update.title", "버전이 업데이트되었어요") : f.title ? [f.title] : tkL("maint.title", "점검 중이에요");
       const body = up ? tkL("update.body", "새로고침해서 최신 버전으로 접속해 주세요") : f.body ? f.body.split("\n") : tkL("maint.body", "점검이 끝나면 다시 접속해 주세요");
       const when = !up && (f.start || f.end) ? `${f.start}${f.start && f.end ? " ~ " : ""}${f.end}` : "";
-      const btn = up ? `<button type="button" id="ops-ok" class="w-full sc-btn sc-btn-gold py-2 rounded-xl text-sm font-bold text-white">${escapeHtml(tkL("common.refresh", "새로고침").join(" "))}</button>` : "";
+      const closable = !up && !accountProfile; // 12-18 .254 보완: 로그인 화면 점검 팝업 = [확인] · 바깥 누르기로 닫힘(로그인 화면 그대로 · 점검 영역은 계속) · 인게임 팝업은 닫기 없음
+      const btn = up ? `<button type="button" id="ops-ok" class="w-full sc-btn sc-btn-gold py-2 rounded-xl text-sm font-bold text-white">${escapeHtml(tkL("common.refresh", "새로고침").join(" "))}</button>` : closable ? `<button type="button" id="ops-close" class="w-full sc-btn sc-btn-cyan py-2 rounded-xl text-sm font-bold text-white">${escapeHtml(tk("common.ok"))}</button>` : "";
       el.innerHTML = `<div class="sc-panel rounded-2xl w-full max-w-xs p-5 border-amber-400/70 shadow-2xl space-y-3"><h2 class="font-sc font-bold text-base text-amber-300 text-center">${escapeHtml(title.join(" "))}</h2><div class="text-xs text-slate-200 text-center space-y-1">${body.map((x) => `<p>${escapeHtml(x)}</p>`).join("")}</div>${when ? `<p class="text-xs font-bold text-amber-200 text-center">${escapeHtml(when)}</p>` : ""}${btn}</div>`;
       if (accountProfile && !el.querySelector("#ops-count")) { // 12-18 T-21: 인게임 = 카운트다운 한 줄
         const c = document.createElement("div"); c.id = "ops-count"; c.className = "text-xs text-amber-200 text-center font-bold";
@@ -16666,6 +16692,10 @@
         const panel = el.firstElementChild; if (panel) panel.appendChild(c);
       }
       if (up) el.querySelector("#ops-ok").addEventListener("click", () => location.reload());
+      if (closable) {
+        el.querySelector("#ops-close").addEventListener("click", () => opsPopup(null));
+        el.onclick = (e) => { if (e.target === el) opsPopup(null); }; // 바깥(덮개) 누르기
+      } else el.onclick = null;
     }
     window.logoutAccount = async function () {
       if (!accountProfile) return;
@@ -28842,7 +28872,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-18.253";
+    const BUILD_ID = "2026-12-18.254";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
