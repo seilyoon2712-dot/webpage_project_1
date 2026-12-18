@@ -12737,10 +12737,11 @@
                 const zbs = ZONE_BOSSES[L - 1];
                 const eff = getUnitEffectiveDPS(zTop, bossCritResist(zbs)) * getZoneBossDmgMult() - zbs.defenseDPS;
                 if (!(eff > 0) || zbs.hp / eff > zbs.windowSec) break;
-                gold += zbs.rewardGold * (LUCK && isBuffActive("gold") ? BUFF_MULT : 1); GL.in.zb += zbs.rewardGold * (LUCK && isBuffActive("gold") ? BUFF_MULT : 1);
+                const zrb = ZONE_BOSSES[zoneRewardLevel(L, Math.max(zTop, BL.top || 0)) - 1]; // 12-18 실게임과 같은 보상 상한(보상 레벨 = min(존, 내 최고 강 대응 존))
+                gold += zrb.rewardGold * (LUCK && isBuffActive("gold") ? BUFF_MULT : 1); GL.in.zb += zrb.rewardGold * (LUCK && isBuffActive("gold") ? BUFF_MULT : 1);
                 if (ZB_REWARD_PCT_ON) { if (sim.level < MAX_LEVEL) sim.exp += getExpNeeded(sim.level) * zoneBossExpPct(L) / 100; } // §8-1(실게임 grantZoneReward와 같게)
-                else { sim.exp += zbs.rewardExp * (opts.expMult || 1) * playerExpMult(); danGain(zbs.rewardDanExp); } // 12-16 T-12 = addExp 배수
-                { const zp = Math.min(100, partyBossTicketPct(L) * ticketDropMult()) / 100; acq.tkLowBoss += zp / 2; acq.tkRandBoss += zp / 2; }
+                else { sim.exp += zrb.rewardExp * (opts.expMult || 1) * playerExpMult(); danGain(zrb.rewardDanExp); } // 12-16 T-12 = addExp 배수
+                { const zp = Math.min(100, partyBossTicketPct(zrb.level) * ticketDropMult()) / 100; acq.tkLowBoss += zp / 2; acq.tkRandBoss += zp / 2; }
                 acq.zbKills++; acq.zbLastT = t; zbToday = L; if (L > zbBest) { zbBest = L; acq.zbFirst[L] = +(t / 3600).toFixed(2); }
               }
             }
@@ -16088,7 +16089,10 @@
           if (kicked) handleSessionKicked();
           else if (cd && (Number(cd.adminRev) || 0) > (Number(accountAdminRev) || 0)) reloadForAdminChange();
           else {
+            // 12-18 크리티컬(T-21): 점검 · 하위 버전 판정 전에 config/ops 를 직접 다시 읽는다(구독이 끊겨 opsData가 낡았을 수 있음)
+            try { const os = await getDoc(doc(db, "config", "ops")); opsData = os.exists() ? os.data() : null; } catch (e3) {}
             const why = saveDeniedKeepPlaying(cd);
+            if (why === "maint" || why === "build") { opsApply(); return false; } // 점검 · 업데이트 = 게임 계속 대신 즉시 팝업 → 내보냄(opsForceOut) · 그 밖(cap 등)만 게임 계속
             if (!silent) showToast(`저장하지 못했어요 · ${SAVE_DENY_LABEL[why] || SAVE_DENY_LABEL.other} (${why})`, "error", "", { outgame: true }); // 12-17: 거부도 수동 저장이면 사유를 보인다
           }
         } else if (e && e.code === "offline-timeout") {
@@ -16528,9 +16532,27 @@
     let opsData = null, opsUnsub = null, opsForcing = false, opsLoginLock = false;
     // 12-17 기획: 점검 중 시험 계정의 새 로그인 = 주소에 ?maint=1 이 있을 때만 로그인 영역을 열어 둔다(가입은 잠금 · 화면 · 문구에 노출하지 않음 · 기억하지 않음)
     const OPS_TESTER_URL = (() => { try { return new URLSearchParams(location.search).get("maint") === "1"; } catch (e) { return false; } })();
+    // 12-18 크리티컬(T-21 · 쩍쩍떡 점검 뒤에도 플레이): 구독이 오류로 끊기면 조용히 멈춰 있었다 → 오류 때 해제 후 5 · 15 · 60초 간격 재구독
+    //  + 구독과 별도로 60초마다 config/ops 직접 조회(이중 확인 · 읽기 1회/분)
+    let opsRetryN = 0, opsRetryT = 0, opsPollT = 0;
+    const OPS_RETRY_SEC = [5, 15, 60], OPS_POLL_MS = 60000;
     function opsWatch() {
-      if (!db || opsUnsub) return;
-      try { opsUnsub = onSnapshot(doc(db, "config", "ops"), (snap) => { opsData = snap.exists() ? snap.data() : null; opsApply(); }, () => {}); } catch (e) {}
+      if (!db) return;
+      if (!opsPollT) opsPollT = setInterval(opsPoll, OPS_POLL_MS);
+      if (opsUnsub) return;
+      try {
+        opsUnsub = onSnapshot(doc(db, "config", "ops"), (snap) => { opsRetryN = 0; opsData = snap.exists() ? snap.data() : null; opsApply(); }, (err) => {
+          if (DIAG_ON) console.warn("[점검 감시] 구독 끊김 — 다시 붙임", err && (err.code || err.message));
+          try { if (opsUnsub) opsUnsub(); } catch (e) {}
+          opsUnsub = null;
+          clearTimeout(opsRetryT);
+          opsRetryT = setTimeout(opsWatch, OPS_RETRY_SEC[Math.min(opsRetryN++, OPS_RETRY_SEC.length - 1)] * 1000);
+        });
+      } catch (e) {}
+    }
+    async function opsPoll() {
+      if (!db || document.hidden) return;
+      try { const snap = await getDoc(doc(db, "config", "ops")); opsData = snap.exists() ? snap.data() : null; opsApply(); } catch (e) {}
     }
     function opsState() {
       const o = opsData || {}, m = o.maint && typeof o.maint === "object" ? o.maint : {};
@@ -16549,8 +16571,25 @@
       if (accountProfile && !opsForcing) opsForceOut(entering === true && kind === "maint");
     }
     // noSave = 점검 중에 막 들어온 계정(allowUids 밖) — 저장 없이 바로 내보낸다(서버 규칙도 목록 밖 쓰기를 막는 이중 차단)
+    // 12-18 크리티컬(T-21 보완 · 사용자 지시 10:01): 인게임 감지 = 팝업(최상단 · 배경 어둡게 · 닫기 없음) + 아래 입력 전부 차단 + 게임 진행 멈춤 + 10초 카운트다운 → 저장 시도 → 방 나가기 → 로그아웃
+    let opsFreeze = false;
+    const OPS_COUNT_SEC = 10;
+    (function opsInputGuard() { // 팝업 밖 입력(클릭 · 터치 · 드래그 · 휠 · 단축키 · 채팅 입력 · 뒤로 가기)을 맨 앞(캡처)에서 막는다
+      const stop = (e) => { if (!opsFreeze) return; if (e.target && e.target.closest && e.target.closest("#ops-modal button")) return; e.preventDefault(); e.stopImmediatePropagation(); };
+      for (const t of ["pointerdown", "pointerup", "pointermove", "mousedown", "mouseup", "click", "dblclick", "contextmenu", "touchstart", "touchmove", "touchend", "wheel", "keydown", "keyup", "keypress", "input", "beforeinput", "submit", "focusin"]) window.addEventListener(t, stop, { capture: true, passive: false });
+      window.addEventListener("popstate", () => { if (opsFreeze) { try { history.pushState(null, "", location.href); } catch (e) {} } }, true);
+    })();
     async function opsForceOut(noSave) {
       opsForcing = true;
+      // 인게임: 진행 멈춤 · 입력 차단 · 10초 카운트다운(팝업 안 한 줄) — 로그인 화면(계정 없음)에서는 여기 오지 않는다
+      opsFreeze = true;
+      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+      try { history.pushState(null, "", location.href); } catch (e) {}
+      for (let n = OPS_COUNT_SEC; n > 0; n--) {
+        const c = document.getElementById("ops-count");
+        if (c) c.textContent = tkL("ops.countdown", "{n}초 뒤 로그인 화면으로 이동해요", { n }).join(" ");
+        await new Promise((r) => setTimeout(r, 1000));
+      }
       try { netLeaveRoom(); } catch (e) {}
       if (!noSave) {
         try { writeJournal(); } catch (e) {}
@@ -16596,7 +16635,7 @@
       const up = kind === "update", f = info || {};
       const key = `${kind}|${f.title || ""}|${f.body || ""}|${f.start || ""}|${f.end || ""}|${!!accountProfile}`;
       if (el && el.dataset.key === key) return;
-      if (!el) { el = document.createElement("div"); el.id = "ops-modal"; document.body.appendChild(el); }
+      if (!el) { el = document.createElement("div"); el.id = "ops-modal"; document.documentElement.appendChild(el); } // 12-18: 문서 최상위 — 세로 화면은 body가 쌓임 맥락(고정 · 변형)이라 body 안이면 튜토리얼 레이어(z 9000) 아래로 그려졌다
       el.dataset.key = key;
       const pass = !up && OPS_TESTER_URL && !accountProfile; // ?maint=1: 팝업은 그대로 · 아래 로그인 영역만 누를 수 있게(덮개 통과 · 패널은 위쪽)
       el.className = `fixed inset-0 ${pass ? "bg-slate-950/40 items-start pt-3" : "bg-slate-950/85 items-center"} flex justify-center p-4 outgame-ok`; // 로그인 · 로비 화면에서도 보이게(아웃게임 숨김 규칙 예외)
@@ -16607,6 +16646,11 @@
       const when = !up && (f.start || f.end) ? `${f.start}${f.start && f.end ? " ~ " : ""}${f.end}` : "";
       const btn = up ? `<button type="button" id="ops-ok" class="w-full sc-btn sc-btn-gold py-2 rounded-xl text-sm font-bold text-white">${escapeHtml(tkL("common.refresh", "새로고침").join(" "))}</button>` : "";
       el.innerHTML = `<div class="sc-panel rounded-2xl w-full max-w-xs p-5 border-amber-400/70 shadow-2xl space-y-3"><h2 class="font-sc font-bold text-base text-amber-300 text-center">${escapeHtml(title.join(" "))}</h2><div class="text-xs text-slate-200 text-center space-y-1">${body.map((x) => `<p>${escapeHtml(x)}</p>`).join("")}</div>${when ? `<p class="text-xs font-bold text-amber-200 text-center">${escapeHtml(when)}</p>` : ""}${btn}</div>`;
+      if (accountProfile && !el.querySelector("#ops-count")) { // 12-18 T-21: 인게임 = 카운트다운 한 줄
+        const c = document.createElement("div"); c.id = "ops-count"; c.className = "text-xs text-amber-200 text-center font-bold";
+        c.textContent = tkL("ops.countdown", "{n}초 뒤 로그인 화면으로 이동해요", { n: OPS_COUNT_SEC }).join(" ");
+        const panel = el.firstElementChild; if (panel) panel.appendChild(c);
+      }
       if (up) el.querySelector("#ops-ok").addEventListener("click", () => location.reload());
     }
     window.logoutAccount = async function () {
@@ -17807,7 +17851,15 @@
       if (t !== zoneDailyLabelText) { zoneDailyLabelText = t; el.textContent = t; }
     }
     let zoneDailyToastAt = 0;
-    function grantZoneReward(boss) {
+    // 12-18 크리티컬(쩍쩍떡 · 사용자 결정 A): 파티 보스 보상 = 본인 실력 기준 상한 — 보상 레벨 = min(처치한 존 레벨, 내 최고 강 대응 존 레벨)
+    //  내 최고 강 대응 존 레벨 = tierF ≤ 내 최고 강(계정 최고 · atkTopEver)인 가장 높은 존 레벨(없으면 1) · 긁힘 피해 · 처치 판정 · 파티 진행 · 오늘 받은 존 기록은 그대로(기록은 처치한 존 레벨)
+    function zoneRewardLevel(level, top) {
+      let cap = 1;
+      for (let L = 1; L <= ZONE_MAX_LEVEL; L++) { if (ZONE_BOSSES[L - 1].tierF <= top) cap = L; else break; }
+      return Math.max(1, Math.min(level, cap));
+    }
+    function grantZoneReward(killed) {
+      const boss = ZONE_BOSSES[zoneRewardLevel(killed.level, atkTopEver()) - 1]; // 골드 · 티켓 · 펫 코어 · 단수 경험치 = 보상 레벨 기준
       progCount("zboss"); // 12-10 A
       // 12-16 사용자 결정: 주간 W12 · 월간 M12 「파티 보스 처치」 = 하루 1회만 인정(그날 첫 보상 처치만 countQuest) · 날짜 = 일일 퀘스트 기록(sca.daily)과 같은 서버 날짜
       //  표지는 일일 기록 카운터 안(c.zbQ · c.zbQt)이라 일일 초기화 때 같이 지워진다. 두 번째 처치부터 보상은 그대로 · 토스트는 하루 1번
@@ -17816,8 +17868,8 @@
       else { const dr = state.sca.daily; if (dr && dr.c && !dr.c.zbQt) { dr.c.zbQt = 1; showToast(tk("quest.zboss_once_toast"), "info"); } }
       const gold = boss.rewardGold * getGoldBuffFactor();
       state.gold += gold;
-      { const zp = ZONE_BOSS_POS(); dropFxGoldBurst(gold, zp.x, zp.y, getZoneBossRadius(boss.level), "zone"); } // 36 드랍 이펙트(UI)
-      if (ZB_REWARD_PCT_ON) { if (state.sca.level < MAX_LEVEL) addExp(getExpNeeded(state.sca.level) * zoneBossExpPct(boss.level) / 100, true, true); } // §8-1: 배수 없이 현재 레벨 필요 경험치 % · 단수 경험치 없음
+      { const zp = ZONE_BOSS_POS(); dropFxGoldBurst(gold, zp.x, zp.y, getZoneBossRadius(killed.level), "zone"); } // 36 드랍 이펙트(UI) · 그림 크기 = 처치한 보스
+      if (ZB_REWARD_PCT_ON) { if (state.sca.level < MAX_LEVEL) addExp(getExpNeeded(state.sca.level) * zoneBossExpPct(killed.level) / 100, true, true); } // 12-18 기획: 경험치 %는 지금처럼(처치한 존 레벨 % × 내 레벨 필요 경험치) // §8-1: 배수 없이 현재 레벨 필요 경험치 % · 단수 경험치 없음
       else { addExp(boss.rewardExp); addDanExp(boss.rewardDanExp); }
       if (rollPct(Math.min(100, PET_PARTY_CORE_PCT * (1 + petEff("coreDrop") / 100) * getBmMult("coreDrop")))) addPetCore(1 + Math.floor(boss.level / DT.core.partyQtyPerLv), `zone:${boss.level}`); // 23-5: 참가자 각각 33.3% · (1 + floor(Lv/10))개
       const tks = rollPartyBossTickets(boss.level); // 21-D 보상 받는 사람마다 · 12-16 이름 tk → tks(문구 함수 tk를 가리던 지역 이름)
@@ -17843,8 +17895,8 @@
         zoneDailyToday().got[boss.level] = true; // 지급 전에 기록
         markJournalDirty();
         syncZoneDailyLabel();
-        const gold = grantZoneReward(boss);
-        showToast(ZB_REWARD_PCT_ON ? `${boss.fullName} 처치! (+${formatNum(gold)} G · 경험치 +${zoneBossExpPct(boss.level)}%)` : `${boss.fullName} 처치! (+${formatNum(gold)} G · +${boss.rewardExp.toLocaleString()} EXP · 단수 경험치 +${formatNum(boss.rewardDanExp * (isBuffActive("dan") ? BUFF_MULT : 1))})`, "celebrate", "trophy");
+        const gold = grantZoneReward(boss), rb = ZONE_BOSSES[zoneRewardLevel(boss.level, atkTopEver()) - 1]; // 12-18: 토스트 = 실제로 받은 값
+        showToast(ZB_REWARD_PCT_ON ? `${boss.fullName} 처치! (+${formatNum(gold)} G · 경험치 +${zoneBossExpPct(boss.level)}%)` : `${boss.fullName} 처치! (+${formatNum(gold)} G · +${rb.rewardExp.toLocaleString()} EXP · 단수 경험치 +${formatNum(rb.rewardDanExp * (isBuffActive("dan") ? BUFF_MULT : 1))})`, "celebrate", "trophy");
       } else if (!silent) {
         showToast(`파티원이 ${boss.fullName}을(를) 처치했습니다. 다음: Lv.${getZoneBoss(state.zone.kills).level}`, "info", "shield");
       }
@@ -26169,6 +26221,7 @@
 
     // 워커 타이머(0.1초)가 부른다. rAF가 0.25초 넘게 안 돌면(탭 숨김·창 가림·절전 복귀) 여기서 로직을 진행
     function backgroundTick() {
+      if (opsFreeze) return; // 12-18 T-21
       const nowWall = performance.now();
       const nowDev = Date.now();
       if (!accountProfile) {
@@ -26234,6 +26287,7 @@
       requestAnimationFrame(gameLoop);
     }
     function gameLoopBody(now) {
+      if (opsFreeze) return; // 12-18 T-21: 점검 · 업데이트 카운트다운 중에는 게임 진행(시뮬 · 자동 처리 · 보상)을 멈춘다
       // 화면이 멈췄다 돌아온 직후(절전 복귀·창 가림 해제) 첫 프레임: 밀린 시간을 먼저 정산한다
       if (performance.now() - lastSimWall > 250) backgroundTick();
       const targetFps = document.hasFocus() ? FPS_FOCUSED : FPS_BACKGROUND;
@@ -28453,12 +28507,12 @@
       if (!nbRt.els) {
         const root = document.createElement("div"); root.id = "nb-guide";
         root.innerHTML = `<div class="nb-ring"></div><div class="guide-finger" data-dir="down">${NB_FINGER_SVG}</div>`;
-        document.documentElement.appendChild(root);
+        document.body.appendChild(root); // 12-18: body 안 — 모달 · 채팅 창보다 아래(세로 화면 body 쌓임 맥락 안에서 z 25)
         nbRt.els = { root, ring: root.querySelector(".nb-ring"), finger: root.querySelector(".guide-finger") };
       }
-      const { root, ring, finger } = nbRt.els, P = 4;
+      const { root, ring, finger } = nbRt.els, P = 4, bc = document.body.getBoundingClientRect(); // body 안 고정 위치 = body 기준(세로 화면 body가 고정 · 변형) → 화면 좌표에서 body 위치를 뺀다
       root.style.display = "";
-      Object.assign(ring.style, { left: Math.round(r.left - P) + "px", top: Math.round(r.top - P) + "px", width: Math.round(r.width + P * 2) + "px", height: Math.round(r.height + P * 2) + "px" });
+      Object.assign(ring.style, { left: Math.round(r.left - P - bc.left) + "px", top: Math.round(r.top - P - bc.top) + "px", width: Math.round(r.width + P * 2) + "px", height: Math.round(r.height + P * 2) + "px" });
       // 손가락(P134 placeFinger와 같은 식 · 틈 4px = 까딱임 최대 4px에 손끝이 테두리에 닿음): 기본 down = 대상 위에서 아래로
       //  손가락이 화면 밖으로 넘치거나 다른 버튼 위에 얹히면 right(왼쪽에서) → up(아래에서) → left(오른쪽에서) · 모두 겹치면 down 그대로
       //  모두 막히면 겹침 점수가 가장 작은 쪽(다른 가이드 대상 위는 피함 · 손끝은 늘 대상 쪽) — 기획 12-18 (나)
@@ -28466,7 +28520,7 @@
       for (const d of ["down", "right", "up", "left"]) { const sc = nbFingerClash(nbFingerBox(r, d).box, el); if (sc < best) { best = sc; dir = d; } if (sc === 0) break; }
       const fb = nbFingerBox(r, dir);
       if (finger.dataset.dir !== dir) finger.dataset.dir = dir;
-      finger.style.left = Math.round(fb.L) + "px"; finger.style.top = Math.round(fb.T) + "px";
+      finger.style.left = Math.round(fb.L - bc.left) + "px"; finger.style.top = Math.round(fb.T - bc.top) + "px";
     }
     function nbTick() {
       const now = performance.now();
@@ -28773,7 +28827,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-18.251";
+    const BUILD_ID = "2026-12-18.252";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
