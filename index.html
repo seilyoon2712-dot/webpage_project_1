@@ -21,7 +21,13 @@
       --bg-dark: #050911;
       --panel-bg: rgba(9, 16, 30, 0.94);
       --border-cyan: rgba(34, 211, 238, 0.35);
+      /* 신화 무지개(카드 · 룬 · 부관 공용): 색은 여기만 고친다 — 카드 SVG 테두리도 이 값을 읽는다(MYTH_RB) */
+      --rb-r: #f87171; --rb-p: #f472b6; --rb-y: #facc15; --rb-g: #4ade80; --rb-c: #22d3ee; --rb-i: #818cf8;
+      --rb-line: linear-gradient(90deg, var(--rb-p), var(--rb-y), var(--rb-g), var(--rb-c), var(--rb-i));
+      --rb-loop: linear-gradient(90deg, var(--rb-p), var(--rb-y), var(--rb-g), var(--rb-c), var(--rb-i), var(--rb-p));
+      --rb-edge: var(--rb-r), var(--rb-y) 20%, var(--rb-g) 40%, var(--rb-c) 60%, var(--rb-i) 80%, var(--rb-p);
     }
+    @property --adj-ang { syntax: "<angle>"; inherits: false; initial-value: 135deg; }
 
     * {
       box-sizing: border-box;
@@ -377,7 +383,7 @@
     .gb-art { flex: 0 0 auto; width: 96px; display: flex; justify-content: center; }
     .gb-info { position: relative; flex: 1 1 auto; min-width: 0; padding-right: 12px; }
     .gb-tag { display: inline-block; font-size: 10px; line-height: 15px; font-weight: 900; letter-spacing: .18em; padding: 0 6px; border-radius: 6px; color: #fff;
-      background: linear-gradient(90deg, #f472b6, #facc15, #4ade80, #22d3ee, #818cf8); }
+      background: var(--rb-line); }
     .gb-name { font-weight: 900; font-size: 15px; line-height: 20px; color: #fdf4ff; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .gb-eff { font-size: 11px; color: #cbd5e1; line-height: 1.3; margin-top: 2px; }
     .gb-eff b { color: #a7f3d0; }
@@ -420,6 +426,10 @@
     @keyframes crHint4 { 0%, 100% { box-shadow: 0 0 0 2px #f97316, 0 0 8px 2px rgba(249,115,22,.5); } 50% { box-shadow: 0 0 0 2px #fdba74, 0 0 18px 6px rgba(249,115,22,.85); } }
     @keyframes crHint5 { 0%, 100% { box-shadow: 0 0 0 2px #facc15, 0 0 10px 3px rgba(250,204,21,.6); } 50% { box-shadow: 0 0 0 3px #fef08a, 0 0 24px 9px rgba(250,204,21,.95); } }
     @keyframes crHint6 { 0% { box-shadow: 0 0 0 3px #f472b6, 0 0 22px 8px rgba(244,114,182,.8); } 33% { box-shadow: 0 0 0 3px #22d3ee, 0 0 22px 8px rgba(34,211,238,.8); } 66% { box-shadow: 0 0 0 3px #facc15, 0 0 22px 8px rgba(250,204,21,.8); } 100% { box-shadow: 0 0 0 3px #f472b6, 0 0 22px 8px rgba(244,114,182,.8); } }
+    @media (prefers-reduced-motion: reduce) { /* 움직임 없이 색 테두리와 빛만(카드 · 룬 · 부관 공통) */
+      .cr-hint4, .cr-hint5, .cr-hint6 { animation: none; }
+      .cr-hint4 { box-shadow: 0 0 0 2px #fb923c, 0 0 13px 4px rgba(249, 115, 22, .7); } .cr-hint5 { box-shadow: 0 0 0 3px #fde047, 0 0 17px 6px rgba(250, 204, 21, .8); } .cr-hint6 { box-shadow: 0 0 0 3px #f472b6, 0 0 22px 8px rgba(244, 114, 182, .8); }
+    }
     .cr-charge .cr-back { animation: crCharge .65s ease-in forwards; }
     .cr-charge-gold .cr-back { animation: crCharge 1.3s ease-in forwards; }
     @keyframes crCharge { from { filter: brightness(1); } to { filter: brightness(2.6) saturate(.6); } }
@@ -433,8 +443,9 @@
     .adj-spr { display: block; flex: 0 0 auto; background-repeat: no-repeat; background-position: 0 0; image-rendering: pixelated; }
     .adj-spr.is-sil { filter: brightness(0) drop-shadow(0 0 1px #3b4a63); }
     .adj-sil .adj-spr { opacity: .8; }
-    .adj-gb .gb-tag.adj-gb-tag { color: #0b1020; background: var(--gc); }
     .adj-slot .adj-back { border-radius: 9px; border: 2px solid #475569; background: radial-gradient(circle at 50% 42%, #1e293b, #0b1020 75%); }
+    .adj-slot .adj-back[class*="cr-hint"] { border-color: transparent; } /* 등급 빛 테두리 안쪽에 회색 줄이 겹치지 않게 */
+    .adj-slot.cr-charge .adj-back { box-shadow: 0 0 0 2px #fdba74, 0 0 18px 6px rgba(249, 115, 22, .85); } /* 모이는 동안에도 테두리 빛 유지(실루엣은 밝아지지 않아서) */
     .adj-slot .adj-front { border-radius: 9px; border: 2px solid var(--gc); background: linear-gradient(180deg, #0f172a, #1e293b); flex-direction: column; gap: 1px; padding: 2px; }
     .adj-fgrade { font-size: 9px; line-height: 11px; font-weight: 900; color: var(--gc); }
     .adj-fname { max-width: 100%; font-size: 10px; line-height: 12px; font-weight: 800; color: #f1f5f9; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-align: center; overflow-wrap: break-word; } /* 12-22 이름 2줄 */
@@ -502,6 +513,50 @@
     #selection-info.is-adj .adj-selg { font-size: 10px; font-weight: 900; line-height: 15px; padding: 0 5px; border-radius: 5px; border: 1px solid currentColor; }
     #selection-info.is-adj .adj-seleff { margin-top: 4px; font-size: 11px; line-height: 1.35; color: #cbd5e1; }
     #selection-info.is-adj .adj-seleff b { color: #a7f3d0; }
+    /* 신화 부관 = 카드 · 룬 신화와 같은 무지개(12-22 유저 피드백). 등급 글자 · 도감 점은 카드처럼 분홍(--gc) */
+    .adj-slot.adj-g6 .adj-front, .adj-slotc.is-on.adj-g6, .adj-dart.adj-g6 { border: 2px solid transparent; background: radial-gradient(circle at 25% 25%, rgba(192, 38, 211, .45), transparent 60%) padding-box, radial-gradient(circle at 80% 80%, rgba(37, 99, 235, .45), transparent 60%) padding-box, linear-gradient(#0b0820, #0b0820) padding-box, linear-gradient(var(--adj-ang), var(--rb-edge)) border-box; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); }
+    .adj-slot.adj-g6 .adj-front { border-width: 3px; padding: 1px; }
+    .adj-dart.adj-g6 { border-width: 3px; padding: 3px 15px; }
+    .adj-slot.adj-g6 .adj-front, .adj-dart.adj-g6 { animation: adjEdge 5s linear infinite; }
+    @keyframes adjEdge { from { --adj-ang: 135deg; } to { --adj-ang: 495deg; } }
+    .adj-slot.adj-g6.adj-glow .cr-front { filter: drop-shadow(0 0 14px #f0abfc); }
+    .adj-slot.adj-flash6::after { background-image: linear-gradient(100deg, transparent 28%, #fff 42%, var(--rb-p) 48%, var(--rb-y) 53%, var(--rb-g) 58%, var(--rb-c) 63%, var(--rb-i) 68%, transparent 76%); }
+    .adj-cut-g6 .adj-cut-stage { border-bottom-color: transparent; }
+    .adj-cut-g6 .adj-cut-stage::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--rb-line); }
+    .adj-cut-g6 .adj-cut-orb { box-shadow: 0 0 var(--bg) var(--rb-p), 0 0 calc(var(--bg) * 2) var(--rb-c); }
+    .adj-cut-g6 .adj-cut-beam { background: linear-gradient(180deg, transparent 30%, rgba(255, 255, 255, .85) 50%, transparent 70%), var(--rb-line); box-shadow: 0 calc(var(--bg) * -.3) var(--bg) var(--rb-p), 0 calc(var(--bg) * .3) var(--bg) var(--rb-c), 0 0 calc(var(--bg) * 2) var(--rb-y); }
+    .adj-cut-g6 .adj-cut-ray { background: var(--rb-loop); }
+    .adj-cut-g6 .adj-cut-sp:nth-of-type(3n) { --gc: var(--rb-y); } .adj-cut-g6 .adj-cut-sp:nth-of-type(3n + 1) { --gc: var(--rb-c); }
+    .adj-cut-g6 .adj-cut-stage.is-beam { box-shadow: inset 24px 0 26px -16px var(--rb-p), inset 0 24px 26px -16px var(--rb-y), inset -24px 0 26px -16px var(--rb-c); }
+    .adj-cut-g6 .adj-cut-nm { background: var(--rb-loop); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; animation: crRainbow 1.2s linear infinite; }
+    /* 태초 부관 = 백금빛(흰빛 하나) · 신화에 없는 것 = 이중 테두리 + 지나가는 빛 + 바깥 광. 대표색(글자 · 점)은 ADJ_GRADES[7].color */
+    .adj-g7, .adj-cut-g7 { --pe: #fff, #a3aec4 18%, #fff 34%, #efe3cc 50%, #fff 66%, #94a0b8 82%, #fff; --pin: rgba(255, 255, 255, .9); --pgl: rgba(255, 255, 255, .8); --psh: rgba(255, 255, 255, .5); --pl1: #fff; --pl2: #e2e8f5; --pbg: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, .34), transparent 68%) padding-box, linear-gradient(180deg, #1a2030, #3b455c) padding-box; --pbs: radial-gradient(circle at 18% 45%, rgba(255, 255, 255, .3), transparent 36%) padding-box, linear-gradient(180deg, #161c2b, #2a3246) padding-box; --pt: linear-gradient(90deg, #fff, #d5dce9 40%, #fff 58%, #e9dfcb 80%, #fff); --ptc: #1e293b; --ptb: #fff; }
+    .adj-slot.adj-g7 .adj-front, .adj-slotc.is-on.adj-g7, .adj-dart.adj-g7 { border: 2px solid transparent; background: var(--pbg), linear-gradient(135deg, var(--pe)) border-box; box-shadow: inset 0 0 0 2px #0b1020, inset 0 0 0 3px var(--pin), 0 0 12px 3px var(--pgl); }
+    .adj-slot.is-big.adj-g7 .adj-front { border-width: 3px; padding: 1px; }
+    .adj-dart.adj-g7 { position: relative; border-width: 3px; padding: 3px 15px; }
+    .adj-slot.adj-g7.adj-glow .cr-front { filter: drop-shadow(0 0 12px var(--pgl)); }
+    .adj-g7 > .adj-slotc-in { position: relative; z-index: 1; }
+    .gb-slide.adj-g7 > .gb-info { z-index: 1; }
+    .gb-slide.adj-g7 { border: 2px solid transparent; background: var(--pbs), linear-gradient(135deg, var(--pe)) border-box; box-shadow: inset 0 0 0 2px #0b1020, inset 0 0 0 3px var(--pin), 0 0 10px 1px var(--pgl); }
+    .adj-g7 .gb-tag.adj-gb-tag { color: var(--ptc); background: var(--pt); box-shadow: 0 0 0 1px var(--ptb), 0 0 8px var(--pgl); }
+    .adj-slot.adj-g7 .adj-front::after, .adj-dart.adj-g7::after, .gb-slide.adj-g7::after, .adj-slotc.is-on.adj-g7::after { content: ""; position: absolute; inset: 0; border-radius: 8px; pointer-events: none; background: linear-gradient(110deg, transparent 42%, var(--psh) 50%, transparent 58%) 62% 0 / 300% 100% no-repeat; }
+    .adj-slot.adj-g7.is-flipped .adj-front::after, .adj-dart.adj-g7::after, .gb-slide.adj-g7::after { animation: adjSheen 3.6s ease-in-out infinite; }
+    @keyframes adjSheen { 0% { background-position: 100% 0; } 70%, 100% { background-position: 0 0; } }
+    .adj-g7 .adj-gdot, .adj-cdot.adj-g7 { box-shadow: 0 0 0 1px #0b1020, 0 0 0 2px var(--pl2), 0 0 6px 2px var(--pgl); }
+    .cr-hint7 { border-radius: 9px; animation: crHint7 1.6s ease-in-out infinite; }
+    @keyframes crHint7 { 0%, 100% { box-shadow: 0 0 0 2px var(--pl1), 0 0 0 4px #0b1020, 0 0 0 5px var(--pl2), 0 0 var(--h7b, 12px) var(--h7s, 6px) var(--pgl); } 50% { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0b1020, 0 0 0 5px var(--pl1), 0 0 calc(var(--h7b, 12px) * 1.5) calc(var(--h7s, 6px) * 1.4) var(--pgl); } }
+    .adj-slot.is-big .cr-hint7 { --h7b: 20px; --h7s: 9px; }
+    /* 여러 장: 태초의 넓은 흰빛은 옆 칸(과 그 등급 빛) 아래에 깔린다 */
+    #cr-reveal-grid:has(.adj-g7) { isolation: isolate; } .adj-slot.adj-g7:not(.is-flipped):not(.is-big) { z-index: -1; }
+    .adj-slot.adj-flash7::after { background-image: linear-gradient(100deg, transparent 22%, var(--pl2) 34%, #fff 42%, #fff 56%, var(--pl1) 64%, transparent 76%); }
+    .adj-cut-g7 .adj-cut-stage { border-bottom-color: #fff; }
+    .adj-cut-g7 .adj-cut-orb { box-shadow: 0 0 var(--bg) #fff, 0 0 calc(var(--bg) * 2) var(--pl2); }
+    .adj-cut-g7 .adj-cut-beam { background: linear-gradient(180deg, var(--pl2), #fff 30%, #fff 70%, var(--pl1)); box-shadow: 0 0 0 3px rgba(11, 16, 32, .55), 0 0 0 5px var(--pl2), 0 0 var(--bg) 4px #fff, 0 0 calc(var(--bg) * 2) 6px var(--pgl); }
+    .adj-cut-g7 .adj-cut-ray { background: linear-gradient(90deg, #fff, var(--pl1) 50%, var(--pl2)); box-shadow: 0 0 10px var(--pl2); }
+    .adj-cut-g7 .adj-cut-stage.is-beam { box-shadow: inset 0 0 0 2px var(--pl2), inset 0 0 0 4px #0b1020, inset 0 0 0 5px var(--pl1), inset 0 0 44px -4px var(--pgl), 0 0 28px 2px var(--pgl); }
+    .adj-cut-g7 .adj-cut-nm { text-shadow: 0 0 6px var(--pgl), 0 0 18px var(--pgl), 0 2px 3px #000; }
+    @media (prefers-reduced-motion: reduce) { .adj-slot.adj-g7 .adj-front::after, .adj-dart.adj-g7::after, .gb-slide.adj-g7::after, .cr-hint7 { animation: none !important; } .cr-hint7 { box-shadow: 0 0 0 2px var(--pl1), 0 0 0 4px #0b1020, 0 0 0 5px var(--pl2), 0 0 calc(var(--h7b, 12px) * 1.25) calc(var(--h7s, 6px) * 1.2) var(--pgl); } }
+    @media (prefers-reduced-motion: reduce) { .adj-slot.adj-g6 .adj-front, .adj-dart.adj-g6, .adj-cut-g6 .adj-cut-nm { animation: none; } }
     /* === /ADJ-UI === */
     .cr-dim { position: fixed; inset: 0; background: rgba(0,0,0,.62); animation: crFadeIn .3s; z-index: 1; }
     .cr-pillar { position: fixed; top: 0; bottom: 0; width: 110px; transform: translateX(-50%); background: linear-gradient(90deg, transparent, rgba(253,224,71,.25) 25%, rgba(254,249,195,.95) 50%, rgba(253,224,71,.25) 75%, transparent); animation: crPillar 1.3s ease-out forwards; z-index: 2; }
@@ -511,7 +566,7 @@
       background: radial-gradient(circle, #ffffff 0%, #f5d0fe 18%, #c084fc 34%, #6366f1 50%, #22d3ee 62%, rgba(34,211,238,0) 72%); animation: crNebula 1.8s ease-out forwards; z-index: 2; }
     @keyframes crNebula { 0% { transform: translate(-50%,-50%) scale(.2); opacity: 1; } 60% { opacity: .95; } 100% { transform: translate(-50%,-50%) scale(22); opacity: 0; } }
     .cr-myth-name { position: fixed; left: 50%; bottom: 14%; transform: translateX(-50%); font-size: clamp(26px, 6vw, 44px); font-weight: 900; color: #fff; white-space: nowrap; text-align: center;
-      background: linear-gradient(90deg, #f472b6, #facc15, #4ade80, #22d3ee, #818cf8, #f472b6); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+      background: var(--rb-loop); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
       animation: crMythName 1.8s ease-out forwards, crRainbow 1.2s linear infinite; z-index: 6; }
     .cr-myth-sub { font-size: 14px; letter-spacing: .3em; -webkit-text-fill-color: #fbcfe8; }
     @keyframes crMythName { 0% { opacity: 0; transform: translateX(-50%) scale(.6); } 25% { opacity: 1; transform: translateX(-50%) scale(1.08); } 40% { transform: translateX(-50%) scale(1); } 100% { opacity: 1; } }
@@ -2755,6 +2810,7 @@
       if (!d) return "";
       return d.kind === "card" ? cardArtSvg(d, opts) : runeArtSvg(d, opts);
     }
+    const MYTH_RB = ["r", "y", "g", "c", "i", "p"].map((k) => getComputedStyle(document.documentElement).getPropertyValue(`--rb-${k}`).trim()); // 신화 테두리 색 순서 = :root --rb-*(이미지로 굽는 곳이 있어 값으로 넣는다)
     function cardArtSvg(d, { w = 96, anim = false, fxCap = 0, noName = false } = {}) {
       const u = `ca${++crArtSeq}`;
       const g = d.grade;
@@ -2792,7 +2848,7 @@
           [[8, 8], [92, 8], [8, 142], [92, 142], [50, 4], [50, 146]].map(([x, y]) => `<path d="M${x} ${y - 4} L${x + 4} ${y} L${x} ${y + 4} L${x - 4} ${y} Z" fill="#fef08a" stroke="#a16207" stroke-width=".8"/>`).join("");
       }
       if (g === 6) {
-        defs += `<linearGradient id="${u}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f87171"/><stop offset=".2" stop-color="#facc15"/><stop offset=".4" stop-color="#4ade80"/><stop offset=".6" stop-color="#22d3ee"/><stop offset=".8" stop-color="#818cf8"/><stop offset="1" stop-color="#f472b6"/>${A(`<animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur="5s" repeatCount="indefinite"/>`)}</linearGradient>` +
+        defs += `<linearGradient id="${u}r" x1="0" y1="0" x2="1" y2="1">${MYTH_RB.map((c, i) => `<stop offset="${["0", ".2", ".4", ".6", ".8", "1"][i]}" stop-color="${c}"/>`).join("")}${A(`<animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur="5s" repeatCount="indefinite"/>`)}</linearGradient>` +
           `<radialGradient id="${u}n1"><stop offset="0" stop-color="#c026d3" stop-opacity=".75"/><stop offset="1" stop-color="#c026d3" stop-opacity="0"/></radialGradient><radialGradient id="${u}n2"><stop offset="0" stop-color="#2563eb" stop-opacity=".7"/><stop offset="1" stop-color="#2563eb" stop-opacity="0"/></radialGradient><radialGradient id="${u}n3"><stop offset="0" stop-color="#22d3ee" stop-opacity=".5"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></radialGradient><clipPath id="${u}c"><rect x="3" y="3" width="94" height="144" rx="7"/></clipPath>`;
         back += `<g clip-path="url(#${u}c)"><ellipse cx="30" cy="45" rx="48" ry="34" fill="url(#${u}n1)">${A(`<animate attributeName="cx" values="30;62;30" dur="9s" repeatCount="indefinite"/><animate attributeName="ry" values="34;46;34" dur="7s" repeatCount="indefinite"/>`)}</ellipse><ellipse cx="72" cy="100" rx="50" ry="38" fill="url(#${u}n2)">${A(`<animate attributeName="cy" values="100;70;100" dur="8s" repeatCount="indefinite"/>`)}</ellipse><ellipse cx="45" cy="120" rx="36" ry="28" fill="url(#${u}n3)">${A(`<animate attributeName="rx" values="36;52;36" dur="6s" repeatCount="indefinite"/>`)}</ellipse>` +
           Array.from({ length: Math.min(anim ? 12 : 8, fxCap || 99) }, () => {
@@ -10614,7 +10670,7 @@
     const ADJ_GRADES = ADJ_GRADE_COUNTS.map((count, g) => ({
       g, count, atkPct: ADJ_ATK_PCT[g],
       ko: g < CR_GRADES.length ? CR_GRADES[g].ko : "태초",
-      color: g < CR_GRADES.length ? CR_GRADES[g].color : "#a5f3fc", // 태초 색 확정(기획 12-18)
+      color: g < CR_GRADES.length ? CR_GRADES[g].color : "#ffeacc", // 태초 대표색(단색 자리 = 등급 글자 · 점 · 확률표) — 여기 한 곳만. 테두리 · 빛은 CSS .adj-g7
       get name() { if (g < CR_GRADES.length) return CR_GRADES[g].name; try { const k = "crGrade.g" + (g + 1), t = tk(k); return t !== k ? t : "태초"; } catch (e) { return "태초"; } } // 태초 표기 = 로컬라이징 키 crGrade.g8(없으면 ko)
     }));
     // 등급 확률 = GACHA_GRADE_ROWS 그대로 + 태초 0.02(레어 9.95 → 9.93). 등급 안에서는 종 균등
@@ -11359,9 +11415,8 @@
     //  로직 · 수치 · 저장은 ADJ-CORE 함수만 부른다(값을 직접 고치지 않는다). 구역 밖에 넣은 연결 줄은 검색어 「ADJ-UI 훅」.
     //  새 문구는 전부 tkL(키, ko 기본값) — 키 목록은 회신 문서(4개 언어 = 로컬라이징).
     //  그림: A-4 전까지 임시 그림(등급 색 인물 실루엣). 뒤집기 전 = 같은 그림의 검은 실루엣.
-    const ADJ_PRIMAL_COL = "#a5f3fc"; // 태초 색(임시안 · 기획 확정 대기) — 노멀 회색 · 레어 파랑과 구분되는 밝은 하늘빛
     function adjGradeColor(g) {
-      return g === ADJ_GRADE_PRIMAL ? ADJ_PRIMAL_COL : ADJ_GRADES[g].color;
+      return ADJ_GRADES[g].color;
     }
     const adjL = (k, ko, v) => escapeHtml(tkL(k, ko, v).join(" "));
     function adjUiKindLabel(k) { // 뽑기 팝업 버튼 · 확인 창의 종류 이름
@@ -11378,26 +11433,26 @@
     const ADJ_SPRITES = {
       a001: { f: "adj/adj_a001.png", w: 32, h: 32, idle: 4, fill: 0.875, foot: 0.938, cx: 0.469 }, // 기준 시험 3종(12-18): 노멀
       // 1차 묶음 노멀 24종(12-18 · a002~a025)
-      a002: { f: "adj/adj_a002.png", w: 32, h: 32, idle: 4, fill: 0.906, foot: 0.938, cx: 0.469 },
+      a002: { f: "adj/adj_a002.png", w: 32, h: 32, idle: 4, fill: 0.906, foot: 0.938, cx: 0.469, ux: 0.484 },
       a003: { f: "adj/adj_a003.png", w: 32, h: 32, idle: 4, fill: 0.906, foot: 0.938, cx: 0.469 },
       a004: { f: "adj/adj_a004.png", w: 32, h: 32, idle: 4, fill: 0.875, foot: 0.938, cx: 0.453 },
-      a005: { f: "adj/adj_a005.png", w: 32, h: 32, idle: 4, fill: 0.875, foot: 0.906, cx: 0.484 },
-      a006: { f: "adj/adj_a006.png", w: 32, h: 32, idle: 4, fill: 0.906, foot: 0.938, cx: 0.438 },
+      a005: { f: "adj/adj_a005.png", w: 32, h: 32, idle: 4, fill: 0.875, foot: 0.906, cx: 0.484, ux: 0.5 },
+      a006: { f: "adj/adj_a006.png", w: 32, h: 32, idle: 4, fill: 0.906, foot: 0.938, cx: 0.438, ux: 0.453 },
       a007: { f: "adj/adj_a007.png", w: 32, h: 32, idle: 4, fill: 0.906, foot: 0.938, cx: 0.516 },
       a008: { f: "adj/adj_a008.png", w: 32, h: 32, idle: 4, fill: 0.938, foot: 0.969, cx: 0.5 },
       a009: { f: "adj/adj_a009.png", w: 32, h: 32, idle: 4, fill: 0.906, foot: 0.938, cx: 0.453 },
       a010: { f: "adj/adj_a010.png", w: 32, h: 32, idle: 4, fill: 0.906, foot: 0.938, cx: 0.453 },
-      a011: { f: "adj/adj_a011.png", w: 32, h: 32, idle: 4, fill: 0.844, foot: 0.906, cx: 0.5 },
+      a011: { f: "adj/adj_a011.png", w: 32, h: 32, idle: 4, fill: 0.844, foot: 0.906, cx: 0.5, ux: 0.484 },
       a012: { f: "adj/adj_a012_2.png", w: 32, h: 32, idle: 4, fill: 0.938, foot: 0.969, cx: 0.531 }, // 2판(12-18 · 기획 검수 지시: 모자 그늘 줄이고 얼굴 피부색)
-      a013: { f: "adj/adj_a013.png", w: 32, h: 32, idle: 4, fill: 0.812, foot: 0.875, cx: 0.469 },
+      a013: { f: "adj/adj_a013.png", w: 32, h: 32, idle: 4, fill: 0.812, foot: 0.875, cx: 0.469, ux: 0.453 },
       a014: { f: "adj/adj_a014.png", w: 32, h: 32, idle: 4, fill: 0.906, foot: 0.938, cx: 0.531 },
-      a015: { f: "adj/adj_a015.png", w: 32, h: 32, idle: 4, fill: 0.906, foot: 0.938, cx: 0.469 },
+      a015: { f: "adj/adj_a015.png", w: 32, h: 32, idle: 4, fill: 0.906, foot: 0.938, cx: 0.469, ux: 0.453 },
       a016: { f: "adj/adj_a016.png", w: 32, h: 32, idle: 4, fill: 0.844, foot: 0.906, cx: 0.391 },
       a017: { f: "adj/adj_a017.png", w: 32, h: 32, idle: 4, fill: 0.844, foot: 0.906, cx: 0.406 },
-      a018: { f: "adj/adj_a018.png", w: 32, h: 32, idle: 4, fill: 0.906, foot: 0.906, cx: 0.531 },
+      a018: { f: "adj/adj_a018.png", w: 32, h: 32, idle: 4, fill: 0.906, foot: 0.906, cx: 0.531, ux: 0.516 },
       a019: { f: "adj/adj_a019.png", w: 32, h: 32, idle: 4, fill: 0.875, foot: 0.938, cx: 0.484 },
       a020: { f: "adj/adj_a020.png", w: 32, h: 32, idle: 4, fill: 0.812, foot: 0.906, cx: 0.438 },
-      a021: { f: "adj/adj_a021.png", w: 32, h: 32, idle: 4, fill: 0.812, foot: 0.906, cx: 0.484 },
+      a021: { f: "adj/adj_a021.png", w: 32, h: 32, idle: 4, fill: 0.812, foot: 0.906, cx: 0.484, ux: 0.5 },
       a022: { f: "adj/adj_a022.png", w: 32, h: 32, idle: 4, fill: 0.844, foot: 0.906, cx: 0.484 },
       a023: { f: "adj/adj_a023.png", w: 32, h: 32, idle: 4, fill: 0.906, foot: 0.938, cx: 0.469 },
       a024: { f: "adj/adj_a024.png", w: 32, h: 32, idle: 4, fill: 0.906, foot: 0.938, cx: 0.453 },
@@ -11405,7 +11460,7 @@
       // 2차 묶음 매직 22종(12-18 · a026~a047 · 36px)
       a026: { f: "adj/adj_a026.png", w: 36, h: 36, idle: 4, fill: 0.833, foot: 0.917, cx: 0.458 },
       a027: { f: "adj/adj_a027.png", w: 36, h: 36, idle: 4, fill: 0.778, foot: 0.889, cx: 0.472 },
-      a028: { f: "adj/adj_a028.png", w: 36, h: 36, idle: 4, fill: 0.833, foot: 0.889, cx: 0.528 },
+      a028: { f: "adj/adj_a028.png", w: 36, h: 36, idle: 4, fill: 0.833, foot: 0.889, cx: 0.528, ux: 0.514 },
       a029: { f: "adj/adj_a029.png", w: 36, h: 36, idle: 4, fill: 0.833, foot: 0.889, cx: 0.472 },
       a030: { f: "adj/adj_a030.png", w: 36, h: 36, idle: 4, fill: 0.917, foot: 0.944, cx: 0.458 },
       a031: { f: "adj/adj_a031_2.png", w: 36, h: 36, idle: 4, fill: 0.861, foot: 0.889, cx: 0.528 }, // 2판(12-18 · 기획 검수 지시: 깃발 무늬 십자 → 방패 문장)
@@ -11413,12 +11468,12 @@
       a033: { f: "adj/adj_a033.png", w: 36, h: 36, idle: 4, fill: 0.806, foot: 0.889, cx: 0.5 },
       a034: { f: "adj/adj_a034.png", w: 36, h: 36, idle: 4, fill: 0.889, foot: 0.944, cx: 0.431 },
       a035: { f: "adj/adj_a035.png", w: 36, h: 36, idle: 4, fill: 0.806, foot: 0.889, cx: 0.486 },
-      a036: { f: "adj/adj_a036.png", w: 36, h: 36, idle: 4, fill: 0.833, foot: 0.889, cx: 0.444 },
+      a036: { f: "adj/adj_a036.png", w: 36, h: 36, idle: 4, fill: 0.833, foot: 0.889, cx: 0.444, ux: 0.458 },
       a037: { f: "adj/adj_a037.png", w: 36, h: 36, idle: 4, fill: 0.778, foot: 0.833, cx: 0.514 },
       a038: { f: "adj/adj_a038.png", w: 36, h: 36, idle: 4, fill: 0.806, foot: 0.889, cx: 0.472 },
       a039: { f: "adj/adj_a039.png", w: 36, h: 36, idle: 4, fill: 0.833, foot: 0.889, cx: 0.486 },
       a040: { f: "adj/adj_a040.png", w: 36, h: 36, idle: 4, fill: 0.944, foot: 0.972, cx: 0.5 },
-      a041: { f: "adj/adj_a041.png", w: 36, h: 36, idle: 4, fill: 0.806, foot: 0.889, cx: 0.458 },
+      a041: { f: "adj/adj_a041.png", w: 36, h: 36, idle: 4, fill: 0.806, foot: 0.889, cx: 0.458, ux: 0.472 },
       a042: { f: "adj/adj_a042.png", w: 36, h: 36, idle: 4, fill: 0.778, foot: 0.889, cx: 0.444 },
       a043: { f: "adj/adj_a043.png", w: 36, h: 36, idle: 4, fill: 0.778, foot: 0.889, cx: 0.486 },
       a044: { f: "adj/adj_a044.png", w: 36, h: 36, idle: 4, fill: 0.833, foot: 0.917, cx: 0.417 },
@@ -11426,60 +11481,60 @@
       a046: { f: "adj/adj_a046.png", w: 36, h: 36, idle: 4, fill: 1.0, foot: 1.0, cx: 0.486 },
       a047: { f: "adj/adj_a047.png", w: 36, h: 36, idle: 4, fill: 0.806, foot: 0.889, cx: 0.514 },
       // 3차 묶음 레어 19종(12-18 · a048~a066 · 40px)
-      a048: { f: "adj/adj_a048.png", w: 40, h: 40, idle: 4, fill: 0.9, foot: 0.95, cx: 0.5 },
+      a048: { f: "adj/adj_a048.png", w: 40, h: 40, idle: 4, fill: 0.9, foot: 0.95, cx: 0.5, ux: 0.512 },
       a049: { f: "adj/adj_a049.png", w: 40, h: 40, idle: 4, fill: 0.725, foot: 0.85, cx: 0.463 },
       a050: { f: "adj/adj_a050.png", w: 40, h: 40, idle: 4, fill: 0.9, foot: 0.95, cx: 0.512 },
       a051: { f: "adj/adj_a051.png", w: 40, h: 40, idle: 4, fill: 0.975, foot: 0.975, cx: 0.512 },
-      a052: { f: "adj/adj_a052.png", w: 40, h: 40, idle: 4, fill: 0.875, foot: 0.95, cx: 0.487 },
-      a053: { f: "adj/adj_a053.png", w: 40, h: 40, idle: 4, fill: 0.8, foot: 0.9, cx: 0.45 },
+      a052: { f: "adj/adj_a052.png", w: 40, h: 40, idle: 4, fill: 0.875, foot: 0.95, cx: 0.487, ux: 0.475 },
+      a053: { f: "adj/adj_a053.png", w: 40, h: 40, idle: 4, fill: 0.8, foot: 0.9, cx: 0.45, ux: 0.438 },
       a054: { f: "adj/adj_a054.png", w: 40, h: 40, idle: 4, fill: 0.8, foot: 0.875, cx: 0.463 },
       a055: { f: "adj/adj_a055.png", w: 40, h: 40, idle: 4, fill: 0.8, foot: 0.875, cx: 0.5 },
       a056: { f: "adj/adj_a056.png", w: 40, h: 40, idle: 4, fill: 0.8, foot: 0.9, cx: 0.438 },
       a057: { f: "adj/adj_a057.png", w: 40, h: 40, idle: 4, fill: 0.975, foot: 1.0, cx: 0.512 },
       a058: { f: "adj/adj_a058.png", w: 40, h: 40, idle: 4, fill: 0.775, foot: 0.85, cx: 0.487 },
-      a059: { f: "adj/adj_a059_2.png", w: 40, h: 40, idle: 4, fill: 0.725, foot: 0.875, cx: 0.5 }, // 2판(12-18 · 기획 검수 지시: 어두운 바탕에서 보이게 밝은 색)
+      a059: { f: "adj/adj_a059_2.png", w: 40, h: 40, idle: 4, fill: 0.725, foot: 0.875, cx: 0.5, ux: 0.512 }, // 2판(12-18 · 기획 검수 지시: 어두운 바탕에서 보이게 밝은 색)
       a060: { f: "adj/adj_a060_2.png", w: 40, h: 40, idle: 4, fill: 0.75, foot: 0.875, cx: 0.45 }, // 2판(12-18 · 기획 검수 지시: 종이 막대 → 물방울 지팡이)
       a061: { f: "adj/adj_a061.png", w: 40, h: 40, idle: 4, fill: 0.825, foot: 0.925, cx: 0.45 },
-      a062: { f: "adj/adj_a062.png", w: 40, h: 40, idle: 4, fill: 0.8, foot: 0.9, cx: 0.425 },
+      a062: { f: "adj/adj_a062.png", w: 40, h: 40, idle: 4, fill: 0.8, foot: 0.9, cx: 0.425, ux: 0.438 },
       a063: { f: "adj/adj_a063.png", w: 40, h: 40, idle: 4, fill: 0.775, foot: 0.875, cx: 0.475 },
       a064: { f: "adj/adj_a064.png", w: 40, h: 40, idle: 4, fill: 0.725, foot: 0.85, cx: 0.475 },
       a065: { f: "adj/adj_a065.png", w: 40, h: 40, idle: 4, fill: 0.85, foot: 0.925, cx: 0.45 },
-      a066: { f: "adj/adj_a066.png", w: 40, h: 40, idle: 4, fill: 0.85, foot: 0.925, cx: 0.45 },
-      a067: { f: "adj/adj_a067.png", w: 48, h: 48, idle: 4, fill: 0.938, foot: 0.958, cx: 0.479 }, // 유니크
+      a066: { f: "adj/adj_a066.png", w: 40, h: 40, idle: 4, fill: 0.85, foot: 0.925, cx: 0.45, ux: 0.425 },
+      a067: { f: "adj/adj_a067.png", w: 48, h: 48, idle: 4, fill: 0.938, foot: 0.958, cx: 0.479, ux: 0.469 }, // 유니크
       // 4차 묶음 유니크 15종(12-18 · a068~a082 · 48px)
       a068: { f: "adj/adj_a068.png", w: 48, h: 48, idle: 4, fill: 0.958, foot: 0.979, cx: 0.438 },
       a069: { f: "adj/adj_a069.png", w: 48, h: 48, idle: 4, fill: 0.979, foot: 1.0, cx: 0.469 },
-      a070: { f: "adj/adj_a070.png", w: 48, h: 48, idle: 4, fill: 0.958, foot: 0.958, cx: 0.5 },
-      a071: { f: "adj/adj_a071_2.png", w: 48, h: 48, idle: 4, fill: 0.938, foot: 0.979, cx: 0.458 }, // 2판(12-18 · 기획 검수 지시: 붉은 제복 채도 · 금장 장식 추가)
+      a070: { f: "adj/adj_a070.png", w: 48, h: 48, idle: 4, fill: 0.958, foot: 0.958, cx: 0.5, ux: 0.51 },
+      a071: { f: "adj/adj_a071_2.png", w: 48, h: 48, idle: 4, fill: 0.938, foot: 0.979, cx: 0.458, ux: 0.448 }, // 2판(12-18 · 기획 검수 지시: 붉은 제복 채도 · 금장 장식 추가)
       a072: { f: "adj/adj_a072.png", w: 48, h: 48, idle: 4, fill: 0.917, foot: 0.958, cx: 0.479 },
       a073: { f: "adj/adj_a073.png", w: 48, h: 48, idle: 4, fill: 0.979, foot: 1.0, cx: 0.438 },
       a074: { f: "adj/adj_a074.png", w: 48, h: 48, idle: 4, fill: 0.958, foot: 0.979, cx: 0.448 },
       a075: { f: "adj/adj_a075.png", w: 48, h: 48, idle: 4, fill: 0.833, foot: 0.917, cx: 0.49 },
-      a076: { f: "adj/adj_a076.png", w: 48, h: 48, idle: 4, fill: 0.958, foot: 0.979, cx: 0.396 },
-      a077: { f: "adj/adj_a077.png", w: 48, h: 48, idle: 4, fill: 0.896, foot: 0.958, cx: 0.458 },
-      a078: { f: "adj/adj_a078.png", w: 48, h: 48, idle: 4, fill: 0.917, foot: 0.958, cx: 0.354 },
-      a079: { f: "adj/adj_a079.png", w: 48, h: 48, idle: 4, fill: 0.917, foot: 0.958, cx: 0.469 },
-      a080: { f: "adj/adj_a080.png", w: 48, h: 48, idle: 4, fill: 0.875, foot: 0.938, cx: 0.396 },
-      a081: { f: "adj/adj_a081.png", w: 48, h: 48, idle: 4, fill: 0.917, foot: 0.958, cx: 0.438 },
+      a076: { f: "adj/adj_a076.png", w: 48, h: 48, idle: 4, fill: 0.958, foot: 0.979, cx: 0.396, ux: 0.385 },
+      a077: { f: "adj/adj_a077.png", w: 48, h: 48, idle: 4, fill: 0.896, foot: 0.958, cx: 0.458, ux: 0.448 },
+      a078: { f: "adj/adj_a078.png", w: 48, h: 48, idle: 4, fill: 0.917, foot: 0.958, cx: 0.354, ux: 0.365 },
+      a079: { f: "adj/adj_a079.png", w: 48, h: 48, idle: 4, fill: 0.917, foot: 0.958, cx: 0.469, ux: 0.458 },
+      a080: { f: "adj/adj_a080.png", w: 48, h: 48, idle: 4, fill: 0.875, foot: 0.938, cx: 0.396, ux: 0.406 },
+      a081: { f: "adj/adj_a081.png", w: 48, h: 48, idle: 4, fill: 0.917, foot: 0.958, cx: 0.438, ux: 0.427 },
       a082: { f: "adj/adj_a082.png", w: 48, h: 48, idle: 4, fill: 0.896, foot: 0.958, cx: 0.5 },
       // 5차 묶음 에픽 14종(12-18 · a083~a096 · 64px)
       a083: { f: "adj/adj_a083.png", w: 64, h: 64, idle: 4, fill: 0.969, foot: 0.969, cx: 0.406 },
       a084: { f: "adj/adj_a084.png", w: 64, h: 64, idle: 4, fill: 0.969, foot: 0.984, cx: 0.492 },
-      a085: { f: "adj/adj_a085.png", w: 64, h: 64, idle: 4, fill: 0.906, foot: 0.953, cx: 0.492 },
+      a085: { f: "adj/adj_a085.png", w: 64, h: 64, idle: 4, fill: 0.906, foot: 0.953, cx: 0.492, ux: 0.469 },
       a086: { f: "adj/adj_a086.png", w: 64, h: 64, idle: 4, fill: 0.953, foot: 0.969, cx: 0.469 },
-      a087: { f: "adj/adj_a087.png", w: 64, h: 64, idle: 4, fill: 0.922, foot: 0.969, cx: 0.438 },
+      a087: { f: "adj/adj_a087.png", w: 64, h: 64, idle: 4, fill: 0.922, foot: 0.969, cx: 0.438, ux: 0.43 },
       a088: { f: "adj/adj_a088.png", w: 64, h: 64, idle: 4, fill: 0.969, foot: 0.984, cx: 0.414 },
       a089: { f: "adj/adj_a089.png", w: 64, h: 64, idle: 4, fill: 0.969, foot: 0.984, cx: 0.422 },
-      a090: { f: "adj/adj_a090.png", w: 64, h: 64, idle: 4, fill: 0.891, foot: 0.953, cx: 0.477 },
+      a090: { f: "adj/adj_a090.png", w: 64, h: 64, idle: 4, fill: 0.891, foot: 0.953, cx: 0.477, ux: 0.453 },
       a091: { f: "adj/adj_a091.png", w: 64, h: 64, idle: 4, fill: 0.859, foot: 0.938, cx: 0.445 },
       a092: { f: "adj/adj_a092.png", w: 64, h: 64, idle: 4, fill: 0.938, foot: 0.969, cx: 0.461 },
-      a093: { f: "adj/adj_a093.png", w: 64, h: 64, idle: 4, fill: 0.953, foot: 0.984, cx: 0.477 },
+      a093: { f: "adj/adj_a093.png", w: 64, h: 64, idle: 4, fill: 0.953, foot: 0.984, cx: 0.477, ux: 0.469 },
       a094: { f: "adj/adj_a094.png", w: 64, h: 64, idle: 4, fill: 0.938, foot: 0.969, cx: 0.5 },
       a095: { f: "adj/adj_a095.png", w: 64, h: 64, idle: 4, fill: 0.938, foot: 0.953, cx: 0.445 },
       a096: { f: "adj/adj_a096.png", w: 64, h: 64, idle: 4, fill: 0.906, foot: 0.953, cx: 0.422 },
       // 6차 묶음 레전드 11종(12-18 · a097~a107 · 80px · cut = 컷씬 전용 시트: 윗줄 이동 4프레임 · 아랫줄 오른쪽 공격 4프레임 — 컷씬이 뜰 때만 받는다)
-      a097: { f: "adj/adj_a097.png", w: 80, h: 80, idle: 4, fill: 0.988, foot: 1.0, cx: 0.494, cut: "adj/adj_a097_c.png" },
-      a098: { f: "adj/adj_a098.png", w: 80, h: 80, idle: 4, fill: 0.988, foot: 1.0, cx: 0.494, cut: "adj/adj_a098_c.png" },
+      a097: { f: "adj/adj_a097.png", w: 80, h: 80, idle: 4, fill: 0.988, foot: 1.0, cx: 0.494, ux: 0.487, cut: "adj/adj_a097_c.png" },
+      a098: { f: "adj/adj_a098.png", w: 80, h: 80, idle: 4, fill: 0.988, foot: 1.0, cx: 0.494, ux: 0.5, cut: "adj/adj_a098_c.png" },
       a099: { f: "adj/adj_a099.png", w: 80, h: 80, idle: 4, fill: 1.0, foot: 1.0, cx: 0.494, cut: "adj/adj_a099_c.png" },
       a100: { f: "adj/adj_a100.png", w: 80, h: 80, idle: 4, fill: 0.988, foot: 1.0, cx: 0.494, cut: "adj/adj_a100_c.png" },
       a101: { f: "adj/adj_a101.png", w: 80, h: 80, idle: 4, fill: 1.0, foot: 1.0, cx: 0.506, cut: "adj/adj_a101_c.png" },
@@ -11491,22 +11546,24 @@
       a107: { f: "adj/adj_a107.png", w: 80, h: 80, idle: 4, fill: 1.0, foot: 1.0, cx: 0.5, cut: "adj/adj_a107_c.png" },
       // 7차 묶음 신화 7종(12-19 · a108~a114 · 96px · 종마다 다른 실루엣 · 자세 · 빛 고리)
       a108: { f: "adj/adj_a108.png", w: 96, h: 96, idle: 4, fill: 0.979, foot: 1.0, cx: 0.422, cut: "adj/adj_a108_c.png" },
-      a109: { f: "adj/adj_a109_2.png", w: 96, h: 96, idle: 4, fill: 1.0, foot: 1.0, cx: 0.354, cut: "adj/adj_a109_2_c.png" }, // 2판(12-19 · 기획 검수 지시: 머리 뒤 해 고리 → 월계 잎 고리)
-      a110: { f: "adj/adj_a110.png", w: 96, h: 96, idle: 4, fill: 1.0, foot: 1.0, cx: 0.354, cut: "adj/adj_a110_c.png" },
-      a111: { f: "adj/adj_a111.png", w: 96, h: 96, idle: 4, fill: 0.969, foot: 0.979, cx: 0.495, cut: "adj/adj_a111_c.png" },
-      a112: { f: "adj/adj_a112.png", w: 96, h: 96, idle: 4, fill: 0.99, foot: 0.99, cx: 0.385, cut: "adj/adj_a112_c.png" },
-      a113: { f: "adj/adj_a113.png", w: 96, h: 96, idle: 4, fill: 0.99, foot: 0.99, cx: 0.484, cut: "adj/adj_a113_c.png" },
+      a109: { f: "adj/adj_a109_3.png", w: 96, h: 96, idle: 4, fill: 1.0, foot: 1.0, cx: 0.479, ux: 0.448, cut: "adj/adj_a109_3_c.png", cutPad: 16 }, // 2판(12-19 · 기획 검수 지시: 머리 뒤 해 고리 → 월계 잎 고리)
+      a110: { f: "adj/adj_a110_2.png", w: 96, h: 96, idle: 4, fill: 1.0, foot: 1.0, cx: 0.500, ux: 0.438, cut: "adj/adj_a110_2_c.png", cutPad: 16 },
+      a111: { f: "adj/adj_a111.png", w: 96, h: 96, idle: 4, fill: 0.969, foot: 0.979, cx: 0.495, ux: 0.484, cut: "adj/adj_a111_c.png" },
+      a112: { f: "adj/adj_a112.png", w: 96, h: 96, idle: 4, fill: 0.99, foot: 0.99, cx: 0.385, ux: 0.391, cut: "adj/adj_a112_c.png" },
+      a113: { f: "adj/adj_a113_2.png", w: 96, h: 96, idle: 4, fill: 0.99, foot: 0.99, cx: 0.515, ux: 0.521, cut: "adj/adj_a113_2_c.png", cutPad: 16 },
       a114: { f: "adj/adj_a114.png", w: 96, h: 96, idle: 4, fill: 1.0, foot: 1.0, cx: 0.391, cut: "adj/adj_a114_c.png" },
-      a115: { f: "adj/adj_a115.png", w: 128, h: 128, idle: 4, fill: 0.977, foot: 0.984, cx: 0.465, cut: "adj/adj_a115_c.png" }, // 태초 · 12-19 컷씬 시트(이동 · 공격) 추가
-      a116: { f: "adj/adj_a116.png", w: 128, h: 128, idle: 4, fill: 0.977, foot: 0.984, cx: 0.414, cut: "adj/adj_a116_c.png" } // 태초 · 첫밤의 여신(12-19)
+      // cutPad = 컷씬 시트 칸 여백(px): 왼쪽 · 오른쪽 = cutPad, 위 = cutPad × 2. 날개 · 덤불 · 손의 빛이 칸 경계에서 잘리지 않게(12-22)
+      a115: { f: "adj/adj_a115.png", w: 128, h: 128, idle: 4, fill: 0.977, foot: 0.984, cx: 0.465, cut: "adj/adj_a115_2_c.png", cutPad: 16 }, // 태초 · 12-19 컷씬 시트(이동 · 공격) 추가
+      a116: { f: "adj/adj_a116.png", w: 128, h: 128, idle: 4, fill: 0.977, foot: 0.984, cx: 0.414, ux: 0.398, cut: "adj/adj_a116_c.png" } // 태초 · 첫밤의 여신(12-19)
     };
     function adjUiArt(id, o = {}) {
       const d = ADJ_DEFS[id];
       if (!d) return "";
       const sp = ADJ_SPRITES[id];
       if (sp) { // 그림이 있는 종: 대기 첫 프레임 · 실루엣 = 같은 그림을 검게
-        const s = Math.round((o.w || 60) * 1.2);
-        return `<span class="adj-spr${o.sil ? " is-sil" : ""}" style="width:${s}px;height:${s}px;background-image:url('${spriteUrl(sp.f)}');background-size:${s * sp.idle}px ${s}px" aria-hidden="true"></span>`;
+        // 12-22 가운데 맞춤: 보이는 그림의 가로 가운데(ux · 없으면 cx)를 칸 가운데로. 모든 창이 이 함수만 쓴다. 컷씬(o.raw)은 전용 시트와 자리가 같아야 해서 옮기지 않는다
+        const s = Math.round((o.w || 60) * 1.2), dx = o.raw ? 0 : Math.round((0.5 - (sp.ux || sp.cx)) * s);
+        return `<span class="adj-spr${o.sil ? " is-sil" : ""}" style="${dx ? `position:relative;left:${dx}px;` : ""}width:${s}px;height:${s}px;background-image:url('${spriteUrl(sp.f)}');background-size:${s * sp.idle}px ${s}px" aria-hidden="true"></span>`;
       }
       const w = Math.round(o.w || 60), h = Math.round((w * 4) / 3), g = d.grade, sil = !!o.sil;
       const c = sil ? "#05080f" : adjGradeColor(g), c2 = sil ? "#05080f" : shadeHex(c, -0.42);
@@ -11528,7 +11585,7 @@
     function adjUiBannerSlide(d, i) {
       const col = adjGradeColor(d.grade), nm = escapeHtml(adjName(d.id));
       return `
-        <button type="button" class="gb-slide adj-gb" data-i="${i}" onclick="gbOpen(${i})" aria-label="${nm}" style="--gc:${col}">
+        <button type="button" class="gb-slide adj-gb adj-g${d.grade}" data-i="${i}" onclick="gbOpen(${i})" aria-label="${nm}" style="--gc:${col}">
           <div class="gb-art">${adjUiArt(d.id, { w: 72 })}</div>
           <div class="gb-info">
             <div class="gb-tag adj-gb-tag">${escapeHtml(ADJ_GRADES[d.grade].name)} ${escapeHtml(adjUiKindLabel("adj"))}</div>
@@ -11562,7 +11619,7 @@
     }
 
     // ── A-1 공개 연출(부관 전용 · 카드 · 룬 연출은 그대로): #cr-reveal 틀을 같이 쓴다
-    //  뒤집기 전 = 나온 부관의 검은 실루엣 + 중립색 테두리(등급 노출 없음). 누르면 뒤집힌다
+    //  뒤집기 전 = 나온 부관의 검은 실루엣 + 중립색 테두리 · 에픽부터 등급 빛(crHintCls = 카드 · 룬과 같은 기준). 누르면 뒤집힌다
     //  레전드 · 신화 · 태초 = 컷씬(오른쪽 보며 이동 1.5초 → 공격 1초 → 빔 → 이름 · 등급 강조). 레전드 중복만 컷씬 없이 빔 빛
     //  빔: 레전드 < 신화 < 태초 순으로 굵기 · 빛줄기 수 · 테두리 광이 커진다. 빛줄기 + 반짝이 합 = 5 · 10 · 12(12 이하) · 흔들림 없음
     const ADJ_CUT = { move: 1500, atk: 1000, beam: 850, name: 1000 };
@@ -11580,7 +11637,7 @@
       el.querySelector("#cr-reveal-grid").innerHTML = res.map((r, i) => {
         const col = adjGradeColor(r.grade);
         const badge = r.sym ? `<span class="cr-new adj-symb">${adjL("adj.badge_sym", "심볼")}</span>` : r.isNew ? `<span class="cr-new">NEW</span>` : "";
-        return `<button type="button" data-i="${i}" onclick="adjUiRevealAt(${i})" class="cr-slot cr-slot-card adj-slot${big ? " is-big" : ""}" style="width:${w}px;height:${h}px;--gc:${col}"><div class="cr-flip"><div class="cr-back adj-back">${adjUiArt(r.id, { w: aw, sil: true })}</div><div class="cr-front adj-front">${adjUiArt(r.id, { w: aw })}<span class="adj-fgrade">${escapeHtml(ADJ_GRADES[r.grade].name)}</span><span class="adj-fname">${escapeHtml(adjName(r.id))}</span>${badge}</div></div></button>`;
+        return `<button type="button" data-i="${i}" onclick="adjUiRevealAt(${i})" class="cr-slot cr-slot-card adj-slot adj-g${r.grade}${big ? " is-big" : ""}" style="width:${w}px;height:${h}px;--gc:${col}"><div class="cr-flip"><div class="cr-back adj-back${crHintCls(r.grade)}">${adjUiArt(r.id, { w: aw, sil: true })}</div><div class="cr-front adj-front">${adjUiArt(r.id, { w: aw })}<span class="adj-fgrade">${escapeHtml(ADJ_GRADES[r.grade].name)}</span><span class="adj-fname">${escapeHtml(adjName(r.id))}</span>${badge}</div></div></button>`;
       }).join("") + (extra.length ? `<div class="w-full text-center text-xs text-slate-400">${ticketMoreText(extra.length)}</div>` : "");
       const list = el.querySelector("#cr-reveal-list");
       list.classList.add("hidden");
@@ -11621,7 +11678,7 @@
       const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const rays = Array.from({ length: F.rays - 1 }, (_, k) => { const a = (k % 2 ? 1 : -1) * (5 + Math.floor(k / 2) * 6); return `<i class="adj-cut-ray" style="--ra:${a}deg"></i>`; }).join("");
       const sps = Array.from({ length: F.sp }, (_, k) => `<i class="adj-cut-sp" style="left:${30 + ((k * 61) % 62)}%;top:${22 + ((k * 37) % 56)}%;animation-delay:${(k * 0.07).toFixed(2)}s"></i>`).join("");
-      fxEl.innerHTML = `<div class="cr-dim"></div><div class="adj-cut adj-cut-g${r.grade}${still ? " is-still" : ""}" style="--gc:${col};--bh:${F.bh}px;--bg:${F.bg}px${sp ? `;--ah:${cs}px;--aw:${Math.round(cs * 0.9)}px` : ""}"><div class="adj-cut-stage"><div class="adj-cut-unit is-move"><div class="adj-cut-bob">${adjUiArt(r.id, { w: artW })}</div><i class="adj-cut-orb"></i></div><i class="adj-cut-beam"></i>${rays}${sps}</div><div class="adj-cut-name"><div class="adj-cut-grade">${escapeHtml(ADJ_GRADES[r.grade].name)}</div><div class="adj-cut-nm">${escapeHtml(adjName(r.id))}</div></div></div>`;
+      fxEl.innerHTML = `<div class="cr-dim"></div><div class="adj-cut adj-cut-g${r.grade}${still ? " is-still" : ""}" style="--gc:${col};--bh:${F.bh}px;--bg:${F.bg}px${sp ? `;--ah:${cs}px;--aw:${Math.round(cs * 0.9)}px` : ""}"><div class="adj-cut-stage"><div class="adj-cut-unit is-move"><div class="adj-cut-bob">${adjUiArt(r.id, { w: artW, raw: true })}</div><i class="adj-cut-orb"></i></div><i class="adj-cut-beam"></i>${rays}${sps}</div><div class="adj-cut-name"><div class="adj-cut-grade">${escapeHtml(ADJ_GRADES[r.grade].name)}</div><div class="adj-cut-nm">${escapeHtml(adjName(r.id))}</div></div></div>`;
       const cut = fxEl.querySelector(".adj-cut"), unit = fxEl.querySelector(".adj-cut-unit"), stage = fxEl.querySelector(".adj-cut-stage");
       if (sp && R.res.length === 1) { // 1회 뽑기(큰 카드 1장): 키운 그림이 카드에 겹치지 않게 컷씬 묶음을 카드 아래로 내린다(이름 줄이 화면 밖으로 나가지 않는 만큼만)
         const card = document.querySelector("#cr-reveal-grid .cr-slot"), cr = card ? card.getBoundingClientRect() : null;
@@ -11651,7 +11708,8 @@
           if (adjRv !== R || ended || !bob.isConnected) return;
           const el = document.createElement("span");
           el.className = "adj-cut-spr";
-          el.style.cssText = `width:${cs}px;height:${cs}px;--cs:${cs}px;background-image:url('${spriteUrl(sp.cut)}');background-size:${cs * 4}px ${cs * 2}px`;
+          const pad = sp.cutPad || 0, k = cs / sp.w, c2 = k * (sp.w + pad * 2); // 여백이 있는 시트: 몸 크기 · 자리는 그대로, 칸만 넓게
+          el.style.cssText = `left:${-k * pad}px;top:${-k * pad * 2}px;width:${c2}px;height:${c2}px;--cs:${c2}px;background-image:url('${spriteUrl(sp.cut)}');background-size:${c2 * 4}px ${c2 * 2}px`;
           bob.appendChild(el);
           bob.classList.add("has-cut");
         };
@@ -11676,8 +11734,12 @@
           if (done) done();
         }, 460));
       };
-      if (adjRvNeedCut(R.res[i])) adjUiCutscene(i, fin);
-      else fin();
+      if (adjRvNeedCut(R.res[i])) { adjUiCutscene(i, fin); return; }
+      // 에픽 = 뒤집기 직전 빛이 모인다(카드 · 룬과 같은 cr-charge · 같은 시간). 동작 줄이기 = 바로 뒤집기
+      const slot = document.querySelector(`#cr-reveal-grid [data-i="${i}"]`);
+      if (R.res[i].grade !== 4 || !slot || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) { fin(); return; }
+      slot.classList.add("cr-charge");
+      R.timers.push(setTimeout(() => { slot.classList.remove("cr-charge"); fin(); }, crPreFxMs(4)));
     }
     window.adjUiRevealAt = function (i) {
       const R = adjRv;
@@ -11734,7 +11796,7 @@
         if (!on) return `<div class="adj-slotc is-lock" data-adjslot="${i}"><span class="adj-slotc-in">${uiIcon("lock", 16)}<span class="adj-slotc-lv">${adjUiSlotName(i)}</span></span></div>`;
         if (!id) return `<button type="button" onclick="adjUiSlotTap(${i})" class="adj-slotc is-empty" data-adjslot="${i}"><span class="adj-slotc-in"><span class="adj-slotc-plus">+</span><span class="adj-slotc-lv">${adjUiSlotName(i)}</span></span></button>`;
         const d = ADJ_DEFS[id];
-        return `<button type="button" onclick="adjUiOpenDetail('${id}')" class="adj-slotc is-on" data-adjslot="${i}" style="--gc:${adjGradeColor(d.grade)}" title="${escapeHtml(adjName(id))}"><span class="adj-slotc-in">${adjUiArt(id, { w: 30 })}<span class="adj-slotc-nm">${escapeHtml(adjName(id))}</span></span></button>`;
+        return `<button type="button" onclick="adjUiOpenDetail('${id}')" class="adj-slotc is-on adj-g${d.grade}" data-adjslot="${i}" style="--gc:${adjGradeColor(d.grade)}" title="${escapeHtml(adjName(id))}"><span class="adj-slotc-in">${adjUiArt(id, { w: 30 })}<span class="adj-slotc-nm">${escapeHtml(adjName(id))}</span></span></button>`;
       }).join("");
       return `<div class="adj-slots" aria-label="${adjL("adj.equip_title", "부관 장착")}">${cells}</div>`;
     }
@@ -11743,7 +11805,7 @@
       const c = adjOwnedCount(), eq = adjEquipped();
       const cells = list.map((d) => {
         const e = adjEntry(d.id), has = e.n > 0, on = eq.includes(d.id);
-        return `<button type="button" onclick="adjUiOpenDetail('${d.id}')" class="relative flex flex-col items-center gap-0.5 rounded-lg p-1 bg-slate-900/70 border ${on ? "border-emerald-400" : "border-slate-700"} hover:border-amber-300" title="${escapeHtml(adjName(d.id))}" style="--gc:${adjGradeColor(d.grade)}">
+        return `<button type="button" onclick="adjUiOpenDetail('${d.id}')" class="relative flex flex-col items-center gap-0.5 rounded-lg p-1 bg-slate-900/70 border ${on ? "border-emerald-400" : "border-slate-700"} hover:border-amber-300 adj-g${d.grade}" title="${escapeHtml(adjName(d.id))}" style="--gc:${adjGradeColor(d.grade)}">
           ${adjUiThumb(d.id, 42, has)}
           <span class="cr-name adj-cname${has ? "" : " is-dim"}${adjName(d.id).split(" ").some((w) => w.length > 10) ? " is-long" : ""}">${escapeHtml(adjName(d.id))}</span>
           <span class="text-[9px] leading-none font-bold ${has ? "text-amber-300" : "text-slate-600"}" style="display:inline-flex;align-items:center;height:13px">${has ? (e.lb > 0 ? `${uiIcon("star", 9)}${e.lb}` : `${uiIcon("starOutline", 9)}0`) : adjL("adj.not_owned", "미보유")}${has && e.n > 1 ? ` <span class="text-slate-400">×${e.n}</span>` : ""}</span>
@@ -11780,7 +11842,7 @@
       const art = document.getElementById("cr-detail-art"), key = d.id + (has ? "" : ":sil");
       if (art.dataset.id !== key) {
         art.dataset.id = key;
-        art.innerHTML = `<div class="adj-dart" style="--gc:${col}">${adjUiArt(d.id, { w: 108, sil: !has })}</div>`;
+        art.innerHTML = `<div class="adj-dart adj-g${d.grade}" style="--gc:${col}">${adjUiArt(d.id, { w: 108, sil: !has })}</div>`;
       }
       const slot = adjSlotOf(d.id), eq = adjEquipped(), open = adjSlotCount(), free = eq.findIndex((x, i) => i < open && x == null);
       const row = (k, v) => `<div class="flex justify-between gap-3"><span class="text-slate-400">${k}</span><b class="text-slate-100">${v}</b></div>`;
@@ -11882,7 +11944,7 @@
       const title = tkL("adj.codex_title", "부관 도감").join(" ");
       if (titleEl.textContent !== title) titleEl.innerHTML = `<span class="inline-flex items-center gap-1.5">${CODEX_BOOK_SVG.replace('width="22" height="22"', 'width="20" height="20"')}<span>${escapeHtml(title)}</span></span>`;
       const got = (g) => ADJ_BY_GRADE[g].filter((d) => adjOwned(d.id)).length;
-      const tabs = popTabsRow(ADJ_GRADES.map((G) => ({ id: `cg${G.g}`, icon: `<span class="adj-cdot" style="background:${adjGradeColor(G.g)}"></span>`, label: G.name, title: `${G.name} · ${got(G.g)}/${G.count}`, on: adjUiCodexGrade === G.g, onclick: `adjUiCodexGradeSet(${G.g})` })), "codex-tabs");
+      const tabs = popTabsRow(ADJ_GRADES.map((G) => ({ id: `cg${G.g}`, icon: `<span class="adj-cdot adj-g${G.g}" style="background:${adjGradeColor(G.g)}"></span>`, label: G.name, title: `${G.name} · ${got(G.g)}/${G.count}`, on: adjUiCodexGrade === G.g, onclick: `adjUiCodexGradeSet(${G.g})` })), "codex-tabs");
       const G = ADJ_GRADES[adjUiCodexGrade], col = adjGradeColor(G.g);
       const head = `<div class="flex items-center justify-center gap-2 mb-1.5 text-[11px] font-bold leading-none"><span style="color:${col}">${escapeHtml(G.name)}</span><span class="tabular-nums text-slate-300">${got(G.g)}/${G.count}</span></div>`;
       const st = (k, v) => `<span class="whitespace-nowrap">${k} <b class="text-slate-200">${v}</b></span>`;
@@ -12236,8 +12298,11 @@
     // ── 공개 연출(뽑기 · 티켓 공용): 「?」를 누르면 카드는 뒤집히고 룬은 돌이 깎여 드러난다
     //  에픽 이상은 뒤집기 전 테두리 빛이 다르다(이미 결정된 결과라 §0과 무관). 레전드 = 화면 어두워짐 + 금빛 기둥, 신화 = 0.5초 정지 → 성운 폭발 + 이름 크게
     let crReveal = null;
+    // 뒤집기 전 등급 빛: 카드 · 룬 · 부관이 모두 이 기준 하나를 읽는다(에픽부터)
+    const CR_HINT_MIN = 4;
+    const crHintCls = (grade) => (grade >= CR_HINT_MIN ? ` cr-hint${grade}` : "");
     function crBackHtml(kind, i, grade) {
-      const hint = grade >= 4 ? ` cr-hint${grade}` : "";
+      const hint = crHintCls(grade);
       if (kind === "card") {
         return `<div class="cr-back${hint}"><svg viewBox="0 0 100 150" width="100%" height="100%" aria-hidden="true"><rect x="3" y="3" width="94" height="144" rx="7" fill="#1e1b4b" stroke="#818cf8" stroke-width="3"/><rect x="10" y="10" width="80" height="130" rx="4" fill="none" stroke="#6366f1" stroke-width="1" stroke-dasharray="4 3"/><circle cx="50" cy="75" r="24" fill="#312e81" stroke="#a5b4fc" stroke-width="2"/><text x="50" y="87" text-anchor="middle" font-size="34" font-weight="900" font-family="system-ui,sans-serif" fill="#e0e7ff">?</text></svg></div>`;
       }
@@ -31009,7 +31074,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-22.271";
+    const BUILD_ID = "2026-12-22.272";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
