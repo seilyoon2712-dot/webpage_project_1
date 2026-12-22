@@ -11915,8 +11915,9 @@
         : adjScreenOff(0, rc * 1.2 + ra * 1.12 + 14);
       return { x: Math.max(ra, Math.min(cw - ra, c.x + o.x)), y: Math.max(ra + 42, Math.min(ch - ra * 1.05 - 6, c.y + o.y)) }; // 아래 한계 = 발끝(반경 × 1.012)이 맵 안에 남게(12-19 · 태초 크기)
     }
-    // 칸 상태: man = 직접 옮긴 부관(tx · ty = 가는 자리). 아니면 지휘관 좌 · 우 · 하에 걷지 않고 바로 붙는다(지휘관이 걷는 중이면 도착할 자리 기준)
-    //  지휘관을 직접 옮긴 동안(c.manual)은 옮기지 않은 부관도 있던 자리에 남는다 · 다시 붙는 때 = 정렬 · 사냥 배치 · 본진 복귀(지휘관이 자동 자리로 돌아가는 버튼 = adjUiHome) · 재접속
+    // 칸 상태: tx · ty = 가는 자리 · man = 직접 옮긴 부관. 아니면 목표 = 지휘관이 도착할 자리의 좌 · 우 · 하
+    //  12-22 .269(사용자): 이미 나와 있는 부관은 걸어서 간다(지휘관과 동시에 · 같은 걸음). 바로 나타나는 때 = 새로 장착 · 교체 · 접속 직후 · 화면 방향이나 맵 크기가 바뀔 때
+    //  지휘관을 직접 옮긴 동안(c.manual)은 옮기지 않은 부관도 있던 자리에 남는다 · 다시 붙는 때(걸어서) = 정렬 · 사냥 배치 · 본진 복귀(지휘관이 자동 자리로 돌아가는 버튼 = adjUiHome)
     function adjClampPos(r, x, y) { // 옮길 수 있는 범위 = 지휘관(moveCommanderTo)과 같은 규칙 · 아래 한계만 발끝 기준
       let fx = Math.max(r, Math.min(cw - r, x));
       if (fx >= dividerX && fx < dividerX + r) fx = dividerX + r + 4;
@@ -11939,30 +11940,46 @@
       a.y += (dy / dist) * st;
       a.walkPhase += dt * 11;
       if (Math.abs(dx) > 0.5) a.facing = dx >= 0 ? 1 : -1;
-      if (ob) { const o = obstacleOut(ob, a.x, a.y, a.r); if (o) { a.x = o.x; a.y = o.y; } }
+      if (ob) {
+        const h = obstacleHit(ob, a.x, a.y, a.r);
+        if (h) { // 정면으로 막혀도 서지 않게: 목표 쪽 둘레를 따라 한 걸음 돈다
+          const [A, B] = obAxes(ob, a.r), px = a.tx - ob.cx, py = a.ty - ob.cy;
+          const d = Math.atan2((px * ob.D.x + py * ob.D.y) / B, (px * ob.R.x + py * ob.R.y) / A) - h.th, w = Math.atan2(Math.sin(d), Math.cos(d));
+          const o = obstacleBodyAt(ob, a.r, h.th + Math.sign(w || 1) * Math.min(Math.abs(w), st / Math.max(A, B)), 1.01);
+          a.x = o.x; a.y = o.y;
+        }
+      }
       return true;
     }
+    function adjHome(i, a, goal, rc, ob) { // 지휘관 좌 · 우 · 하(허수아비 · 보스 몸과 겹치면 그 둘레로 — 안쪽을 목표로 잡으면 제자리걸음이 된다)
+      const t = adjSlotTarget(i, a, goal, rc);
+      return (ob && obstacleOut(ob, t.x, t.y, a.r)) || t;
+    }
+    const adjView = { key: "", until: 0 }; // 화면 방향 · 맵 크기가 바뀐 직후(지휘관 자리가 다시 잡히는 동안)는 걷지 않고 바로 맞춘다
     function adjFieldSync(time) {
       const dt = Math.max(0, Math.min(0.1, time - adjFieldT));
       adjFieldT = time;
       if (spectatingMemberKey) return; // 관전 중에는 내 부관 자리를 그대로 둔다
       const c = state.commander, eq = c.placed ? adjEquipped() : [null, null, null], goal = { x: c.tx, y: c.ty };
+      const vk = [isPortrait, cw, ch].join();
+      if (vk !== adjView.key) { if (adjView.key) adjView.until = time + 0.5; adjView.key = vk; }
+      const jump = time < adjView.until;
+      let ob = null; // 자리 · 걸음이 사냥터에 걸칠 때만 만든다
+      const obOf = (x0, x1, r) => (Math.max(x0, x1) >= dividerX - r ? ob || (ob = huntObstacle()) : null);
       for (let i = 0; i < adjField.length; i++) {
         const id = eq[i] && ADJ_DEFS[eq[i]] ? eq[i] : null;
         let a = adjField[i];
         if (!id) { adjField[i] = null; if (adjSel === i) adjSel = null; continue; }
         if (!a || a.id !== id) {
-          const d = ADJ_DEFS[id], r = adjFieldR(d.grade), t = adjSlotTarget(i, { r }, goal);
+          const d = ADJ_DEFS[id], r = adjFieldR(d.grade), t = adjHome(i, { r }, goal, commanderR(), obOf(goal.x, goal.x, r * 4));
           a = adjField[i] = { id, grade: d.grade, r, slot: i, x: t.x, y: t.y, tx: t.x, ty: t.y, man: false, placed: true, facing: c.facing || 1, walkPhase: 0, recoil: 0 };
         }
         const r0 = a.r;
         a.r = adjFieldR(a.grade); // 화면 방향이 바뀌면 유닛처럼 반경도 바뀐다
         if (r0 !== a.r) { const p = adjClampPos(a.r, a.x, a.y), q = adjClampPos(a.r, a.tx, a.ty); a.x = p.x; a.y = p.y; a.tx = q.x; a.ty = q.y; } // 방향 전환 = 맵 안으로만 보정
-        if (a.man) adjWalk(a, dt, a.x >= dividerX - a.r || a.tx >= dividerX ? huntObstacle() : null);
-        else {
-          if (!c.manual) { const t = adjSlotTarget(i, a, goal); a.x = a.tx = t.x; a.y = a.ty = t.y; }
-          a.facing = c.facing;
-        }
+        if (!a.man && !c.manual) { const t = adjHome(i, a, goal, commanderR(), obOf(goal.x, goal.x, a.r * 4)); a.tx = t.x; a.ty = t.y; }
+        if (jump && !a.man) { a.x = a.tx; a.y = a.ty; }
+        if (!adjWalk(a, dt, obOf(a.x, a.tx, a.r)) && !a.man) { a.x = a.tx; a.y = a.ty; a.facing = c.facing; } // 도착 = 제자리 · 지휘관과 같은 방향(걷는 동안은 가는 방향)
         a.recoil = adjRt[i] ? adjRt[i].recoil : 0; // 반동 값은 ADJ-CORE(맞출 때 1 → 초당 5씩 0)
       }
     }
@@ -11982,32 +11999,29 @@
       const eq = adjOfMember(watched.memberKey), pos = watched.adjP || []; // 12-22 .268: 상대가 직접 옮긴 자리(없으면 좌 · 우 · 하)
       let F = adjRemote.get(watched.memberKey);
       if (!F) adjRemote.set(watched.memberKey, (F = [null, null, null]));
-      const dt = Math.max(0, Math.min(0.1, time - (F.t || time)));
-      F.t = time;
+      const dt = Math.max(0, Math.min(0.1, time - (F.t || time))), vk = [isPortrait, cw, ch].join();
+      const jump = !(time - F.t < 1) || F.vk !== vk; // 처음 보일 때(다시 보러 왔을 때 포함) · 화면 방향이 바뀔 때만 바로
+      F.t = time; F.vk = vk;
+      const wi = typeof watched.activeDummyIdx === "number" && DUMMIES[watched.activeDummyIdx] ? watched.activeDummyIdx : 0;
+      const ob = watched.boss ? null : obstacleEllipse("dummy", dividerX + (cw - dividerX) * 0.68, ch * 0.5, getDummyRadius(wi), spriteManifest && spriteManifest.dummies && spriteManifest.dummies[wi]);
       const look = typeof rc.look === "string" && SKIN_DEFS.some((d) => d.id === rc.look) ? rc.look : Math.floor(Number(rc.look) || 0);
       const rcR = getCommanderRadius(look);
       for (let i = 0; i < F.length; i++) {
         const id = eq[i] && ADJ_DEFS[eq[i]] ? eq[i] : null;
         if (!id) { F[i] = null; continue; }
         let a = F[i];
-        const fresh = !a || a.id !== id;
+        const fresh = jump || !a || a.id !== id;
         if (fresh) a = F[i] = { id, grade: ADJ_DEFS[id].grade, r: adjFieldR(ADJ_DEFS[id].grade), slot: i, x: 0, y: 0, placed: true, facing: 1, walkPhase: 0, recoil: 0, remote: true };
         a.r = adjFieldR(a.grade);
-        if (pos[i]) { // 옮긴 부관: 처음 보면 그 자리, 보는 동안 바뀌면 걸어간다
-          const p = adjClampPos(a.r, pos[i][0], pos[i][1]);
-          a.tx = p.x; a.ty = p.y;
-          if (fresh || !a.man) { if (fresh) { a.x = p.x; a.y = p.y; } a.man = true; }
-          if (!adjWalk(a, dt, null) && rc.recoil > 0.9) a.facing = rc.facing;
-        } else {
-          const t = adjSlotTarget(i, a, rc, rcR);
-          a.x = t.x; a.y = t.y; a.man = false;
-          a.facing = rc.facing;
-        }
+        const p = pos[i] ? adjClampPos(a.r, pos[i][0], pos[i][1]) : adjHome(i, a, rc, rcR, ob); // 옮긴 자리 · 없으면 상대 지휘관 좌 · 우 · 하
+        a.tx = p.x; a.ty = p.y; a.man = !!pos[i];
+        if (fresh) { a.x = p.x; a.y = p.y; }
+        if (!adjWalk(a, dt, ob) && (!a.man || rc.recoil > 0.9)) a.facing = rc.facing;
         a.recoil = rc.recoil || 0;
         adjUiDraw(g, a, time);
       }
     }
-    function adjUiHome() { // 지휘관이 자동 자리로 돌아가는 버튼(정렬 · 사냥 배치 · 본진 복귀): 옮긴 부관도 지휘관 좌 · 우 · 하로 바로(자리는 다음 그리기에서 adjFieldSync가 잡는다)
+    function adjUiHome() { // 지휘관이 자동 자리로 돌아가는 버튼(정렬 · 사냥 배치 · 본진 복귀): 옮긴 부관도 지휘관 좌 · 우 · 하로 걸어간다(목표는 다음 그리기에서 adjFieldSync가 잡는다)
       for (const a of adjField) if (a) a.man = false;
     }
     function adjUiAlign() { adjUiHome(); adjSel = null; } // 「유닛 정렬」
@@ -30956,7 +30970,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-22.268";
+    const BUILD_ID = "2026-12-22.269";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
