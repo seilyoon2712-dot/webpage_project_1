@@ -24581,24 +24581,26 @@
       updateHUD();
     };
 
-    // 단계별 자동 강화(AUTO_TICK_SEC마다, 본진 유닛 대상). 자동 판매로 지정한 단계는 강화하지 않는다
+    // 단계별 자동 강화(AUTO_TICK_SEC마다, 본진 유닛 대상). 자동 정화를 켠 43강~은 정화가 우선이라 강화하지 않는다
+    //  15~42강은 자동 정화가 켜져 있어도 강화를 계속한다(12-22 사용자 크리티컬) — 정화는 충전 100%일 때 1기뿐이고 같은 틱에서 정화가 먼저 돈다 · 골드 부족 · 숙련 상한으로 정화하지 못할 때도 강화는 계속
     // 사용자 12-08: 순서 토글 — 낮은 등급 우선(오름차순) / 높은 등급 우선(내림차순).
     //  그 틱의 대상 유닛을 순서대로 강화하다 골드가 모자란 유닛을 만나면 거기서 멈춘다
     //  (높은 등급 우선일 때 낮은 등급이 골드를 먼저 써 버려 상위 강화가 한없이 밀리지 않도록)
     function sortByAutoOrder(list, order) {
       return list.sort(order === "high" ? (a, b) => b.tier - a.tier : (a, b) => a.tier - b.tier);
     }
+    const autoSellFirst = (tier) => !!state.autoSellTiers[tier] && !!CRYSTAL_SELL[tier];
     function runAutoEnhanceTick() {
       let changed = false;
       const pick = [];
       for (const u of state.units) { // 19-E: 고정 상한(45기) 제거
         if (!u || u.inHunt || u.inZone || u.tier > AUTO_ENH_LAST_TIER) continue;
-        if (!state.autoEnhanceTiers[u.tier] || state.autoSellTiers[u.tier]) continue;
+        if (!state.autoEnhanceTiers[u.tier] || autoSellFirst(u.tier)) continue;
         pick.push(u);
       }
       sortByAutoOrder(pick, state.autoEnhanceOrder);
       for (const u of pick) {
-        if (!state.units.includes(u) || !state.autoEnhanceTiers[u.tier] || state.autoSellTiers[u.tier] || u.tier > AUTO_ENH_LAST_TIER) continue;
+        if (!state.units.includes(u) || !state.autoEnhanceTiers[u.tier] || autoSellFirst(u.tier) || u.tier > AUTO_ENH_LAST_TIER) continue;
         if (state.gold < getEnhanceCostPaid(u.tier)) break;
         progEnhAuto = true;
         try { attemptEnhanceUnit(u, true); } finally { progEnhAuto = false; }
@@ -31299,7 +31301,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-22.276";
+    const BUILD_ID = "2026-12-22.277";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
