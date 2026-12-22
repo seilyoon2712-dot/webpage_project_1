@@ -311,9 +311,15 @@
       </section>
       <!-- 12-14 월정액 지급(테스트용): users/{uid}.sub.until(KST 날짜 번호 · 마지막 이용일) — 남은 기간에 +30일 · 최대 90일 -->
       <section id="gtab-sub" class="hidden space-y-3">
-        <div class="text-xs text-slate-400">월정액 부여 · 연장 · 회수(결제와 무관). 부여 = 남은 기간에 30일(오늘 포함 90일을 넘기면 거절) · 회수 = 월정액 삭제. 대상 = 계정 DB에서 고른 계정.</div>
+        <div class="text-xs text-slate-400" style="white-space:normal">월정액 4종 부여 · 연장 · 회수(결제와 무관 · 상품마다 따로 셈). 부여 = 남은 기간에 30일(오늘 포함 90일을 넘기면 그 상품만 거절) · 부여한 날 당일분 우편이 바로 갑니다. 대상 = 계정 DB에서 고른 계정.</div>
+        <div id="sub-kinds" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <label class="flex items-center gap-1 whitespace-nowrap"><input type="checkbox" data-sub-kind="credit" checked /> 크레딧 하루 10</label>
+          <label class="flex items-center gap-1 whitespace-nowrap"><input type="checkbox" data-sub-kind="adj" /> 부관 스카웃 티켓 하루 1장</label>
+          <label class="flex items-center gap-1 whitespace-nowrap"><input type="checkbox" data-sub-kind="card" /> 카드 뽑기 티켓 하루 2장</label>
+          <label class="flex items-center gap-1 whitespace-nowrap"><input type="checkbox" data-sub-kind="rune" /> 룬 뽑기 티켓 하루 1장</label>
+        </div>
         <div class="flex flex-wrap items-center gap-2 text-xs">
-          <button id="btn-sub-give" class="btn bg-emerald-600 text-white">+30일 부여 · 연장</button><button id="btn-sub-clear" class="btn bg-rose-800 text-white">회수</button>
+          <button id="btn-sub-give" class="btn bg-emerald-600 text-white">고른 상품 +30일</button><button id="btn-sub-give-all" class="btn bg-emerald-800 text-white">4종 모두 +30일</button><button id="btn-sub-clear" class="btn bg-rose-800 text-white">고른 상품 회수</button>
         </div>
         <div id="sub-list" class="text-xs space-y-1.5"></div>
         <div id="sub-msg" class="text-xs min-h-[1rem]"></div>
@@ -1412,6 +1418,9 @@
       shop: "상점 구매", gacha: "뽑기", statReset: "스탯 초기화", crystalReset: "크리스탈 스탯 초기화", presetSlot: "프리셋 칸 열기", nick: "닉네임 변경",
       legacy: "이전 기록", admin: "관리자 편집", unmatched: "장부 밖 변화 보정" };
     const crReasonText = (r) => CR_REASON_LABEL[r] || r || "-";
+    // 장부 대상 이름표(12-22 부관 버전): 게임이 남기는 대상 id → 읽는 이름. 목록에 없는 id 는 글자 그대로 보여 준다
+    const CR_TARGET_LABEL = { adj_1: "부관 뽑기 1회", adj_11: "부관 뽑기 11회" };
+    const crTargetText = (i) => CR_TARGET_LABEL[i] || i || "";
     const crShortTime = (ms) => { if (!ms) return "-"; const d = new Date(ms), p = (n) => String(n).padStart(2, "0"); return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }; // 칸이 좁아 짧게 · 전체 시각은 title
     const crInt = (v) => (typeof v === "number" && Number.isFinite(v) ? Math.floor(v) : 0);
     // 관리자 크레딧 편집 → 장부 줄 + 사유별 합(등식 유지). 합계가 아직 없는 계정(장부 이전)은 지금까지의 누계를 「이전 기록」으로 먼저 넣는다
@@ -1442,7 +1451,7 @@
         const off = sum !== total ? `<tr class="border-t border-slate-800 text-amber-300"><td class="py-0.5 pr-2" style="white-space:normal;overflow-wrap:anywhere">차이 · 다음 접속 때 보정</td><td class="text-right whitespace-nowrap">${esc((total - sum).toLocaleString())}</td></tr>` : "";
         return `<table class="text-[11px]" style="display:table;table-layout:fixed;width:100%"><colgroup><col /><col style="width:5.5rem" /></colgroup><thead><tr class="text-left text-slate-500"><th class="pr-2">${title}</th><th class="text-right">합</th></tr></thead><tbody>${rows || `<tr><td colspan="2" class="py-1 text-center text-slate-500">없음</td></tr>`}${off}<tr class="border-t border-slate-700 font-bold text-slate-200"><td class="py-0.5 pr-2">합계</td><td class="text-right">${esc(sum.toLocaleString())}</td></tr></tbody></table>`;
       };
-      const rows = log.slice(-CR_LOG_MAX).reverse().map((e) => `<tr class="border-t border-slate-800"><td class="py-0.5 pr-2 whitespace-nowrap text-slate-400" title="${esc(fmtTime(e.t))}">${esc(crShortTime(e.t))}</td><td class="pr-2 text-right ${e.d > 0 ? "text-emerald-300" : "text-rose-300"}">${e.d > 0 ? "+" : "−"}${esc(Math.abs(crInt(e.d)).toLocaleString())}</td><td class="pr-2" style="white-space:normal">${esc(crReasonText(String(e.r || "")))}${e.by ? ` <span class="text-slate-500">(${esc(e.by)})</span>` : ""}</td><td class="pr-2" style="white-space:normal;overflow-wrap:anywhere">${esc(e.i || "")}</td><td class="text-right">${esc(crInt(e.b).toLocaleString())}</td></tr>`).join("");
+      const rows = log.slice(-CR_LOG_MAX).reverse().map((e) => `<tr class="border-t border-slate-800"><td class="py-0.5 pr-2 whitespace-nowrap text-slate-400" title="${esc(fmtTime(e.t))}">${esc(crShortTime(e.t))}</td><td class="pr-2 text-right ${e.d > 0 ? "text-emerald-300" : "text-rose-300"}">${e.d > 0 ? "+" : "−"}${esc(Math.abs(crInt(e.d)).toLocaleString())}</td><td class="pr-2" style="white-space:normal">${esc(crReasonText(String(e.r || "")))}${e.by ? ` <span class="text-slate-500">(${esc(e.by)})</span>` : ""}</td><td class="pr-2" style="white-space:normal;overflow-wrap:anywhere">${esc(crTargetText(String(e.i || "")))}</td><td class="text-right">${esc(crInt(e.b).toLocaleString())}</td></tr>`).join("");
       return head + `<div id="cr-ledger" class="border border-slate-800 rounded-lg p-1.5">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><div class="min-w-0">${side("in", crInt(sca.crIn), "얻음 — 사유")}</div><div class="min-w-0">${side("out", crInt(sca.crOut), "씀 — 사유")}</div></div>
           <div class="mt-1.5 text-[11px] text-slate-500">최근 ${log.length}줄(최대 ${CR_LOG_MAX})</div>
@@ -1545,7 +1554,7 @@
     }
     // 지시서 32-2 하드 초기화: 진행 초기화 + 우편 전부 · 쿠폰 수령 기록 · 관리자 부여 값 삭제(로그인 계정 · 닉네임 점유 유지)
     //  쿠폰 기록은 collectionGroup 질의 금지(규칙) → coupons 목록을 읽고 coupons/{code}/claims/{uid}를 경로로 직접 지운다
-    const HARD_RESET_ITEMS = ["게임 진행 데이터(일반 초기화와 같음)", "우편 전부(받은 우편 · 안 받은 우편)", "쿠폰 수령 기록(같은 쿠폰을 다시 쓸 수 있게)", "관리자 부여 값(드랍 버프 dropBoostUntil)"];
+    const HARD_RESET_ITEMS = ["게임 진행 데이터(일반 초기화와 같음)", "우편 전부(받은 우편 · 안 받은 우편)", "쿠폰 수령 기록(같은 쿠폰을 다시 쓸 수 있게)", "관리자 부여 값(드랍 버프 dropBoostUntil · 유닛 지급 표시 ttGrant · 월정액 4종 sub — 부여 기록은 남김)", "치트 의심 기록(cheatFlags)"];
     async function hardResetAccountCore(a, couponCodes, tally) {
       const mails = await getDocs(collection(db, "users", a.uid, "mail"));
       for (let i = 0; i < mails.docs.length; i += 400) {
@@ -1562,7 +1571,8 @@
         await batch.commit();
       }
       // 진행 초기화는 마지막(adminRev +1 → 접속 중인 게임이 우편 · 쿠폰이 지워진 뒤 재로드)
-      await updateDoc(doc(db, "users", a.uid), { ...resetFields(), dropBoostUntil: deleteField() });
+      // 12-22 부관 버전 전체 초기화: 치트 의심 기록 · 유닛 지급 표시도 지운다(예전 판 기록이 새 판 목록에 섞이지 않게 · 예전 지급 강까지 한 번에 저장되는 길을 닫게)
+      await updateDoc(doc(db, "users", a.uid), { ...resetFields(), dropBoostUntil: deleteField(), cheatFlags: deleteField(), ttGrant: deleteField(), sub: deleteField() }); // 12-22 월정액 4종도 지운다(부여 기록 subLog 는 남김)
       tally.mail += mails.docs.length;
       tally.claims += hit.length;
     }
@@ -1731,92 +1741,138 @@
     $("btn-mail-add-item").onclick = () => addItemRow("mail-items");
 
     // 12-14 월정액(테스트 지급) — 날짜 번호 = floor((ms + 9h) / 하루) · 게임의 출석 날짜 번호와 같다
-    // 12-14 월정액(서버 규칙 맞춤): users/{uid}.sub = { until(KST 날짜 번호 · 마지막 이용일), claim(마지막 발송일 날짜 번호 — 12-15부터 일일 10 CR 은 우편 지급) }
-    //  부여 = until ← max(until, 오늘−1) + 30 · claim 유지(점 경로) · 오늘 + 89를 넘으면 거절 · 회수 = sub 삭제
-    //  부여 기록 = 최상위 subLog: [{ by, at, act, days, until }] 최근 20건(관리자만 씀 · sub 삭제 뒤에도 남음)
+    // 12-14 월정액(서버 규칙 맞춤) · 12-22 4종: users/{uid}.sub = { until, claim(크레딧 · 종전 자리), adj · card · rune: { until, claim } } — 모두 KST 날짜 번호
+    //  until = 마지막 이용일 · claim = 마지막 발송일(일일 보상은 우편 지급). 상품마다 기간 · 발송일을 따로 센다
+    //  부여 = until ← max(until, 오늘−1) + 30 · claim 유지(점 경로) · 오늘 + 89를 넘으면 그 상품만 거절 · 회수 = 그 상품의 until 삭제(4종을 모두 고르면 sub 삭제)
+    //  부여 기록 = 최상위 subLog: [{ by, at, act, days, until, k(상품 · 없으면 크레딧) }] 최근 20건(관리자만 씀 · sub 삭제 뒤에도 남음)
     const subDayNo = (ms) => Math.floor((ms + KST_MS) / 86400000);
     const subDate = (n) => (n > 0 ? new Date(n * 86400000).toISOString().slice(0, 10) : "-");
     const subOf = (a) => (a && a.sub && typeof a.sub === "object" ? a.sub : {});
     const SUB_DAYS = 30, SUB_MAX_AHEAD = 89;
     const SUB_ACT = { give: "부여", ext: "연장", take: "회수" };
+    // === SUB-PRODUCTS BEGIN === (원본 = functions/subDaily.js 의 같은 이름 구역 — 고칠 때는 원본을 고치고 그대로 옮긴다 · functions/test/subDaily.test.js 가 대조)
+// path = 계정 문서 sub 아래 자리("" = sub 바로 아래) · id = 우편 id 머리(뒤에 날짜 번호) · kind = 우편 종류(클라이언트 문구 · 장부 출처) · item × n = 하루 보상
+const SUB_PRODUCTS = {
+  credit: { path: "", id: "sub_daily_", kind: "sub_daily", item: "credits", n: 10, title: "월정액 일일 보상 10 CR" },
+  adj: { path: "adj", id: "sub_adj_", kind: "sub_adj", item: "crt_adj_rand", n: 1, title: "월정액 일일 보상 부관 스카웃 티켓 1장" },
+  card: { path: "card", id: "sub_card_", kind: "sub_card", item: "crt_card_rand", n: 2, title: "월정액 일일 보상 카드 뽑기 티켓 2장" },
+  rune: { path: "rune", id: "sub_rune_", kind: "sub_rune", item: "crt_rune_rand", n: 1, title: "월정액 일일 보상 룬 뽑기 티켓 1장" }
+};
+const SUB_KEYS = ["credit", "adj", "card", "rune"];
+// 우편 문서(관리자 페이지의 즉시 지급도 같은 형식 · 같은 id). 수령 = 기존 우편 보상 경로
+//   표시는 클라이언트가 kind + n 으로 문구 키를 골라 쓴다. title 은 그 키를 모르는 판 · 관리자 화면용 예비 문구다
+function subProductMail(key, day, nowMs) {
+  const p = SUB_PRODUCTS[key];
+  return {
+    title: p.title, body: "",
+    items: [{ type: p.item, amount: p.n }],
+    createdAt: nowMs, claimedAt: null, from: "운영자", kind: p.kind, n: p.n, day
+  };
+}
+    // === SUB-PRODUCTS END ===
+    const SUB_LABEL = { credit: "크레딧", adj: "부관 티켓", card: "카드 티켓", rune: "룬 티켓" };
+    const subPart = (sub, k) => { const p = SUB_PRODUCTS[k].path; return p ? (sub[p] && typeof sub[p] === "object" ? sub[p] : {}) : sub; };
+    const subPath = (k, f) => (SUB_PRODUCTS[k].path ? `sub.${SUB_PRODUCTS[k].path}.${f}` : `sub.${f}`);
+    const subHas = (a, k) => (Number(subPart(subOf(a), k).until) || 0) > 0;
+    const subKindsPicked = () => [...document.querySelectorAll("#sub-kinds [data-sub-kind]")].filter((c) => c.checked).map((c) => c.dataset.subKind);
     function subRowHtml(a, today) {
-      const sb = subOf(a), until = Number(sb.until) || 0, left = until >= today ? until - today + 1 : 0, claim = Number(sb.claim) || 0;
-      const paid = Math.max(claim, Number(sb.mailDay) || 0); // 마지막 일일 우편 발송일(12-15: 받기 폐기 · 발송일은 sub.claim 칸에 적는다 — mailDay 칸이 생기면 큰 쪽)
-      const log = (Array.isArray(a.subLog) ? a.subLog : []).slice(-3).reverse().map((e) => `<div class="text-slate-500">· ${esc(new Date(Number(e.at) || 0).toLocaleString())} ${esc(SUB_ACT[e.act] || e.act || "")}${e.days ? ` ${Number(e.days)}일` : ""}${e.act === "take" ? "" : ` → ${subDate(Number(e.until) || 0)}`} <span class="text-slate-600">(${esc(String(e.by || "").slice(0, 6))})</span></div>`).join("");
-      return `<div class="rounded border border-slate-700 px-2 py-1"><div class="flex items-center gap-2"><span class="flex-1">${esc(a.loginId || "")} · ${esc(a.nickname || "")} — ${left > 0 ? `<b class="text-emerald-300">${left}일 남음</b>` : '<span class="text-slate-500">없음</span>'} · until ${subDate(until)} · 마지막 우편 ${paid === today ? "오늘" : subDate(paid)}</span>
-        <button data-sub-one="give" data-uid="${esc(a.uid)}" class="btn bg-emerald-700 text-white text-[11px] px-1.5 py-0.5">+30일</button><button data-sub-one="take" data-uid="${esc(a.uid)}" ${"sub" in a ? "" : "disabled"} class="btn bg-rose-900 text-white text-[11px] px-1.5 py-0.5 disabled:opacity-40">회수</button></div>${log}</div>`;
+      const sb = subOf(a);
+      const cells = SUB_KEYS.map((k) => {
+        const p = subPart(sb, k), until = Number(p.until) || 0, left = until >= today ? until - today + 1 : 0, paid = Number(p.claim) || 0;
+        return `<span class="whitespace-nowrap" title="until ${subDate(until)} · 마지막 우편 ${paid === today ? "오늘" : subDate(paid)}">${SUB_LABEL[k]} ${left > 0 ? `<b class="text-emerald-300">${left}일</b>` : '<span class="text-slate-500">없음</span>'}</span>`;
+      }).join('<span class="text-slate-700"> · </span>');
+      const log = (Array.isArray(a.subLog) ? a.subLog : []).slice(-4).reverse().map((e) => `<div class="text-slate-500">· ${esc(new Date(Number(e.at) || 0).toLocaleString())} ${esc(SUB_LABEL[e.k] || SUB_LABEL.credit)} ${esc(SUB_ACT[e.act] || e.act || "")}${e.days ? ` ${Number(e.days)}일` : ""}${e.act === "take" ? "" : ` → ${subDate(Number(e.until) || 0)}`} <span class="text-slate-600">(${esc(String(e.by || "").slice(0, 6))})</span></div>`).join("");
+      return `<div class="rounded border border-slate-700 px-2 py-1"><div class="flex flex-wrap items-center gap-x-2 gap-y-1"><span class="basis-full min-w-0" style="white-space:normal">${esc(a.loginId || "")} · ${esc(a.nickname || "")} — ${cells}</span>
+        <button data-sub-one="give" data-uid="${esc(a.uid)}" class="btn bg-emerald-700 text-white text-[11px] px-1.5 py-0.5 whitespace-nowrap">고른 상품 +30일</button><button data-sub-one="take" data-uid="${esc(a.uid)}" ${"sub" in a ? "" : "disabled"} class="btn bg-rose-900 text-white text-[11px] px-1.5 py-0.5 disabled:opacity-40 whitespace-nowrap">회수</button></div>${log}</div>`;
     }
     function syncSubList() {
       const today = subDayNo(Date.now());
       const rows = (mailTargets || []).slice(0, 20).map((u) => accounts.find((x) => x.uid === u)).filter(Boolean).map((a) => subRowHtml(a, today));
       $("sub-list").innerHTML = rows.length ? rows.join("") + ((mailTargets || []).length > 20 ? `<div class="text-slate-500">외 ${mailTargets.length - 20}개</div>` : "") : '<div class="text-slate-500">계정 DB에서 대상 계정을 고르세요.</div>';
     }
-    // 부여 다음 until(넘으면 null = 거절)
-    function subGiveUntil(a, today) {
-      const u = Number(subOf(a).until) || 0, until = Math.max(u, today - 1) + SUB_DAYS;
+    // 부여 다음 until(넘으면 null = 거절) — 상품별
+    function subGiveUntil(a, today, k = "credit") {
+      const u = Number(subPart(subOf(a), k).until) || 0, until = Math.max(u, today - 1) + SUB_DAYS;
       return until > today + SUB_MAX_AHEAD ? null : { until, act: u >= today ? "ext" : "give" };
     }
-    // === SERVER-API subDaily BEGIN === (12-15 사용자 결정: 일일 10 CR 은 우편 지급. 형식 원본 = functions/subDaily.js dailyMail — functions/test/subDaily.test.js 가 대조)
-    function subDailyMail(day, nowMs) {
-      return {
-        title: "월정액 일일 보상 10 CR", body: "",
-        items: [{ type: "credits", amount: 10 }],
-        createdAt: nowMs, claimedAt: null, from: "운영자", kind: "sub_daily", n: 10, day
-      };
-    }
+    // === SERVER-API subDaily BEGIN === (12-15 사용자 결정: 일일 보상은 우편 지급. 크레딧 우편 형식 — 종전 이름 유지 · 상품표는 위 SUB-PRODUCTS 구역)
+    function subDailyMail(day, nowMs) { return subProductMail("credit", day, nowMs); }
     // === SERVER-API subDaily END ===
-    // 월정액 부여 · 연장 쓰기: 기간 + 기록, 그리고 오늘분을 아직 안 준 계정이면 당일분 우편 1통 + 발송일(sub.claim) = 오늘 을 한 묶음으로.
-    //   오늘분 지급 여부는 계정 문서를 새로 읽어 판단한다(목록이 낡았을 수 있다): sub.claim ≥ 오늘 이면 이미 준 것(종전 「받기」 포함) → 우편 없음.
-    //   우편 id = sub_daily_<날짜 번호> 고정 · 이미 있으면 다시 만들지 않는다(회수 뒤 같은 날 재부여해도 한 통) → 예약 함수 subDailyTick 과 중복 없음
-    async function subGiveWrite(uid, until, subLog, today) {
+    // 월정액 부여 · 연장 쓰기(계정 1개 · 상품 여러 개를 한 묶음으로): 기간 + 기록, 그리고 오늘분을 아직 안 준 상품이면 당일분 우편 1통 + 그 상품의 발송일(claim) = 오늘.
+    //   오늘분 지급 여부는 계정 문서를 새로 읽어 판단한다(목록이 낡았을 수 있다): claim ≥ 오늘 이면 이미 준 것 → 우편 없음.
+    //   우편 id = <상품 머리><날짜 번호> 고정 · 이미 있으면 다시 만들지 않는다(회수 뒤 같은 날 재부여해도 한 통) → 예약 함수 subDailyTick 과 중복 없음
+    async function subGiveWrite(uid, plan, subLog, today) {
       const userRef = doc(db, "users", uid);
       const cur = await getDoc(userRef);
-      const paid = Number(((cur.exists() && cur.data().sub) || {}).claim) || 0;
-      if (paid >= today) return updateDoc(userRef, { "sub.until": until, subLog });
-      const mailRef = doc(db, "users", uid, "mail", `sub_daily_${today}`);
-      const had = await getDoc(mailRef);
+      const sb = (cur.exists() && cur.data().sub && typeof cur.data().sub === "object") ? cur.data().sub : {};
+      const fields = { subLog }, mails = [];
+      for (const [k, until] of plan) {
+        fields[subPath(k, "until")] = until;
+        if ((Number(subPart(sb, k).claim) || 0) >= today) continue;
+        fields[subPath(k, "claim")] = today;
+        mails.push(k);
+      }
+      const had = await Promise.all(mails.map((k) => getDoc(doc(db, "users", uid, "mail", SUB_PRODUCTS[k].id + today))));
       const batch = writeBatch(db);
-      batch.update(userRef, { "sub.until": until, "sub.claim": today, subLog });
-      if (!had.exists()) batch.set(mailRef, subDailyMail(today, Date.now()));
+      batch.update(userRef, fields);
+      mails.forEach((k, i) => { if (!had[i].exists()) batch.set(doc(db, "users", uid, "mail", SUB_PRODUCTS[k].id + today), subProductMail(k, today, Date.now())); });
       return batch.commit();
     }
-    async function setSub(list, mode) {
+    // mode = "give" | "take" · kinds = 상품 키 배열
+    async function setSub(list, mode, kinds) {
       if (!list.length) return say("sub-msg", "대상 계정이 없습니다.", false);
+      if (!kinds.length) return say("sub-msg", "상품을 하나 이상 고르세요.", false);
       const today = subDayNo(Date.now()), by = auth && auth.currentUser ? auth.currentUser.uid : "";
       const go = [], over = [];
       for (const a of list) {
-        if (mode === "take") { if ("sub" in a) go.push([a, { act: "take", days: 0, until: 0 }]); continue; }
-        const nx = subGiveUntil(a, today);
-        if (nx) go.push([a, { act: nx.act, days: SUB_DAYS, until: nx.until }]); else over.push(a);
+        const entries = [];
+        for (const k of kinds) {
+          if (mode === "take") { if (subHas(a, k)) entries.push({ k, act: "take", days: 0, until: 0 }); continue; }
+          const nx = subGiveUntil(a, today, k);
+          if (nx) entries.push({ k, act: nx.act, days: SUB_DAYS, until: nx.until }); else over.push(`${a.nickname || a.loginId || ""} ${SUB_LABEL[k]}`);
+        }
+        const wipe = mode === "take" && kinds.length === SUB_KEYS.length && "sub" in a; // 4종 모두 회수 = sub 삭제(발송일 기록까지)
+        if (entries.length || wipe) go.push([a, entries, wipe]);
       }
-      const r = go.length ? await runBulk(go, ([a, e]) => {
-        const subLog = (Array.isArray(a.subLog) ? a.subLog : []).concat([{ by, at: Date.now(), ...e }]).slice(-20);
-        if (mode === "take") return updateDoc(doc(db, "users", a.uid), { sub: deleteField(), subLog });
-        return subGiveWrite(a.uid, e.until, subLog, today);
+      const r = go.length ? await runBulk(go, ([a, entries, wipe]) => {
+        const at = Date.now();
+        const subLog = (Array.isArray(a.subLog) ? a.subLog : []).concat(entries.map((e) => ({ by, at, ...e }))).slice(-20);
+        if (wipe) return updateDoc(doc(db, "users", a.uid), { sub: deleteField(), subLog });
+        if (mode === "take") { const f = { subLog }; for (const e of entries) f[subPath(e.k, "until")] = deleteField(); return updateDoc(doc(db, "users", a.uid), f); }
+        return subGiveWrite(a.uid, entries.map((e) => [e.k, e.until]), subLog, today);
       }) : { ok: 0, fail: 0 };
       await loadAccounts().catch(() => {});
       syncSubList();
-      say("sub-msg", `${mode === "take" ? "회수" : "부여 · 연장"} — 성공 ${r.ok} · 실패 ${r.fail}${over.length ? ` · 90일 초과로 거절 ${over.length}(${over.slice(0, 3).map((a) => esc(a.nickname || a.loginId || "")).join(", ")}${over.length > 3 ? " …" : ""})` : ""}${r.err ? ` (${r.err})` : ""}`, !r.fail && !over.length);
+      say("sub-msg", `${mode === "take" ? "회수" : "부여 · 연장"}(${kinds.map((k) => SUB_LABEL[k]).join(" · ")}) — 성공 ${r.ok} · 실패 ${r.fail}${over.length ? ` · 90일 초과로 거절 ${over.length}(${over.slice(0, 3).map((t) => esc(t)).join(", ")}${over.length > 3 ? " …" : ""})` : ""}${r.err ? ` (${r.err})` : ""}`, !r.fail && !over.length);
     }
     const subTargets = () => (mailTargets || []).map((u) => accounts.find((a) => a.uid === u)).filter(Boolean);
+    const subKindsText = (kinds) => kinds.map((k) => SUB_LABEL[k]).join(" · ") || "(고른 상품 없음)";
     $("btn-sub-give").onclick = async () => {
+      const n = subTargets().length, kinds = subKindsPicked();
+      if (!kinds.length) return say("sub-msg", "상품을 하나 이상 고르세요.", false);
+      if (!(await dialog("월정액 부여 · 연장", `<div style="white-space:normal">대상 ${n}개 계정 · ${esc(subKindsText(kinds))}에 30일을 더합니다. 오늘 포함 90일을 넘기는 상품은 거절됩니다.</div>`, "부여", "bg-emerald-600"))) return;
+      await setSub(subTargets(), "give", kinds);
+    };
+    $("btn-sub-give-all").onclick = async () => {
       const n = subTargets().length;
-      if (!(await dialog("월정액 부여 · 연장", `대상 ${n}개 계정에 30일을 더합니다. 오늘 포함 90일을 넘기는 계정은 거절됩니다.`, "부여", "bg-emerald-600"))) return;
-      await setSub(subTargets(), "give");
+      if (!(await dialog("월정액 4종 모두 +30일", `<div style="white-space:normal">대상 ${n}개 계정에 4종(${esc(subKindsText(SUB_KEYS))}) 모두 30일을 더합니다. 오늘 포함 90일을 넘기는 상품은 거절됩니다.</div>`, "4종 부여", "bg-emerald-600"))) return;
+      await setSub(subTargets(), "give", SUB_KEYS.slice());
     };
     $("btn-sub-clear").onclick = async () => {
-      const n = subTargets().length;
-      if (!(await dialog("월정액 회수", `대상 ${n}개 계정의 월정액을 삭제합니다(받기 기록 포함).`, "회수", "bg-rose-700"))) return;
-      await setSub(subTargets(), "take");
+      const n = subTargets().length, kinds = subKindsPicked();
+      if (!kinds.length) return say("sub-msg", "상품을 하나 이상 고르세요.", false);
+      if (!(await dialog("월정액 회수", `<div style="white-space:normal">대상 ${n}개 계정의 ${esc(subKindsText(kinds))} 월정액을 회수합니다${kinds.length === SUB_KEYS.length ? "(4종 모두 = 발송일 기록까지 삭제)" : ""}.</div>`, "회수", "bg-rose-700"))) return;
+      await setSub(subTargets(), "take", kinds);
     };
     $("sub-list").onclick = async (ev) => {
       const b = ev.target.closest("[data-sub-one]");
       if (!b || b.disabled) return;
       const a = accounts.find((x) => x.uid === b.dataset.uid);
       if (!a) return;
-      const take = b.dataset.subOne === "take";
-      if (!(await dialog(take ? "월정액 회수" : "월정액 부여 · 연장", `${a.loginId || ""} · ${a.nickname || ""} — ${take ? "월정액을 삭제합니다." : "30일을 더합니다(오늘 포함 90일을 넘기면 거절)."}`, take ? "회수" : "부여", take ? "bg-rose-700" : "bg-emerald-600"))) return;
-      await setSub([a], take ? "take" : "give");
+      const take = b.dataset.subOne === "take", kinds = subKindsPicked();
+      if (!kinds.length) return say("sub-msg", "상품을 하나 이상 고르세요.", false);
+      if (!(await dialog(take ? "월정액 회수" : "월정액 부여 · 연장", `<div style="white-space:normal">${esc(a.loginId || "")} · ${esc(a.nickname || "")} — ${esc(subKindsText(kinds))} ${take ? "월정액을 회수합니다." : "에 30일을 더합니다(오늘 포함 90일을 넘기면 거절)."}</div>`, take ? "회수" : "부여", take ? "bg-rose-700" : "bg-emerald-600"))) return;
+      await setSub([a], take ? "take" : "give", kinds);
     };
 
     $("btn-mail-send").onclick = async () => {
