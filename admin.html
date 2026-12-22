@@ -1437,7 +1437,7 @@
     ];
 
     // 지시서 27-2: 최근 획득 50건(상자 · 티켓 · 펫 코어 · 크리스탈 1회 1만 개 이상) — 게임이 save.sca.gainLog 에 남긴다. 읽기 전용
-    const GAIN_SRC_LABEL = { hunt: "사냥(허수아비)", pboss: "개인 보스", zone: "파티 보스 존", supply: "보급 투하", bounty: "현상수배", roulette: "돌림판", shell: "구슬 찾기", quest: "퀘스트", attend: "출석", daily: "일일 퀘스트 3/3", mail: "우편(관리자 지급 포함)", coupon: "쿠폰", admin: "관리자", gacha: "뽑기", sell: "유닛 정화", shop: "상점 구매", crystalReset: "크리스탈 스탯 초기화", presetSlot: "프리셋 칸 열기" }; // 12-16 크레딧 사유 2개(.239) — 장부 ① 표에서도 이 이름을 쓴다
+    const GAIN_SRC_LABEL = { hunt: "사냥(허수아비)", pboss: "개인 보스", zone: "파티 보스 존", supply: "보급 투하", bounty: "현상수배", roulette: "돌림판", shell: "구슬 찾기", quest: "퀘스트", attend: "출석", daily: "일일 퀘스트 3/3", mail: "우편(관리자 지급 포함)", coupon: "쿠폰", admin: "관리자", gacha: "뽑기", sell: "유닛 정화", shop: "상점 구매", crystalReset: "크리스탈 스탯 초기화", presetSlot: "프리셋 칸 열기", pbCharge: "개인 보스 칸 충전" }; // 12-16 크레딧 사유 2개(.239) — 장부 ① 표에서도 이 이름을 쓴다
     function gainSrcText(src) {
       const [k, v] = String(src || "").split(":");
       const unit = k === "zone" ? "Lv." : "";
@@ -1458,7 +1458,7 @@
     //   ★ 사유 키 · 100줄 상한은 게임 index.html(CR_IN_KEYS · CR_OUT_KEYS · CR_BOTH_KEYS · CR_LOG_MAX)과 같아야 한다 — 게임이 바꾸면 같이 바꿀 것
     const CR_LOG_MAX = 100;
     const CR_REASON_LABEL = { quest_d: "일일 퀘스트", quest_w: "주간 퀘스트", quest_m: "월간 퀘스트", quest_mail: "퀘스트 우편", attend: "출석", coupon: "쿠폰", choice: "선택 보상", shell: "구슬 찾기", zboss: "파티 보스", mail: "우편(관리자 지급 포함)", sub_daily: "월정액 일일", cs_reply: "문의 답변", reward: "기타 보상",
-      shop: "상점 구매", gacha: "뽑기", statReset: "스탯 초기화", crystalReset: "크리스탈 스탯 초기화", presetSlot: "프리셋 칸 열기", nick: "닉네임 변경",
+      shop: "상점 구매", gacha: "뽑기", statReset: "스탯 초기화", crystalReset: "크리스탈 스탯 초기화", presetSlot: "프리셋 칸 열기", nick: "닉네임 변경", pbCharge: "개인 보스 칸 충전",
       legacy: "이전 기록", admin: "관리자 편집", unmatched: "장부 밖 변화 보정" };
     const crReasonText = (r) => CR_REASON_LABEL[r] || r || "-";
     // 장부 대상 이름표(12-22 부관 버전): 게임이 남기는 대상 id → 읽는 이름. 목록에 없는 id 는 글자 그대로 보여 준다
