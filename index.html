@@ -12444,6 +12444,7 @@
           if (T.slot < 0 || adjSlotOf(T.id) >= 0) return adjTutGo(adjSlotOf(T.id) >= 0 ? 7 : 0); // 빈 칸 없음 = 여기서 끝 · 이미 장착 = 본진 확인으로
           window.openModal("inv");
           window.selectInventoryTab("adj");
+          for (let p = document.querySelector(".adj-slots"); p && p !== document.body; p = p.parentElement) if (p.scrollTop) p.scrollTop = 0; // 12-22 T-29: 목록을 내린 채 닫았어도 장착 칸(맨 위)부터
           adjTutGo(6);
         } });
       } else if (T.step === 6) {
@@ -23047,9 +23048,9 @@
     //  대상 위치는 매 프레임 다시 잰다(카메라 이동 · 줌 · 화면 방향 · 스크롤). 흔들림 · 깜빡임 없음 · 이모지 없음
     // =========================================================================
     const tutUI = (function () {
-      const PAD = 6, Z = 9000, MOVE_MS = 200, HOLD_MS = 1500, HOLD_MAX_MS = 10000, MISS_MAX_MS = 10000;
+      const PAD = 6, Z = 9000, MOVE_MS = 200, HOLD_MS = 1500, HOLD_MAX_MS = 10000, MISS_MAX_MS = 2000; // 12-22 T-29: 대상이 2초 안 보이면 덮개를 푼다(종전 10초)
       let cur = null, raf = 0, els = null;
-      let holding = false, holdTimer = 0, placed = false, moveUntil = 0, missSince = 0;
+      let holding = false, holdTimer = 0, placed = false, moveUntil = 0, missSince = 0, revealAt = 0;
       function build() {
         if (els) return els;
         const root = document.createElement("div");
@@ -23093,15 +23094,39 @@
         const cs = getComputedStyle(el);
         if (cs.visibility === "hidden" || cs.display === "none") return null;
         // 12-16: 스크롤 상자(서랍 등) 안 대상이 상자보다 크면 보이는 부분만 — 구멍이 서랍 밖(버튼 줄 · 하단 탭 · 틀 아래)으로 걸치지 않게
-        let L = r.left, T = r.top, R = r.right, B = r.bottom;
+        let L = Math.max(0, r.left), T = Math.max(0, r.top), R = Math.min(innerWidth, r.right), B = Math.min(innerHeight, r.bottom);
+        let pos = cs.position; // 고정 · 절대 배치는 기준 상자가 아닌 조상의 스크롤에 잘리지 않는다
         for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
-          const ps = getComputedStyle(p);
+          const ps = getComputedStyle(p), holds = ps.transform !== "none" || ps.filter !== "none" || (ps.backdropFilter || "none") !== "none";
+          if (ps.display === "contents") continue; // 자체 상자가 없는 묶음(버튼 줄)
+          if ((pos === "fixed" && !holds) || (pos === "absolute" && ps.position === "static" && !holds)) continue;
+          pos = ps.position;
           if (ps.overflowY === "visible" && ps.overflowX === "visible") continue;
           const q = p.getBoundingClientRect();
           L = Math.max(L, q.left); T = Math.max(T, q.top); R = Math.min(R, q.right); B = Math.min(B, q.bottom);
         }
         if (R - L >= 1 && B - T >= 1) return { x: L, y: T, w: R - L, h: B - T };
-        return { x: r.left, y: r.top, w: r.width, h: r.height };
+        return null; // 12-22 T-29: 스크롤 상자에 완전히 가려짐 = 안 보임(종전: 가려진 자리를 그대로 돌려줘 구멍이 팝업 밖에 생기고 입력이 막혔다)
+      }
+      // 12-22 T-29: 대상이 스크롤 상자 밖(일부 잘림 · 붙박이 머리에 덮임 포함)이면 상자 가운데로 스크롤 — show 때 1회 + 떠 있는 동안 0.3초마다 확인
+      const targetEl = (t) => { try { const v = typeof t === "string" ? (t ? document.querySelector(t) : null) : typeof t === "function" ? t() : t; return v instanceof Element ? v : null; } catch (e) { return null; } };
+      function reveal(t) {
+        const el = targetEl(t);
+        if (!el || !el.isConnected) return;
+        const full = el.getBoundingClientRect();
+        if (full.width < 1 || full.height < 1) return;
+        const v = elRect(el);
+        let covered = false;
+        if (v) { const top = document.elementsFromPoint(v.x + v.w / 2, v.y + v.h / 2).find((e) => !e.closest("#tut-layer")); covered = !!top && !el.contains(top) && !top.contains(el); }
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+          const ps = getComputedStyle(p), sy = /auto|scroll/.test(ps.overflowY) && p.scrollHeight > p.clientHeight + 1, sx = /auto|scroll/.test(ps.overflowX) && p.scrollWidth > p.clientWidth + 1;
+          if (!sy && !sx) continue;
+          const q = p.getBoundingClientRect(), r = el.getBoundingClientRect();
+          const put = (a, b, c, d) => (b - a > d - c ? a - c : (a + b) / 2 - (c + d) / 2); // 상자보다 크면 첫머리 · 아니면 가운데
+          const dy = sy && (covered || ((r.top < q.top - 1 || r.bottom > q.bottom + 1) && !(r.top <= q.top + 1 && r.bottom >= q.bottom - 1))) ? put(r.top, r.bottom, q.top, q.bottom) : 0;
+          const dx = sx && (covered || ((r.left < q.left - 1 || r.right > q.right + 1) && !(r.left <= q.left + 1 && r.right >= q.right - 1))) ? put(r.left, r.right, q.left, q.right) : 0;
+          if (dy || dx) p.scrollTo({ top: p.scrollTop + dy, left: p.scrollLeft + dx, behavior: "instant" });
+        }
       }
       function resolve(t) {
         if (!t) return null;
@@ -23141,6 +23166,8 @@
       }
       function ensureVisible(r) {
         if (!r || !r.world) return;
+        // 12-22 T-29: 세로에서 열린 하단 탭 서랍이 대상을 덮으면 접는다(부관 7단계)
+        if (isPortrait && !state.consoleCollapsed) { const mn = document.querySelector("main"), b = mn && mn.getBoundingClientRect(); if (b && b.height > 0 && r.y + r.h > b.top - 60) setConsoleCollapsed(true); }
         const c = canvas.getBoundingClientRect(), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
         if (cx < c.left + 8 || cx > c.right - 8 || cy < c.top + 8 || cy > c.bottom - 8) { centerCameraOnWorld(r.world.x, r.world.y, camera.zoom); return; }
         // 패널에 가리면 패널 위 빈 칸의 가운데쯤으로(아래 패널이면 위로)
@@ -23236,7 +23263,9 @@
           raf = requestAnimationFrame(loop);
           return;
         }
+        if (now - revealAt > 300) { revealAt = now; reveal(cur.target); }
         const r = resolve(cur.target);
+        if (!r && !missSince) missSince = now;
         if (r) {
           missSince = 0;
           if (!cur.moved) { cur.moved = true; ensureVisible(r); }
@@ -23248,7 +23277,6 @@
           els.root.style.opacity = "1";
         } else if (placed) {
           // 대상이 잠깐 사라짐(서랍 여닫기 · 화면 전환) — 덮개 · 구멍은 직전 자리 그대로 · 말풍선만 숨김 · 전체 막이. 오래가면 걷는다(멈춤 방지)
-          if (!missSince) missSince = now;
           if (now - missSince < MISS_MAX_MS) { els.bub.style.visibility = "hidden"; shieldOn(true); }
           else { els.root.style.visibility = "hidden"; shieldOn(false); placed = false; }
         } else els.root.style.visibility = "hidden"; // 처음부터 대상이 없으면 띄우지 않는다
@@ -23279,6 +23307,7 @@
         els.btn.style.display = o.next === null ? "none" : ""; // null = 버튼 없음(행동 단계)
         els.root.classList.toggle("is-action", !!o.action);
         els.blk.forEach((b) => (b.style.pointerEvents = "auto"));
+        revealAt = 0; // 첫 프레임에 바로 대상을 화면 안으로
         if (!raf) raf = requestAnimationFrame(loop);
         loop();
       }
@@ -23305,7 +23334,7 @@
         clearTimeout(holdTimer);
         holdTimer = setTimeout(hide, Math.min(HOLD_MAX_MS, ms || HOLD_MS));
       }
-      return { show, hide, hold, resolve, get active() { return !!cur; }, get holding() { return holding; } };
+      return { show, hide, hold, resolve, get lost() { return !!cur && !cur.free && missSince > 0 && performance.now() - missSince >= MISS_MAX_MS; }, get active() { return !!cur; }, get holding() { return holding; } };
     })();
     window.tutUI = tutUI;
     // 사용자 12-12 크리티컬: 상단 바 모드는 화면 폭으로만 — 크기 변경 · 방향 전환 때만 다시 정한다(여유폭 ±20px로 경계 떨림 방지)
@@ -30570,7 +30599,7 @@
       tutAfterPress();
     }
     function tutGuardOn() {
-      return !!tutData && (!!tutRt.shownKey || tutLocked());
+      return !!tutData && ((!!tutRt.shownKey && !tutUI.lost) || tutLocked()); // 12-22 T-29: 대상이 2초 넘게 안 보이면 입력을 막지 않는다
     }
     function tutEat(e) {
       e.stopPropagation();
@@ -31221,7 +31250,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-22.279";
+    const BUILD_ID = "2026-12-22.280";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
