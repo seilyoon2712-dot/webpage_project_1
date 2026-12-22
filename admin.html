@@ -350,15 +350,56 @@
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { initializeFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, increment, getCountFromServer, deleteField, query, where, limit, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    // index.html 의 FIREBASE_CONFIG 와 같은 값
-    const FIREBASE_CONFIG = {
-      apiKey: "AIzaSyC6QMsZs43--bPoM9cZPltDbySxY5N5dWw",
-      authDomain: "mujakjeong-ganghwa.firebaseapp.com",
-      projectId: "mujakjeong-ganghwa",
-      storageBucket: "mujakjeong-ganghwa.firebasestorage.app",
-      messagingSenderId: "413167925340",
-      appId: "1:413167925340:web:f88facda23aff0509b4e99"
+    // === ENV-TABLE BEGIN === (12-22 환경 분리 A단계 · 게임 index.html 과 관리자 admin.html 에 같은 글자로 둔다 · tools/check_admin_api.py 가 대조)
+    //  주소(origin) → 환경 → Firebase 프로젝트. 표에 없는 주소에서는 서버에 붙지 않는다(기본값 없음)
+    //  firebase = 웹 앱 설정값(공개용 식별자 — 비밀이 아니다. 접근 통제는 Firestore 보안 규칙이 한다)
+    //  strict = 서버 이름표(config/env)가 없으면 접속 중단(새 프로젝트용) · confirmWord = 관리자 일괄 작업 전에 직접 칠 낱말
+    //  새 환경(Live · Dev)은 프로젝트를 만든 뒤 여기에 한 칸씩 더한다
+    const ENV_TABLE = {
+      test: {
+        label: "TEST", hosts: ["seilyoon2712-dot.github.io"], strict: false, confirmWord: "",
+        firebase: {
+          apiKey: "AIzaSyC6QMsZs43--bPoM9cZPltDbySxY5N5dWw",
+          authDomain: "mujakjeong-ganghwa.firebaseapp.com",
+          projectId: "mujakjeong-ganghwa",
+          storageBucket: "mujakjeong-ganghwa.firebasestorage.app",
+          messagingSenderId: "413167925340",
+          appId: "1:413167925340:web:f88facda23aff0509b4e99"
+        }
+      }
     };
+    const ENV_LOCAL = "test"; // 내 컴퓨터 · 같은 공유기 주소(개발 · 시험 도구)가 붙는 환경 — 종전과 같다
+    function envIsLocalHost(h) {
+      return h === "" || h === "localhost" || h === "127.0.0.1" || h === "[::1]" || /\.localhost$/.test(h) || /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(h);
+    }
+    // 주소 → 환경. 표에 없으면 null(접속 중단). 주소 인자 ?env= 는 내 컴퓨터 주소에서만 받는다(운영 주소에서는 무시)
+    function envResolve(host, search) {
+      const h = String(host || "").toLowerCase();
+      if (envIsLocalHost(h)) {
+        const m = /[?&]env=([a-z]+)/.exec(String(search || ""));
+        const name = m ? m[1] : ENV_LOCAL;
+        return Object.prototype.hasOwnProperty.call(ENV_TABLE, name) ? { name, local: true, ...ENV_TABLE[name] } : null;
+      }
+      for (const name of Object.keys(ENV_TABLE)) {
+        if (ENV_TABLE[name].hosts.indexOf(h) >= 0) return { name, local: false, ...ENV_TABLE[name] };
+      }
+      return null;
+    }
+    // 서버 이름표(config/env) 판정: "ok" · "unset"(문서 없음) · "mismatch"(다른 환경의 서버)
+    function envJudge(env, d) {
+      if (!d) return "unset";
+      return d.name === env.name && d.projectId === env.firebase.projectId ? "ok" : "mismatch";
+    }
+    // 이름표를 읽은 뒤 접속을 멈출지: 다르면 멈춤 · 없으면 strict 환경만 멈춤(읽지 못한 경우는 여기 오지 않는다 — 다시 읽는다)
+    function envMustHalt(env, d) {
+      const v = envJudge(env, d);
+      return v === "mismatch" || (v === "unset" && env.strict === true);
+    }
+    // 방 · 채팅(공개 MQTT) 이름공간 — 프로젝트마다 갈린다. Test 는 종전 값(mujakjeong-ganghwa/v1)과 같다
+    function envNetNs(env) { return env.firebase.projectId + "/v1"; }
+    // === ENV-TABLE END ===
+    const ENV = envResolve(location.hostname, location.search);
+    const FIREBASE_CONFIG = ENV ? ENV.firebase : null;
     const LOGIN_EMAIL_DOMAIN = "mujakjeong.game";
     const ADMIN_EMAIL = `km27712@${LOGIN_EMAIL_DOMAIN}`;
 
@@ -1346,6 +1387,7 @@
       const step2 = `<div class="text-xs ${st.hard ? "text-rose-300 font-bold" : ""}">${st.hard ? `하드 초기화 — ${HARD_RESET_ITEMS.join(" · ")}<br/>` : ""}실행하려면 대상 수 <b class="text-rose-300">${list.length}</b> 을(를) 입력하세요.</div><input id="bulk-confirm-n" class="inp w-full" inputmode="numeric" autocomplete="off" />`;
       if (!(await dialog(`선택 계정 ${label2} (2/2)`, step2, label2, kind === "reset" && !st.hard ? "bg-amber-600" : "bg-rose-700"))) return;
       if ($("bulk-confirm-n").value.trim() !== String(list.length)) return alert("입력한 수가 대상 수와 다릅니다. 실행하지 않았습니다.");
+      if (!(await envGuard(list.length, `선택 계정 ${label2}`))) return;
       const tally = { mail: 0, claims: 0 };
       let codes = [];
       if (st.hard) { try { codes = await loadCouponCodes(); } catch (e) { return alert(`쿠폰 목록을 읽지 못해 실행하지 않았습니다: ${e.message}`); } }
@@ -1697,6 +1739,7 @@
         const targets = mailTargets || [];
         if (!targets.length) throw new Error("대상 계정이 없습니다.");
         if (!(await dialog("유닛 우편 보내기", `대상 <b class="text-cyan-300">${targets.length}개</b> 계정 · <b class="text-amber-300">${tier}강 × ${amount}기</b><br/>제목: ${esc(title)}`, "보내기", "bg-emerald-600"))) return;
+        if (!(await envGuard(targets.length, "유닛 우편 보내기"))) return;
         $("btn-unit-send").disabled = true;
         // 12-17 저장 상한(규칙): 유닛 지급으로 최고 강이 한 번에 뛰어도 저장이 거부되지 않게, 우편보다 먼저 ttGrant(지급한 최고 강 · 관리자만 씀)를 올린다
         const up = targets.filter((uid) => { const a = accounts.find((x) => x.uid === uid); return !(a && Number(a.ttGrant) >= tier); });
@@ -1834,6 +1877,7 @@ function subProductMail(key, day, nowMs) {
         const wipe = mode === "take" && kinds.length === SUB_KEYS.length && "sub" in a; // 4종 모두 회수 = sub 삭제(발송일 기록까지)
         if (entries.length || wipe) go.push([a, entries, wipe]);
       }
+      if (go.length && !(await envGuard(go.length, mode === "take" ? "월정액 회수" : "월정액 부여 · 연장"))) return say("sub-msg", "실행하지 않았습니다.", false);
       const r = go.length ? await runBulk(go, ([a, entries, wipe]) => {
         const at = Date.now();
         const subLog = (Array.isArray(a.subLog) ? a.subLog : []).concat(entries.map((e) => ({ by, at, ...e }))).slice(-20);
@@ -1884,6 +1928,7 @@ function subProductMail(key, day, nowMs) {
         const targets = mailTargets || [];
         if (!targets.length) throw new Error("받는 계정이 없습니다.");
         if (!(await dialog("우편 보내기", `${targets.length}개 계정에 우편을 보냅니다.<br/>제목: ${esc(title)}<br/>아이템: ${esc(itemsText(items))}`, "보내기", "bg-emerald-600"))) return;
+        if (!(await envGuard(targets.length, "우편 보내기"))) return;
         $("btn-mail-send").disabled = true;
         const now = Date.now();
         for (let i = 0; i < targets.length; i += 400) {
@@ -2028,6 +2073,7 @@ function subProductMail(key, day, nowMs) {
       e.preventDefault();
       const id = $("admin-id").value.trim().toLowerCase();
       if (!auth) return say("login-msg", "Firebase 설정이 아직 없습니다.", false);
+      if (envState === "mismatch") return say("login-msg", "이 페이지가 다른 서버를 가리키고 있어 접속을 멈췄습니다.", false);
       if (`${id}@${LOGIN_EMAIL_DOMAIN}` !== ADMIN_EMAIL) return say("login-msg", "관리자 아이디가 아닙니다.", false);
       try {
         await signInWithEmailAndPassword(auth, ADMIN_EMAIL, $("admin-pw").value);
@@ -2038,16 +2084,86 @@ function subProductMail(key, day, nowMs) {
     };
     $("btn-logout").onclick = () => signOut(auth);
 
+    // ── 12-22 환경 분리 A단계: 환경 띠 · 서버 이름표(config/env) · 일괄 작업 확인 ─────────────────
+    //  envState: wait(아직 못 읽음 · 다시 읽는 중) · ok · unset(이름표 없음) · mismatch(다른 환경의 서버) · none(환경 표에 없는 주소)
+    let envDoc = null, envState = ENV ? "wait" : "none", envVerifyN = 0, envVerifyT = 0;
+    const ENV_BAR_BG = { live: "#b91c1c", test: "#b45309", dev: "#475569" };
+    const ENV_STATE_TEXT = { wait: "이름표 확인 중", ok: "이름표 확인됨", unset: "이름표 없음", mismatch: "다른 서버 — 접속 중단", none: "환경 표에 없는 주소 — 접속 중단" };
+    function envBarDraw() {
+      let bar = $("env-bar");
+      if (!bar) {
+        bar = document.createElement("div"); bar.id = "env-bar";
+        bar.style.cssText = "position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;padding:6px 12px;color:#fff;font-weight:800;font-size:13px;text-align:center";
+        document.body.insertBefore(bar, document.body.firstChild);
+      }
+      const bad = envState === "mismatch" || envState === "none";
+      bar.style.background = bad ? "#7f1d1d" : ENV_BAR_BG[ENV.name] || "#475569";
+      const d = envDoc || {};
+      const stamp = envState === "ok" ? ` · 규칙 ${esc(String(d.rules || "기록 없음").slice(0, 8))} · 커밋 ${esc(String(d.commit || "기록 없음").slice(0, 8))}` : "";
+      const canWrite = !!(ENV && auth && auth.currentUser && auth.currentUser.email === ADMIN_EMAIL && (envState === "ok" || envState === "unset"));
+      bar.innerHTML = `<span style="font-size:16px;letter-spacing:.08em">${ENV ? esc(ENV.label) : "알 수 없는 주소"}</span><span style="font-weight:600;font-size:12px">${ENV ? esc(ENV.firebase.projectId) + " · " : ""}${ENV_STATE_TEXT[envState]}${stamp}</span>${canWrite ? `<button id="btn-env-stamp" class="btn" style="background:rgba(0,0,0,.35);color:#fff;padding:2px 8px;font-size:11px">${envState === "unset" ? "이름표 만들기" : "게시 기록"}</button>` : ""}`;
+      document.title = `[${ENV ? ENV.label : "?"}] 무작정 강화하기 — 관리자`;
+      const b = $("btn-env-stamp"); if (b) b.onclick = envStamp;
+    }
+    // 읽지 못한 경우(통신 오류 · 캐시 응답 · 규칙 미게시)는 「다른 환경」으로 보지 않는다 — wait 로 두고 5 · 15 · 60초 간격으로 다시 읽는다
+    async function envAdminVerify() {
+      if (!db || !ENV) return;
+      let read = false, d = null;
+      try { const snap = await getDoc(doc(db, "config", "env")); if (!(snap.metadata && snap.metadata.fromCache)) { read = true; d = snap.exists() ? snap.data() : null; } } catch (e) {}
+      clearTimeout(envVerifyT);
+      if (!read) { envVerifyT = setTimeout(envAdminVerify, ENV_RETRY_SEC[Math.min(envVerifyN++, ENV_RETRY_SEC.length - 1)] * 1000); envBarDraw(); return; }
+      envVerifyN = 0; envDoc = d; envState = envJudge(ENV, d);
+      envBarDraw();
+      if (envState === "mismatch") { // 다른 환경의 서버: 로그인 막고 내보낸다
+        say("login-msg", "이 페이지가 다른 서버를 가리키고 있어 접속을 멈췄습니다.", false);
+        try { await signOut(auth); } catch (e) {}
+      }
+    }
+    const ENV_RETRY_SEC = [5, 15, 60];
+    // 이름표 만들기(없을 때 1회) · 게시 기록(규칙 SHA-256 · 커밋). name · projectId 는 규칙이 만든 뒤 바꾸지 못하게 막는다
+    async function envStamp() {
+      if (!ENV || (envState !== "ok" && envState !== "unset")) return;
+      const d = envDoc || {};
+      const body = `<div class="text-xs">환경 <b>${esc(ENV.label)}</b> · 프로젝트 <b>${esc(ENV.firebase.projectId)}</b></div>
+        <label class="text-xs block">게시한 규칙의 SHA-256(전체 또는 앞 8자 이상)<input id="env-stamp-rules" class="inp w-full" autocomplete="off" value="${esc(String(d.rules || ""))}" /></label>
+        <label class="text-xs block">배포한 커밋<input id="env-stamp-commit" class="inp w-full" autocomplete="off" value="${esc(String(d.commit || ""))}" /></label>`;
+      if (!(await dialog(envState === "unset" ? "서버 이름표 만들기" : "게시 기록", body, "저장", "bg-cyan-600"))) return;
+      const rules = $("env-stamp-rules").value.trim().toLowerCase(), commit = $("env-stamp-commit").value.trim().toLowerCase();
+      if (!/^[0-9a-f]{0,64}$/.test(rules) || !/^[0-9a-f]{0,40}$/.test(commit)) return alert("규칙 SHA-256 · 커밋은 16진수(0-9 · a-f)만 넣습니다. 저장하지 않았습니다.");
+      try {
+        await setDoc(doc(db, "config", "env"), { name: ENV.name, projectId: ENV.firebase.projectId, rules, commit, at: Date.now() });
+      } catch (e) { return alert(`저장하지 못했습니다: ${e.message}`); }
+      await envAdminVerify();
+    }
+    // 일괄 작업(대상 2명 이상) 전 확인 — confirmWord 가 있는 환경(Live)에서만 낱말을 직접 치게 한다. Test 는 종전과 같다(바로 통과)
+    //  strict · confirmWord 환경에서 이름표를 확인하지 못했으면 실행하지 않는다
+    async function envGuard(count, what) {
+      if (!ENV) return false;
+      if ((ENV.strict || ENV.confirmWord) && envState !== "ok") { alert("서버 이름표를 확인하지 못해 실행하지 않았습니다. 화면 위 환경 띠를 확인하세요."); return false; }
+      if (!ENV.confirmWord || count < 2) return true;
+      const body = `<div><b class="text-rose-300">${esc(ENV.label)}</b> 환경(실제 유저)에서 <b class="text-rose-300">${count}개</b> 계정에 「${esc(what)}」을(를) 실행합니다.</div>
+        <div class="text-xs">실행하려면 <b class="text-rose-300">${esc(ENV.confirmWord)}</b> 을(를) 직접 입력하세요.</div><input id="env-confirm-word" class="inp w-full" autocomplete="off" />`;
+      if (!(await dialog(`${ENV.label} 환경 확인`, body, "실행", "bg-rose-700"))) return false;
+      if ($("env-confirm-word").value.trim() !== ENV.confirmWord) { alert("입력이 환경 이름과 다릅니다. 실행하지 않았습니다."); return false; }
+      return true;
+    }
+
     if (!FIREBASE_CONFIG) {
-      say("login-msg", "Firebase 설정이 아직 없습니다.", false);
+      envBarDraw();
+      say("login-msg", "이 주소에서는 관리자 서버에 접속할 수 없습니다(환경 표에 없는 주소).", false);
+      $("login-form").querySelector("button[type=submit]").disabled = true;
     } else {
       // 지시서 32-1: 게임(index.html)과 같은 주소에서 기본 앱을 같이 쓰면 로그인 저장소(IndexedDB 키)를 공유해 서로 덮어쓴다
       //  → 이름 붙은 앱 "admin"으로 저장소를 분리한다. 이 페이지의 signOut은 관리자 앱 auth에만 걸린다
       const app = initializeApp(FIREBASE_CONFIG, "admin");
       auth = getAuth(app);
       db = initializeFirestore(app, { ignoreUndefinedProperties: true });
+      envBarDraw();
+      envAdminVerify(); // 12-22 환경 분리: 로그인 전부터 서버 이름표 대조(기다리지 않는다)
       onAuthStateChanged(auth, async (user) => {
+        if (user && envState === "mismatch") { await signOut(auth); return; }
         const isAdmin = !!user && user.email === ADMIN_EMAIL;
+        envBarDraw();
         if (user && !isAdmin) {
           await signOut(auth);
           say("login-msg", "관리자 계정이 아닙니다.", false);
