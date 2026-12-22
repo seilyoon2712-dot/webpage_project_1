@@ -20,6 +20,7 @@
     .inp:focus { outline: none; border-color: #22d3ee; }
     th, td { padding: 6px 8px; text-align: left; white-space: nowrap; }
     tbody tr:nth-child(odd) { background: rgba(30, 41, 59, 0.45); }
+    @media (max-width: 639px) { .env-long { display: none; } #env-bar { flex-wrap: nowrap !important; white-space: nowrap; gap: 4px 8px !important; padding: 6px 8px !important; } } /* 폰 폭: 규칙 · 커밋 글자를 숨겨 한 줄 */
   </style>
 </head>
 <body class="min-h-screen">
@@ -2099,7 +2100,7 @@ function subProductMail(key, day, nowMs) {
       const bad = envState === "mismatch" || envState === "none";
       bar.style.background = bad ? "#7f1d1d" : ENV_BAR_BG[ENV.name] || "#475569";
       const d = envDoc || {};
-      const stamp = envState === "ok" ? ` · 규칙 ${esc(String(d.rules || "기록 없음").slice(0, 8))} · 커밋 ${esc(String(d.commit || "기록 없음").slice(0, 8))}` : "";
+      const stamp = envState === "ok" ? `<span class="env-long"> · 규칙 ${esc(String(d.rules || "기록 없음").slice(0, 8))} · 커밋 ${esc(String(d.commit || "기록 없음").slice(0, 8))}</span>` : "";
       const canWrite = !!(ENV && auth && auth.currentUser && auth.currentUser.email === ADMIN_EMAIL && (envState === "ok" || envState === "unset"));
       bar.innerHTML = `<span style="font-size:16px;letter-spacing:.08em">${ENV ? esc(ENV.label) : "알 수 없는 주소"}</span><span style="font-weight:600;font-size:12px">${ENV ? esc(ENV.firebase.projectId) + " · " : ""}${ENV_STATE_TEXT[envState]}${stamp}</span>${canWrite ? `<button id="btn-env-stamp" class="btn" style="background:rgba(0,0,0,.35);color:#fff;padding:2px 8px;font-size:11px">${envState === "unset" ? "이름표 만들기" : "게시 기록"}</button>` : ""}`;
       document.title = `[${ENV ? ENV.label : "?"}] 무작정 강화하기 — 관리자`;
