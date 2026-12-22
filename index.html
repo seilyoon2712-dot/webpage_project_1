@@ -2405,7 +2405,8 @@
       1, 4, 7, 10, 12, 15, 18, 20, 23, 26, 28, 30,
       32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78
     ];
-    const BUY_MULTIPLIERS = [1, 2, 4, 8, 16, 32, 64, 128];
+    const BUY_MULTIPLIERS = [1, 2, 4, 8, 16]; // 12-22 사용자: ×32 · ×64 · ×128 제거
+    const BUY_MULT_MAX = BUY_MULTIPLIERS[BUY_MULTIPLIERS.length - 1];
     const UNIT_MOVE_SPEED = 410; // 사용자 12-09: 맵 ×2 확장 → 145 × 2 = 290, 본진↔사냥터 이동 시간 ≤ 확장 전 80%(측정 거리비 최대 2.20 → 145×2.20÷0.8 ≈ 399) → 410. 유닛 · 지휘관 · 파티 존 공용
 
     // 지시서 26-1 [사용자 지시 · 수치 기획값]: 1~45강 = 5강 블록 계단 곡선(표 상수). 블록 안 하락 0.2 → 1.0(블록마다 +0.1),
@@ -3277,7 +3278,7 @@
     const BUY_BASE_PRICES = computeBuyPrices();
 
     // 구매 배율 할증: 배율 m으로 사면 1기당 가격 × (1 + 0.5 × log2 m)
-    //  x1 ×1 · x2 ×1.5 · x4 ×2 · x8 ×2.5 · x16 ×3 · x32 ×3.5 · x64 ×4 · x128 ×4.5
+    //  x1 ×1 · x2 ×1.5 · x4 ×2 · x8 ×2.5 · x16 ×3
     function getBuyMultiplierPremium(mult) {
       return 1 + 0.5 * Math.log2(Math.max(1, mult));
     }
@@ -13986,7 +13987,7 @@
         const stopTier = opts.stopTier || 45;
         const bossShare = opts.bossShare ?? 1 / 3;
         const ENH_PER_SEC = opts.enhPerSec || Math.floor(MAX_TOTAL_UNITS / AUTO_TICK_SEC); // 19-E: 0.13초마다 본진 유닛 전부(유닛 상한 400)
-        const BUY_PER_SEC = Math.floor(128 / AUTO_TICK_SEC);
+        const BUY_PER_SEC = Math.floor(BUY_MULT_MAX / AUTO_TICK_SEC);
         let enhPay = 1 - Math.min(CR_EFFECTS.enhCost.cap, opts.enhCut || 0) / 100; // 21 보정: 카드·룬 강화 비용 감소% 가정(시뮬 계정엔 카드가 없다)
         const sim = {
           level: 1, exp: 0, statPoints: 0, stats: {}, danLevel: 0, danExp: 0, danPoints: 0, danStats: {}, danStatVer: 2, goldStatVer: 2, masteryStatVer: 5, enhSegStatVer: 11, enhSegCryVer: 3,
@@ -15050,7 +15051,7 @@
                   surv *= pr;
                 }
                 if (!(surv > 0)) continue;
-                for (const m of [1, 8, 32, 128]) {
+                for (const m of BUY_MULTIPLIERS) {
                   const unitPrice = BUY_BASE_PRICES[k0] * (1 + 0.5 * Math.log2(m));
                   const need = 1 / surv;
                   const tm = Math.max((need * unitPrice + Eenh) / net, Att / ENH_PER_SEC, need / (m / AUTO_TICK_SEC));
@@ -15076,10 +15077,10 @@
             if (opts.segHalfSell !== false && opts.segSellReserve !== false) { const Q = acq.segSell || { acc: {} }; for (const k of [89, 99]) { const id = k === 89 ? 91 : 102, c = ENH_SEG_TUNING.crystal[id]; if (!c || (enhCy(c.g)["enh" + id] || 0) >= c.K) continue; if ((Q.acc[k] || 0) + 0.5 < 1) continue; const add = Math.min(gold, Math.max(1, Math.round(UNITS_DB[k - 1].enhanceCost * enhPay))); gold -= add; buyRsv += add; } } // 12-14 기획 ②: 89 · 99강 절반 판매 몫도 구매 전 유보(그 강 다음 도착분이 판매 차례일 때만)
             if (opts.waitRsv !== false && Math.max(maxEnh, simTopNowQ()) >= 60) { const tq = simTopNowQ(); let kw = 0; for (let k = Math.min(MAX_UNIT_TIER - 1, AUTO_ENH_LAST_TIER); k >= 1; k--) if (base[k] > 0 && fec(k) > 0 && !(opts.keepTop1 !== false && k >= tq && cnt[k] < 2)) { kw = k; break; } if (kw) { const wc = Math.max(1, Math.round(UNITS_DB[kw - 1].enhanceCost * enhPay)); if (wc > buyRsv) { const add = Math.min(gold, wc - buyRsv); gold -= add; buyRsv += add; } } } // 12-13 기획: 60강 이상 — 본진 대기 유닛 중 가장 높은 강의 강화비(판매 차례면 위 판매 비용과 큰 쪽)를 남기고 구매
             if (MAXB) {
-              // 살 수 있는 최고 강(x1 가격 기준) → 그 강을 살 수 있는 가장 큰 배율(≤128) · 0.13초당 m기 · 유닛 상한까지
+              // 살 수 있는 최고 강(x1 가격 기준) → 그 강을 살 수 있는 가장 큰 배율(≤BUY_MULT_MAX) · 0.13초당 m기 · 유닛 상한까지
               if (opts.buyMulti !== false) {
-                // 12-13 기획: 실게임과 같게 — 유보 뺀 남는 골드로 0.13초마다 최대 ×128 묶음 · 살 수 있는 가장 높은 강부터 내려가며(남은 골드 · 남은 개수로 다음 강)
-                let left = Math.floor((128 * dt) / AUTO_TICK_SEC), room = MAX_TOTAL_UNITS - cnt.reduce((a, b) => a + b, 0) - purQN; const BL = (acq.buyLim = acq.buyLim || { gold: 0, cnt: 0, room: 0, none: 0 }); let any = false;
+                // 12-13 기획: 실게임과 같게 — 유보 뺀 남는 골드로 0.13초마다 최대 ×16 묶음 · 살 수 있는 가장 높은 강부터 내려가며(남은 골드 · 남은 개수로 다음 강)
+                let left = Math.floor((BUY_MULT_MAX * dt) / AUTO_TICK_SEC), room = MAX_TOTAL_UNITS - cnt.reduce((a, b) => a + b, 0) - purQN; const BL = (acq.buyLim = acq.buyLim || { gold: 0, cnt: 0, room: 0, none: 0 }); let any = false;
                 for (let g = 0; g < 40 && left > 0 && room > 0; g++) {
                   let kb = 0; for (const t of BUYABLE_TIERS) if (gold >= BUY_BASE_PRICES[t]) kb = t; if (!kb) break;
                   let m = 1; for (const mm of BUY_MULTIPLIERS) if (gold >= mm * BUY_BASE_PRICES[kb] * getBuyMultiplierPremium(mm)) m = mm;
@@ -15106,9 +15107,9 @@
             for (let k = 1; k <= minT; k++) if (base[k] > 0) { hasCand = true; break; }
             const total = cnt.reduce((a, b) => a + b, 0) + purQN;
             if (!hasCand && total < MAX_TOTAL_UNITS && (opts.buy !== "rich" || !full)) {
-              // 자동 구매 x128(0.13초당 128기, 배율 할증 1 + 0.5·log2(128) = 4.5배). 골드가 적으면 x1 가격으로 살 수 있는 만큼
+              // 자동 구매 최대 배수(0.13초당 BUY_MULT_MAX기, 배율 할증 getBuyMultiplierPremium). 골드가 적으면 x1 가격으로 살 수 있는 만큼
               const room = Math.min(MAX_TOTAL_UNITS - total, BUY_PER_SEC * dt);
-              const pBulk = BUY_BASE_PRICES[1] * (1 + 0.5 * Math.log2(128));
+              const pBulk = BUY_BASE_PRICES[1] * getBuyMultiplierPremium(BUY_MULT_MAX);
               const n = gold >= room * pBulk ? room : Math.min(room, Math.floor(gold / BUY_BASE_PRICES[1]), Math.floor(dt / AUTO_TICK_SEC));
               const unit = n === room && gold >= room * pBulk ? pBulk : BUY_BASE_PRICES[1];
               if (n > 0) { gold -= n * unit; GL.out.buy += n * unit; cnt[1] += n; srcAt[1] = "buy"; acq.buyN += n; acq.buyMax = Math.max(acq.buyMax, 1); buyTier[1] = (buyTier[1] || 0) + n; }
@@ -17888,7 +17889,7 @@
         syncAutoBuyMasterUI();
       }
       // 구매 배율(없거나 목록에 없는 값이면 x1). 버튼 강조·구매 격자 가격 즉시 갱신
-      state.buyMultiplier = BUY_MULTIPLIERS.includes(payload.buyMultiplier) ? payload.buyMultiplier : 1;
+      state.buyMultiplier = BUY_MULTIPLIERS.includes(payload.buyMultiplier) ? payload.buyMultiplier : payload.buyMultiplier > BUY_MULT_MAX ? BUY_MULT_MAX : 1; // 없앤 ×32~×128로 저장된 계정 = ×16
       if (document.getElementById("buy-mult-buttons")) buildMultiplierButtons();
       renderTierBuyGrid();
       if (payload.milestonesClaimed && typeof payload.milestonesClaimed === "object") {
@@ -31301,7 +31302,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-22.277";
+    const BUILD_ID = "2026-12-22.278";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
