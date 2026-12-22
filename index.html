@@ -1010,7 +1010,7 @@
     #console-body:has(> :not(.hidden) > .cb-stick) { scroll-padding-top: 84px; }
     .sc-panel .pop-stick.pop-stick--mid { margin: 0 -16px; padding: 8px 16px; width: calc(100% + 32px); } /* 첫 줄이 아닌 줄(제목 아래 등) · 가운데 정렬 상자에서도 양끝까지 */
     /* 보스 탭: 바깥 스크롤 없음 — 콘솔 높이 안에 맞추고 개인 보스 격자만 안쪽 스크롤 */
-    #console-body:has(> #panel-boss:not(.hidden)) { overflow: hidden; display: flex; flex-direction: column; }
+    #console-body:not(.hidden):has(> #panel-boss:not(.hidden)) { overflow: hidden; display: flex; flex-direction: column; }
     #console-body > #panel-boss:not(.hidden) { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr) auto; }
     @media (min-width: 768px) { #console-body > #panel-boss:not(.hidden) { grid-template-rows: minmax(0, 1fr); } }
     #pb-box { display: flex; flex-direction: column; min-height: 0; }
@@ -1634,7 +1634,7 @@
       <span id="hud-toolbar-sep" class="w-px h-6 bg-slate-700 mx-0.5 shrink-0"></span>
       <!-- 팝업 버튼: 아이콘 하나 -->
       <div id="hud-icons" class="flex items-center gap-1.5">
-      <button onclick="openEventModal()" id="btn-event" class="icon-btn" title="이벤트 (돌림판 · 구슬 찾기 · 보급 투하 · 현상수배 · 갈림길)" aria-label="이벤트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><defs><linearGradient id="ic-evstar-g" x1="0.15" y1="0.05" x2="0.85" y2="1"><stop offset="0" stop-color="#fef08a"/><stop offset="0.45" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></linearGradient></defs><path d="M21.6 11.0 L28.4 18.8 L38.8 18.7 L33.5 27.6 L36.8 37.4 L26.7 35.1 L18.4 41.3 L17.5 31.0 L9.0 25.0 L18.5 20.9 Z" fill="#7c2d12" stroke="#7c2d12" stroke-width="10.5" stroke-linejoin="round" opacity="0.45"/><path d="M20.7 9.5 L27.5 17.3 L37.9 17.2 L32.6 26.1 L35.9 35.9 L25.8 33.6 L17.5 39.8 L16.6 29.5 L8.1 23.5 L17.6 19.4 Z" fill="#7c2d12" stroke="#7c2d12" stroke-width="10.5" stroke-linejoin="round"/><path d="M20.7 9.5 L27.5 17.3 L37.9 17.2 L32.6 26.1 L35.9 35.9 L25.8 33.6 L17.5 39.8 L16.6 29.5 L8.1 23.5 L17.6 19.4 Z" fill="url(#ic-evstar-g)" stroke="url(#ic-evstar-g)" stroke-width="5" stroke-linejoin="round"/><path d="M23.2 19.0 L26.6 22.9 L31.8 22.8 L29.2 27.2 L30.8 32.2 L25.8 31.0 L21.6 34.1 L21.2 28.9 L16.9 26.0 L21.7 23.9 Z" fill="#f59e0b" stroke="#f59e0b" stroke-width="3" stroke-linejoin="round" opacity="0.45"/><path d="M12.8 21 Q15.5 15.8 20.8 14.4" fill="none" stroke="#fffbeb" stroke-width="2.6" stroke-linecap="round" opacity="0.9"/><circle cx="27.6" cy="18" r="1.4" fill="#fffbeb" opacity="0.85"/></svg><span id="btn-event-sub" class="icon-sub hidden"></span><span id="btn-event-dot" class="icon-reddot hidden"></span></button>
+      <button onclick="openEventModal()" id="btn-event" class="icon-btn" title="이벤트 (현상수배 · 돌림판 · 구슬 찾기 · 보급 투하 · 갈림길)" aria-label="이벤트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><defs><linearGradient id="ic-evstar-g" x1="0.15" y1="0.05" x2="0.85" y2="1"><stop offset="0" stop-color="#fef08a"/><stop offset="0.45" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></linearGradient></defs><path d="M21.6 11.0 L28.4 18.8 L38.8 18.7 L33.5 27.6 L36.8 37.4 L26.7 35.1 L18.4 41.3 L17.5 31.0 L9.0 25.0 L18.5 20.9 Z" fill="#7c2d12" stroke="#7c2d12" stroke-width="10.5" stroke-linejoin="round" opacity="0.45"/><path d="M20.7 9.5 L27.5 17.3 L37.9 17.2 L32.6 26.1 L35.9 35.9 L25.8 33.6 L17.5 39.8 L16.6 29.5 L8.1 23.5 L17.6 19.4 Z" fill="#7c2d12" stroke="#7c2d12" stroke-width="10.5" stroke-linejoin="round"/><path d="M20.7 9.5 L27.5 17.3 L37.9 17.2 L32.6 26.1 L35.9 35.9 L25.8 33.6 L17.5 39.8 L16.6 29.5 L8.1 23.5 L17.6 19.4 Z" fill="url(#ic-evstar-g)" stroke="url(#ic-evstar-g)" stroke-width="5" stroke-linejoin="round"/><path d="M23.2 19.0 L26.6 22.9 L31.8 22.8 L29.2 27.2 L30.8 32.2 L25.8 31.0 L21.6 34.1 L21.2 28.9 L16.9 26.0 L21.7 23.9 Z" fill="#f59e0b" stroke="#f59e0b" stroke-width="3" stroke-linejoin="round" opacity="0.45"/><path d="M12.8 21 Q15.5 15.8 20.8 14.4" fill="none" stroke="#fffbeb" stroke-width="2.6" stroke-linecap="round" opacity="0.9"/><circle cx="27.6" cy="18" r="1.4" fill="#fffbeb" opacity="0.85"/></svg><span id="btn-event-sub" class="icon-sub hidden"></span><span id="btn-event-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openModal('daily')" id="btn-daily" class="icon-btn" title="일일 퀘스트 (매일 00:00 한국 시간 초기화)" aria-label="일일 퀘스트"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="9" y="7" width="30" height="36" rx="4" fill="#0e7490" stroke="#a5f3fc" stroke-width="2.4"/><rect x="17" y="4" width="14" height="7" rx="2" fill="#155e75" stroke="#a5f3fc" stroke-width="2.2"/><path d="M14 19 L17 22 L22 16 M14 29 L17 32 L22 26" fill="none" stroke="#6ee7b7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 19 H34 M26 29 H34 M14 37 H34" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/></svg><span id="btn-daily-dot" class="icon-reddot hidden"></span></button>
       <button onclick="openGacha()" id="btn-gacha" class="icon-btn" title="뽑기 (부관 · 카드 · 룬)" aria-label="뽑기"><!-- ADJ-UI 훅: title에 「부관」 --><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="6" y="11" width="20" height="30" rx="3" transform="rotate(-12 16 26)" fill="#6d28d9" stroke="#e9d5ff" stroke-width="2.2"/><rect x="21" y="7" width="20" height="30" rx="3" transform="rotate(10 31 22)" fill="#db2777" stroke="#fbcfe8" stroke-width="2.2"/><path d="M31 15 L33.5 20.5 L39 21 L35 25 L36 30.5 L31 27.8 L26 30.5 L27 25 L23 21 L28.5 20.5 Z" transform="rotate(10 31 22)" fill="#fde047" stroke="#713f12" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
       <button onclick="openShop()" id="btn-shop" class="icon-btn" title="상점 (크레딧 · 스킨 · 펫)" aria-label="상점"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><rect x="8" y="21" width="32" height="21" rx="2" fill="#78350f" stroke="#fde68a" stroke-width="2.2"/><rect x="20" y="29" width="8" height="13" fill="#451a03" stroke="#fde68a" stroke-width="1.8"/><path d="M5 12 L9 6 H39 L43 12 V17 Q43 22 38.5 22 Q34 22 34 17 Q34 22 29 22 Q24 22 24 17 Q24 22 19 22 Q14 22 14 17 Q14 22 9.5 22 Q5 22 5 17 Z" fill="#f59e0b" stroke="#fde68a" stroke-width="2.2" stroke-linejoin="round"/><path d="M14 12 V17 M24 12 V17 M34 12 V17" stroke="#fef3c7" stroke-width="1.6"/><rect x="11" y="26" width="6" height="6" rx="1" fill="#67e8f9" stroke="#fde68a" stroke-width="1.4"/><rect x="31" y="26" width="6" height="6" rx="1" fill="#67e8f9" stroke="#fde68a" stroke-width="1.4"/></svg></button>
@@ -8842,6 +8842,16 @@
     // 12-13 기획(밸런스 보고 17 §8-1 · r20 검증용 · 라이브는 r20 통과 뒤 true): 파티 보스 보상 — 단수 경험치 삭제 · 플레이어 경험치 = 현재 레벨 필요 경험치 × (Lv.1~10 10% · 11~20 20% · 21~30 30% · 31~40 40% · 41~50 50%)
     //  1회 처치당 · 레벨마다 하루 1회(기존 규칙) · 첫/반복 동일 · 경험치 줄 · 버프 · BM 곱하지 않음 · 골드 현행
     const ZB_REWARD_PCT_ON = true;
+    // 지시서 50 §3(12-22 사용자): 파티 보스 크레딧 — 보상 레벨 10부터 · 1크레딧 = 1% × 5^((L − 10) ÷ 40)(Lv.50 = 5%) · 2크레딧 = 그 1/5 · 한 번 굴려 둘 중 하나만
+    const zoneBossCrPct = (lv) => (lv >= 10 ? Math.pow(5, (lv - 10) / 40) : 0);
+    function rollZoneBossCredit(lv) {
+      const p = zoneBossCrPct(lv);
+      if (!(p > 0)) return 0;
+      const r = rand01() * 100;
+      return r < p / 5 ? 2 : r < p / 5 + p ? 1 : 0;
+    }
+    const zoneCrNote = (lv) => (zoneBossCrPct(zoneRewardLevel(lv, atkTopEver())) > 0 ? ` · ${crAmt("0~2")}` : ""); // 보상 줄 표시: 확률 없이 받을 수 있는 수만(내 보상 레벨 기준 · 10 미만이면 없음)
+    const zoneBossExpPctPaid = (lv) => String(+(zoneBossExpPct(lv) * adjZbExpMult()).toFixed(1)); // 화면 = 부관 효과까지 곱한 받는 %
     const zoneBossExpPct = (lv) => Math.min(5, Math.max(1, Math.ceil(lv / 10))) * 10;
     function getExpNeeded(level) {
       const lv = Math.max(1, level);
@@ -14810,7 +14820,7 @@
                 if (ZB_REWARD_PCT_ON) { if (sim.level < MAX_LEVEL) sim.exp += getExpNeeded(sim.level) * zoneBossExpPct(zrb.level) / 100 * adjZbExpMult(); } // ADJ-CORE 훅 · §8-1(실게임 grantZoneReward와 같게 · 12-18 보상 레벨 %)
                 else { sim.exp += zrb.rewardExp * (opts.expMult || 1) * playerExpMult() * adjZbExpMult(); danGain(zrb.rewardDanExp); } // 12-16 T-12 = addExp 배수
                 { const zp = Math.min(100, partyBossTicketPct(zrb.level) * ticketDropMult()) / 100; acq.tkLowBoss += zp / 2; acq.tkRandBoss += zp / 2; }
-                acq.zbKills++; acq.zbLastT = t; zbToday = L; if (L > zbBest) { zbBest = L; acq.zbFirst[L] = +(t / 3600).toFixed(2); }
+                acq.zbCr = (acq.zbCr || 0) + zoneBossCrPct(zrb.level) * 1.4 / 100; /* 크레딧 기대값(기록만) */ acq.zbKills++; acq.zbLastT = t; zbToday = L; if (L > zbBest) { zbBest = L; acq.zbFirst[L] = +(t / 3600).toFixed(2); }
               }
             }
             while (sim.level < MAX_LEVEL && sim.exp >= getExpNeeded(sim.level)) { sim.exp -= getExpNeeded(sim.level); sim.level++; sim.statPoints += PLAYER_POINTS_PER_LEVEL; }
@@ -15689,13 +15699,15 @@
     function pbExpMult() {
       return 1 + (crPoolEff("pbExp") + bmEff("pbExp")) / 100; // 12-19 사용자 결정: BM 「개인 보스 경험치」도 표기대로 %p 합(6f96280의 BM끼리 합산 보정은 경험치 BM이 무료 합으로 들어가며 필요 없어짐)
     }
+    // 실제로 받은 양(보너스 곱한 정수)을 돌려준다 — 화면은 이 값만 보여 준다(12-22 기획: 표시 = 지급). raw = 적힌 만큼(우편 · 쿠폰 · 퀘스트 · 파티 보스 %)
+    const expPaid = (amount, noGainMult = false, raw = false) => (amount > 0 ? Math.max(1, Math.round(raw ? amount : amount * playerExpMult(noGainMult))) : 0);
     function addExp(amount, noGainMult = false, raw = false) {
-      if (!(amount > 0)) return;
-      if (!raw) amount *= playerExpMult(noGainMult); // 보고 10 획득 배수(구슬 찾기 = 필요 경험치 % 보상은 제외) // 42 스킨 경험치(별도 곱) // 29 맵 경험치(10번~) // 21-B 카드·룬 · 22-6 · 23 번개 펫
+      if (!(amount > 0)) return 0;
+      amount = expPaid(amount, noGainMult, raw); // 보고 10 획득 배수(구슬 찾기 = 필요 경험치 % 보상은 제외) // 42 스킨 경험치(별도 곱) // 29 맵 경험치(10번~) // 21-B 카드·룬 · 22-6 · 23 번개 펫
       if (state.sca.level >= MAX_LEVEL) {
         state.sca.level = MAX_LEVEL;
         state.sca.exp = 0;
-        return;
+        return 0;
       }
       state.sca.exp += amount;
       let gained = 0;
@@ -15715,6 +15727,7 @@
         onStatPointsChanged();
         checkAchievements();
       }
+      return amount;
     }
 
     function addDanExp(amount, noBuff = false, raw = false) { // raw = 우편 · 쿠폰 · 퀘스트 보상: 적힌 만큼 그대로(지시서 49)
@@ -18929,7 +18942,7 @@
     //  사유 키(고정): 얻음 quest_d · quest_w · quest_m · quest_mail · attend · coupon · choice · shell · mail · sub_daily · cs_reply · reward / 씀 shop · gacha · statReset · crystalReset · presetSlot · nick
     //  양쪽 공통: legacy(이전 기록) · admin(관리자 편집 — 관리자 화면이 같은 모양으로 씀) · unmatched(장부 밖에서 바뀐 누계 맞춤)
     const CR_LOG_MAX = 100;
-    const CR_IN_KEYS = ["quest_d", "quest_w", "quest_m", "quest_mail", "attend", "coupon", "choice", "shell", "mail", "sub_daily", "cs_reply", "reward"];
+    const CR_IN_KEYS = ["quest_d", "quest_w", "quest_m", "quest_mail", "attend", "coupon", "choice", "shell", "zboss", "mail", "sub_daily", "cs_reply", "reward"];
     const CR_OUT_KEYS = ["shop", "gacha", "statReset", "crystalReset", "presetSlot", "nick"];
     const CR_BOTH_KEYS = ["legacy", "admin", "unmatched"];
     // 종전 출처 문자열 → 사유 키 · 대상 id
@@ -19049,7 +19062,7 @@
         const a = it.amount;
         if (it.type === "gold") state.gold += a;
         else if (it.type === "credits") crGain(a, src || "reward");
-        else if (it.type === "exp") addExp(a);
+        else if (it.type === "exp") addExp(a, true, true);
         else if (it.type === "danExp") addDanExp(a, true, true);
         else if (it.type === "masteryExp") addMasteryExp(a);
         else if (it.type === "buffGold") state.sca.buffs.gold = (state.sca.buffs.gold || 0) + a * 60;
@@ -20048,6 +20061,8 @@
       const tks = rollPartyBossTickets(boss.level); // 21-D 보상 받는 사람마다 · 12-16 이름 tk → tks(문구 함수 tk를 가리던 지역 이름)
       for (const id of tks) addInventoryItem(id, 1, `zone:${boss.level}`);
       if (tks.length) setTimeout(() => showToast(`${ticketsText(tks)} 획득 (파티 보스)`, "success"), 400);
+      const cr = rollZoneBossCredit(boss.level); // 지시서 50 §3: 보상 레벨 기준 · 레벨별 하루 1회는 onZoneKilled의 받은 기록이 막는다
+      if (cr > 0) { crGain(cr, "zboss", `Lv.${boss.level}`); logGain("credits", cr, "zboss"); setTimeout(() => showToast(`크레딧 +${cr} 획득 (파티 보스)`, "success"), tks.length ? 800 : 400); } // 처치 알림은 375에서 한 줄로 잘려 이용권처럼 따로 알린다
       scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
       return gold;
     }
@@ -20069,7 +20084,7 @@
         markJournalDirty();
         syncZoneDailyLabel();
         const gold = grantZoneReward(boss), rb = ZONE_BOSSES[zoneRewardLevel(boss.level, atkTopEver()) - 1]; // 12-18: 토스트 = 실제로 받은 값
-        showToast(ZB_REWARD_PCT_ON ? `${boss.fullName} 처치! (+${formatNum(gold)} G · 경험치 +${zoneBossExpPct(rb.level)}%)` : `${boss.fullName} 처치! (+${formatNum(gold)} G · +${rb.rewardExp.toLocaleString()} EXP · 단수 경험치 +${formatNum(rb.rewardDanExp * (isBuffActive("dan") ? BUFF_MULT : 1))})`, "celebrate", "trophy");
+        showToast(ZB_REWARD_PCT_ON ? `${boss.fullName} 처치! (+${formatNum(gold)} G · 경험치 +${zoneBossExpPctPaid(rb.level)}%)` : `${boss.fullName} 처치! (+${formatNum(gold)} G · +${rb.rewardExp.toLocaleString()} EXP · 단수 경험치 +${formatNum(rb.rewardDanExp * (isBuffActive("dan") ? BUFF_MULT : 1))})`, "celebrate", "trophy");
       } else if (!silent) {
         showToast(`파티원이 ${boss.fullName}을(를) 처치했습니다. 다음: Lv.${getZoneBoss(state.zone.kills).level}`, "info", "shield");
       }
@@ -20657,7 +20672,7 @@
     // 지시서 19-H 긴급 현상수배: 처음 시작 / 마지막 수령 + 5분(서버 시각) → 초록 테두리 개인 보스 중 무작위 1종 처치 의뢰
     //  보상 = 그 보스 경험치 × 1.5~3(완료 순간이 아니라 수령 순간 굴림 — 결과 전 비노출 §0) + 그 보스 대박 드롭 상자표로 0~2개(30/50/20)
     //  저장 bounty = { stage(0 = 대기), issuedAt, done, nextAt(다음 발주 서버 시각), seen(새 의뢰 확인) }
-    EVENT_TABS.push({
+    EVENT_TABS.unshift({ // 12-22 지시서 50: 현상수배 = 맨 왼쪽
       id: "bounty", label: tk("event.tab.bounty"),
       avail: () => true,
       ready: () => { const b = state.sca.bounty; return !!b && b.stage > 0 && (b.done || !b.seen); },
@@ -20766,7 +20781,7 @@
       if (now == null) { if (!auto) showToast("서버 시각을 확인하는 중입니다. 잠시 뒤 다시 시도하세요.", "warn"); return; }
       const r = rollBountyReward(b.stage);
       r.boxes = r.boxes.map(capBoxForAccount); // 28-4 상자 하향
-      addExp(r.exp);
+      r.exp = addExp(r.exp);
       const cnt = {};
       r.boxes.forEach((id) => { addInventoryItem(id, 1, "bounty"); cnt[id] = (cnt[id] || 0) + 1; });
       state.sca.bounty = { stage: 0, issuedAt: 0, done: false, nextAt: Math.round(now + bountyWaitMs()), seen: false };
@@ -20821,14 +20836,14 @@
       const nextLine = now == null ? "서버 시각 확인 중…" : `다음 의뢰까지 ${formatDuration(Math.max(0, ((b.nextAt || now + bountyWaitMs()) - now) / 1000))}`;
       if (showDone) {
         const cfg = PERSONAL_BOSSES[stage - 1];
-        setHtmlIfChanged(info, `<div>${cfg.name}</div><div class="text-[11px] font-bold opacity-80">목표 1마리 처치 · 완료</div>`);
+        setHtmlIfChanged(info, `<div>${cfg.name}</div><div class="text-[11px] font-bold opacity-80">목표 1기 처치 · 완료</div>`);
         const boxes = Object.entries(bountyShow.cnt).map(([id, n]) => `<span class="inline-flex items-center gap-0.5">${INVENTORY_ITEMS[id] ? INVENTORY_ITEMS[id].icon(18) : ""}${n > 1 ? `${n}` : ""}</span>`).join(""); // 사용자 12-12: 아이콘 + 숫자만
         setHtmlIfChanged(reward, `<span class="inline-flex items-center gap-1">${uiIcon("star", 16, "#b45309")}경험치 +${formatNum(bountyShow.exp)} <span class="opacity-70">×${bountyShow.mult.toFixed(2)}</span></span>${boxes || `<span class="opacity-70">상자 없음</span>`}`);
         if (stamp && stamp.classList.contains("hidden")) { stamp.classList.remove("hidden"); stamp.style.animation = "none"; void stamp.offsetWidth; stamp.style.animation = ""; }
         setText(document.getElementById("bounty-status"), `보상 지급 완료 · ${nextLine}`);
       } else if (b.stage > 0) {
         const cfg = PERSONAL_BOSSES[b.stage - 1];
-        setHtmlIfChanged(info, `<div>${cfg.name}</div><div class="text-[11px] font-bold opacity-80">목표 1마리 처치${b.done ? " · 완료" : " · 의뢰 중"}</div>`);
+        setHtmlIfChanged(info, `<div>${cfg.name}</div><div class="text-[11px] font-bold opacity-80">목표 1기 처치${b.done ? " · 완료" : " · 의뢰 중"}</div>`);
         // 결과 전에는 범위만(§0)
         setHtmlIfChanged(reward, `<span class="inline-flex items-center gap-1">${uiIcon("star", 16, "#b45309")}경험치</span><span class="inline-flex items-center gap-1">${uiIcon("gift", 16, "#b45309")}상자 0~2개</span>`);
         toggleHidden(stamp, !b.done);
@@ -21078,9 +21093,11 @@
       }
     }
 
+    const shellPctPaid = (v) => (+(v * playerExpMult(true)).toFixed(1)).toLocaleString(); // 화면 % = 경험치 보너스까지 곱한 받는 %(12-22 기획: 표시 = 지급)
     function shellRewardText(v) {
       if (SHELL_CR_REWARD[v] != null) return `크레딧 ${SHELL_CR_REWARD[v]}`; // 12-12 ②: 글자 문맥은 「크레딧 n」(화면 표기는 shellRewardHtml 보석) · 12-10 크레딧 칸(2 CR 빛 연출은 UI Cli)
-      return v === SHELL_GOLD_REWARD ? `${v}%` : v ? `+${v}%` : tkL("orbfind.odds_row_none", "보상 없음").join(" "); // 12-16 「꽝」 → 「보상 없음」 · 24-3: 「황금 200%」 → 「200%」
+      const pv = shellPctPaid(v);
+      return v === SHELL_GOLD_REWARD ? `${pv}%` : v ? `+${pv}%` : tkL("orbfind.odds_row_none", "보상 없음").join(" "); // 12-16 「꽝」 → 「보상 없음」 · 24-3: 「황금 200%」 → 「200%」
     }
     // 41 추가: 크레딧 보상 칸("cr1" · "cr2" — 구현 Cli 보상 표). 2 CR = 최상위, 글자 없이 아이콘 2개 + 빛
     function shellIsCr(v) { return typeof v === "string" && /^cr\d+$/.test(v); }
@@ -21430,9 +21447,14 @@
     const RANK_SRV_TAB = { dps: "dps", lv: "level", ms: "mastery", dan: "dan" };
     let rankDoc = null, rankDocAt = 0, rankDocP = null;
     const RANK_FETCH_TIMEOUT_MS = 10000;
+    // 랭킹 DPS(지시서 50 §8 · 12-22 사용자): 치명 저항 0 기준(지휘관 · 부관 포함) — 지금 치는 대상과 관계없이 같은 계정이면 같은 값. 저장(f.dps)과 랭킹 팝업의 내 값이 이 함수를 쓴다
+    //  HUD · 능력치 창 · 전투 · 파티원에게 보내는 값(멤버 스냅숏 dps)은 지금 대상 기준 그대로
+    function rankDps() {
+      try { const v = getArmyDPS(0); return Number.isFinite(v) && v > 0 ? Math.min(v, Number.MAX_VALUE) : 0; } catch (e) { return 0; }
+    }
     function rankMyVal(tab) {
       const s = state.sca || {};
-      if (tab === "dps") { try { return getArmyDPS(); } catch (e) { return 0; } }
+      if (tab === "dps") return rankDps();
       return tab === "lv" ? s.level || 1 : tab === "ms" ? s.masteryLevel || 1 : s.danLevel || 0;
     }
     async function rankFetch() {
@@ -21476,7 +21498,7 @@
       const buildInner = buildCloudSaveFields;
       buildCloudSaveFields = function () {
         const f = buildInner();
-        try { const v = getArmyDPS(); f.dps = Number.isFinite(v) && v > 0 ? Math.min(v, Number.MAX_VALUE) : 0; } catch (e) { f.dps = 0; }
+        f.dps = rankDps();
         // ap = 정수 0~999(cmdLooks.equip) · sk = 24자 이내 소문자 · 숫자 · 밑줄(cmdLooks.skin) — 형식에 안 맞거나 없으면 키 생략(서버 규칙: 형식이 다르면 저장 전체 거부)
         const cl0 = (state.sca && state.sca.cmdLooks) || {};
         f.ap = Math.max(0, Math.min(999, Math.floor(Number(cl0.equip) || 0)));
@@ -22163,12 +22185,12 @@
       }
       // 보상량 = 현재 레벨 필요 경험치 × 비율, addExp 1회(남는 양은 다음 레벨로 이월, 버프 미적용) · 크레딧 칸이면 crGain(출처 shell)
       const crN = SHELL_CR_REWARD[pct] || 0;
-      const amount = crN ? 0 : Math.round(getExpNeeded(state.sca.level) * pct / 100);
+      let amount = crN ? 0 : Math.round(getExpNeeded(state.sca.level) * pct / 100);
       state.sca.shellReady = false;
       state.sca.shellCharge = 0;
       countQuest("shell"); // 44
       progCount("shell"); // 12-10 A
-      if (amount > 0) addExp(amount, true); // 필요 경험치 % 보상 — 획득 배수 제외
+      if (amount > 0) amount = addExp(amount, true); // 필요 경험치 % 보상 — 획득 배수 제외
       if (crN > 0) {
         crGain(crN, "shell");
         shellCrAdd(crN);
@@ -25626,7 +25648,7 @@
         if (pb) {
           ban.classList.toggle("pbc-off", off);
           const cfg = PERSONAL_BOSSES[pb.stage - 1] || pb;
-          setText(ban.querySelector("b"), off ? "0" : "+" + formatNum(Math.round(cfg.rewardExp * pbExpMult())));
+          setText(ban.querySelector("b"), off ? "0" : "+" + formatNum(expPaid(Math.round(cfg.rewardExp * pbExpMult()))));
         }
       }
       // 12-17 보스 탭 현상수배 강조 버튼: 의뢰가 활성(처치 전)일 때만 · 누르면 이벤트 현상수배 탭
@@ -25690,7 +25712,7 @@
     function personalBossInfoLine(cfg, html = false) {
       const c = PERSONAL_BOSSES.find((x) => x.stage === cfg.stage) || cfg;
       const cr = bossCritResist(c); // 22-7
-      const head = `방어 ${formatNum(personalBossDefense(c))} · 권장 ${formatNum(personalBossRecommendDPS(c))}${cr > 0 ? ` · 치명 저항 ${cr}%` : ""}`, exp = `경험치 ${c.rewardExp.toLocaleString()}`;
+      const head = `방어 ${formatNum(personalBossDefense(c))} · 권장 ${formatNum(personalBossRecommendDPS(c))}${cr > 0 ? ` · 치명 저항 ${cr}%` : ""}`, exp = `경험치 ${expPaid(Math.round(c.rewardExp * pbExpMult())).toLocaleString()}`;
       if (!html) return `${head} · ${exp}`;
       // 12-16 T-12 충전식: 충전 1회분 미만이면 처치해도 경험치 0 → 경험치 표기를 회색 취소선(UI 시안)
       return `${escapeHtml(head)} · ${escapeHtml(exp)}`; // 12-17 충전 개편: 칸 0이면 소환이 막히므로 취소선 표시 정리
@@ -25763,10 +25785,10 @@
       countQuest("pboss"); // 44
       endPersonalBoss();
       const charged = pbChgTake(); // 12-16 T-12 충전식: 1회분이 있으면 처치 경험치 100%(소모) · 없으면 플레이어 경험치 0(소환 · 상자 · 티켓 · 미션은 그대로)
-      const exp = charged ? Math.round(cfg.rewardExp * (golden ? GOLDEN_BOSS_EXP_MULT : 1) * pbExpMult()) : 0; // 21-B 개인 보스 경험치 · 42 유료 펫
+      let exp = charged ? Math.round(cfg.rewardExp * (golden ? GOLDEN_BOSS_EXP_MULT : 1) * pbExpMult()) : 0; // 21-B 개인 보스 경험치 · 42 유료 펫
       state.sca.bossMax = Math.max(Number(state.sca.bossMax) || 0, cfg.stage); // 최고 처치 단계(업적 「n단계 이상」)
       progStep5("pb", state.sca.bossMax); // 퍼널
-      addExp(exp);
+      exp = addExp(exp);
       checkAchievements(boss.stage);
       if (boss && boss.bounty) bountyOnBossDefeated(cfg.stage); // 12-17: 의뢰로 부른 보스만(같은 단계 일반 소환은 의뢰 완료 아님)
       if (rollPct(GOLDEN_BOSS_PCT / PET_CORE_DIV * (1 + (petEff("coreDrop") + bmEff("coreDrop")) / 100) /* 12-19 BM %p 합 */)) addPetCore(1, `pboss:${cfg.stage}`); // 23-5: 대박 드롭 3% ÷ PET_CORE_DIV(v6b 1 → 3%)(독립)
@@ -29481,7 +29503,7 @@
         const html = inRoom
           ? `<div>현재 <b class="text-purple-200">${zoneBoss.name}</b> · 남은 체력 ${hpPct.toFixed(1)}% (${formatNum(zoneBoss.hp - dealt)} / ${formatNum(zoneBoss.hp)})</div>
              <div>최소 요구 DPS(보스 피해 기준) <b class="text-rose-300">${formatNum(zoneBoss.defenseDPS)}</b> · 파티 DPS ${formatNum(partyDps)} · 예상 ${eta}</div>
-             <div>${myLine} · 처치 보상(피해를 1이라도 준 사람 각자 전액): ${formatNum(zoneBoss.rewardGold)} G · ${ZB_REWARD_PCT_ON ? `경험치 ${zoneBossExpPct(zoneBoss.level)}%` : `${zoneBoss.rewardExp.toLocaleString()} EXP · 단수 경험치 ${formatNum(zoneBoss.rewardDanExp)}`}</div>`
+             <div>${myLine} · 처치 보상(피해를 1이라도 준 사람 각자 전액): ${formatNum(zoneBoss.rewardGold)} G · ${ZB_REWARD_PCT_ON ? `경험치 ${zoneBossExpPctPaid(zoneBoss.level)}%` : `${zoneBoss.rewardExp.toLocaleString()} EXP · 단수 경험치 ${formatNum(zoneBoss.rewardDanExp)}`}${zoneCrNote(zoneBoss.level)}</div>`
           : `<div class="text-amber-300">방에 들어가면 열려요 (Lv.1~${ZONE_MAX_LEVEL})</div>`;
         setHtmlIfChanged(summary, html);
       }
@@ -31250,7 +31272,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-22.280";
+    const BUILD_ID = "2026-12-22.281";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
