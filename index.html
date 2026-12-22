@@ -2895,6 +2895,7 @@
       sca.runePresetActive = i;
       normalizeRunePresets(sca);
       afterCardRuneChange();
+      huntSettle(); // T-31: 정원이 줄면 약한 유닛부터 본진
     };
     // 획득: 카드·룬 1장. 반환 = 새로 얻은 종류인가
     function grantCardRune(id, n = 1) {
@@ -8935,7 +8936,7 @@
     function danBaseExcess() {
       const d = DUMMIES[DAN_DUMMY_IDX];
       let sum = 0;
-      for (const u of state.units) if (u.inHunt && !u.inZone && UNITS_DB[u.tier - 1]) sum += UNITS_DB[u.tier - 1].baseDPS;
+      for (const u of huntFighters()) if (UNITS_DB[u.tier - 1]) sum += UNITS_DB[u.tier - 1].baseDPS;
       return Math.max(0, sum - d.defenseDPS * adjDanDefMult()); // ADJ-CORE 훅: 단수 허수아비 방어 무시
     }
     function dummyDefense(d) {
@@ -8970,9 +8971,7 @@
       const avgCritFactor = 1;
 
       let sum = 0;
-      for (let i = 0; i < state.units.length; i++) {
-        const u = state.units[i];
-        if (!u.inHunt || u.inZone) continue;
+      for (const u of huntFighters()) {
         const cfg = UNITS_DB[u.tier - 1];
         if (cfg) {
           sum += cfg.atk * atkMult * unitAtkSegMult(u.tier) * (cfg.aspd * aspdMult) * avgCritFactor; // 43
@@ -9071,6 +9070,62 @@
     }
     function getHuntCap() {
       return HUNT_CAP_BASE + getAchievedCount() + Math.floor(crEff("hunt")); // 21-B 카드·룬(상한 +2)
+    }
+    // ---- 사냥터 정원(12-22 T-31) — 판정은 이 함수 하나만 쓴다 ----
+    //  hunt = 사냥 배정(목적지가 사냥터 · 걸어가는 중 포함) / back = 복귀 중(아직 사냥터 안 · 목적지는 본진) / wait = 입장 대기(배치됐지만 본진에서 자리를 기다림) / base = 본진 / zone = 파티 보스 존
+    //  언제나 hunt + back ≤ 정원. 배정 + 대기 ≤ 정원. 대기 유닛의 갈 자리 = u.hw = { x, y }(저장 units[].hw — 옛 버전은 모르는 값이라 본진 유닛으로 읽는다)
+    function huntState(u) {
+      return u.inZone ? "zone" : u.tx >= dividerX ? "hunt" : u.inHunt ? "back" : u.hw ? "wait" : "base";
+    }
+    const huntPlanned = (u) => { const h = huntState(u); return h === "hunt" || h === "wait"; };
+    const huntHolds = (u) => { const h = huntState(u); return h === "hunt" || h === "back"; }; // 사냥터 자리를 차지하는 유닛
+    function huntUnitBase(u, now) { // 본진 자리로(now = 걷지 않고 바로)
+      u.hw = null;
+      const pos = baseSpotForTier(u.tier, u);
+      u.tx = pos.x; u.ty = pos.y;
+      if (now) { u.x = pos.x; u.y = pos.y; u.inHunt = false; }
+    }
+    // 정원 맞추기(매 프레임 · 이동 명령 뒤 · 정원이 바뀐 뒤 · 접속 때): ① 배정 + 대기가 정원을 넘으면 약한 유닛부터 본진 ② 그래도 사냥터 안이 넘치면 돌아가는 유닛을 약한 순서로 바로 본진에 세움 ③ 빈자리만큼 대기 유닛을 강한 순서로 들여보냄
+    function huntSettle() {
+      const cap = getHuntCap();
+      let hunt = 0, back = 0, wait = 0;
+      for (const u of state.units) { const h = huntState(u); if (h === "hunt") hunt++; else if (h === "back") back++; else if (h === "wait") wait++; }
+      if (hunt + back <= cap && hunt + wait <= cap && !(wait && hunt + back < cap)) return;
+      if (hunt + wait > cap) {
+        const over = state.units.filter(huntPlanned).sort((a, b) => a.tier - b.tier || (huntState(a) === "wait" ? 0 : 1) - (huntState(b) === "wait" ? 0 : 1) || (a.inHunt ? 1 : 0) - (b.inHunt ? 1 : 0)).slice(0, hunt + wait - cap);
+        for (const u of over) {
+          if (huntState(u) === "wait") { u.hw = null; wait--; continue; }
+          huntUnitBase(u); hunt--;
+          if (u.inHunt) back++;
+        }
+      }
+      if (hunt + back > cap) for (const u of state.units.filter((v) => huntState(v) === "back").sort((a, b) => a.tier - b.tier).slice(0, hunt + back - cap)) { huntUnitBase(u, true); back--; }
+      if (wait && hunt + back < cap) {
+        const ob = huntObstacle();
+        for (const u of state.units.filter((v) => huntState(v) === "wait").sort((a, b) => b.tier - a.tier).slice(0, cap - hunt - back)) {
+          const o = obstacleOut(ob, u.hw.x, u.hw.y, unitBodyR(u.tier)) || u.hw; // 기다리는 사이 대상이 바뀌었으면 몸통 밖으로
+          u.tx = Math.max(dividerX + 20, Math.min(cw - 20, o.x)); u.ty = Math.max(53, Math.min(ch - 20, o.y));
+          u.hw = null;
+        }
+      }
+      invalidateDPSCache();
+    }
+    // 피해 · 골드 · 단수 · 상자 · DPS 표시에 넣는 유닛 = 사냥터 안 유닛, 정원까지만(마지막 안전장치 · 넘치면 강한 순서)
+    function huntFighters() {
+      const a = state.units.filter((u) => u.inHunt && !u.inZone), cap = getHuntCap();
+      return a.length <= cap ? a : a.sort((x, y) => y.tier - x.tier).slice(0, cap);
+    }
+    // 접속: 저장본을 정원 안으로 맞추고 모두 목적지에 세운다(오프라인 보상 계산 전). 돌아가던 유닛 = 본진 · 기다리던 유닛 = 정원 안에서 사냥터 · 정원을 넘으면 약한 유닛부터 본진. 유닛은 지우지 않는다
+    function huntSettleLoad() {
+      const cap = getHuntCap(), plan = state.units.filter(huntPlanned).sort((a, b) => b.tier - a.tier || (huntState(b) === "hunt" ? 1 : 0) - (huntState(a) === "hunt" ? 1 : 0));
+      const waited = plan.slice(0, cap).some((u) => huntState(u) === "wait");
+      for (const u of state.units) if (huntState(u) === "back") { u.x = u.tx; u.y = u.ty; u.inHunt = false; }
+      for (const u of plan.slice(cap)) huntUnitBase(u, true);
+      const keep = plan.slice(0, cap);
+      for (const u of keep) if (u.hw) { u.tx = Math.max(dividerX + 20, u.hw.x); u.ty = u.hw.y; u.hw = null; }
+      if (waited) layoutHuntStacks(keep);
+      for (const u of keep) { u.x = u.tx; u.y = u.ty; u.inHunt = true; }
+      invalidateDPSCache();
     }
     function grantAchievement(id) {
       if (!state.sca.achievements) state.sca.achievements = {};
@@ -10727,6 +10782,7 @@
       else if (slots.length < runeSlotCount()) slots.push(d.id);
       else return showToast("빈 룬 칸이 없습니다 — 장착한 룬을 먼저 해제하세요.", "warn");
       afterCardRuneChange();
+      huntSettle(); // T-31
       closeCrDetail(); // 12-22 지시서 50 §9: 장착 · 해제 성공 = 창 닫기(실패면 유지)
     };
     // 신화: 마우스 · 기기 기울기에 반응하는 3D 기울기(흔들림 아님 — 사용자 입력을 따라감)
@@ -14128,7 +14184,7 @@
     // 45 결정 1(12-22): 유닛이 가득이면 「낮은 유닛 정화하고 열기」 — 그 상자에서 나올 가장 낮은 강보다 낮은 유닛만, 낮은 강부터 연 개수만큼(사냥 중 · 파티 보스 존 · 정화 불가 강 제외)
     //  실제로 정화될 유닛(purPlan)만 고르고, 그 수만큼만 상자를 연다. 나머지 상자는 가방에 남는다. 창에 적힌 상자 수는 모두 연다(특별 결과로 자리가 먼저 차도 · 보상 유닛은 한도 예외 — 12-22 기획 결정 B)
     function boxPurifyPlan(list) {
-      const best = accountBestTier(), cap = accountObtainCap(), low = state.units.filter((u) => purSellable(u) && !u.inHunt && !(u.tx >= dividerX)).sort((a, b) => a.tier - b.tier);
+      const best = accountBestTier(), cap = accountObtainCap(), low = state.units.filter((u) => purSellable(u) && huntState(u) === "base").sort((a, b) => a.tier - b.tier);
       const pool = purPlan(low, { gold: Infinity }).pick, pick = [], open = [];
       for (const [id, want] of list) {
         const box = UNIT_BOX_BY_ID[id];
@@ -17869,7 +17925,7 @@
       const hunters = [];
       const others = [];
       for (const u of state.units) {
-        if (u.inHunt || u.tx >= dividerX) hunters.push(u);
+        if (huntHolds(u)) hunters.push(u);
         else others.push(u);
       }
       return hunters.concat(others).slice(0, MAX_SYNC_UNITS);
@@ -18289,7 +18345,8 @@
           tx: u.tx,
           ty: u.ty,
           inHunt: u.inHunt,
-          facing: u.facing
+          facing: u.facing,
+          ...(huntState(u) === "wait" ? { hw: { x: u.hw.x, y: u.hw.y } } : {}) // T-31 입장 대기
         })),
         sca: {
           ...state.sca,
@@ -18456,6 +18513,7 @@
           tx: typeof u.tx === "number" ? u.tx : (typeof u.x === "number" ? u.x : 80),
           ty: typeof u.ty === "number" ? u.ty : (typeof u.y === "number" ? u.y : 120),
           inHunt: !!u.inHunt,
+          hw: u.hw && Number.isFinite(u.hw.x) && Number.isFinite(u.hw.y) ? { x: u.hw.x, y: u.hw.y } : null,
           selected: false,
           attackCd: 0.2,
           recoil: 0,
@@ -18487,6 +18545,7 @@
           u.x = u.tx = pos.x;
           u.y = u.ty = pos.y;
         }
+        huntSettleLoad(); // T-31: 정원을 넘은 저장본 · 이동 중 저장 정리(오프라인 보상 계산 전)
       }
       if (!("codex" in ps)) codexRetro(); // [A] 기존 계정 소급 1회
       for (const u of state.units) if (!isCodexOwned(u.tier)) state.sca.codex[u.tier] = true;
@@ -20756,6 +20815,7 @@
     function zoneSendUnit(u) {
       u.inZone = true;
       u.inHunt = false;
+      u.hw = null;
       u.selected = false;
       state.zone.unitId = u.id;
       { // 12-11: 보낸 유닛의 맵 좌표는 본진 자리로(사냥터 좌표가 남으면 새로고침 뒤 사냥 판정이 갈린다)
@@ -20920,8 +20980,8 @@
     window.sellUnitsOfTier = function (tier, mode) {
       if (tier > SELL_MAX_TIER) return; // 30-2
       if (purifyNoGain(tier)) { showToast(purifyCapText(), "warn"); return; } // 12-15 얻는 게 없으면 실행 안 함
-      const list = state.units.filter((u) => u.tier === tier && !u.inZone && !u.inHunt);
-      const hunters = state.units.filter((u) => u.tier === tier && !u.inZone && u.inHunt);
+      const list = state.units.filter((u) => u.tier === tier && huntState(u) === "base");
+      const hunters = state.units.filter((u) => u.tier === tier && !u.inZone && huntState(u) !== "base");
       const pick = mode === "all" ? list : list.slice(0, 1);
       if (!pick.length) {
         showToast(hunters.length ? tk("purify.hunt_blocked") : tk("purify.none"), "warn");
@@ -20941,7 +21001,7 @@
       { const sig = purifyCapped(); if (sig !== purifyCapSig) { purifyCapSig = sig; buildAutoSellGrid(); } } // 12-15 상한 걸림 · 풀림 → 토글 잠금 표시 갱신
       const pick = [];
       for (const u of state.units) { // 19-E: 고정 상한(60기) 제거
-        if (tiers[u.tier] && !u.inHunt && !u.inZone && u.tier >= MASTERY_MIN_SELL_TIER && u.tier <= SELL_MAX_TIER && !purifyNoGain(u.tier)) pick.push(u); // 12-15 얻는 게 없는 강 = 건너뜀(설정 유지)
+        if (tiers[u.tier] && huntState(u) === "base" && u.tier >= MASTERY_MIN_SELL_TIER && u.tier <= SELL_MAX_TIER && !purifyNoGain(u.tier)) pick.push(u); // 12-15 얻는 게 없는 강 = 건너뜀(설정 유지)
       }
       if (!pick.length) return;
       sortByAutoOrder(pick, state.autoSellOrder); // 사용자 12-08 순서 토글
@@ -22525,7 +22585,7 @@
       const pts = [];
       const x0 = dividerX * 0.15, x1 = dividerX * 0.85, y0 = ch * 0.18, y1 = ch * 0.85;
       for (let gx = 0; gx < 7; gx++) for (let gy = 0; gy < 7; gy++) pts.push({ x: x0 + ((x1 - x0) * gx) / 6, y: y0 + ((y1 - y0) * gy) / 6 });
-      const occ = state.units.filter((u) => !u.inHunt && !u.inZone).map((u) => [u.x, u.y]);
+      const occ = state.units.filter((u) => !u.inZone && !u.inHunt).map((u) => [u.x, u.y]);
       if (state.commander.placed) occ.push([state.commander.x, state.commander.y]);
       for (const p of extraOcc) occ.push(p); // 31: 같은 순간 여러 낙하가 한 점에 겹치지 않게
       const cx = dividerX / 2, cy = ch / 2;
@@ -24170,7 +24230,7 @@
       setConsoleCollapsed(consoleStartsCollapsed());
       resizeCanvas();
       { // 12-11 기획: 방향 전환 = 유닛 크기(unitBodyR) 변경 → 사냥 진형도 새 크기로 다시 잡는다(본진은 resizeCanvas 쪽에서 이미 재정렬)
-        const hs = state.units.filter((u) => u.inHunt && !u.inZone);
+        const hs = state.units.filter(huntPlanned); // T-31: 돌아가는 유닛은 그대로
         if (hs.length) try { layoutHuntStacks(hs); } catch (e) {}
       }
       showToast(isPortrait ? "세로(9:16) 화면으로 전환했습니다." : "가로(16:9) 화면으로 전환했습니다.", "info", isPortrait ? "phone" : "monitor");
@@ -24574,7 +24634,7 @@
       let mate = null;
       const seen = new Map();
       for (const v of state.units) {
-        if (v === self || v.inZone || v.supplyHide || v.tx >= dividerX || v.lt !== v.tier) continue;
+        if (v === self || v.supplyHide || huntState(v) === "hunt" || huntState(v) === "zone" || v.lt !== v.tier) continue;
         if (v.tier === tier) {
           if (!mate) mate = v;
           continue;
@@ -24589,7 +24649,7 @@
       const LH = STACK_LABEL_H_PX * kpx;
       const others = [...seen.values()].map((o) => ({ x: o.x, y: o.y, ...stackItem(o.tier, o.n) }));
       const me = stackItem(tier, 1);
-      const tiers = [...new Set(state.units.filter((v) => !v.inZone && !v.supplyHide && v.tx < dividerX && v !== self).map((v) => v.tier).concat(tier))].sort((p, q) => p - q);
+      const tiers = [...new Set(state.units.filter((v) => !v.supplyHide && huntState(v) !== "hunt" && huntState(v) !== "zone" && v !== self).map((v) => v.tier).concat(tier))].sort((p, q) => p - q);
       const ideal = idealBaseSpots(tiers).get(tier);
       const r = stackRadius(tier);
       // 빈 자리 = 몸은 반경 합 × 1.2 이상 떨어지고, 표지끼리(머리 위 · 화면 기준 가로 폭 + 8px · 높이)도 겹치지 않는 곳
@@ -24630,7 +24690,7 @@
       }
       for (const u of state.units) {
         if (u.lt === u.tier || u.inZone || u.supplyHide) continue;
-        if (u.tx < dividerX) {
+        if (huntState(u) !== "hunt") {
           const sp = baseSpotForTier(u.tier, u);
           u.tx = sp.x;
           u.ty = sp.y;
@@ -24732,6 +24792,7 @@
       groups.forEach(([, us], idx) => {
         const sp = slots[idx];
         for (const u of us) {
+          if (huntState(u) === "wait") { u.hw = { x: sp.x, y: sp.y }; continue; } // T-31: 대기 유닛은 갈 자리만
           u.tx = sp.x;
           u.ty = sp.y;
         }
@@ -24958,7 +25019,7 @@
     // 테스터 12-08: 보스 소환·종료 때 전원 재정렬(뒤로 빠지는 무빙) 금지 — 제자리 유지.
     //  새 목표(보스) 몸통과 겹치는 유닛만 바깥으로 최소 거리만큼 비켜 선다
     function reformHunters() {
-      const hunters = state.units.filter((u) => !u.inZone && (u.inHunt || u.tx >= dividerX));
+      const hunters = state.units.filter((u) => huntState(u) === "hunt"); // T-31: 돌아가는 유닛의 목적지는 바꾸지 않는다
       if (!hunters.length) return;
       const ob = huntObstacle(); // 12-11: 원(target.r) 대신 충돌 영역 타원 · 커진 유닛 반경 기준
       for (const u of hunters) {
@@ -25242,7 +25303,7 @@
       let changed = false;
       const pick = [];
       for (const u of state.units) { // 19-E: 고정 상한(45기) 제거
-        if (!u || u.inHunt || u.inZone || u.tier > AUTO_ENH_LAST_TIER) continue;
+        if (!u || huntState(u) !== "base" || u.tier > AUTO_ENH_LAST_TIER) continue; // T-31: 사냥 · 복귀 중 · 입장 대기 제외
         if (!state.autoEnhanceTiers[u.tier] || autoSellFirst(u.tier)) continue;
         pick.push(u);
       }
@@ -25279,33 +25340,23 @@
     function issueMoveCommand(unitsToMove, destX, destY) {
       const goingToHunt = destX >= dividerX;
       unitsToMove = unitsToMove.filter((u) => !u.inZone);
-      let currentHuntCount = state.units.filter((u) => !u.inZone && (u.inHunt || u.tx >= dividerX)).length;
       let blockedCount = 0;
-      // 12-17 테스터 피드백: 드래그로 고른 수가 사냥터 빈자리보다 많으면 최고 강부터 빈자리만큼만 보낸다(사냥 배치 autoDeployTop20과 같은 순서 · 같은 비교 b.tier - a.tier · 같은 강은 고른 순서) — 나머지는 본진에 그대로(목표 자리 안 바꿈)
-      //  빈자리 이하면 종전과 같다. 자리 = 아래 종전 이동 방식(보내는 유닛만으로 펼침)
+      // 12-17 테스터 피드백: 드래그로 고른 수가 사냥터 빈자리보다 많으면 최고 강부터 빈자리만큼만 보낸다 — 나머지는 하던 대로(목표 자리 안 바꿈)
+      // T-31: 빈자리 = 정원 − 배정 − 입장 대기. 돌아가는 유닛도 빈자리가 있을 때만 다시 받는다. 자리가 아직 안 비었으면(다른 유닛이 나가는 중) 본진에서 대기하다 들어간다
       if (goingToHunt) {
-        const isHunting = (u) => u.inHunt || u.tx >= dividerX;
-        const entrants = unitsToMove.filter((u) => !isHunting(u));
-        const free = Math.max(0, getHuntCap() - currentHuntCount);
+        const entrants = unitsToMove.filter((u) => !huntPlanned(u));
+        const free = Math.max(0, getHuntCap() - state.units.filter(huntPlanned).length);
         if (entrants.length > free) {
           const keep = new Set(entrants.map((u, i) => [u, i]).sort((a, b) => b[0].tier - a[0].tier || a[1] - b[1]).slice(0, free).map((x) => x[0]));
           blockedCount = entrants.length - keep.size;
-          unitsToMove = unitsToMove.filter((u) => isHunting(u) || keep.has(u));
+          unitsToMove = unitsToMove.filter((u) => huntPlanned(u) || keep.has(u));
         }
       }
+      const dest = new Map(); // 유닛 → 갈 자리(사냥터로 새로 가는 본진 유닛은 대기로 넣고 huntSettle이 들여보낸다)
 
       unitsToMove.forEach((u, idx) => {
-        const wasGoingHunt = u.inHunt || u.tx >= dividerX;
         let finalX = destX;
         let finalY = destY;
-
-        if (goingToHunt && !wasGoingHunt) {
-          if (currentHuntCount >= getHuntCap()) { // 위에서 이미 빈자리만큼 골랐다 — 안전장치
-            blockedCount++;
-            return;
-          }
-          currentHuntCount++;
-        }
 
         const angle = (idx / Math.max(1, unitsToMove.length)) * Math.PI * 2;
         const spread = unitsToMove.length === 1 ? 0 : 12 + Math.floor(idx / 6) * 14;
@@ -25315,19 +25366,25 @@
         if (goingToHunt && finalX < dividerX + 16) finalX = dividerX + 20;
         if (!goingToHunt && finalX > dividerX - 16) finalX = dividerX - 20;
 
-        u.tx = finalX;
-        u.ty = finalY;
+        dest.set(u, { x: finalX, y: finalY });
       });
       // 12-11 충돌 영역: 대상 위를 찍으면 찍은 쪽(공격 방향)에 얕은 반원 2~3줄로 선다 — 앞줄 = 둘레 바로 밖, 뒷줄 = 유닛 반경 1개씩 뒤
       //  기획 .189 후속 ③: 둘레 한 줄 후광 모양 금지 · 머리 위 구간(이름표 자리) 비움 · 한 줄은 찍은 쪽 반원(±90°) 안만
       if (goingToHunt) {
         const ob = huntObstacle();
-        const inside = unitsToMove.filter((u) => !u.inZone && (obstacleHit(ob, u.tx, u.ty, unitBodyR(u.tier)) || inHeadBand(ob, u.tx, u.ty, unitBodyR(u.tier))));
+        const inside = unitsToMove.filter((u) => !u.inZone && (obstacleHit(ob, dest.get(u).x, dest.get(u).y, unitBodyR(u.tier)) || inHeadBand(ob, dest.get(u).x, dest.get(u).y, unitBodyR(u.tier))));
         if (inside.length) for (const [u, p] of arcRowSlots(ob, inside, destX, destY)) {
-          u.tx = Math.max(dividerX + 20, Math.min(cw - 20, p.x));
-          u.ty = Math.max(62, Math.min(ch - 20, p.y));
+          dest.set(u, { x: Math.max(dividerX + 20, Math.min(cw - 20, p.x)), y: Math.max(62, Math.min(ch - 20, p.y)) });
         }
       }
+      for (const [u, d] of dest) {
+        const h = huntState(u);
+        if (goingToHunt && (h === "base" || h === "wait")) { u.hw = d; continue; }
+        u.hw = null;
+        u.tx = d.x;
+        u.ty = d.y;
+      }
+      huntSettle();
 
       moveMarkers.push({ owner: "self", x: destX, y: destY, life: 0.55, color: goingToHunt ? "#34d399" : "#38bdf8" });
 
@@ -25340,26 +25397,24 @@
       state.commander.manual = false; // 지휘관도 사냥터 구석 자리로
       adjUiHome(); // ADJ-UI 훅
       const targetDp = getHuntTarget();
-      const isCurrentlyHunting = (u) => !u.inZone && (u.inHunt || u.tx >= dividerX);
-
-      const currentHunters = state.units.filter(isCurrentlyHunting);
-      // 테스터 12-08: 같은 강이면 지금 사냥 중인 유닛을 먼저 — 동급 맞바꾸기(쓸데없는 이동) 금지, 상위 등급만 교체
-      const rankedCandidates = state.units.filter((u) => !u.inZone).sort((a, b) => b.tier - a.tier || (isCurrentlyHunting(b) ? 1 : 0) - (isCurrentlyHunting(a) ? 1 : 0));
-      const desiredTop20 = rankedCandidates.slice(0, getHuntCap());
-      const desiredIds = new Set(desiredTop20.map((u) => u.id));
-
-      const keptHunters = currentHunters.filter((u) => desiredIds.has(u.id));
-      const keptIds = new Set(keptHunters.map((u) => u.id));
-
-      const toRecall = currentHunters.filter((u) => !keptIds.has(u.id));
-      const toDeploy = desiredTop20.filter((u) => !keptIds.has(u.id));
-
-      const finalHunters = [...keptHunters, ...toDeploy].slice(0, getHuntCap());
-      const finalHunterIdSet = new Set(finalHunters.map((u) => u.id));
-
-      // 사용자 12-09: 같은 강은 한 지점에 겹쳐 세운다 — 사냥터 = 강별 전선 칸 1개, 본진(복귀 유닛 포함) = 강별 자리 1개
-      layoutHuntStacks(finalHunters, targetDp);
-      layoutBaseStacks(state.units.filter((u) => !u.inZone && !finalHunterIdSet.has(u.id)));
+      // T-31: 약한 유닛이 먼저 나가고, 강한 유닛은 본진에서 기다리다 한 자리가 빌 때마다 강한 순서로 들어간다(huntSettle). 바꿀 유닛이 없으면 아무도 움직이지 않는다
+      // 테스터 12-08: 같은 강이면 이미 배치된 유닛을 먼저(그다음 돌아가는 중인 유닛) — 동급 맞바꾸기 금지, 상위 등급만 교체
+      const rank = (u) => (huntPlanned(u) ? 2 : huntState(u) === "back" ? 1 : 0);
+      const finalHunters = state.units.filter((u) => !u.inZone).sort((a, b) => b.tier - a.tier || rank(b) - rank(a)).slice(0, getHuntCap());
+      const want = new Set(finalHunters);
+      const toRecall = state.units.filter((u) => huntPlanned(u) && !want.has(u));
+      const toDeploy = finalHunters.filter((u) => !huntPlanned(u));
+      if (toRecall.length || toDeploy.length) {
+        for (const u of toRecall) { u.hw = null; if (huntState(u) === "hunt") { u.tx = Math.min(u.x, dividerX - 20); u.ty = u.y; } } // 목적지는 아래 본진 배치가 정한다
+        for (const u of toDeploy) {
+          if (huntState(u) === "back") { u.tx = dividerX + 20; u.hw = null; } // 아직 사냥터 안 = 자리를 이미 차지하고 있다
+          else u.hw = { x: dividerX + 20, y: u.y };
+        }
+        // 사용자 12-09: 같은 강은 한 지점에 겹쳐 세운다 — 사냥터 = 강별 전선 칸 1개, 본진(복귀 · 대기 유닛 포함) = 강별 자리 1개
+        layoutHuntStacks(finalHunters, targetDp);
+        huntSettle();
+        layoutBaseStacks(state.units.filter((u) => { const h = huntState(u); return h !== "zone" && h !== "hunt"; }));
+      }
 
       invalidateDPSCache();
       showToast(
@@ -25373,8 +25428,7 @@
     window.alignUnits = function () {
       if (spectatingMemberKey) return;
       const pool = state.units.filter((u) => !u.inZone && !u.supplyHide);
-      const inHunt = (u) => u.inHunt || u.tx >= dividerX;
-      const hunt = pool.filter(inHunt), base = pool.filter((u) => !inHunt(u));
+      const hunt = pool.filter(huntPlanned), base = pool.filter((u) => { const h = huntState(u); return h === "base" || h === "wait"; }); // T-31: 돌아가는 유닛은 그대로 둔다
       state.commander.manual = false;
       adjUiAlign(); // ADJ-UI 훅: 부관을 지휘관 좌 · 우 · 하로
       if (hunt.length) layoutHuntStacks(hunt, getHuntTarget());
@@ -25386,6 +25440,7 @@
     window.recallAllToBase = function () {
       state.commander.manual = false;
       adjUiHome(); // ADJ-UI 훅
+      for (const u of state.units) u.hw = null; // T-31: 입장 대기도 취소
       layoutBaseStacks(state.units.filter((u) => !u.inZone)); // 12-09: 같은 강 겹침 배치
       showToast("모든 유닛을 본진으로 복귀시켰습니다.", "info");
     };
@@ -29015,6 +29070,7 @@
         }
       }
 
+      huntSettle(); // T-31 정원
       const activeDummyPos = getActiveDummyPosition();
       const atkMult = getAtkMult();
       const aspdMult = getAspdMult();
@@ -29024,10 +29080,8 @@
       const bossDmgMult = getPersonalBossDmgMult(); // 이 루프에서는 개인 보스에만 쓴다
       const currentHuntDPS = getTotalDPS(); // 강화 유닛 사냥 DPS
       const armyDPS = currentHuntDPS + getCommanderDPS() + adjHuntDps(currentHuntDPS); // 18-C 수익·방어 판정용 합산 · ADJ-CORE 훅: 부관 몫
-      let activeHunterCount = 0;
-      for (let i = 0; i < state.units.length; i++) {
-        if (state.units[i].inHunt && !state.units[i].inZone) activeHunterCount++;
-      }
+      const fighters = new Set(huntFighters()); // T-31: 정원까지만
+      const activeHunterCount = fighters.size;
       const safeHunterDivisor = Math.max(1, activeHunterCount);
       tickHuntDrop(dt, activeHunterCount, armyDPS, activeDummyPos.dummy); // 유닛 수는 강화 유닛만(지휘관 제외)
 
@@ -29058,7 +29112,8 @@
         u.inHunt = u.x >= dividerX;
         if (prevInHunt !== u.inHunt) invalidateDPSCache();
 
-        if (u.inHunt) {
+        if (u.inHunt && (prevInHunt ? fighters.has(u) : fighters.size < getHuntCap())) {
+          if (!prevInHunt) fighters.add(u);
           const cfg = UNITS_DB[u.tier - 1];
           u.attackCd -= dt * (cfg.aspd * aspdMult);
 
@@ -29149,6 +29204,7 @@
     const offTutOn = () => typeof tutData !== "undefined" && !!tutData && tutData.main < TUTORIAL_MAIN.length;
     function handleAway(gapSec, src) {
       if (!(gapSec > 5) || !state.sca) return;
+      huntSettle(); // T-31: 비운 시간 보상도 정원 안에서만
       pbChgAdd(gapSec); // 12-17 충전 개편: 꺼져 있던 · 가려졌던 · 멈춰 있던 시간도 충전(최대 10칸)
       if (!OFF_REWARD.on) { if (src !== "login") applyOfflineProgress(gapSec); return; } // 종전: 재접속 정산 없음
       if (gapSec < OFF_REWARD.minSec || offTutOn()) { applyOfflineProgress(gapSec); return; }
@@ -29177,7 +29233,7 @@
     // 지금 단계 사냥 상자 기대 시간당 개수(사냥 중 유닛 수 · 드랍 효과 · 10분 상한 반영 · 추첨 표와 같은 값)
     function huntBoxesPerHour() {
       const stage = currentDummyStage(), cfg = HUNT_DROP_STAGE[stage] || HUNT_DROP_STAGE[1];
-      const hunters = state.units.filter((u) => u.inHunt).length;
+      const hunters = huntFighters().length;
       const perDraw = (cfg.p / 100) * cfg.per * Math.min(hunters, HUNT_DROP_FULL_UNITS) / HUNT_DROP_FULL_UNITS * huntDropBonusMult(); // 기대 상자 수 / 추첨
       return Math.min((3600 / HUNT_DROP_INTERVAL_SEC) * perDraw, cfg.cap * 3600 / HUNT_DROP_WINDOW_SEC);
     }
@@ -30071,7 +30127,7 @@
         if (hEl && hEl.parentElement && hEl.parentElement.title !== tip) hEl.parentElement.title = tip;
       }
 
-      const huntCount = state.units.filter((u) => u.inHunt && !u.inZone).length;
+      const huntCount = huntFighters().length;
       const zoneCount = state.units.filter((u) => u.inZone).length;
       const baseCount = state.units.length - huntCount - zoneCount;
       setText(document.getElementById("hud-hunt-count"), `${huntCount} / ${getHuntCap()}`);
@@ -30538,7 +30594,7 @@
         for (const u of state.units) {
           if (u.tier < MASTERY_MIN_SELL_TIER || u.inZone) continue;
           const g = groups[u.tier] || (groups[u.tier] = { base: 0, hunt: 0 });
-          if (u.inHunt) g.hunt++;
+          if (huntState(u) !== "base") g.hunt++;
           else g.base++;
         }
         const tiers = Object.keys(groups).map(Number).sort((a, b) => b - a);
@@ -31148,8 +31204,8 @@
     // 5 · 6단계 대상 유닛: 방금 산 유닛 → (중간에 껐다 켠 경우) 본진의 1강 → 본진에서 가장 낮은 강
     function tutStepUnit() {
       const b = tutBoughtUnit();
-      if (b && !b.inZone && !b.inHunt) return b;
-      const base = state.units.filter((u) => !u.inZone && !u.inHunt);
+      if (b && huntState(b) === "base") return b;
+      const base = state.units.filter((u) => huntState(u) === "base");
       if (!base.length) return null;
       const one = base.find((u) => u.tier === 1);
       const u = one || base.reduce((a, c) => (c.tier < a.tier ? c : a));
@@ -31551,7 +31607,7 @@
     function danTutGo(n) {
       const st = DAN_TUT_STEPS[n];
       danTut.n = n; danTut.busy = true; danTut.at = performance.now();
-      if (n === 4) danTut.noHunt = !state.units.some((u) => u.inHunt);
+      if (n === 4) danTut.noHunt = !state.units.some(huntPlanned);
       danTutShow(danTutView(st), {
         tap: danTutTap(st), last: !!(st.last && st.last()), onNext: () => danTutNext(n),
         alive: () => danTut.n === n && !!guideRt.def && !!guideRt.def.flow,
@@ -31645,7 +31701,7 @@
       }
       return score;
     }
-    const nbHunting = (u) => u.inHunt || u.tx >= dividerX;
+    const nbHunting = huntPlanned;
     const nbPanelOpen = (tab) => state.activeTab === tab && !state.consoleCollapsed;
     // 탭 → 안쪽 버튼 순서. 가로 화면에서 콘솔이 접혀 있으면 탭을 눌러도 열리지 않으므로(세로 서랍만 탭으로 열림) 탭이 이미 골라져 있을 때는 「▲ 펼치기」를 가리킨다
     const nbStep = (tab, inner) => (nbPanelOpen(tab) ? inner : state.activeTab === tab && state.consoleCollapsed && !isPortrait ? "#btn-collapse-console" : "#tab-" + tab);
@@ -31659,14 +31715,14 @@
       { id: 2, when: () => {
           if (!(state.autoBuyEnabled && state.autoBuyTier === 1)) return false;
           if (unitTotalNow() >= MAX_TOTAL_UNITS) return true;
-          const base = state.units.filter((u) => !u.inZone && !nbHunting(u)); if (!base.length) return false;
+          const base = state.units.filter((u) => huntState(u) === "base"); if (!base.length) return false;
           const top = Math.max(...base.map((u) => u.tier));
           return top < MAX_UNIT_TIER && getEnhanceCostPaid(top) > state.gold;
         }, target: () => nbStep("buy", '#tier-buy-grid [data-tier="1"]') },
       { id: 3, when: () => {
           if (Object.keys(state.autoEnhanceTiers || {}).some((t) => Number(t) >= 2 && state.autoEnhanceTiers[t])) return false;
           if (unitTotalNow() < MAX_TOTAL_UNITS) return false;
-          const base = state.units.filter((u) => !u.inZone && !nbHunting(u) && u.tier < MAX_UNIT_TIER);
+          const base = state.units.filter((u) => huntState(u) === "base" && u.tier < MAX_UNIT_TIER);
           if (!base.length) return false;
           return state.gold >= Math.min(...base.map((u) => getEnhanceCostPaid(u.tier)));
         }, target: () => nbStep("auto", "#btn-auto-all-on") }
@@ -32053,7 +32109,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-22.288";
+    const BUILD_ID = "2026-12-22.289";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
