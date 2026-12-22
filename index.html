@@ -2434,9 +2434,9 @@
       mastery: { max: 500000, pointsPerLevel: 1, minSellTier: 15, curveTier: 21, expBase: 10, tierGrowth: 1.6,
         baseNeedMult: 50, curveKnee: 30, earlyGrowth: 1.2, latePow: 1.5, earlyStartNeed: 30, lateKnee2: 10000, latePow2: 3,
         // 밸런스 보고 14(1부 · 기획 승인 12-11): 숙련 레벨 상한 = 플레이어 Lv ≤ capKnee ? Lv² ÷ 25 : 6 × Lv · 최소 capMin · 최대 500,000
-        //  상한 이상에서 얻는 숙련 경험치(정화 · 기타 전부) × overCapMult
+        //  T-30(사용자 12-22): 상한에서 정화로 얻는 숙련도 = 0(남은 양은 버림)
         needEarly: [5, 10, 15, 20, 25, 30, 35, 50, 80], // 12-22 지시서 48: Lv.1~9 요구 경험치(종전 1 · 1 · 1 · 4 · 9 · 18 · 31 · 50 · 78) · Lv.10부터 식 그대로
-        capKnee: 150, capMin: 10, overCapMult: 0.01 }, // .271(사용자 12-22): 강화 실패 숙련 폐기
+        capKnee: 150, capMin: 10 }, // .271(사용자 12-22): 강화 실패 숙련 폐기
       dan: { max: 1000000, expPerDmg: 1e-6, baseNeedTier: 30, baseNeedHours: 6, curveKnee: 10000, curveRamp: 40000, curveM: 420 },
       dummy: { E20: 1.7125e23, E20_V5: 7.2873e22, defStep: 8.4, sizeMult: 2.5 },
       personalBoss: { expBase: 25, expGrowth: 1.2, count: 120, cooldownSec: 5, sizeMult: 2 }, // 12-16 쿨타임 5 → 15(사용자 승인) · 12-17 충전 개편 15 → 5(사용자 지시)
@@ -6078,17 +6078,16 @@
       while (lo < hi) { const m = Math.floor((lo + hi) / 2); if (masteryLevelCap(m) > L) hi = m; else lo = m + 1; }
       return lo;
     }
-    // 숙련 경험치 r 을 레벨에 넣는다: 상한(플레이어 Lv) 이상 레벨에서는 × overCapMult(레벨을 넘나들면 레벨마다 다시 판정). 넣은 실제 양 반환
+    // 숙련 경험치 r 을 레벨에 넣는다. T-30(사용자 12-22): 상한(플레이어 Lv)에 닿는 순간 경험치 0으로 멈추고 남은 양은 버린다 · 이미 상한 이상이면 0(값 그대로). 넣은 실제 양 반환
+    //  우편 · 쿠폰(addMasteryExp)은 playerLv = Infinity → 상한 = MASTERY_MAX
     function creditMasteryExp(o, r, playerLv) {
-      const cap = masteryLevelCap(playerLv), OC = BT.mastery.overCapMult;
+      const cap = masteryLevelCap(playerLv);
       let got = 0, ups = 0;
-      for (let guard = 0; r > 0 && o.masteryLevel < MASTERY_MAX && guard < 100000; guard++) {
-        const f = o.masteryLevel >= cap ? OC : 1;
+      for (let guard = 0; r > 0 && o.masteryLevel < cap && guard < 1000000; guard++) {
         const room = getMasteryExpNeeded(o.masteryLevel) - o.masteryExp;
-        if (r * f >= room) { r = f === 1 ? r - room : Math.round(r - room / f); got += room; o.masteryExp = 0; o.masteryLevel++; o.masteryPoints += MASTERY_POINTS_PER_LEVEL; ups++; }
-        else { const add = f === 1 ? r : Math.floor(r * f + 1e-9); o.masteryExp += add; got += add; r = 0; } // 지시서 48: 숙련 경험치는 정수만
+        if (r >= room) { r -= room; got += room; o.masteryExp = 0; o.masteryLevel++; o.masteryPoints += MASTERY_POINTS_PER_LEVEL; ups++; }
+        else { o.masteryExp += r; got += r; r = 0; } // 지시서 48: 숙련 경험치는 정수만
       }
-      if (o.masteryLevel >= MASTERY_MAX) { o.masteryLevel = MASTERY_MAX; o.masteryExp = 0; }
       return { got, ups };
     }
     function getMasteryExpNeededV1(level) {
@@ -16204,6 +16203,20 @@
       if (!Array.isArray(sca.presets)) return;
       for (const p of sca.presets) if (p && typeof p === "object") { p.s = {}; p.c = {}; }
     }
+    // T-30(12-22 사용자): 숙련 레벨이 상한을 넘은 계정 1회 보정 — 레벨 = 상한 · 경험치 0 · 숙련 스탯 0 · 포인트 = (상한 − 1) × 레벨당 · 프리셋은 숙련 배분만 비움
+    //  계정마다 접속 때 딱 1회 판정(sca.msCapFix = 1 저장). 상한 이하 = 표시만 남기고 값은 그대로 → 그 뒤 우편 · 쿠폰으로 상한을 넘어도 다시 깎지 않는다
+    function masteryCapFixOnce(sca) {
+      if ((sca.msCapFix | 0) >= 1) return false;
+      sca.msCapFix = 1;
+      const cap = masteryLevelCap(sca.level);
+      if (!(sca.masteryLevel > cap)) return false;
+      sca.masteryLevel = cap; sca.masteryExp = 0; sca.masteryStats = Object.fromEntries(MASTERY_STAT_DEFS.map((d) => [d.key, 0])); sca.masteryPoints = (cap - 1) * MASTERY_POINTS_PER_LEVEL;
+      if (Array.isArray(sca.presets)) for (const p of sca.presets) if (p && p.s && typeof p.s === "object") p.s.mastery = {};
+      const msg = () => showToast(tkOr("mastery.cap_fix", "숙련도를 상한 Lv.{n}에 맞추고 숙련 스탯을 초기화했어요", { n: cap.toLocaleString() }), "info", "", { full: true, keepAll: true });
+      const save = async (n) => { let ok = false; try { ok = !!accountProfile && (await saveCommanderRecord(null, true, true)); } catch (e) {} if (!ok && n < 5) setTimeout(() => save(n + 1), 2000); };
+      setTimeout(() => { save(0); if (!outGameDefer("msCapFix", msg)) msg(); }, 1500); // 저장은 로비에서도 바로 · 알림은 게임 화면에서 1회. 저장이 끝내 안 되면 다음 접속에 같은 값으로 다시 맞춘다
+      return true;
+    }
     // 불러온 기록 정규화: 신규 필드 기본값, 숫자 검사, 상한 · 구 단수 스탯(1%/포인트) 포인트 환급
     function normalizeProgressFields() {
       const sca = state.sca;
@@ -16511,6 +16524,7 @@
           .slice(-HUNT_DROP_MAX_DRAWS)
       };
       delete sca.tickets;
+      masteryCapFixOnce(sca); // T-30: 스탯을 옮기는 처리가 모두 끝난 뒤 · 프리셋 정리 앞
       normalizePresets(sca); // 12-16 프리셋 — 스탯 · 크리스탈 이전(반환)이 다 끝난 뒤(기존 계정 = 지금 배분이 1번)
     }
 
@@ -18236,6 +18250,7 @@
         pbCdEnd: (payload.sca && Number(payload.sca.pbCdEnd) > 0 && Number(payload.sca.pbCdEnd)) || null,
         pbChg: (payload.sca && Number.isFinite(Number(payload.sca.pbChg)) && payload.sca.pbChg !== null) ? Math.max(0, Math.min(PB_CHG.max, Number(payload.sca.pbChg))) : PB_CHG.max, // 12-16 T-12 충전(없던 계정 = 가득) // 12-16 개인 보스 쿨타임 끝 시각(이전 계정 값이 섞이지 않게)
         pity: (payload.sca && payload.sca.pity) || null, pityLog: (payload.sca && Array.isArray(payload.sca.pityLog) ? payload.sca.pityLog : []), // 12-16 천장(이전 계정 값이 섞이지 않게)
+        msCapFix: (payload.sca && payload.sca.msCapFix) | 0, // T-30 숙련 상한 보정 1회 표시(이전 계정 값이 섞이지 않게)
         respecV: (payload.sca && payload.sca.respecV) | 0, adj: (payload.sca && payload.sca.adj) || null, sym: (payload.sca && payload.sca.sym) || null, // ADJ-CORE 훅: 부관 · 심볼(이전 계정 값이 섞이지 않게 · 아래 정규화)
         presets: (payload.sca && payload.sca.presets) || null, presetActive: (payload.sca && payload.sca.presetActive) || 0, presetSlots: (payload.sca && payload.sca.presetSlots) || 0, // 12-16 프리셋(이전 계정 값이 섞이지 않게 · 아래 정규화)
         shellCr: (payload.sca && payload.sca.shellCr) || null, // 12-12 구슬 찾기 하루 크레딧 { day, n }(이전 계정 값이 섞이지 않게)
@@ -20643,7 +20658,7 @@
     // 지시서 48(12-22 사용자 크리티컬): 화면에 적힌 숙련도 = 실제 지급. 계산은 여기 하나 — 지급 · 자동 정화 칸 · 선택 창 · 확인 창 · 도감 · 결과 알림 · 봇이 모두 이 함수들을 읽는다
     //  1기 값(정수) = round(강별 값 × 버프 × 숙련 보너스 × 부관 「정화 숙련도」) · 최소 1 · 79강~ = 0
     //  지시서 49(12-22 사용자): 숙련 충전 없음 — 정화하면 적힌 숙련도를 언제나 전부 받는다(직접 · 여러 기 · 자동 · 모든 강)
-    //  숙련 상한(플레이어 Lv)에 걸리면 15~42강 불가 · 43강~는 × overCapMult / 자동 정화 = 켠 강을 매 틱 전부(속도 제한 없음 · T-28)
+    //  숙련 상한(플레이어 Lv)에 걸리면 15~42강 불가 · 43강~는 숙련도 0 · 크리스탈만(T-30) / 자동 정화 = 켠 강을 매 틱 전부(속도 제한 없음 · T-28)
     // =========================================================================
     const purRate = () => (isBuffActive("mastery") ? BUFF_MULT : 1) * masteryExpMult() * adjPurAutoRate();
     function purUnitExp(tier, rate) { const raw = UNITS_DB[tier - 1].masteryExp; return raw > 0 ? Math.max(1, Math.round(raw * rate)) : 0; }
@@ -20699,7 +20714,7 @@
     }
     // 12-15 정화 FX: 직접 누르는 정화(선택 정화 · 강별 정화) 1회 실행당 1번 · 사라지는 유닛 중 가장 높은 강 1기 위치 · 자동 정화는 호출하지 않음(사용자 확인 전 · 빈도 조절 코드는 FX 모듈에 남김)
     function purifyFxAt(pick) { let top = null; for (const u of pick) if (!top || u.tier > top.tier) top = u; if (top) spawnPurifyFx(top.x, top.y, { manual: true }); }
-    // 12-15 사용자 피드백: 정화해도 얻는 게 없는 강 = 숙련도가 플레이어 Lv 상한(또는 최대)에 걸려 있고(상한 위에서는 ×0.01 — 사실상 0) 크리스탈도 안 나오는 강(43강 미만)
+    // 12-15 사용자 피드백: 정화해도 얻는 게 없는 강 = 숙련도가 플레이어 Lv 상한(또는 최대)에 걸려 있고 크리스탈도 안 나오는 강(43강 미만)
     //  선택 · 전체 정화 = 대상에서 뺌(남는 게 없으면 실행 안 함 · 안내) · 자동 정화 = 그 강 토글 회색 잠금 · 켜 둔 설정은 지우지 않고 건너뜀 · 플레이어 레벨 업으로 상한이 풀리면 바로 다시
     const purifyCapped = () => { const sca = state.sca; const ms = sca.masteryLevel || 1; return ms >= MASTERY_MAX || ms >= masteryLevelCap(sca.level || 1); };
     const purifyNoGain = (tier) => !CRYSTAL_SELL[tier] && purifyCapped();
@@ -31796,7 +31811,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-22.284";
+    const BUILD_ID = "2026-12-22.285";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = `빌드 ${BUILD_ID}`;
