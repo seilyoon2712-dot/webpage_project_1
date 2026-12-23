@@ -1778,6 +1778,7 @@
     //  읽기 전용 표는 팝업을 열 때 읽은 저장본으로 그린다. 쓰기는 「편집」 탭의 [저장]뿐이고 A-3 보호를 거친다(editApply)
     const GATE_TIERS = [42, 58, 59, 79, 80, 89, 90, 99, 100, 101, 110, 111]; // 게임 index.html 의 PROG_GATES 와 같은 목록 — tools/check_admin_api.py 가 대조
     const ADMIN_MS_CAP = { perLv: 2.5, max: 500000 }; // 숙련 상한 = 내림(플레이어 Lv × perLv) · 최대 max — 게임 BT.mastery.capPerLv · max 와 같은 값(같은 도구가 대조)
+    const ADMIN_DAN_CAP = { perMs: 2, max: 1000000 }; // 단수 상한 = 숙련 Lv × perMs · 최대 max — 게임 BT.dan.capPerMs · max 와 같은 값(같은 도구가 대조)
     const RARE_GRADE_KO = ["노멀", "매직", "레어", "유니크", "에픽", "레전드", "신화", "태초"];
     const RARE_GRADE_COLOR = ["#a3a3a3", "#22c55e", "#3b82f6", "#a855f7", "#f97316", "#facc15", "#f472b6", "#ffeacc"];
     const ADMIN_ADJ_COUNTS = [25, 22, 19, 16, 14, 11, 7, 2]; // 부관 등급별 종 수(a001부터 등급 순) — 게임 ADJ_GRADE_COUNTS 와 같은 값(같은 도구가 대조)
@@ -1919,7 +1920,7 @@
       const cap = Math.min(ADMIN_MS_CAP.max, Math.floor(lv * ADMIN_MS_CAP.perLv));
       const cell = (k, v) => `<span class="mr-3 inline-block whitespace-nowrap"><span class="text-slate-500">${k}</span> <b class="text-slate-100">${v}</b></span>`;
       return `<div id="sum-state" class="border border-slate-800 rounded-lg p-1.5 text-xs leading-6">
-          ${cell("최고", top ? `${top}강` : "-")}${cell("사냥터 DPS", numCell(d.dps))}${cell("Lv", lv.toLocaleString())}${cell("숙련", `${ms.toLocaleString()} <span class="font-normal text-slate-400">(상한 ${cap.toLocaleString()})</span>`)}${cell("단수", Math.floor(numOr(sca.danLevel, numOr(d.danLevel, 0))).toLocaleString())}${cell("접속", esc(fmtPlay(playSec)))}${cell("마지막 저장", esc(fmtTime(d.updatedAt)))}${cell("게임 버전", esc(String(d.build || "-")))}
+          ${cell("최고", top ? `${top}강` : "-")}${cell("사냥터 DPS", numCell(d.dps))}${cell("Lv", lv.toLocaleString())}${cell("숙련", `${ms.toLocaleString()} <span class="font-normal text-slate-400">(상한 ${cap.toLocaleString()})</span>`)}${cell("단수", `${Math.floor(numOr(sca.danLevel, numOr(d.danLevel, 0))).toLocaleString()} <span class="font-normal text-slate-400">(상한 ${Math.min(ADMIN_DAN_CAP.max, ms * ADMIN_DAN_CAP.perMs).toLocaleString()})</span>`)}${cell("접속", esc(fmtPlay(playSec)))}${cell("마지막 저장", esc(fmtTime(d.updatedAt)))}${cell("게임 버전", esc(String(d.build || "-")))}
         </div>
         ${pl ? "" : `<div class="text-[11px] text-slate-500">${d.save ? "진행 기록 없음(이 계정이 다시 접속하면 생깁니다)" : "저장본 없음"}</div>`}
         ${gateTableHtml(pl, top, playSec)}
