@@ -76,7 +76,7 @@
       <div class="overflow-x-auto">
         <table class="w-full text-xs">
           <thead class="text-slate-400 border-b border-slate-700">
-            <tr><th><input type="checkbox" id="acc-check-all" /></th><th>아이디</th><th>닉네임</th><th>Lv</th><th>단</th><th>숙련</th><th>최고</th><th>골드</th><th>크레딧</th><th>플레이</th><th>마지막 저장</th><th>가입일</th><th></th></tr>
+            <tr><th><input type="checkbox" id="acc-check-all" /></th><th>아이디</th><th>닉네임</th><th>Lv</th><th>단</th><th>숙련</th><th>최고</th><th title="마지막 저장 때 사냥터 DPS(랭킹 DPS와 같은 값). 게임 화면의 DPS는 지금 치는 허수아비의 치명 저항을 뺀 값이라 이보다 낮을 수 있음">DPS</th><th>골드</th><th>크레딧</th><th>플레이</th><th>마지막 저장</th><th>가입일</th><th></th></tr>
           </thead>
           <tbody id="acc-tbody"></tbody>
         </table>
@@ -349,7 +349,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { initializeFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, increment, getCountFromServer, deleteField, query, where, limit, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, increment, getCountFromServer, runTransaction, deleteField, query, where, limit, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // === ENV-TABLE BEGIN === (12-22 환경 분리 A단계 · 게임 index.html 과 관리자 admin.html 에 같은 글자로 둔다 · tools/check_admin_api.py 가 대조)
     //  주소(origin) → 환경 → Firebase 프로젝트. 표에 없는 주소에서는 서버에 붙지 않는다(기본값 없음)
@@ -1309,6 +1309,7 @@
           <td>${(a.danLevel || 0).toLocaleString()}</td>
           <td>${(a.masteryLevel || 1).toLocaleString()}</td>
           <td>${a.topTier ? a.topTier + "강" : "-"}</td>
+          <td>${numCell(a.dps)}</td>
           <td>${numCell(a.gold)}</td>
           <td>${(a.credits || 0).toLocaleString()}${(() => { const e = a.save && a.save.sca && a.save.sca.evCr; return e && (e.total || 0) > 0 ? `<div class="text-[11px] text-slate-400 whitespace-nowrap" title="이벤트 크레딧(구슬 찾기 등) — 오늘(서버 날짜 ${esc(e.day || "?")}) / 누계">이벤트 ${(e.today || 0).toLocaleString()} / ${(e.total || 0).toLocaleString()}</div>` : ""; })()}</td>
           <td>${fmtPlay(a.playTimeSec)}</td>
@@ -1326,7 +1327,7 @@
             ${tutBadgeHtml(a)}
             <button class="btn bg-rose-800 text-white" data-act="delete" data-uid="${a.uid}">삭제</button>
           </td>
-        </tr>`).join("") || `<tr><td colspan="13" class="text-center text-slate-500 py-6">계정이 없습니다.</td></tr>`;
+        </tr>`).join("") || `<tr><td colspan="14" class="text-center text-slate-500 py-6">계정이 없습니다.</td></tr>`;
       syncSelCount();
     }
 
@@ -1513,69 +1514,253 @@
       return `<div class="mt-2 text-xs font-bold text-slate-200">스탯 프리셋 <span class="font-normal text-slate-500">(칸 ${esc(Math.floor(Number(sca.presetSlots) || 2))}/5 · 쓰는 중 ${act + 1}번 · 숫자 = 넣은 포인트 합 · 크리스탈은 단계 합)</span></div>
         <div id="preset-info" class="border border-slate-800 rounded-lg p-1.5"><table class="w-full text-[11px]"><thead><tr class="text-left text-slate-500"><th class="pr-2">칸</th><th class="pr-2">이름</th><th class="pr-2 text-right">플레이어</th><th class="pr-2 text-right">단수</th><th class="pr-2 text-right">숙련</th><th class="text-right">크리스탈</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="py-2 text-center text-slate-500">기록 없음</td></tr>`}</tbody></table></div>`;
     }
+    // ---------------------------------------------------------------- 지시서 54 A: 편집 팝업 = 탭 6개(요약 · 획득 · 성장 · 크레딧 · 우편 · 편집)
+    //  읽기 전용 표는 팝업을 열 때 읽은 저장본으로 그린다. 쓰기는 「편집」 탭의 [저장]뿐이고 A-3 보호를 거친다(editApply)
+    const GATE_TIERS = [42, 58, 59, 79, 80, 89, 90, 99, 100, 101, 110, 111]; // 게임 index.html 의 PROG_GATES 와 같은 목록 — tools/check_admin_api.py 가 대조
+    const ADMIN_MS_CAP = { perLv: 2.5, max: 500000 }; // 숙련 상한 = 내림(플레이어 Lv × perLv) · 최대 max — 게임 BT.mastery.capPerLv · max 와 같은 값(같은 도구가 대조)
+    const RARE_GRADE_KO = ["노멀", "매직", "레어", "유니크", "에픽", "레전드", "신화", "태초"];
+    const RARE_GRADE_COLOR = ["#a3a3a3", "#22c55e", "#3b82f6", "#a855f7", "#f97316", "#facc15", "#f472b6", "#ffeacc"];
+    const ADMIN_ADJ_COUNTS = [25, 22, 19, 16, 14, 11, 7, 2]; // 부관 등급별 종 수(a001부터 등급 순) — 게임 ADJ_GRADE_COUNTS 와 같은 값(같은 도구가 대조)
+    const RARE_KIND_KO = { c: "카드", r: "룬", a: "부관" };
+    const RARE_SRC_KO = { gacha: "크레딧 뽑기", ticket: "뽑기 티켓", pity: "확정 받기", mail: "우편", coupon: "쿠폰", tut: "튜토리얼", lb: "돌파" };
+    const RARE_RES_KO = { new: "새 종", dup: "사본", sym: "심볼로 바뀜" };
+    // 카드 · 룬 · 부관 id → { k(c|r|a), grade, name }. 게임 지급 목록이 kind · grade 를 넘기면 그 값을, 아니면 id 규칙(카드 · 룬 = 둘째 글자 · 부관 = 번호 순)으로 구한다
+    function rareInfo(id) {
+      id = String(id || "");
+      const cat = itemCatalog.find((it) => it.id === id);
+      const k = id[0] === "c" ? "c" : id[0] === "r" ? "r" : id[0] === "a" ? "a" : "";
+      let grade = cat && Number.isInteger(cat.grade) ? cat.grade : -1;
+      if (grade < 0 && /^[cr]\d{3}$/.test(id)) grade = Number(id[1]);
+      if (grade < 0 && /^a\d{3}$/.test(id)) { let n = Number(id.slice(1)); grade = ADMIN_ADJ_COUNTS.findIndex((c) => (n -= c) <= 0); }
+      return { k, grade, name: cat && cat.label ? String(cat.label) : k === "a" ? `부관 ${id.slice(1)}` : id };
+    }
+    const rareGradeHtml = (g) => `<span style="color:${RARE_GRADE_COLOR[g] || "#94a3b8"}">${esc(RARE_GRADE_KO[g] || "-")}</span>`;
+    const fmtDur = (sec) => {
+      if (sec == null || !Number.isFinite(Number(sec))) return "-";
+      sec = Math.max(0, Math.round(Number(sec)));
+      if (sec < 60) return `${sec}초`;
+      if (sec < 3600) return `${Math.floor(sec / 60)}분 ${sec % 60}초`;
+      if (sec < 86400) return `${Math.floor(sec / 3600)}시간 ${Math.floor((sec % 3600) / 60)}분`;
+      return `${Math.floor(sec / 86400)}일 ${Math.floor((sec % 86400) / 3600)}시간`;
+    };
+    const plObj = (sca) => (sca && sca.progLog && typeof sca.progLog === "object" ? sca.progLog : null);
+    const numOr = (v, d) => (Number.isFinite(Number(v)) && v != null ? Number(v) : d);
+    // 고정 강 줄(A-2 ②): 도착 = tiers[강] · 통과 = f.g<강> · 걸린 시간 = 통과 − 도착(접속 시간) · 시도 = f.g<강>.n · 누적 = gn[강]
+    function gateRows(pl, top, playSec) {
+      if (!pl) return [];
+      const tiers = pl.tiers && typeof pl.tiers === "object" ? pl.tiers : {}, f = pl.f && typeof pl.f === "object" ? pl.f : {}, gn = pl.gn && typeof pl.gn === "object" ? pl.gn : {};
+      const base = numOr(pl.base && pl.base.tier, 0);
+      const out = [];
+      for (const T of GATE_TIERS) {
+        const arr = tiers[T] && typeof tiers[T] === "object" ? tiers[T] : null, ps = f["g" + T] && typeof f["g" + T] === "object" ? f["g" + T] : null;
+        if (!arr && !ps && !(top >= T)) continue;
+        const pre = T <= base; // 기록을 만들기 전에 이미 지난 강 — 도착 시각이 없다
+        const row = { T, pre, arr: pre ? null : arr, ps, gn: gn[T] != null ? numOr(gn[T], 0) : null, state: ps ? "pass" : top > T ? "skip" : "now", dur: null, real: null, tries: null };
+        if (ps) { row.tries = ps.n != null ? numOr(ps.n, 0) : null; if (row.arr) { row.dur = numOr(ps.p, 0) - numOr(row.arr.p, 0); row.real = (numOr(ps.t, 0) - numOr(row.arr.t, 0)) / 1000; } }
+        else if (row.state === "now") { row.tries = row.gn; if (row.arr) { row.dur = playSec - numOr(row.arr.p, 0); row.real = (Date.now() - numOr(row.arr.t, 0)) / 1000; } }
+        out.push(row);
+      }
+      return out;
+    }
+    function gateTableHtml(pl, top, playSec) {
+      const rows = gateRows(pl, top, playSec);
+      const when = (e) => (e ? `<span title="${esc(fmtTime(numOr(e.t, 0)))}">${fmtHours(e.p)} <span class="hidden sm:inline text-slate-500">· ${esc(crShortTime(numOr(e.t, 0)))}</span></span>` : "");
+      const n = (v) => (v == null ? "-" : Math.round(v).toLocaleString());
+      const body = rows.map((r) => {
+        const preTxt = `<span class="text-slate-500">기록 전</span>`;
+        const durTxt = r.dur == null ? (r.pre ? preTxt : "-") : `<span title="실제 날짜 차이 ${esc(fmtDur(r.real))} · ${esc(Math.round(r.dur).toLocaleString())}초">${r.state === "now" ? "지금까지 " : ""}${esc(fmtDur(r.dur))}</span>`;
+        const passTxt = r.state === "pass" ? `${when(r.ps)}${r.ps.m ? ` <span class="text-amber-300" title="우편 영향 뒤 통과">우</span>` : ""}` : r.state === "skip" ? `<span class="text-sky-300" title="강화로 통과한 기록 없이 최고 강이 더 높음(상자 · 지급 등)">강화 없이 넘김</span>` : `<span class="text-amber-300">도전 중</span>`;
+        return `<tr class="border-t border-slate-800 whitespace-nowrap"><td class="py-0.5 pr-2 sm:pr-3 font-bold text-slate-200">${r.T}강</td><td class="pr-2 sm:pr-3">${r.pre ? preTxt : when(r.arr) || "-"}</td><td class="pr-2 sm:pr-3">${passTxt}</td><td class="pr-2 sm:pr-3">${durTxt}</td><td class="pr-2 sm:pr-3 text-right">${r.state === "skip" ? "-" : n(r.tries)}${r.pre && r.tries != null ? ` <span class="text-slate-500" title="기록을 만든 뒤의 시도만 셈">기록 뒤</span>` : ""}</td><td class="text-right">${n(r.gn)}</td></tr>`;
+      }).join("");
+      return `<div class="text-xs font-bold text-slate-200">고정 강 <span class="font-normal text-slate-500">(도착한 강만 · 시간 = 접속 시간 기준 · 우 = 우편 영향 뒤)</span></div>
+        <div id="gate-table" class="border border-slate-800 rounded-lg p-1.5"><table class="text-[11px]"><thead><tr class="text-left text-slate-500 whitespace-nowrap"><th class="pr-2 sm:pr-3">강</th><th class="pr-2 sm:pr-3">도착</th><th class="pr-2 sm:pr-3">통과</th><th class="pr-2 sm:pr-3">걸린 시간</th><th class="pr-2 sm:pr-3 text-right">시도</th><th class="text-right">누적 시도</th></tr></thead><tbody>${body || `<tr><td colspan="6" class="py-1 text-slate-500">아직 도착한 고정 강 없음</td></tr>`}</tbody></table></div>`;
+    }
+    // 오래 머문 강 5개(A-2 ③): tiers 의 이웃한 기록 차이 · 지금 머무는 강은 접속 시간까지
+    function stayRows(pl, top, playSec) {
+      if (!pl || !pl.tiers || typeof pl.tiers !== "object") return [];
+      const base = numOr(pl.base && pl.base.tier, 0);
+      const ks = Object.keys(pl.tiers).map(Number).filter((k) => k > base && pl.tiers[k] && typeof pl.tiers[k] === "object").sort((a, b) => a - b);
+      const out = ks.map((k, i) => { const p = numOr(pl.tiers[k].p, 0), last = i === ks.length - 1; return { k, p, now: last && k >= top, l: last ? (k >= top ? playSec - p : -1) : numOr(pl.tiers[ks[i + 1]].p, 0) - p, next: last ? 0 : ks[i + 1] }; });
+      return out.filter((r) => r.l >= 0).sort((a, b) => b.l - a.l).slice(0, 5);
+    }
+    function stayHtml(pl, top, playSec) {
+      const body = stayRows(pl, top, playSec).map((r) => `<tr class="border-t border-slate-800 whitespace-nowrap"><td class="py-0.5 pr-3 font-bold text-slate-200">${r.k}강${r.now ? ` <span class="text-amber-300 font-normal">지금</span>` : r.next !== r.k + 1 ? ` <span class="text-slate-500 font-normal" title="다음 기록이 ${r.next}강">→ ${r.next}강</span>` : ""}</td><td class="pr-3">${esc(fmtDur(r.l))}</td><td class="text-slate-400">접속 ${fmtHours(r.p)}부터</td></tr>`).join("");
+      return `<div class="text-xs font-bold text-slate-200">오래 머문 강 5개</div><div id="stay-table" class="border border-slate-800 rounded-lg p-1.5"><table class="text-[11px]"><tbody>${body || `<tr><td class="text-slate-500">기록 없음</td></tr>`}</tbody></table></div>`;
+    }
+    // 레전드 이상(A-2 ④): 가진 것 = sca.cards · sca.runes · sca.adj.own / 획득 기록 = sca.rareLog(「시각|종류|id|출처|결과」 · 게임 .295부터) · 없으면 확정 받기 기록 sca.pityLog
+    function rareOwned(sca) {
+      const out = [];
+      const add = (bag) => { for (const [id, v] of Object.entries(bag && typeof bag === "object" ? bag : {})) { const info = rareInfo(id); if (info.grade >= 5 && v && typeof v === "object" && numOr(v.n, 0) > 0) out.push({ id, ...info, n: numOr(v.n, 0), lb: numOr(v.lb, 0) }); } };
+      add(sca.cards); add(sca.runes); add(sca.adj && sca.adj.own);
+      return out.sort((a, b) => b.grade - a.grade || "cra".indexOf(a.k) - "cra".indexOf(b.k) || (a.id < b.id ? -1 : 1));
+    }
+    function rareLogRows(sca) {
+      if (Array.isArray(sca.rareLog)) return sca.rareLog.map((s) => String(s).split("|")).filter((p) => p.length >= 3 && Number(p[0]) > 0).map((p) => ({ t: Number(p[0]), k: p[1], id: p[2], src: p[3] || "", res: p[4] || "" }));
+      return (Array.isArray(sca.pityLog) ? sca.pityLog : []).filter((e) => e && typeof e === "object").map((e) => ({ t: numOr(e.t, 0), k: e.k === "adj" ? "a" : e.k === "rune" ? "r" : "c", id: String(e.id || ""), src: "pity", res: "" }));
+    }
+    const rareResText = (r) => (RARE_RES_KO[r] || (/^\d+$/.test(r) ? `${r}단계` : r || ""));
+    const rareName = (id) => { const i = rareInfo(id); return `${esc(RARE_KIND_KO[i.k] || "")} ${rareGradeHtml(i.grade)} <span class="text-slate-200">${esc(i.name)}</span>`; };
+    function rareHtml(sca, max) {
+      const own = rareOwned(sca), log = rareLogRows(sca).slice().reverse();
+      const ownHtml = own.map((o) => `<span class="mr-2 inline-block whitespace-nowrap">${rareName(o.id)} <span class="text-slate-400">돌파 ${o.lb} · ${o.n}장</span></span>`).join("");
+      const rows = log.slice(0, max).map((e) => `<tr class="border-t border-slate-800 whitespace-nowrap"><td class="py-0.5 pr-3 text-slate-400" title="${esc(fmtTime(e.t))}">${esc(crShortTime(e.t))}</td><td class="pr-3">${rareName(e.id)}</td><td class="pr-3">${esc(RARE_SRC_KO[e.src] || e.src || "-")}</td><td>${esc(rareResText(e.res))}</td></tr>`).join("");
+      return `<div class="text-xs font-bold text-slate-200">레전드 이상 <span class="font-normal text-slate-500">(가진 것 ${own.length}종 · 최근 획득 ${Math.min(max, log.length)}건${Array.isArray(sca.rareLog) ? "" : " · 획득 기록은 게임 다음 판부터 — 지금은 확정 받기만"})</span></div>
+        <div id="rare-box" class="border border-slate-800 rounded-lg p-1.5 text-[11px]"><div class="leading-5">${ownHtml || `<span class="text-slate-500">가진 것 없음</span>`}</div>
+        <div class="${max > 10 ? "max-h-72 overflow-auto " : ""}mt-1"><table class="text-[11px]"><tbody>${rows || `<tr><td class="text-slate-500">획득 기록 없음</td></tr>`}</tbody></table></div></div>`;
+    }
+    // 최근 사건 20줄(A-2 ⑤) — 시각 역순
+    function eventRows(sca) {
+      const pl = plObj(sca) || {}, f = pl.f && typeof pl.f === "object" ? pl.f : {}, ev = [];
+      const push = (t, text, cls) => { t = numOr(t, 0); if (t > 0) ev.push({ t, text, cls: cls || "" }); };
+      let m;
+      for (const [k, e] of Object.entries(f)) {
+        if (!e || typeof e !== "object") continue;
+        if ((m = /^g(\d+)$/.exec(k))) push(e.t, `고정 ${m[1]}강 통과${e.n != null ? ` · 시도 ${numOr(e.n, 0).toLocaleString()}` : ""}`, "text-cyan-200");
+        else if ((m = /^pb(\d+)$/.exec(k)) && Number(m[1]) % 5 === 0) push(e.t, `개인 보스 ${m[1]}단계`);
+        else if ((m = /^zb(\d+)$/.exec(k)) && Number(m[1]) % 5 === 0) push(e.t, `파티 보스 Lv.${m[1]}`);
+        else if ((m = /^d(\d+)$/.exec(k))) push(e.t, `허수아비 ${m[1]}단계 첫 처치`);
+        else if ((m = /^mp(\d+)$/.exec(k))) push(e.t, `맵 ${m[1]} 해금`);
+      }
+      const base = numOr(pl.base && pl.base.tier, 0);
+      for (const [k, e] of Object.entries(pl.tiers && typeof pl.tiers === "object" ? pl.tiers : {})) if (Number(k) >= 50 && Number(k) > base && e && typeof e === "object") push(e.t, `최고 강 ${k}강`);
+      for (const e of rareLogRows(sca)) { const i = rareInfo(e.id); if (i.grade >= 5) push(e.t, `${RARE_KIND_KO[i.k] || ""} ${RARE_GRADE_KO[i.grade] || ""} ${i.name} 획득 · ${RARE_SRC_KO[e.src] || e.src || "-"}${e.res ? ` · ${rareResText(e.res)}` : ""}`, "text-yellow-200"); }
+      for (const e of Array.isArray(sca.crLog) ? sca.crLog : []) if (e && typeof e === "object" && numOr(e.d, 0) <= -100 && e.r !== "admin") push(e.t, `크레딧 ${Math.abs(crInt(e.d)).toLocaleString()} 사용 · ${crReasonText(String(e.r || ""))}${e.i ? ` · ${crTargetText(String(e.i))}` : ""}`, "text-rose-300");
+      for (const e of Array.isArray(pl.mail) ? pl.mail : []) if (e && typeof e === "object") push(e.t, /^관리자 편집/.test(String(e.s || "")) ? String(e.s) : `우편 받음 · ${String(e.s || "")}`, "text-amber-300");
+      return ev.sort((a, b) => b.t - a.t).slice(0, 20);
+    }
+    function eventsHtml(sca) {
+      const rows = eventRows(sca).map((e) => `<div class="flex gap-2"><span class="text-slate-500 whitespace-nowrap shrink-0" title="${esc(fmtTime(e.t))}">${esc(crShortTime(e.t))}</span><span class="${e.cls} min-w-0" style="overflow-wrap:anywhere">${esc(e.text)}</span></div>`).join("");
+      return `<div class="text-xs font-bold text-slate-200">최근 사건 20줄</div><div id="event-list" class="border border-slate-800 rounded-lg p-1.5 text-[11px] leading-5">${rows || `<span class="text-slate-500">기록 없음</span>`}</div>`;
+    }
+    function summaryHtml(d, sca) {
+      const pl = plObj(sca), top = Math.max(numOr(d.topTier, 0), numOr(pl && pl.top, 0)), playSec = numOr(sca.playTimeSec, numOr(d.playTimeSec, 0));
+      const lv = Math.max(1, Math.floor(numOr(sca.level, numOr(d.level, 1)))), ms = Math.max(1, Math.floor(numOr(sca.masteryLevel, numOr(d.masteryLevel, 1))));
+      const cap = Math.min(ADMIN_MS_CAP.max, Math.floor(lv * ADMIN_MS_CAP.perLv));
+      const cell = (k, v) => `<span class="mr-3 inline-block whitespace-nowrap"><span class="text-slate-500">${k}</span> <b class="text-slate-100">${v}</b></span>`;
+      return `<div id="sum-state" class="border border-slate-800 rounded-lg p-1.5 text-xs leading-6">
+          ${cell("최고", top ? `${top}강` : "-")}${cell("사냥터 DPS", numCell(d.dps))}${cell("Lv", lv.toLocaleString())}${cell("숙련", `${ms.toLocaleString()} <span class="font-normal text-slate-400">(상한 ${cap.toLocaleString()})</span>`)}${cell("단수", Math.floor(numOr(sca.danLevel, numOr(d.danLevel, 0))).toLocaleString())}${cell("접속", esc(fmtPlay(playSec)))}${cell("마지막 저장", esc(fmtTime(d.updatedAt)))}${cell("게임 버전", esc(String(d.build || "-")))}
+        </div>
+        ${pl ? "" : `<div class="text-[11px] text-slate-500">${d.save ? "진행 기록 없음(이 계정이 다시 접속하면 생깁니다)" : "저장본 없음"}</div>`}
+        ${gateTableHtml(pl, top, playSec)}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><div class="space-y-1">${stayHtml(pl, top, playSec)}</div><div class="space-y-1">${rareHtml(sca, 10)}</div></div>
+        ${eventsHtml(sca)}`;
+    }
+    // 우편 탭(A-4): 탭을 눌렀을 때만 읽는다 · 최근 30통 · 읽기 전용
+    async function mailTabHtml(uid) {
+      const snap = await getDocs(collection(db, "users", uid, "mail"));
+      const rows = snap.docs.map((x) => ({ id: x.id, ...x.data() })).sort((a, b) => opsMs(b.createdAt) - opsMs(a.createdAt));
+      const body = rows.slice(0, 30).map((m) => `<tr class="border-t border-slate-800"><td class="py-0.5 pr-3 whitespace-nowrap text-slate-400" title="${esc(fmtTime(opsMs(m.createdAt)))}">${esc(crShortTime(opsMs(m.createdAt)))}</td><td class="pr-3" style="white-space:normal;overflow-wrap:anywhere">${esc(String(m.title || "-"))}</td><td class="pr-3" style="white-space:normal;overflow-wrap:anywhere">${esc(itemsText(Array.isArray(m.items) ? m.items : []) || "-")}</td><td class="whitespace-nowrap" title="${esc(fmtTime(opsMs(m.claimedAt)))}">${opsMs(m.claimedAt) ? esc(crShortTime(opsMs(m.claimedAt))) : `<span class="text-amber-300">안 받음</span>`}</td></tr>`).join("");
+      return `<div class="text-xs font-bold text-slate-200">우편 <span class="font-normal text-slate-500">(전체 ${rows.length}통 중 최근 ${Math.min(30, rows.length)}통 · 안 받음 ${rows.filter((m) => !opsMs(m.claimedAt)).length}통)</span></div>
+        <div id="mail-log" class="border border-slate-800 rounded-lg p-1.5"><table class="text-[11px]" style="display:table;width:100%"><thead><tr class="text-left text-slate-500"><th class="pr-3">보낸 시각</th><th class="pr-3">제목</th><th class="pr-3">아이템</th><th>받은 시각</th></tr></thead><tbody>${body || `<tr><td colspan="4" class="py-2 text-center text-slate-500">우편 없음</td></tr>`}</tbody></table></div>`;
+    }
+    // 편집 저장 보호(A-3): 바꾼 칸만 뽑고(비교 기준 = 팝업을 열 때의 값), 저장 직전에 새로 읽은 저장본에 그 칸만 적용한다
+    //  바꾼 칸이 없으면 쓰지 않는다. 「관리자 편집」 줄 · 크레딧 장부 줄도 새로 읽은 저장본에 더한다(EDIT_FIELDS 의 set 이 받은 저장본에 적는다)
+    function editReadChanges(base) {
+      const ops = [];
+      for (const [k, label, get, set] of EDIT_FIELDS) {
+        const raw = $(`ed-${k}`).value.trim();
+        if (raw === "") continue;
+        const v = Number(raw);
+        if (!Number.isFinite(v) || v < 0) throw new Error(`${label} 값이 올바르지 않습니다.`);
+        if (Number(get(base)) === v) continue;
+        ops.push({ tag: `${k}:${exactNum(v)}`, run: (s) => set(s, v) });
+      }
+      // 42: 유료 스킨(sca.skins = { id: true }) · 유료 펫(sca.pets[id] = { lv: 0 }, 해제하면 삭제)
+      for (const [k, , kind] of PAID_ITEMS) {
+        const on = $(`ed-paid-${k}`).checked;
+        const had = kind === "skin" ? !!(base.sca.skins && base.sca.skins[k] === true) : !!(base.sca.pets && base.sca.pets[k]);
+        if (on === had) continue;
+        ops.push({ tag: `${k}:${on ? 1 : 0}`, run: (s) => {
+          const key = kind === "skin" ? "skins" : "pets";
+          const bag = (s.sca[key] = s.sca[key] && typeof s.sca[key] === "object" ? s.sca[key] : {});
+          if (!on) delete bag[k]; else if (kind === "skin") bag[k] = true; else if (!bag[k]) bag[k] = { lv: 0 };
+        } });
+      }
+      // 12-17 재계산 요청(게임 .242 · tools/respec_account.js 와 같은 구조) — 게임이 다음 불러오기 때 자기 공식으로 1회 처리하고 지운다
+      if ($("ed-respec").checked) ops.push({ tag: "respec", run: (s) => { s.sca.respecReq = { stats: true, crystals: true, presets: true, at: Date.now(), by: adminIdNow().slice(0, 40) }; } });
+      return ops;
+    }
+    function editApply(freshSave, ops) {
+      const save = freshSave ? JSON.parse(JSON.stringify(freshSave)) : { sca: {}, gold: 0 };
+      save.sca = save.sca && typeof save.sca === "object" ? save.sca : {};
+      for (const o of ops) o.run(save);
+      // 12-10 B: 관리자 직접 편집도 진행에 영향 → 우편과 같이 표시하고 그 뒤 도달 강은 통계에서 뺀다
+      const pl = save.sca.progLog;
+      if (pl && typeof pl === "object") {
+        const p = Math.round(Number(save.sca.playTimeSec) || 0);
+        if (!Array.isArray(pl.mail)) pl.mail = [];
+        pl.mail.push({ t: Date.now(), p, fx: true, s: `관리자 편집 ${ops.map((o) => o.tag).join(",")}`.slice(0, 200) });
+        if (pl.mail.length > 30) pl.mail.splice(0, pl.mail.length - 30);
+        if (pl.mailFx == null) pl.mailFx = p;
+      }
+      save.savedAt = Date.now();
+      return save;
+    }
+    let editWrites = 0; // 이 창에서 편집 저장으로 쓴 횟수(확인용)
+    window.__admEditWrites = () => editWrites;
     async function editAccount(a) {
       const fresh = await getDoc(doc(db, "users", a.uid));
       if (!fresh.exists()) return alert("계정이 없습니다.");
       const d = fresh.data();
       const save = d.save ? JSON.parse(JSON.stringify(d.save)) : { sca: {}, gold: 0 };
-      save.sca = save.sca || {};
-      const html = `
-        <div class="text-xs text-slate-400">${esc(a.loginId)} · ${esc(a.nickname)} — 저장하면 접속 중인 게임이 즉시 다시 불러옵니다.</div>
-        ${EDIT_FIELDS.map(([k, label, get]) => `<label class="flex items-center justify-between gap-2 text-xs"><span>${label}</span><span class="flex items-center gap-1.5"><span id="ed-${k}-fmt" class="text-[10px] text-slate-500 whitespace-nowrap">${get(save) == null || Math.abs(Number(get(save))) < 1000 ? "" : "= " + esc(fmt(get(save)))}</span><input id="ed-${k}" class="inp w-64" value="${esc(get(save) == null ? "" : exactNum(get(save)))}" oninput="(function(i){var v=Number(i.value.trim());document.getElementById(i.id+'-fmt').textContent=i.value.trim()===''||!isFinite(v)||Math.abs(v)<1000?'':'= '+window.__admFmt(v);})(this)" /></span></label>`).join("")}
+      save.sca = save.sca && typeof save.sca === "object" ? save.sca : {};
+      const editHtml = `
+        <div class="text-xs text-slate-400">저장하면 바꾼 칸만 반영하고, 접속 중인 게임이 즉시 다시 불러옵니다.</div>
+        ${EDIT_FIELDS.map(([k, label, get]) => `<label class="flex items-center justify-between gap-2 text-xs"><span class="min-w-0">${label}</span><span class="flex items-center gap-1.5 shrink-0"><span id="ed-${k}-fmt" class="text-[10px] text-slate-500 whitespace-nowrap">${get(save) == null || Math.abs(Number(get(save))) < 1000 ? "" : "= " + esc(fmt(get(save)))}</span><input id="ed-${k}" class="inp w-36 sm:w-64 min-w-0" value="${esc(get(save) == null ? "" : exactNum(get(save)))}" oninput="(function(i){var v=Number(i.value.trim());document.getElementById(i.id+'-fmt').textContent=i.value.trim()===''||!isFinite(v)||Math.abs(v)<1000?'':'= '+window.__admFmt(v);})(this)" /></span></label>`).join("")}
         <label class="flex items-start gap-2 text-xs mt-1" style="white-space:normal"><input type="checkbox" id="ed-respec" class="mt-0.5" /><span class="min-w-0">포인트 · 크리스탈 · 프리셋 다시 계산(다음 접속 때 게임이 처리)${save.sca.respecReq && typeof save.sca.respecReq === "object" ? ` <span id="ed-respec-wait" class="ml-1 px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 text-[11px] whitespace-nowrap" title="요청 ${esc(fmtTime(save.sca.respecReq.at))} · ${esc(String(save.sca.respecReq.by || "-"))} — 게임이 아직 처리 전">재계산 대기 중</span>` : ""}</span></label>
         <div class="text-xs font-bold text-amber-200 mt-2">유료 스킨 · 유료 펫 (지시서 42 · 관리자 직접 지급 — 테스트용)</div>
-        <div class="grid grid-cols-3 gap-1 text-xs">${PAID_ITEMS.map(([k, label, kind]) => `<label class="flex items-center gap-1"><input type="checkbox" id="ed-paid-${k}" ${kind === "skin" ? (save.sca.skins && save.sca.skins[k] === true ? "checked" : "") : (save.sca.pets && save.sca.pets[k] ? "checked" : "")} /> ${label}</label>`).join("")}</div>`;
-      if (!(await dialog("계정 편집", html + crLedgerHtml(save.sca) + presetInfoHtml(save.sca) + progLogHtml(save.sca.progLog) + gainLogHtml(save.sca.gainLog), "저장"))) return;
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 text-xs">${PAID_ITEMS.map(([k, label, kind]) => `<label class="flex items-center gap-1"><input type="checkbox" id="ed-paid-${k}" ${kind === "skin" ? (save.sca.skins && save.sca.skins[k] === true ? "checked" : "") : (save.sca.pets && save.sca.pets[k] ? "checked" : "")} /> ${label}</label>`).join("")}</div>`;
+      const TABS = [["sum", "요약"], ["gain", "획득"], ["grow", "성장"], ["cr", "크레딧"], ["mail", "우편"], ["edit", "편집"]];
+      const pane = (k, inner) => `<div data-edpane="${k}" class="space-y-2${k === "sum" ? "" : " hidden"}">${inner}</div>`;
+      const html = `<div class="text-xs text-slate-400">${esc(a.loginId)} · ${esc(a.nickname)}</div>
+        <div id="ed-tabs" class="flex flex-wrap gap-1 border-b border-slate-800 pb-2">${TABS.map(([k, label]) => `<button type="button" data-edtab="${k}" class="btn ${k === "sum" ? "bg-cyan-700 text-white" : "bg-slate-800 text-slate-300"}">${label}</button>`).join("")}</div>
+        ${pane("sum", summaryHtml(d, save.sca))}
+        ${pane("gain", rareHtml(save.sca, 100) + gainLogHtml(save.sca.gainLog))}
+        ${pane("grow", progLogHtml(save.sca.progLog, String(a.nickname || a.uid)) + presetInfoHtml(save.sca))}
+        ${pane("cr", crLedgerHtml(save.sca))}
+        ${pane("mail", `<div class="text-[11px] text-slate-500">읽는 중…</div>`)}
+        ${pane("edit", editHtml)}`;
+      const asked = dialog("계정 편집", html, "저장");
+      // 폭 = 최대 960px(폰은 전체 폭) · [저장]은 「편집」 탭에서만. 닫을 때 원래대로(다른 팝업은 종전 폭)
+      const panel = $("dlg-panel"), okBtn = $("dlg-ok");
+      panel.style.maxWidth = "960px";
+      let mailRead = false;
+      const showTab = (name) => {
+        $("dlg-body").querySelectorAll("[data-edpane]").forEach((el) => el.classList.toggle("hidden", el.dataset.edpane !== name));
+        $("dlg-body").querySelectorAll("[data-edtab]").forEach((b) => { b.className = `btn ${b.dataset.edtab === name ? "bg-cyan-700 text-white" : "bg-slate-800 text-slate-300"}`; });
+        okBtn.classList.toggle("hidden", name !== "edit");
+        if (name === "mail" && !mailRead) {
+          mailRead = true;
+          const box = $("dlg-body").querySelector('[data-edpane="mail"]');
+          mailTabHtml(a.uid).then((h) => { box.innerHTML = h; }).catch((e) => { mailRead = false; box.innerHTML = `<div class="text-[11px] text-rose-400">우편을 읽지 못했습니다: ${esc(e.message)}</div>`; });
+        }
+      };
+      $("ed-tabs").onclick = (e) => { const b = e.target.closest("[data-edtab]"); if (b) showTab(b.dataset.edtab); };
+      showTab("sum");
+      const ok = await asked;
+      panel.style.maxWidth = "";
+      okBtn.classList.remove("hidden");
+      if (!ok) return;
       try {
-        const changed = [];
-        for (const [k, label, get, set] of EDIT_FIELDS) {
-          const raw = $(`ed-${k}`).value.trim();
-          if (raw === "") continue;
-          const v = Number(raw);
-          if (!Number.isFinite(v) || v < 0) throw new Error(`${label} 값이 올바르지 않습니다.`);
-          if (Number(get(save)) === v) continue; // 12-16 안 바꾼 칸은 건드리지 않는다(값 그대로 · 레벨 칸의 경험치 0 되돌림도 바꾼 때만)
-          changed.push(`${k}:${exactNum(v)}`);
-          set(save, v);
-        }
-        // 42: 유료 스킨(sca.skins = { id: true }) · 유료 펫(sca.pets[id] = { lv: 0 }, 해제하면 삭제)
-        for (const [k, label, kind] of PAID_ITEMS) {
-          const on = $(`ed-paid-${k}`).checked;
-          if (kind === "skin") {
-            const bag = (save.sca.skins = save.sca.skins && typeof save.sca.skins === "object" ? save.sca.skins : {});
-            if (on && bag[k] !== true) { bag[k] = true; changed.push(`${k}:1`); }
-            else if (!on && bag[k]) { delete bag[k]; changed.push(`${k}:0`); }
-          } else {
-            const bag = (save.sca.pets = save.sca.pets && typeof save.sca.pets === "object" ? save.sca.pets : {});
-            if (on && !bag[k]) { bag[k] = { lv: 0 }; changed.push(`${k}:1`); }
-            else if (!on && bag[k]) { delete bag[k]; changed.push(`${k}:0`); }
-          }
-        }
-        // 12-17 재계산 요청(게임 .242 · tools/respec_account.js 와 같은 구조) — 게임이 다음 불러오기 때 자기 공식으로 1회 처리하고 지운다. 체크 안 하면 건드리지 않는다
-        if ($("ed-respec").checked) {
-          const u = auth && auth.currentUser ? auth.currentUser : null;
-          save.sca.respecReq = { stats: true, crystals: true, presets: true, at: Date.now(), by: String((u && (u.email ? u.email.split("@")[0] : u.uid)) || "admin").slice(0, 40) };
-          changed.push("respec");
-        }
-        // 12-10 B: 관리자 직접 편집도 진행에 영향 → 우편과 같이 표시하고 그 뒤 도달 강은 통계에서 뺀다
-        const pl = save.sca.progLog;
-        if (changed.length && pl && typeof pl === "object") {
-          const p = Math.round(Number(save.sca.playTimeSec) || 0);
-          if (!Array.isArray(pl.mail)) pl.mail = [];
-          pl.mail.push({ t: Date.now(), p, fx: true, s: `관리자 편집 ${changed.join(",")}`.slice(0, 200) });
-          if (pl.mail.length > 30) pl.mail.splice(0, pl.mail.length - 30);
-          if (pl.mailFx == null) pl.mailFx = p;
-        }
-        save.savedAt = Date.now();
-        await updateDoc(doc(db, "users", a.uid), {
-          save,
-          adminRev: increment(1),
-          updatedAt: Date.now(),
-          gold: save.gold || 0,
-          credits: save.sca.credits || 0,
-          level: save.sca.level || 1,
-          danLevel: save.sca.danLevel || 0,
-          masteryLevel: save.sca.masteryLevel || 1
+        const ops = editReadChanges(save);
+        if (!ops.length) return; // 바꾼 칸 없음 → 서버에 쓰지 않는다
+        await runTransaction(db, async (tx) => {
+          const ref = doc(db, "users", a.uid);
+          const cur = await tx.get(ref);
+          if (!cur.exists()) throw new Error("계정이 없습니다.");
+          const next = editApply(cur.data().save, ops);
+          tx.update(ref, {
+            save: next,
+            adminRev: increment(1),
+            updatedAt: Date.now(),
+            gold: next.gold || 0,
+            credits: next.sca.credits || 0,
+            level: next.sca.level || 1,
+            danLevel: next.sca.danLevel || 0,
+            masteryLevel: next.sca.masteryLevel || 1
+          });
         });
+        editWrites += 1;
         await loadAccounts();
       } catch (e) {
         alert(`저장 실패: ${e.message}`);
