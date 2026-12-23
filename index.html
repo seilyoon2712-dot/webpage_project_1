@@ -2850,7 +2850,9 @@
     for (const list of [CARD_LIST, RUNE_LIST]) {
       for (let g = 0; g < CR_GRADES.length; g++) {
         const ks = list.filter((d) => d.grade === g).flatMap((d) => d.effects.map((e) => e[0]));
-        if (g < 4 ? new Set(ks).size !== ks.length : list.some((d) => d.grade === g && new Set(d.effects.map((e) => e[0])).size !== d.effects.length)) console.error(`[카드·룬] ${list[0].kind} ${CR_GRADES[g].name} 등급 효과 중복`);
+        //  지시서 52 예외: 유니크의 pbDmg · zbDmg · cmd는 두 종까지 같은 효과 허용(세 번째부터는 잡는다)
+        const over = (k) => ks.filter((x) => x === k).length > (g === 3 && ["pbDmg", "zbDmg", "cmd"].includes(k) ? 2 : 1);
+        if ((g < 4 && ks.some(over)) || list.some((d) => d.grade === g && new Set(d.effects.map((e) => e[0])).size !== d.effects.length)) console.error(`[카드·룬] ${list[0].kind} ${CR_GRADES[g].name} 등급 효과 중복`);
         for (const k of ks) if (!CR_EFFECTS[k]) console.error(`[카드·룬] 알 수 없는 효과 ${k}`);
       }
     }
@@ -2964,16 +2966,17 @@
       huntSettle(); // T-31: 정원이 줄면 약한 유닛부터 본진
     };
     // 획득: 카드·룬 1장. 반환 = 새로 얻은 종류인가
-    function grantCardRune(id, n = 1) {
+    function grantCardRune(id, src, n = 1) { // src = 출처(지시서 54 B-1 · 필수)
       countQuest("crGet", Math.max(1, Math.floor(n) || 1)); // 12-15 퀘스트 「카드 · 룬 얻기」 = 얻은 장수
       const d = CR_DEFS[id];
       if (!d) return false;
-      if (crSymConvert(d, n)) return false; // ADJ-CORE 훅: 최대 돌파 뒤 획득분 = 심볼(소급 없음) · 새 종 아님
+      if (crSymConvert(d, n)) { rareAdd(id, src, "sym", n); return false; } // ADJ-CORE 훅: 최대 돌파 뒤 획득분 = 심볼(소급 없음) · 새 종 아님
       const key = crBagKey(d.kind);
       if (!state.sca[key]) state.sca[key] = {};
       const e = state.sca[key][id];
       const isNew = !e || !(e.n > 0);
       state.sca[key][id] = { n: Math.min(INVENTORY_MAX_COUNT, ((e && e.n) || 0) + n), lb: (e && e.lb) || 0 };
+      rareGot(id, src, isNew, n);
       state.sca.invNew = true;
       crInvalidate();
       return isNew;
@@ -7299,6 +7302,40 @@
         .slice(-GAIN_LOG_MAX)
         .map((e) => ({ t: Math.round(Number(e.t) || 0), id: e.id.slice(0, 40), n: Math.floor(Number(e.n)), src: e.src.slice(0, 24) }));
     }
+    // ---- 지시서 54 B: 카드 · 룬 · 부관 획득 기록(저장 크기 때문에 짧은 글자) ----
+    //  sca.rareLog = ["시각ms|종류|id|출처|결과[|수량]", …] 최근 RARE_LOG_MAX줄 · 등급 5(레전드) 이상만
+    //    종류 c · r · a / 출처 gacha · ticket · pity · mail · coupon · tut · lb(돌파) / 결과 new · dup · sym · 돌파는 새 단계 숫자(빈 칸 = pityLog에서 옮긴 줄 — 결과를 모름) / 수량은 한 번에 2장 이상일 때만
+    //  sca.drawN = { c, r, a: "등급 0 수,등급 1 수,…" } — 크레딧 뽑기 + 뽑기 티켓(천장이 쌓이는 티켓)만
+    const RARE_LOG_MAX = 100, RARE_MIN_GRADE = 5;
+    const RARE_LINE_RE = /^\d{1,15}\|[cra]\|[acr]\d{3}\|(gacha|ticket|pity|mail|coupon|tut|lb)\|(new|dup|sym|\d{1,2})?(\|\d{1,9})?$/;
+    const rareDef = (id) => CR_DEFS[id] || ADJ_DEFS[id];
+    const rareKind = (id) => (ADJ_DEFS[id] ? "a" : CR_DEFS[id].kind === "card" ? "c" : "r");
+    function rareAdd(id, src, res, n = 1, t = progNowT()) {
+      const d = rareDef(id);
+      if (!d || d.grade < RARE_MIN_GRADE || !(n >= 1)) return;
+      if (!src) console.error("[획득 기록] 출처 없음", id);
+      const a = Array.isArray(state.sca.rareLog) ? state.sca.rareLog : (state.sca.rareLog = []);
+      a.push(`${t}|${rareKind(id)}|${id}|${src}|${res}${n > 1 ? "|" + Math.floor(n) : ""}`);
+      if (a.length > RARE_LOG_MAX) a.splice(0, a.length - RARE_LOG_MAX);
+    }
+    function rareGot(id, src, isNew, n = 1) { // 새 종 1줄 + 나머지 사본 1줄
+      if (isNew) rareAdd(id, src, "new");
+      rareAdd(id, src, "dup", isNew ? n - 1 : n);
+    }
+    const DRAW_N_LEN = { c: 7, r: 7, a: 8 }; // 등급 수
+    const drawNArr = (k, v) => { const a = String(v || "").split(","); return Array.from({ length: DRAW_N_LEN[k] }, (_, i) => Math.max(0, Math.floor(Number(a[i]) || 0))); };
+    function drawNAdd(ids) {
+      const by = {};
+      for (const id of ids) { const k = rareKind(id); (by[k] || (by[k] = drawNArr(k, (state.sca.drawN || {})[k])))[rareDef(id).grade]++; }
+      state.sca.drawN = { ...(state.sca.drawN || {}), ...Object.fromEntries(Object.entries(by).map(([k, a]) => [k, a.join(",")])) };
+    }
+    function normalizeRareLog(sca) {
+      sca.rareLog = Array.isArray(sca.rareLog)
+        ? sca.rareLog.filter((x) => typeof x === "string" && RARE_LINE_RE.test(x)).slice(-RARE_LOG_MAX)
+        : (Array.isArray(sca.pityLog) ? sca.pityLog : []).filter((e) => e && rareDef(e.id)).map((e) => `${Math.max(0, Math.round(Number(e.t) || 0))}|${rareKind(e.id)}|${e.id}|pity|`).slice(-RARE_LOG_MAX); // 첫 불러오기 = 확정 받기 기록에서 1회
+      const n = sca.drawN && typeof sca.drawN === "object" ? sca.drawN : {};
+      sca.drawN = Object.fromEntries(Object.keys(DRAW_N_LEN).map((k) => [k, drawNArr(k, n[k]).join(",")]));
+    }
     // ---- 기획 12-10 A: 진행 기록 sca.progLog(객체만 · 중첩 배열 없음) ----
     //  tiers: { "<강>": { p: 누적 접속 초(playTimeSec), t: 서버 시각 ms } } — 계정 최고 강을 처음 넘긴 강마다 1회
     //  base: { tier, p, t } — 기록을 처음 만든 순간(기존 계정은 그때의 역대 최고 강 · 접속 시간. 그 아래 강은 시점 미상)
@@ -7332,7 +7369,7 @@
         pl.lt = p;
       }
     }
-    const PROG_MAIL_FX = (type) => type === "gold" || type === "credits" || type === "unit" || type.startsWith("box_"); // 31: 유닛 직접 지급도 진행에 영향
+    const PROG_MAIL_FX = (type) => type === "gold" || type === "credits" || type === "unit" || type.startsWith("box_") || !!CR_DEFS[type] || !!ADJ_DEFS[type]; // 지시서 54: 카드 · 룬 · 부관도(티켓은 제외) · 31: 유닛 직접 지급도 진행에 영향
     function progMail(items) {
       const pl = state.sca && state.sca.progLog;
       if (!pl || !items.length) return;
@@ -7391,6 +7428,13 @@
     function progGatePass(tier) {
       const pl = state.sca && state.sca.progLog;
       if (pl && pl.gn) progFirst("g" + tier, { n: pl.gn[tier] || 0 });
+    }
+    const PROG_ENH_MIN = 40; // 지시서 54 B-3: progLog.en = { "강": "시도/성공" } · 40강부터
+    function progEnh(tier, ok) {
+      const pl = state.sca && state.sca.progLog;
+      if (!pl || tier < PROG_ENH_MIN) return;
+      const en = pl.en || (pl.en = {}), [a, b] = (en[tier] || "0/0").split("/").map(Number);
+      en[tier] = `${a + 1}/${b + (ok ? 1 : 0)}`;
     }
     // 강화 보너스 구성(%p) — 지시서 28 배포 때 구간 줄(s) · 관문 줄(g)을 채운다
     function progBonusMix(tier) { // tier = 강화 전 강(k−1 → k강 첫 도달에 붙은 구성)
@@ -7509,6 +7553,8 @@
       for (const [k, v] of Object.entries(obj(src.f))) if (v && typeof v === "object") { const e = { p: num0(v.p), t: num0(v.t) }; if (v.m) e.m = 1; if (v.n != null) e.n = num0(v.n); f[String(k).slice(0, 24)] = e; }
       const gn = {};
       for (const [k, v] of Object.entries(obj(src.gn))) if (PROG_GATES[k]) gn[k] = num0(v);
+      const en = {};
+      for (const [k, v] of Object.entries(obj(src.en))) if (/^\d{1,3}$/.test(k) && typeof v === "string" && /^\d{1,12}\/\d{1,12}$/.test(v)) en[k] = v;
       const sn = {};
       for (const [k, v] of Object.entries(obj(src.s))) if (v && typeof v === "object" && Number(k) > 0) sn[k] = v;
       const st = (Array.isArray(src.st) ? src.st : []).filter((e) => e && typeof e === "object").slice(0, 3).map((e) => ({ k: num0(e.k), p: num0(e.p), l: num0(e.l) }));
@@ -7523,7 +7569,7 @@
         tiers, c,
         mail: (Array.isArray(src.mail) ? src.mail : []).filter((e) => e && typeof e === "object").slice(-PROG_MAIL_MAX).map((e) => ({ t: num0(e.t), p: num0(e.p), fx: !!e.fx, s: String(e.s || "").slice(0, 200) })),
         mailFx: src.mailFx == null ? null : num0(src.mailFx),
-        f, gn, s: sn, st, d: dd,
+        f, gn, en, s: sn, st, d: dd,
         lt: src.lt != null ? num0(src.lt) : num0(b.p)
       };
     }
@@ -10481,7 +10527,7 @@
       if (!pool.length) return false;
       b[k] -= need;
       const id = pool[randIndex(pool.length)].id;
-      const isNew = grantCardRune(id);
+      const isNew = grantCardRune(id, "pity");
       const sca = state.sca;
       if (!Array.isArray(sca.pityLog)) sca.pityLog = [];
       const sv = serverNowMs();
@@ -10771,6 +10817,7 @@
         const e = bag && bag[x.id];
         if (!e) continue;
         while (e.lb < x.to && e.n - 1 >= crBreakNeed(e.lb)) { e.n -= crBreakNeed(e.lb); e.lb += 1; countQuest("crBreak"); } // 44 일괄 돌파 = 단계 수
+        rareAdd(x.id, "lb", e.lb); // 일괄 = 종마다 마지막 단계 1줄
       }
       crBulkKind = null;
       document.getElementById("cr-bulk-body").innerHTML = plan.length
@@ -10796,6 +10843,7 @@
       if (e.n - 1 < need) return;
       e.n -= need;
       e.lb += 1;
+      rareAdd(d.id, "lb", e.lb);
       progFirst("u_crBreak"); // 퍼널
       countQuest("crBreak"); // 44
       showToast(tk("cr.break_toast", { name: d.name, n: e.lb, mult: crLbMult(e.lb).toFixed(2) }), "celebrate");
@@ -11046,7 +11094,8 @@
       if (!crSpend(cost, "gacha", `${gachaKind}_${n}`)) return;
       { const pb = pityBag(gachaKind); pb.l += n; pb.m += n; } // 천장: 크레딧 뽑기 몫(뽑기 티켓 몫은 useCrTicket)
       const ids = Array.from({ length: n }, () => rollCardRune(gachaKind));
-      const res = ids.map((id) => ({ id, isNew: grantCardRune(id) }));
+      const res = ids.map((id) => ({ id, isNew: grantCardRune(id, "gacha") }));
+      drawNAdd(ids);
       afterCardRuneChange();
       saveCommanderRecord(null, true, true);
       renderGacha();
@@ -11600,18 +11649,21 @@
 
     // ── 획득 · 뽑기 · 확률표 · 천장
     // 1기 획득: 새 종 / 사본 +1 / 최대 돌파(10) 뒤에는 그 등급 「부관 심볼」 +1. 반환 { id, grade, isNew, sym }(연출용)
-    function adjGrant(id) {
+    //  src = 출처(지시서 54 B-1 · 필수) · n = 수량(우편). 돌파 단계는 지급 중에 바뀌지 않으므로 n번 부른 것과 같다
+    function adjGrant(id, src, n = 1) {
       const d = ADJ_DEFS[id];
       if (!d) return null;
       const a = adjBag(), e = a.own[id];
       if (e && e.n > 0 && e.lb >= CR_LB_MAX) {
-        symGrant("adj", d.grade, 1);
+        symGrant("adj", d.grade, n);
+        rareAdd(id, src, "sym", n);
         state.sca.invNew = true;
         adjInvalidate();
         return { id, grade: d.grade, isNew: false, dup: true, sym: true };
       }
       const isNew = !e || !(e.n > 0);
-      a.own[id] = { n: Math.min(INVENTORY_MAX_COUNT, ((e && e.n) || 0) + 1), lb: (e && e.lb) || 0 };
+      a.own[id] = { n: Math.min(INVENTORY_MAX_COUNT, ((e && e.n) || 0) + n), lb: (e && e.lb) || 0 };
+      rareGot(id, src, isNew, n);
       state.sca.invNew = true;
       adjInvalidate();
       return { id, grade: d.grade, isNew, dup: !isNew, sym: false };
@@ -11650,7 +11702,8 @@
       const p = adjBag().pity;
       p.l += n;
       p.m += n;
-      const res = Array.from({ length: n }, () => adjGrant(rollAdj()));
+      const res = Array.from({ length: n }, () => adjGrant(rollAdj(), "gacha"));
+      drawNAdd(res.map((x) => x.id));
       afterAdjChange("draw");
       saveCommanderRecord(null, true, true);
       return res;
@@ -11665,7 +11718,7 @@
     function adjTutFreeDraw() {
       if (!adjTutFreeAvailable()) return null;
       adjBag().tutFree = 1;
-      const r = adjGrant(ADJ_TUT_FREE_ID);
+      const r = adjGrant(ADJ_TUT_FREE_ID, "tut");
       afterAdjChange("tutFree");
       saveCommanderRecord(null, true, true);
       return [r];
@@ -11690,7 +11743,7 @@
       const pool = ADJ_BY_GRADE[tier];
       if (!pool.length) return null;
       p[k] -= need;
-      const r = adjGrant(pool[randIndex(pool.length)].id);
+      const r = adjGrant(pool[randIndex(pool.length)].id, "pity");
       const sca = state.sca;
       if (!Array.isArray(sca.pityLog)) sca.pityLog = [];
       const sv = serverNowMs();
@@ -11714,6 +11767,7 @@
       const e = adjBag().own[id];
       e.n -= crBreakNeed(e.lb);
       e.lb += 1;
+      rareAdd(id, "lb", e.lb);
       afterAdjChange("break");
       return { ok: true, lb: e.lb };
     }
@@ -11737,6 +11791,7 @@
         const e = own[x.id];
         if (!e) continue;
         while (e.lb < x.to && e.n - 1 >= crBreakNeed(e.lb)) { e.n -= crBreakNeed(e.lb); e.lb += 1; }
+        rareAdd(x.id, "lb", e.lb);
       }
       if (plan.length) afterAdjChange("bulk");
       return plan;
@@ -12978,7 +13033,8 @@
       progFirst("u_gacha"); // 퍼널
       if (t.pity) { const pb = t.kind === "adj" ? adjBag().pity : pityBag(t.kind); pb.l += n; pb.m += n; } // 크레딧 뽑기와 같은 순서: 천장 +n → 굴림 → 지급 → 저장(12-22 사용자 결정)
       if (t.kind === "adj") { // 부관 스카웃 티켓: 굴림 · 지급 = 크레딧 뽑기와 같은 함수 · 크레딧 차감과 장부 기록 없음 · 즉시 저장
-        const got = Array.from({ length: n }, () => adjGrant(rollAdj()));
+        const got = Array.from({ length: n }, () => adjGrant(rollAdj(), "ticket"));
+        if (t.pity) drawNAdd(got.map((x) => x.id));
         afterInventoryChange();
         afterAdjChange("ticket");
         saveCommanderRecord(null, true, true);
@@ -12987,8 +13043,9 @@
       }
       const res = Array.from({ length: n }, () => {
         const cid = rollCardRune(t.kind, t.rows);
-        return { id: cid, isNew: grantCardRune(cid) };
+        return { id: cid, isNew: grantCardRune(cid, "ticket") };
       });
+      if (t.pity) drawNAdd(res.map((x) => x.id)); // 뽑기 티켓만(1~3등급 티켓 제외)
       afterInventoryChange();
       afterCardRuneChange();
       saveCommanderRecord(null, true, true);
@@ -14699,6 +14756,12 @@
           //  집중 빌드(focus) 갈래는 쓰지 않음 · 골드 몰빵(goldFirst) 갈래는 골드 줄이 다 찬 뒤부터
           const ratioOn = pMode !== "enh" && opts.statOrder === "enhAtk2" && !(opts.focus && (opts.focus.pools || []).includes(poolKey)) &&
             !(opts.goldFirst && opts.goldFirst.includes(poolKey) && pool.defs.some((d) => d.line === "골드 획득량" && (bag[d.key] || 0) < d.cap && getStatGate(poolKey, d).unlocked));
+          // 12-23 기획: 숙련 전투 배분 = 개인 보스 추가 피해 1단계(만렙) → 파티 보스 추가 피해 1단계(만렙) → 종전 비율. 강화 배분은 그대로
+          if (ratioOn && poolKey === "mastery") for (const k of ["pbDmg1", "zbDmg1"]) {
+            const d = pool.defs.find((x) => x.key === k); if (!d || !getStatGate(poolKey, d).unlocked) continue;
+            const n = Math.min(Math.max(0, Math.floor(sim[pool.pointsKey] || 0)), d.cap - (bag[k] || 0));
+            if (n > 0) { bag[k] = (bag[k] || 0) + n; sim[pool.pointsKey] -= n; simStatVer++; atkVer++; }
+          }
           if (ratioOn && sim[pool.pointsKey] > 0) {
             // 넘침 규칙(밸런스 · 기획 채택): 강화 몫은 현재 구간 줄로만(앞 구간 줄로 되돌아가지 않음 · 숙련 60강 전은 줄이 없어 나머지 비율로)
             const curTop = Math.max(1, BL.top);
@@ -15296,13 +15359,14 @@
               const cyc = pick.ttk + (opts.pbCd != null ? opts.pbCd : PERSONAL_BOSS_COOLDOWN_SEC);
               const pbCap = opts.pbPerHour != null ? opts.pbPerHour : 8; // 12-16 T-12: 기본 = 접속 1시간당 8회(0 = 상한 없음)
               let pbRate = pbCap ? Math.min(PL.boss / cyc, pbCap / 3600) : PL.boss / cyc; // 12-12 r15: opts.pbPerHour = 사람 수준 처치 빈도 상한
-              if (!(Number(sim.pbChg) >= 1)) pbRate = Math.min(pbRate, 1 / PB_CHG.sec); // 12-17 충전 개편: 칸이 없으면 충전 속도(8분 1칸)만큼만 소환(봇은 늘 접속 · 상수 공유)
+              const pbNeed = ev.bWait ? 2 : 1; // 12-23 기획: 현상수배 의뢰가 칸을 기다리면 다음 칸은 현상수배 몫 · 남는 칸만 개인 보스
+              if (!(Number(sim.pbChg) >= pbNeed)) pbRate = Math.min(pbRate, 1 / PB_CHG.sec); // 12-17 충전 개편: 칸이 없으면 충전 속도(8분 1칸)만큼만 소환(봇은 늘 접속 · 상수 공유)
               { const v = Number(sim.pbChg); sim.pbChg = Math.min(PB_CHG.max, (Number.isFinite(v) ? v : PB_CHG.max) + dt / PB_CHG.sec); } // 12-16 T-12 충전(봇 접속 시간)
               bossFrac = pbRate * pick.ttk;
               gold += income * (1 - bossFrac) * dt; GL.in.hunt += income * (1 - bossFrac) * dt;
               bossExpAcc += pbRate * dt;
               while (bossExpAcc >= 1) {
-                if (!(Number(sim.pbChg) >= 1)) { bossExpAcc = Math.min(bossExpAcc, 1); acq.pbNoChgSec = (acq.pbNoChgSec || 0) + dt; break; } // 12-17 충전 개편: 칸이 없으면 소환 못 함(처치 없음 · 막힌 시간 초)
+                if (!(Number(sim.pbChg) >= pbNeed)) { bossExpAcc = Math.min(bossExpAcc, 1); acq.pbNoChgSec = (acq.pbNoChgSec || 0) + dt; break; } // 12-17 충전 개편: 칸이 없으면 소환 못 함(처치 없음 · 막힌 시간 초)
                 bossExpAcc -= 1; kills++;
                 const golden = LUCK && rollPct(GOLDEN_BOSS_PCT);
                 if (golden) { L.goldenBoss++; const gb = rollGoldenBossBoxes(pick.b.stage, simBest); acq.boxGolden += gb.length; pend.push(...gb); }
@@ -16603,6 +16667,7 @@
         cryVer++;
         { const tx = CRYSTAL_GRADES.filter((g) => back[g.id] > 0).map((g) => `${g.short} +${back[g.id].toLocaleString()}`).join(" · "); if (tx) setTimeout(() => showToast(tk("stat.refund_cry", { list: tx }), "info"), 1700); }
       }
+      normalizeRareLog(sca); // 지시서 54
       normalizeGainLog(sca); // 27-2
       normalizeZoneDaily(sca); // 12-10 파티 보스 일일 수령
       normalizeCodexFields(sca); // [A]
@@ -18397,6 +18462,7 @@
           crystals: { ...(state.sca.crystals || {}) }, // 26-3 { low, mid, high }
           crystalStats: JSON.parse(JSON.stringify(state.sca.crystalStats || {})), // 26-4 { g1: { key: k } }
           pity: { card: { ...pityBag("card") }, rune: { ...pityBag("rune") } }, pityLog: (state.sca.pityLog || []).slice(-PITY_LOG_MAX).map((e) => ({ t: e.t, r: e.r, k: e.k, id: e.id })), // 12-16 뽑기 천장 카운트 4개 · 확정 지급 기록
+          rareLog: (state.sca.rareLog || []).slice(-RARE_LOG_MAX), drawN: { ...(state.sca.drawN || {}) }, // 지시서 54
           respecV: state.sca.respecV | 0, adj: adjForSave(), sym: symForSave(), // ADJ-CORE 훅: 부관 { own, eq, pity } · 심볼 { card, rune, adj }
           pbChgX: pbChgXOf(state.sca), pbBuy: pbBuyOf(state.sca), // 지시서 53: 10칸을 넘는 몫 · 오늘 산 횟수(산 적 없으면 키 없음)
           presets: presetsForSave(), presetActive: state.sca.presetActive | 0, presetSlots: state.sca.presetSlots || PRESET_FREE, // 12-16 스탯 프리셋(객체 배열 · 활성 번호 · 슬롯 수)
@@ -18435,6 +18501,7 @@
         pbChg: (payload.sca && Number.isFinite(Number(payload.sca.pbChg)) && payload.sca.pbChg !== null) ? Math.max(0, Math.min(PB_CHG.max, Number(payload.sca.pbChg))) : PB_CHG.max, // 12-16 T-12 충전(없던 계정 = 가득) // 12-16 개인 보스 쿨타임 끝 시각(이전 계정 값이 섞이지 않게)
         pbChgX: pbChgXOf(payload.sca), pbBuy: pbBuyOf(payload.sca) || null, // 지시서 53 산 칸 · 오늘 산 횟수(이전 계정 값이 섞이지 않게)
         pity: (payload.sca && payload.sca.pity) || null, pityLog: (payload.sca && Array.isArray(payload.sca.pityLog) ? payload.sca.pityLog : []), // 12-16 천장(이전 계정 값이 섞이지 않게)
+        rareLog: (payload.sca && payload.sca.rareLog) || null, drawN: (payload.sca && payload.sca.drawN) || null, // 지시서 54(이전 계정 값이 섞이지 않게)
         respecV: (payload.sca && payload.sca.respecV) | 0, adj: (payload.sca && payload.sca.adj) || null, sym: (payload.sca && payload.sca.sym) || null, // ADJ-CORE 훅: 부관 · 심볼(이전 계정 값이 섞이지 않게 · 아래 정규화)
         presets: (payload.sca && payload.sca.presets) || null, presetActive: (payload.sca && payload.sca.presetActive) || 0, presetSlots: (payload.sca && payload.sca.presetSlots) || 0, // 12-16 프리셋(이전 계정 값이 섞이지 않게 · 아래 정규화)
         shellCr: (payload.sca && payload.sca.shellCr) || null, // 12-12 구슬 찾기 하루 크레딧 { day, n }(이전 계정 값이 섞이지 않게)
@@ -19587,19 +19654,16 @@
     REWARD_ITEM_DEFS.mapPiece = { get label() { return tkOr("quest.name.mapPiece", "맵 조각"); }, icon: mapPieceIconSvg(26), unit: "개", inv: true, group: "재료" }; // 29
     for (const g of CRYSTAL_GRADES) REWARD_ITEM_DEFS[`crystal_${g.id}`] = { get label() { return tkOr("crystal.grade." + g.id, g.label); }, icon: crystalIconSvg(g.id, 26), unit: "개", inv: true, crystal: g.id, group: "재료" }; // 26-3
     for (const [old, gid] of [["low", "g1"], ["mid", "g2"], ["high", "g3"]]) { const g = CRYSTAL_GRADES.find((x) => x.id === gid); REWARD_ITEM_DEFS[`crystal_${old}`] = { get label() { return tkOr("crystal.grade." + gid, g.label); }, icon: crystalIconSvg(gid, 26), unit: "개", inv: true, crystal: gid, group: "재료", legacy: true }; } // 12-12 5단계 이전: 이미 보낸 우편 · 쿠폰의 옛 키(지급 목록엔 안 나옴)
-    for (const d of [...CARD_LIST, ...RUNE_LIST]) REWARD_ITEM_DEFS[d.id] = { label: `${d.name}`, icon: `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="${d.kind === "card" ? 2 : 7}" fill="#312e81" stroke="#fde68a" stroke-width="1.6"/><path d="M12 7 L14 11 L12 15 L10 11 Z" fill="#fde68a"/></svg>`, unit: "장", inv: true, cr: true, group: d.kind === "card" ? "카드" : "룬" };
+    for (const d of [...CARD_LIST, ...RUNE_LIST]) REWARD_ITEM_DEFS[d.id] = { get label() { return d.name; }, icon: `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="${d.kind === "card" ? 2 : 7}" fill="#312e81" stroke="#fde68a" stroke-width="1.6"/><path d="M12 7 L14 11 L12 15 L10 11 Z" fill="#fde68a"/></svg>`, unit: "", inv: true, cr: true, group: d.kind === "card" ? "카드" : "룬" };
+    // 지시서 54 B-4 부관 우편(116종 · id 그대로): 이름 · 그림은 그릴 때 만든다
+    for (const d of ADJ_LIST) REWARD_ITEM_DEFS[d.id] = { get label() { return adjName(d.id); }, get icon() { return adjUiArt(d.id, { w: 22 }); }, unit: "", inv: true, adj: true, group: "부관" };
     // 12-14 스킨 · 펫 구매도 통합 보상 팝업(기획 ③): 내부 보상 종류 = 상품 id(skin_… · pet_paid…) · 표시 전용(지급 · 관리자 목록 제외)
     //  하단 패널로 넘길 때 rewardPopup이 { type: look, id }로 변환 — 아이콘(스킨 초상 · 펫 첫 프레임)은 UI 쪽
     for (const d of [...PAID_SKINS, ...PAID_PETS]) { const look = d.id.indexOf("skin_") === 0 ? "skin" : "pet"; REWARD_ITEM_DEFS[d.id] = { label: d.name, icon: "", unit: "", displayOnly: true, look, group: look === "skin" ? "스킨" : "펫" }; }
     // 지시서 31: 유닛 우편 { type: "unit", tier, amount } — 관리자 「직접 지급 → 유닛」 탭 전용(아이템 목록에는 넣지 않는다)
     REWARD_ITEM_DEFS.unit = { get label() { return tk("hud.units"); }, icon: `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2.5 L19 6 V12 C19 16.5 15.8 19.8 12 21.5 C8.2 19.8 5 16.5 5 12 V6 Z" fill="#0e7490" stroke="#a5f3fc" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.5 12 L11 14.5 L15.5 9.5" fill="none" stroke="#ecfeff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`, unit: "기", special: true };
     const rewardLabel = (it) => (it.type === "unit" ? tkOr("item.unit_n", "{n}강 유닛", { n: it.tier }) : REWARD_ITEM_DEFS[it.type].label);
-    const GRANT_CATALOG = Object.entries(REWARD_ITEM_DEFS).filter(([, v]) => !v.displayOnly && !v.special && !v.legacy).map(([id, v]) => ({ id, label: v.label, unit: v.unit, group: v.group || "기본" }));
-    // 관리자 도구가 숨은 창(?itemCatalog)으로 이 페이지를 열면 목록만 넘기고 멈춘다(로그인 · 게임 시작 전)
-    if (ITEM_CATALOG_MODE) {
-      try { parent.postMessage({ type: "ganghwa-item-catalog", items: GRANT_CATALOG, maxUnitTier: MAX_UNIT_TIER, maxUnits: MAX_TOTAL_UNITS }, location.origin); } catch (e) {}
-      throw new Error("item catalog only");
-    }
+    const GRANT_CATALOG = Object.entries(REWARD_ITEM_DEFS).filter(([, v]) => !v.displayOnly && !v.special && !v.legacy).map(([id, v]) => ({ id, label: v.label, unit: v.unit, group: v.group || "기본", ...(CR_DEFS[id] || ADJ_DEFS[id] ? { kind: CR_DEFS[id] ? CR_DEFS[id].kind : "adj", grade: (CR_DEFS[id] || ADJ_DEFS[id]).grade } : {}) })); // 지시서 54: 카드 · 룬 · 부관 = 종류 · 등급도
 
     function normalizeRewardItems(items) {
       if (!Array.isArray(items)) return [];
@@ -19750,7 +19814,8 @@
         else if (it.type === "petCore") addPetCore(Math.floor(a), src);
         else if (it.type === "mapPiece") addMapPieces(Math.floor(a), src); // 29
         else if (REWARD_ITEM_DEFS[it.type] && REWARD_ITEM_DEFS[it.type].crystal) { addCrystals(REWARD_ITEM_DEFS[it.type].crystal, Math.floor(a), src); crystalChanged(); }
-        else if (REWARD_ITEM_DEFS[it.type] && REWARD_ITEM_DEFS[it.type].cr) { grantCardRune(it.type, Math.floor(a)); afterCardRuneChange(); }
+        else if (REWARD_ITEM_DEFS[it.type] && REWARD_ITEM_DEFS[it.type].cr) { grantCardRune(it.type, src === "coupon" ? "coupon" : "mail", Math.floor(a)); afterCardRuneChange(); }
+        else if (ADJ_DEFS[it.type]) { if (a >= 1) { adjGrant(it.type, src === "coupon" ? "coupon" : "mail", Math.floor(a)); afterAdjChange("mail"); } }
         else if (it.type === "unit") grantAdminUnits(it.tier, Math.floor(a));
       }
       invalidateDPSCache();
@@ -19790,7 +19855,7 @@
     }
 
     function rewardItemsInlineHtml(items) {
-      return normalizeRewardItems(items).map((it) => `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-[11px]">${REWARD_ITEM_DEFS[it.type].icon} ${it.type === "unit" ? `${rewardLabel(it)} × ${it.amount}` : `${REWARD_ITEM_DEFS[it.type].label} ${formatRewardAmount(it)}`}</span>`).join(" ");
+      return normalizeRewardItems(items).map((it) => `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-[11px]"${ADJ_DEFS[it.type] ? ` style="color:${adjGradeColor(ADJ_DEFS[it.type].grade)}"` : ""}>${REWARD_ITEM_DEFS[it.type].icon} ${it.type === "unit" ? `${rewardLabel(it)} × ${it.amount}` : `${REWARD_ITEM_DEFS[it.type].label} ${formatRewardAmount(it)}`}</span>`).join(" ");
     }
 
     // 통합 보상 팝업(사용자 피드백 12-14): 직접 받는 보상은 전부 여기로 — 같은 동작으로 받은 보상은 한 번에.
@@ -19829,6 +19894,11 @@
     };
     const tk = (key, v) => String((() => { const r = L10N_DATA[key]; if (r && r[L10N_LANG]) return r[L10N_LANG]; if (r && r.ko) return r.ko; return L10N_KO[key] != null ? L10N_KO[key] : key; })()).replace(/\{([\w:]+)\}/g, (m0, k) => (v && v[k] != null ? v[k] : m0));
     // 닉네임이 빈 기기의 기본값 「사령관」은 기기끼리 주고받고 방장을 구분하는 값이라 그대로 두고, 화면에 그릴 때만 바꾼다(12-22 구분표)
+    // 관리자 도구가 숨은 창(?itemCatalog)으로 이 페이지를 열면 목록만 넘기고 멈춘다(로그인 · 게임 시작 전 · 부관 이름 때문에 번역 표 뒤에서)
+    if (ITEM_CATALOG_MODE) {
+      try { parent.postMessage({ type: "ganghwa-item-catalog", items: GRANT_CATALOG.map((x) => (x.kind === "adj" ? { ...x, label: adjName(x.id) } : x)), maxUnitTier: MAX_UNIT_TIER, maxUnits: MAX_TOTAL_UNITS }, location.origin); } catch (e) {}
+      throw new Error("item catalog only");
+    }
     const cmdName = (n) => (!n || n === "사령관" ? tk("common.commander") : n);
     // 로컬 19-1: 스탯 줄 이름 · 분류 이름 → 화면 글자. 정의표의 ko 원문은 poolLineTotal 등이 찾아 쓰는 값이라 절대 바꾸지 않고, 그릴 때만 이 함수를 거친다(ko = 원문 그대로)
     const LINE_K = { "골드 획득량": "status.skin_gold", "보스 피해량": "status.boss_dmg", "치명타 피해": "status.crit_dmg", "공격속도": "crEff.aspd", "치명타 확률": "crEff.crit", "지휘관 공격력": "petStat.cmd", "티켓 획득 확률": "crEff.tDrop", "유닛 추가 데미지": "status.unit_dmg", "방어 관통": "petStat.pierce", "단수 경험치 획득량": "crEff.dexp", "사냥 상자 드랍 확률": "crEff.drop", "사냥 상자 드랍": "crEff.drop", "오프라인 정산 효율": "crEff.offEff", "숙련도 경험치 획득량": "crEff.mexp", "41강 이상 강화 비용 감소": "stat.enh_cost_41", "최종 피해 증폭": "crystal.final_dmg", "치명 저항 관통": "crystal.crit_pen", "파티 보스 피해량": "crystal.zone_dmg", "개인 보스 추가 피해": "crEff.pbDmg", "파티 보스 추가 피해": "crEff.zbDmg", "카드·룬 효과 증폭": "crystal.cr_amp", "펫 효과 증폭 (강화 확률 제외)": "crystal.pet_amp", "맵 조각 드랍 확률": "petStat.pieceDrop", "펫 코어 드랍 확률": "petStat.coreDrop", "플레이어 경험치": "crEff.pexp", "공격력": "crEff.atk", "강화 확률": "crEff.enh", "전투": "status.sec_battle", "성장 · 보상": "stat.sec_growth", "플레이어 레벨": "status.player_level", "숙련도": "purify.mastery", "단수": "rank.tab.dan", "개인 보스": "ach.grp_boss", "최초 강화": "ach.grp_enh" };
@@ -19941,13 +20011,15 @@
     function rsheetCell(inner, name, cls = "", attrs = "") {
       return `<div class="rsheet__cell"${attrs}><div class="rsheet__tile ${cls}">${inner}</div><div class="rsheet__name">${escapeHtml(name)}</div></div>`;
     }
+    const rsheetWide = (nm) => { const n = Math.max(...String(nm).split(" ").map((w) => (/^[\x00-\x7f]+$/.test(w) ? w.length : 0))); const w = Math.max(n >= 9 ? Math.ceil(n * 7.6) : 0, n && String(nm).length >= 24 ? 96 : 0); return w ? ` style="min-width:${w}px"` : ""; }; // 긴 영어 이름이 단어 중간에서 끊기거나 세 줄을 넘지 않게 칸만 넓힌다
     function rsheetRowHtml(it) {
       const d = REWARD_ITEM_DEFS[it.type];
       if (!d) return "";
       if (it.type === "unit") return rsheetCell(`<span class="rsheet__ic">${d.icon}</span><b class="rsheet__tier">${tkOr("unit.tier", "{n}강", { n: it.tier })}</b><b class="rsheet__amt">${Math.floor(it.amount).toLocaleString()}</b>`, rewardLabel(it), "is-unit");
       const qk = RSHEET_BUFF_IC[it.type], ic = qk && QREW[qk] ? QREW[qk].ic(40) : d.icon; // 버프 = ×3 아이콘(퀘스트와 같음)
       const nm = rewardLabel(it), amt = rsheetAmt(it);
-      return rsheetCell(`<span class="rsheet__ic">${ic}</span><b class="rsheet__amt">${amt}</b>`, nm, it.type === "credits" ? "is-cr" : "");
+      if (d.adj) return `<div class="rsheet__cell"${rsheetWide(nm)}><div class="rsheet__tile" style="border-color:${adjGradeColor(ADJ_DEFS[it.type].grade)}"><span class="rsheet__ic">${adjUiArt(it.type, { w: 38 })}</span><b class="rsheet__amt">${amt}</b></div><div class="rsheet__name" style="color:${adjGradeColor(ADJ_DEFS[it.type].grade)}">${escapeHtml(nm)}</div></div>`; // 지시서 54
+      return rsheetCell(`<span class="rsheet__ic">${ic}</span><b class="rsheet__amt">${amt}</b>`, nm, it.type === "credits" ? "is-cr" : "", d.cr ? rsheetWide(nm) : "");
     }
     // 스킨 · 펫 보상(기획 12-14): { type: "skin" | "pet", id, amount?, name? } — 아이콘 = 스킨 초상 · 펫 그림(스프라이트 첫 프레임)
     //  이름 = it.name → 기존 정의(PAID_BY_ID · SKIN_DEFS · PET_BY_ID) → 확정 이름표(사이클 1 신규 16종)
@@ -25231,6 +25303,7 @@
       const tutForce = tutStep6Enhance(unit); // 37: 튜토리얼 6단계 확정 성공(그 1회만)
       const roll = tutForce ? { ok: true, p: 100 } : rollEnhance(unit.tier);
       const successRate = roll.p;
+      progEnh(unit.tier, roll.ok); // 지시서 54
       if (roll.ok) {
         const prevTier = unit.tier;
         if (PROG_GATES[prevTier]) progGatePass(prevTier); // 퍼널: 관문 첫 통과
@@ -32254,7 +32327,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-23.294";
+    const BUILD_ID = "2026-12-23.295";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });

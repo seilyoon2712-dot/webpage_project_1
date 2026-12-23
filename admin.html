@@ -282,9 +282,10 @@
         <button id="grant-close" class="btn bg-slate-700 text-slate-200">닫기</button>
       </div>
       <div class="text-xs text-slate-400">대상: <b id="mail-target-label" class="text-cyan-300"></b></div>
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
         <button data-gtab="item" class="gtab-btn btn bg-cyan-600 text-white">아이템</button>
         <button data-gtab="unit" class="gtab-btn btn bg-slate-800 text-slate-300">유닛</button>
+        <button data-gtab="cra" class="gtab-btn btn bg-slate-800 text-slate-300">카드 · 룬 · 부관</button>
         <button data-gtab="boost" class="gtab-btn btn bg-slate-800 text-slate-300">드랍 버프</button>
         <button data-gtab="sub" class="gtab-btn btn bg-slate-800 text-slate-300">월정액</button>
       </div>
@@ -311,6 +312,19 @@
         <div id="unit-msg" class="text-xs min-h-[1rem]"></div>
       </section>
       <!-- 12-14 월정액 지급(테스트용): users/{uid}.sub.until(KST 날짜 번호 · 마지막 이용일) — 남은 기간에 +30일 · 최대 90일 -->
+      <section id="gtab-cra" class="hidden space-y-2">
+        <div class="text-[11px] text-slate-400">우편으로 보냅니다. 수량 1~100(새로 얻어 최대 돌파까지 56장) · 한 통에 최대 10종 · 최대 돌파한 종은 받을 때 심볼로 바뀝니다. 부관이 든 우편은 게임 .295 이상으로 저장한 계정에만 보냅니다.</div>
+        <div id="cra-kinds" class="flex flex-wrap gap-1"></div>
+        <div id="cra-grades" class="flex flex-wrap gap-1"></div>
+        <input id="cra-search" class="inp w-full" placeholder="이름 검색" autocomplete="off" />
+        <div id="cra-list" class="max-h-40 overflow-y-auto border border-slate-800 rounded-lg p-1.5 flex flex-wrap gap-1 text-xs"></div>
+        <div class="text-xs font-bold text-amber-300">담은 것 <span id="cra-count" class="font-normal text-slate-500"></span></div>
+        <div id="cra-cart" class="space-y-1 text-xs"></div>
+        <input id="cra-title" class="inp w-full" maxlength="60" value="운영자 지급" placeholder="우편 제목" />
+        <textarea id="cra-body" class="inp w-full h-16" maxlength="500" placeholder="우편 내용 (선택)"></textarea>
+        <button id="btn-cra-send" class="btn bg-emerald-600 text-white py-2 px-5 text-sm">우편 보내기</button>
+        <div id="cra-msg" class="text-xs min-h-[1rem]" style="white-space:normal;overflow-wrap:anywhere"></div>
+      </section>
       <section id="gtab-sub" class="hidden space-y-3">
         <div class="text-xs text-slate-400" style="white-space:normal">월정액 4종 부여 · 연장 · 회수(결제와 무관 · 상품마다 따로 셈). 부여 = 남은 기간에 30일(오늘 포함 90일을 넘기면 그 상품만 거절) · 부여한 날 당일분 우편이 바로 갑니다. 대상 = 계정 DB에서 고른 계정.</div>
         <div id="sub-kinds" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -442,7 +456,7 @@
         syncUnitTierOptions();
         itemCatalog = ev.data.items.filter((it) => it && typeof it.id === "string" && !BASE_ITEM_KEYS.has(it.id));
         for (const it of itemCatalog) REWARD_ITEM_DEFS[it.id] = `[${it.group}] ${it.label}${it.unit ? `(${it.unit})` : ""}`;
-        document.querySelectorAll("select.item-type").forEach((sel) => { const v = sel.value; sel.innerHTML = itemTypeOptions(v); });
+        document.querySelectorAll("select.item-type").forEach((sel) => { const v = sel.value; sel.innerHTML = itemTypeOptions(v, sel.closest("#cp-items") ? "cp" : "mail"); });
         resolve(true);
       }
       window.addEventListener("message", onMsg);
@@ -450,8 +464,11 @@
     });
     // 판정: 게임 아이템 id 집합 − 관리자 목록 = 0
     window.itemCatalogCheck = () => ({ game: itemCatalog.length, missing: itemCatalog.filter((it) => !REWARD_ITEM_DEFS[it.id]).map((it) => it.id) });
-    function itemTypeOptions(type) {
-      return Object.entries(REWARD_ITEM_DEFS).map(([k, v]) => `<option value="${k}" ${k === type ? "selected" : ""}>${esc(v)}</option>`).join("");
+    // 지시서 54 C-5: 우편 「아이템」 탭 목록에서는 카드 · 룬 · 부관을(전용 탭으로 보낸다), 쿠폰 목록에서는 부관만 뺀다. 이름표(REWARD_ITEM_DEFS)는 그대로 둔다 — 이미 보낸 우편 · 쿠폰 표시용
+    const ITEM_HIDE = { mail: ["card", "rune", "adj"], cp: ["adj"] };
+    const itemKindOf = (id) => { const it = itemCatalog.find((x) => x.id === id); return it && it.kind ? it.kind : ""; };
+    function itemTypeOptions(type, scope = "mail") {
+      return Object.entries(REWARD_ITEM_DEFS).filter(([k]) => !ITEM_HIDE[scope].includes(itemKindOf(k))).map(([k, v]) => `<option value="${k}" ${k === type ? "selected" : ""}>${esc(v)}</option>`).join("");
     }
 
     const $ = (id) => document.getElementById(id);
@@ -497,6 +514,10 @@
         $("dlg-body").innerHTML = bodyHtml;
         $("dlg-ok").textContent = okLabel;
         $("dlg-ok").className = `btn ${okClass} text-white`;
+        // 12-23 위쪽 환경 띠(#env-bar · 붙박이)에 팝업 머리가 가리지 않게: 띠 높이만큼 내리고 최대 높이도 그만큼 줄인다(띠가 화면 밖으로 밀렸으면 0)
+        const bar = $("env-bar"), barH = bar ? Math.max(0, Math.round(bar.getBoundingClientRect().bottom)) : 0;
+        $("dlg").style.top = barH + "px";
+        $("dlg-panel").style.maxHeight = barH ? `calc(100dvh - 2rem - ${barH}px)` : "";
         $("dlg").classList.remove("hidden");
         const done = (v) => { $("dlg").classList.add("hidden"); $("dlg-ok").onclick = null; $("dlg-cancel").onclick = null; resolve(v); };
         $("dlg-ok").onclick = () => done(true);
@@ -515,7 +536,7 @@
       const row = document.createElement("div");
       row.className = "flex flex-wrap gap-2 items-center item-row";
       row.innerHTML = `
-        <select class="inp item-type">${itemTypeOptions(type)}</select>
+        <select class="inp item-type">${itemTypeOptions(type, containerId === "cp-items" ? "cp" : "mail")}</select>
         <input class="inp item-amount w-48" placeholder="수량 (예: 1e12, 5000)" value="${esc(amount)}" />
         <button class="btn bg-slate-700 text-rose-300 item-del">삭제</button>`;
       row.querySelector(".item-del").onclick = () => row.remove();
@@ -528,6 +549,7 @@
         const type = row.querySelector(".item-type").value;
         const amount = Number(row.querySelector(".item-amount").value.trim());
         if (!REWARD_ITEM_DEFS[type]) continue;
+        if (ITEM_HIDE[containerId === "cp-items" ? "cp" : "mail"].includes(itemKindOf(type))) throw new Error(`이 목록으로는 보낼 수 없습니다: ${REWARD_ITEM_DEFS[type]}`);
         if (!Number.isFinite(amount) || amount <= 0) throw new Error(`수량이 올바르지 않습니다: ${REWARD_ITEM_DEFS[type]}`);
         items.push({ type, amount });
       }
@@ -1273,6 +1295,28 @@
         await loadAccounts();
       } catch (e) { alert(`저장 실패: ${e.message}`); }
     }
+    // 12-23 진행 기록의 우편 · 편집 줄(progLog.mail[].s): 게임은 「내부 이름:수량,…」(유닛 = unit<강>), 관리자 편집은 「관리자 편집 칸:값,…」으로 남긴다 → 읽는 이름으로 바꿔 보여 준다
+    //  저장된 글자는 그대로 둔다(화면 표시만). 200자에서 잘린 끝 토막처럼 못 읽는 토막은 글자 그대로
+    const itemPlainName = (id) => { const it = itemCatalog.find((x) => x.id === id); return it && it.label ? String(it.label) : BASE_ITEM_KEYS.has(id) ? String(REWARD_ITEM_DEFS[id]).replace(/^[^0-9A-Za-z가-힣]+/, "") : ""; };
+    function progMailText(sRaw) {
+      const s = String(sRaw || "");
+      const edit = /^관리자 편집 /.test(s);
+      const parts = (edit ? s.slice(7) : s).split(",").map((tok) => {
+        const m = /^([A-Za-z_][\w]*):(-?[\d.e+]+)$/.exec(tok.trim());
+        if (!m) return tok.trim();
+        const k = m[1], v = Number(m[2]);
+        if (edit) {
+          const f = EDIT_FIELDS.find((x) => x[0] === k), paid = PAID_ITEMS.find((x) => x[0] === k);
+          return f ? `${f[1]} ${fmt(v)}` : paid ? `${paid[1]} ${v ? "지급" : "회수"}` : tok.trim();
+        }
+        const u = /^unit(\d+)$/.exec(k);
+        if (u) return `${u[1]}강 유닛 ${fmt(v)}`;
+        const name = itemPlainName(k);
+        return name ? `${name} ${fmt(v)}` : tok.trim();
+      }).filter(Boolean);
+      const body = parts.map((x) => (x === "respec" ? "포인트 · 크리스탈 · 프리셋 다시 계산" : x)).join(" · ");
+      return edit ? `관리자 편집 ${body}` : body;
+    }
     const PROG_COUNTER_LABEL = { enhM: "강화 시도(수동)", enhA: "강화 시도(자동)", buy: "구매(기)", sell: "정화(기)", box: "상자 개봉", roulette: "돌림판", shell: "구슬 찾기", supply: "보급", bounty: "현상수배", pboss: "개인 보스 처치", zboss: "파티 보스 처치", buffSec: "버프 가동", offSec: "오프라인 정산" };
     function progLogHtml(pl, name = "account") {
       progDetailExport = pl && typeof pl === "object" ? { pl, name } : null;
@@ -1285,7 +1329,7 @@
       }).join("");
       const c = pl.c || {};
       const cnt = Object.keys(PROG_COUNTER_LABEL).map((k) => `<span class="mr-2 inline-block whitespace-nowrap">${PROG_COUNTER_LABEL[k]} <b class="text-slate-200">${k.endsWith("Sec") ? fmtHours(c[k] || 0) : Math.round(c[k] || 0).toLocaleString()}</b></span>`).join("");
-      const mails = (Array.isArray(pl.mail) ? pl.mail : []).slice().reverse().map((m) => `<div class="${m.fx ? "text-amber-300" : "text-slate-400"}">${esc(fmtTime(m.t))} · 접속 ${fmtHours(m.p)} · ${esc(m.s)}${m.fx ? " · 진행 영향" : ""}</div>`).join("");
+      const mails = (Array.isArray(pl.mail) ? pl.mail : []).slice().reverse().map((m) => `<div class="${m.fx ? "text-amber-300" : "text-slate-400"}">${esc(fmtTime(m.t))} · 접속 ${fmtHours(m.p)} · ${esc(progMailText(m.s))}${m.fx ? " · 진행 영향" : ""}</div>`).join("");
       const b = pl.base || {};
       return `<div class="mt-2 text-xs font-bold text-slate-200">진행 기록 <span class="font-normal text-slate-500">(기록 시작: ${b.tier || 1}강 · 접속 ${fmtHours(b.p || 0)}${pl.mailFx != null ? ` · 우편 영향 시작 접속 ${fmtHours(pl.mailFx)}` : ""})</span></div>
         <div id="prog-log" class="max-h-48 overflow-auto border border-slate-800 rounded-lg p-1.5"><table class="w-full text-[11px]"><thead><tr class="text-left text-slate-500"><th class="pr-2">강</th><th class="pr-2">도달 접속 시간</th><th class="pr-2">시각</th><th>표시</th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="text-slate-500">아직 새로 도달한 강 없음</td></tr>`}</tbody></table></div>
@@ -1528,7 +1572,7 @@
     function rareInfo(id) {
       id = String(id || "");
       const cat = itemCatalog.find((it) => it.id === id);
-      const k = id[0] === "c" ? "c" : id[0] === "r" ? "r" : id[0] === "a" ? "a" : "";
+      const k = cat && cat.kind ? { card: "c", rune: "r", adj: "a" }[cat.kind] || "" : id[0] === "c" ? "c" : id[0] === "r" ? "r" : id[0] === "a" ? "a" : "";
       let grade = cat && Number.isInteger(cat.grade) ? cat.grade : -1;
       if (grade < 0 && /^[cr]\d{3}$/.test(id)) grade = Number(id[1]);
       if (grade < 0 && /^a\d{3}$/.test(id)) { let n = Number(id.slice(1)); grade = ADMIN_ADJ_COUNTS.findIndex((c) => (n -= c) <= 0); }
@@ -1595,18 +1639,39 @@
       return out.sort((a, b) => b.grade - a.grade || "cra".indexOf(a.k) - "cra".indexOf(b.k) || (a.id < b.id ? -1 : 1));
     }
     function rareLogRows(sca) {
-      if (Array.isArray(sca.rareLog)) return sca.rareLog.map((s) => String(s).split("|")).filter((p) => p.length >= 3 && Number(p[0]) > 0).map((p) => ({ t: Number(p[0]), k: p[1], id: p[2], src: p[3] || "", res: p[4] || "" }));
-      return (Array.isArray(sca.pityLog) ? sca.pityLog : []).filter((e) => e && typeof e === "object").map((e) => ({ t: numOr(e.t, 0), k: e.k === "adj" ? "a" : e.k === "rune" ? "r" : "c", id: String(e.id || ""), src: "pity", res: "" }));
+      if (Array.isArray(sca.rareLog)) return sca.rareLog.map((s) => String(s).split("|")).filter((p) => p.length >= 3 && Number(p[0]) > 0).map((p) => ({ t: Number(p[0]), k: p[1], id: p[2], src: p[3] || "", res: p[4] || "", n: Math.max(1, Math.floor(Number(p[5]) || 1)) })); // 수량 칸은 한 번에 2장 이상일 때만 붙는다
+      return (Array.isArray(sca.pityLog) ? sca.pityLog : []).filter((e) => e && typeof e === "object").map((e) => ({ t: numOr(e.t, 0), k: e.k === "adj" ? "a" : e.k === "rune" ? "r" : "c", id: String(e.id || ""), src: "pity", res: "", n: 1 }));
     }
-    const rareResText = (r) => (RARE_RES_KO[r] || (/^\d+$/.test(r) ? `${r}단계` : r || ""));
+    const rareResText = (r, n) => { const t = RARE_RES_KO[r] || (/^\d+$/.test(r) ? `${r}단계` : r || ""); return n > 1 ? `${t ? t + " " : ""}${n.toLocaleString()}장` : t; }; // 결과 빈칸(확정 받기에서 옮긴 줄)은 빈칸 그대로
     const rareName = (id) => { const i = rareInfo(id); return `${esc(RARE_KIND_KO[i.k] || "")} ${rareGradeHtml(i.grade)} <span class="text-slate-200">${esc(i.name)}</span>`; };
     function rareHtml(sca, max) {
-      const own = rareOwned(sca), log = rareLogRows(sca).slice().reverse();
+      const own = rareOwned(sca), all = rareLogRows(sca).slice().reverse(), got = all.filter((e) => e.src !== "lb");
+      const log = max > 10 ? all : got; // 요약(10건)은 획득만 · 획득 탭은 돌파 줄도 함께 보여 준다(건수는 획득만 셈)
       const ownHtml = own.map((o) => `<span class="mr-2 inline-block whitespace-nowrap">${rareName(o.id)} <span class="text-slate-400">돌파 ${o.lb} · ${o.n}장</span></span>`).join("");
-      const rows = log.slice(0, max).map((e) => `<tr class="border-t border-slate-800 whitespace-nowrap"><td class="py-0.5 pr-3 text-slate-400" title="${esc(fmtTime(e.t))}">${esc(crShortTime(e.t))}</td><td class="pr-3">${rareName(e.id)}</td><td class="pr-3">${esc(RARE_SRC_KO[e.src] || e.src || "-")}</td><td>${esc(rareResText(e.res))}</td></tr>`).join("");
-      return `<div class="text-xs font-bold text-slate-200">레전드 이상 <span class="font-normal text-slate-500">(가진 것 ${own.length}종 · 최근 획득 ${Math.min(max, log.length)}건${Array.isArray(sca.rareLog) ? "" : " · 획득 기록은 게임 다음 판부터 — 지금은 확정 받기만"})</span></div>
+      const rows = log.slice(0, max).map((e) => `<tr class="border-t border-slate-800 whitespace-nowrap"><td class="py-0.5 pr-3 text-slate-400" title="${esc(fmtTime(e.t))}">${esc(crShortTime(e.t))}</td><td class="pr-3">${rareName(e.id)}</td><td style="white-space:normal">${e.src === "lb" ? `돌파 ${esc(rareResText(e.res, 1))}` : `${esc(RARE_SRC_KO[e.src] || e.src || "-")}${rareResText(e.res, e.n) ? `<div class="text-slate-400">${esc(rareResText(e.res, e.n))}</div>` : ""}`}</td></tr>`).join("");
+      return `<div class="text-xs font-bold text-slate-200">레전드 이상 <span class="font-normal text-slate-500">(가진 것 ${own.length}종 · 최근 획득 ${Math.min(max, got.length)}건${max > 10 && all.length > got.length ? ` · 돌파 ${all.length - got.length}건` : ""}${Array.isArray(sca.rareLog) ? "" : " · 획득 기록은 게임 다음 판부터 — 지금은 확정 받기만"})</span></div>
         <div id="rare-box" class="border border-slate-800 rounded-lg p-1.5 text-[11px]"><div class="leading-5">${ownHtml || `<span class="text-slate-500">가진 것 없음</span>`}</div>
         <div class="${max > 10 ? "max-h-72 overflow-auto " : ""}mt-1"><table class="text-[11px]"><tbody>${rows || `<tr><td class="text-slate-500">획득 기록 없음</td></tr>`}</tbody></table></div></div>`;
+    }
+    // 실제 뽑기 비율(지시서 54 B-2): sca.drawN = { c, r, a: "등급 0 수,등급 1 수,…" } — 크레딧 뽑기 + 뽑기 티켓만(1~3등급 티켓 · 확정 받기 · 우편 제외)
+    const ADMIN_GACHA_PCT = [60, 23.05, 9.95, 4.29, 1.85, 0.8, 0.06]; // 표기 확률(등급 0~6) — 게임 GACHA_GRADE_ROWS 와 같은 값(tools/check_admin_api.py 가 대조)
+    const ADMIN_ADJ_PRIMAL_PCT = 0.02; // 부관 태초 확률(레어에서 뺀다) — 게임 ADJ_PRIMAL_PCT
+    const shownPct = (k, g) => (k !== "a" ? ADMIN_GACHA_PCT[g] : g === 7 ? ADMIN_ADJ_PRIMAL_PCT : g === 2 ? Math.round((ADMIN_GACHA_PCT[2] - ADMIN_ADJ_PRIMAL_PCT) * 100) / 100 : ADMIN_GACHA_PCT[g]);
+    function drawNHtml(sca) {
+      const dn = sca.drawN && typeof sca.drawN === "object" ? sca.drawN : null;
+      const head = `<div class="text-xs font-bold text-slate-200">실제 뽑기 비율 <span class="font-normal text-slate-500">(크레딧 뽑기 + 뽑기 티켓만 · 표기 = 게임에 적힌 확률)</span></div>`;
+      if (!dn) return head + `<div id="draw-n" class="border border-slate-800 rounded-lg p-1.5 text-[11px] text-slate-500">기록 없음 — 게임 .295부터 이 계정이 뽑으면 쌓입니다.</div>`;
+      const cols = ["c", "r", "a"].map((k) => { const a = String(dn[k] || "").split(",").map((v) => Math.max(0, Math.floor(Number(v) || 0))); return { k, a, sum: a.reduce((x, v) => x + v, 0) }; });
+      const body = [7, 6, 5, 4, 3, 2, 1, 0].map((g) => `<tr class="border-t border-slate-800 whitespace-nowrap"><td class="py-0.5 pr-3">${rareGradeHtml(g)}</td>${cols.map((c) => { const has = g < (c.k === "a" ? 8 : 7), n = c.a[g] || 0; return has ? `<td class="pr-2 text-right text-slate-500">${shownPct(c.k, g)}%</td><td class="pr-2 text-right">${n.toLocaleString()}</td><td class="pr-3 text-right ${n ? "text-cyan-200" : "text-slate-600"}">${c.sum ? (n ? (n / c.sum * 100).toFixed(n / c.sum < 0.01 ? 3 : 2) : "0") + "%" : "-"}</td>` : `<td class="pr-2"></td><td class="pr-2"></td><td class="pr-3"></td>`; }).join("")}</tr>`).join("");
+      return head + `<div id="draw-n" class="border border-slate-800 rounded-lg p-1.5"><table class="text-[11px]"><thead><tr class="text-left text-slate-500 whitespace-nowrap"><th class="pr-3">등급</th>${cols.map((c) => `<th class="pr-2 text-right">${RARE_KIND_KO[c.k]} 표기</th><th class="pr-2 text-right">획득</th><th class="pr-3 text-right">실제</th>`).join("")}</tr></thead><tbody>${body}<tr class="border-t border-slate-700 font-bold text-slate-200 whitespace-nowrap"><td class="py-0.5 pr-3">합계</td>${cols.map((c) => `<td class="pr-2"></td><td class="pr-2 text-right">${c.sum.toLocaleString()}</td><td class="pr-3"></td>`).join("")}</tr></tbody></table></div>`;
+    }
+    // 강별 강화 횟수(지시서 54 B-3): progLog.en = { "강": "시도/성공" } · 40강부터
+    function enhLogHtml(pl) {
+      const en = pl && pl.en && typeof pl.en === "object" ? pl.en : null;
+      const head = `<div class="text-xs font-bold text-slate-200">강별 강화 시도 · 성공률 <span class="font-normal text-slate-500">(40강부터 · 강 = 강화 전 강)</span></div>`;
+      if (!en) return head + `<div id="enh-log" class="border border-slate-800 rounded-lg p-1.5 text-[11px] text-slate-500">기록 없음 — 게임 .295부터 쌓입니다.</div>`;
+      const rows = Object.keys(en).map(Number).filter((k) => k > 0 && /^\d+\/\d+$/.test(String(en[k]))).sort((a, b) => a - b).map((k) => { const [a, b] = String(en[k]).split("/").map(Number); return `<tr class="border-t border-slate-800 whitespace-nowrap"><td class="py-0.5 pr-3 font-bold text-slate-200">${k}강</td><td class="pr-3 text-right">${a.toLocaleString()}</td><td class="pr-3 text-right">${b.toLocaleString()}</td><td class="text-right ${a ? "text-cyan-200" : ""}">${a ? (b ? (b / a * 100).toFixed(b / a < 0.01 ? 3 : 2) : "0") + "%" : "-"}</td></tr>`; }).join("");
+      return head + `<div id="enh-log" class="max-h-56 overflow-auto border border-slate-800 rounded-lg p-1.5"><table class="text-[11px]"><thead><tr class="text-left text-slate-500"><th class="pr-3">강</th><th class="pr-3 text-right">시도</th><th class="pr-3 text-right">성공</th><th class="text-right">성공률</th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="text-slate-500">아직 없음</td></tr>`}</tbody></table></div>`;
     }
     // 최근 사건 20줄(A-2 ⑤) — 시각 역순
     function eventRows(sca) {
@@ -1623,9 +1688,9 @@
       }
       const base = numOr(pl.base && pl.base.tier, 0);
       for (const [k, e] of Object.entries(pl.tiers && typeof pl.tiers === "object" ? pl.tiers : {})) if (Number(k) >= 50 && Number(k) > base && e && typeof e === "object") push(e.t, `최고 강 ${k}강`);
-      for (const e of rareLogRows(sca)) { const i = rareInfo(e.id); if (i.grade >= 5) push(e.t, `${RARE_KIND_KO[i.k] || ""} ${RARE_GRADE_KO[i.grade] || ""} ${i.name} 획득 · ${RARE_SRC_KO[e.src] || e.src || "-"}${e.res ? ` · ${rareResText(e.res)}` : ""}`, "text-yellow-200"); }
+      for (const e of rareLogRows(sca)) { const i = rareInfo(e.id); if (i.grade >= 5) push(e.t, `${RARE_KIND_KO[i.k] || ""} ${RARE_GRADE_KO[i.grade] || ""} ${i.name} ${e.src === "lb" ? `돌파 ${rareResText(e.res, 1)}` : `획득 · ${RARE_SRC_KO[e.src] || e.src || "-"}${rareResText(e.res, e.n) ? ` · ${rareResText(e.res, e.n)}` : ""}`}`, "text-yellow-200"); }
       for (const e of Array.isArray(sca.crLog) ? sca.crLog : []) if (e && typeof e === "object" && numOr(e.d, 0) <= -100 && e.r !== "admin") push(e.t, `크레딧 ${Math.abs(crInt(e.d)).toLocaleString()} 사용 · ${crReasonText(String(e.r || ""))}${e.i ? ` · ${crTargetText(String(e.i))}` : ""}`, "text-rose-300");
-      for (const e of Array.isArray(pl.mail) ? pl.mail : []) if (e && typeof e === "object") push(e.t, /^관리자 편집/.test(String(e.s || "")) ? String(e.s) : `우편 받음 · ${String(e.s || "")}`, "text-amber-300");
+      for (const e of Array.isArray(pl.mail) ? pl.mail : []) if (e && typeof e === "object") push(e.t, /^관리자 편집/.test(String(e.s || "")) ? progMailText(e.s) : `우편 받음 · ${progMailText(e.s)}`, "text-amber-300");
       return ev.sort((a, b) => b.t - a.t).slice(0, 20);
     }
     function eventsHtml(sca) {
@@ -1645,12 +1710,12 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><div class="space-y-1">${stayHtml(pl, top, playSec)}</div><div class="space-y-1">${rareHtml(sca, 10)}</div></div>
         ${eventsHtml(sca)}`;
     }
-    // 우편 탭(A-4): 탭을 눌렀을 때만 읽는다 · 최근 30통 · 읽기 전용
+    // 우편 탭(A-4): 탭을 눌렀을 때만 · 최근 30통만 읽는다 · 읽기 전용
     async function mailTabHtml(uid) {
-      const snap = await getDocs(collection(db, "users", uid, "mail"));
-      const rows = snap.docs.map((x) => ({ id: x.id, ...x.data() })).sort((a, b) => opsMs(b.createdAt) - opsMs(a.createdAt));
+      const snap = await getDocs(query(collection(db, "users", uid, "mail"), orderBy("createdAt", "desc"), limit(30))); // 최근 30통만 읽는다(보낸 시각은 전부 숫자 ms)
+      const rows = snap.docs.map((x) => ({ id: x.id, ...x.data() }));
       const body = rows.slice(0, 30).map((m) => `<tr class="border-t border-slate-800"><td class="py-0.5 pr-3 whitespace-nowrap text-slate-400" title="${esc(fmtTime(opsMs(m.createdAt)))}">${esc(crShortTime(opsMs(m.createdAt)))}</td><td class="pr-3" style="white-space:normal;overflow-wrap:anywhere">${esc(String(m.title || "-"))}</td><td class="pr-3" style="white-space:normal;overflow-wrap:anywhere">${esc(itemsText(Array.isArray(m.items) ? m.items : []) || "-")}</td><td class="whitespace-nowrap" title="${esc(fmtTime(opsMs(m.claimedAt)))}">${opsMs(m.claimedAt) ? esc(crShortTime(opsMs(m.claimedAt))) : `<span class="text-amber-300">안 받음</span>`}</td></tr>`).join("");
-      return `<div class="text-xs font-bold text-slate-200">우편 <span class="font-normal text-slate-500">(전체 ${rows.length}통 중 최근 ${Math.min(30, rows.length)}통 · 안 받음 ${rows.filter((m) => !opsMs(m.claimedAt)).length}통)</span></div>
+      return `<div class="text-xs font-bold text-slate-200">우편 <span class="font-normal text-slate-500">(최근 ${rows.length}통 · 안 받음 ${rows.filter((m) => !opsMs(m.claimedAt)).length}통)</span></div>
         <div id="mail-log" class="border border-slate-800 rounded-lg p-1.5"><table class="text-[11px]" style="display:table;width:100%"><thead><tr class="text-left text-slate-500"><th class="pr-3">보낸 시각</th><th class="pr-3">제목</th><th class="pr-3">아이템</th><th>받은 시각</th></tr></thead><tbody>${body || `<tr><td colspan="4" class="py-2 text-center text-slate-500">우편 없음</td></tr>`}</tbody></table></div>`;
     }
     // 편집 저장 보호(A-3): 바꾼 칸만 뽑고(비교 기준 = 팝업을 열 때의 값), 저장 직전에 새로 읽은 저장본에 그 칸만 적용한다
@@ -1715,8 +1780,8 @@
       const html = `<div class="text-xs text-slate-400">${esc(a.loginId)} · ${esc(a.nickname)}</div>
         <div id="ed-tabs" class="flex flex-wrap gap-1 border-b border-slate-800 pb-2">${TABS.map(([k, label]) => `<button type="button" data-edtab="${k}" class="btn ${k === "sum" ? "bg-cyan-700 text-white" : "bg-slate-800 text-slate-300"}">${label}</button>`).join("")}</div>
         ${pane("sum", summaryHtml(d, save.sca))}
-        ${pane("gain", rareHtml(save.sca, 100) + gainLogHtml(save.sca.gainLog))}
-        ${pane("grow", progLogHtml(save.sca.progLog, String(a.nickname || a.uid)) + presetInfoHtml(save.sca))}
+        ${pane("gain", rareHtml(save.sca, 100) + drawNHtml(save.sca) + gainLogHtml(save.sca.gainLog))}
+        ${pane("grow", progLogHtml(save.sca.progLog, String(a.nickname || a.uid)) + enhLogHtml(save.sca.progLog) + presetInfoHtml(save.sca))}
         ${pane("cr", crLedgerHtml(save.sca))}
         ${pane("mail", `<div class="text-[11px] text-slate-500">읽는 중…</div>`)}
         ${pane("edit", editHtml)}`;
@@ -1893,7 +1958,8 @@
     // 31-1 직접 지급 팝업
     function setGrantTab(name) {
       document.querySelectorAll(".gtab-btn").forEach((x) => { x.className = `gtab-btn btn ${x.dataset.gtab === name ? "bg-cyan-600 text-white" : "bg-slate-800 text-slate-300"}`; });
-      for (const t of ["item", "unit", "boost", "sub"]) $(`gtab-${t}`).classList.toggle("hidden", t !== name);
+      for (const t of ["item", "unit", "cra", "boost", "sub"]) $(`gtab-${t}`).classList.toggle("hidden", t !== name);
+      if (name === "cra") craDraw();
       if (name === "boost") syncBoostList();
       if (name === "sub") syncSubList();
     }
@@ -1902,7 +1968,7 @@
       setMailTargets(uids);
       syncUnitTierOptions();
       if (!$("mail-items").children.length) addItemRow("mail-items");
-      for (const id of ["mail-msg", "unit-msg", "boost-msg", "sub-msg"]) $(id).textContent = "";
+      for (const id of ["mail-msg", "unit-msg", "cra-msg", "boost-msg", "sub-msg"]) $(id).textContent = "";
       $("grant-modal").classList.remove("hidden");
       setGrantTab("item");
     }
@@ -1937,6 +2003,76 @@
         say("unit-msg", e.message, false);
       } finally {
         $("btn-unit-send").disabled = false;
+      }
+    };
+    // ---- 지시서 54 C: 「카드 · 룬 · 부관」 탭 — 종류 → 등급(높은 등급부터) → 이름 검색 → 눌러 담기 · 우편 아이템 = { type: id, amount }
+    //  목록 = 게임 지급 목록(GRANT_CATALOG)의 kind · grade · label. 부관이 든 우편은 users.build 가 ADJ_MAIL_MIN_BUILD 이상인 계정에만(옛 버전은 부관을 모르는 채 「받음」 처리해 사라진다)
+    const ADJ_MAIL_MIN_BUILD = 295;
+    const CRA_MAX_KINDS = 10, CRA_MAX_AMOUNT = 100;
+    const CRA_KIND_KO = { card: "카드", rune: "룬", adj: "부관" };
+    const cra = { kind: "card", grade: -1, cart: [], busy: false }; // cart = [{ id, n }]
+    const craItems = () => itemCatalog.filter((it) => CRA_KIND_KO[it.kind] && Number.isInteger(it.grade));
+    const craChip = (it, extra = "") => `<span style="color:${RARE_GRADE_COLOR[it.grade] || "#94a3b8"}">${esc(RARE_GRADE_KO[it.grade] || "")}</span> ${esc(it.label)}${extra}`;
+    function craDraw() {
+      const all = craItems();
+      if (!all.length) { $("cra-kinds").innerHTML = ""; $("cra-grades").innerHTML = ""; $("cra-list").innerHTML = `<span class="text-slate-500">게임 지급 목록을 아직 받지 못했습니다. 잠시 뒤 탭을 다시 눌러 주세요.</span>`; craDrawCart(); return; }
+      const btn = (on) => `btn !py-1 ${on ? "bg-cyan-700 text-white" : "bg-slate-800 text-slate-300"}`;
+      $("cra-kinds").innerHTML = Object.keys(CRA_KIND_KO).map((k) => `<button type="button" data-cra-kind="${k}" class="${btn(k === cra.kind)}">${CRA_KIND_KO[k]}</button>`).join("");
+      const grades = [...new Set(all.filter((it) => it.kind === cra.kind).map((it) => it.grade))].sort((a, b) => b - a);
+      if (!grades.includes(cra.grade)) cra.grade = grades[0];
+      $("cra-grades").innerHTML = grades.map((g) => `<button type="button" data-cra-grade="${g}" class="${btn(g === cra.grade)}" style="${g === cra.grade ? "" : `color:${RARE_GRADE_COLOR[g]}`}">${esc(RARE_GRADE_KO[g])}</button>`).join("");
+      const q = $("cra-search").value.trim().toLowerCase();
+      const list = all.filter((it) => it.kind === cra.kind && (q ? String(it.label).toLowerCase().includes(q) || it.id.includes(q) : it.grade === cra.grade)).sort((a, b) => b.grade - a.grade || (a.id < b.id ? -1 : 1));
+      $("cra-list").innerHTML = list.map((it) => `<button type="button" data-cra-add="${esc(it.id)}" class="px-2 py-1 rounded-lg border ${cra.cart.some((c) => c.id === it.id) ? "border-cyan-500 bg-cyan-950" : "border-slate-700 bg-slate-900"} text-slate-100 whitespace-nowrap">${craChip(it)}</button>`).join("") || `<span class="text-slate-500">맞는 이름이 없습니다.</span>`;
+      craDrawCart();
+    }
+    function craDrawCart() {
+      $("cra-count").textContent = `${cra.cart.length} / ${CRA_MAX_KINDS}종`;
+      $("cra-cart").innerHTML = cra.cart.map((c) => { const it = itemCatalog.find((x) => x.id === c.id) || { id: c.id, label: c.id, grade: -1, kind: "" }; return `<div class="flex items-center gap-2"><span class="flex-1 min-w-0" style="overflow-wrap:anywhere"><span class="text-slate-500">${esc(CRA_KIND_KO[it.kind] || "")}</span> ${craChip(it)}</span><input data-cra-n="${esc(c.id)}" class="inp w-16 !py-1 text-right" inputmode="numeric" value="${c.n}" /><button type="button" data-cra-del="${esc(c.id)}" class="btn bg-slate-700 text-rose-300 !py-1">빼기</button></div>`; }).join("") || `<span class="text-slate-500">목록에서 눌러 담으세요.</span>`;
+    }
+    $("cra-kinds").onclick = (e) => { const b = e.target.closest("[data-cra-kind]"); if (!b) return; cra.kind = b.dataset.craKind; cra.grade = -1; craDraw(); };
+    $("cra-grades").onclick = (e) => { const b = e.target.closest("[data-cra-grade]"); if (!b) return; cra.grade = Number(b.dataset.craGrade); $("cra-search").value = ""; craDraw(); };
+    $("cra-search").oninput = craDraw;
+    $("cra-list").onclick = (e) => {
+      const b = e.target.closest("[data-cra-add]"); if (!b) return;
+      const id = b.dataset.craAdd, i = cra.cart.findIndex((c) => c.id === id);
+      if (i >= 0) cra.cart.splice(i, 1);
+      else if (cra.cart.length >= CRA_MAX_KINDS) return say("cra-msg", `한 통에 최대 ${CRA_MAX_KINDS}종입니다.`, false);
+      else cra.cart.push({ id, n: 1 });
+      say("cra-msg", "", true); craDraw();
+    };
+    $("cra-cart").onclick = (e) => { const b = e.target.closest("[data-cra-del]"); if (!b) return; cra.cart = cra.cart.filter((c) => c.id !== b.dataset.craDel); craDraw(); };
+    $("cra-cart").addEventListener("change", (e) => { const i = e.target.closest("[data-cra-n]"); if (!i) return; const c = cra.cart.find((x) => x.id === i.dataset.craN); if (c) { const v = Math.floor(Number(i.value.trim())); c.n = Number.isFinite(v) ? Math.min(CRA_MAX_AMOUNT, Math.max(1, v)) : 1; i.value = c.n; } });
+    $("btn-cra-send").onclick = async () => {
+      if (cra.busy) return; // 두 번 눌러도 1통
+      cra.busy = true; $("btn-cra-send").disabled = true;
+      try {
+        document.querySelectorAll("#cra-cart [data-cra-n]").forEach((i) => i.dispatchEvent(new Event("change", { bubbles: true }))); // 입력 중인 수량 반영
+        const picked = cra.cart.map((c) => ({ ...c, it: itemCatalog.find((x) => x.id === c.id) })).filter((c) => c.it && CRA_KIND_KO[c.it.kind]);
+        if (!picked.length) throw new Error("보낼 것을 1종 이상 담으세요.");
+        if (picked.length > CRA_MAX_KINDS) throw new Error(`한 통에 최대 ${CRA_MAX_KINDS}종입니다.`);
+        for (const c of picked) if (!Number.isInteger(c.n) || c.n < 1 || c.n > CRA_MAX_AMOUNT) throw new Error(`수량은 1~${CRA_MAX_AMOUNT} 사이 정수입니다: ${c.it.label}`);
+        const title = $("cra-title").value.trim().slice(0, 60) || "운영자 지급", body = $("cra-body").value.trim();
+        const all = mailTargets || [];
+        if (!all.length) throw new Error("대상 계정이 없습니다.");
+        const hasAdj = picked.some((c) => c.it.kind === "adj");
+        const accOf = (uid) => accounts.find((a) => a.uid === uid);
+        const nameOf = (uid) => { const a = accOf(uid); return a ? `${a.nickname || a.loginId || uid}` : uid; };
+        const targets = hasAdj ? all.filter((uid) => { const a = accOf(uid); return a && Number(a.build) >= ADJ_MAIL_MIN_BUILD; }) : all.slice();
+        const skipped = all.filter((uid) => !targets.includes(uid));
+        const skipHtml = skipped.length ? `<div class="text-xs text-amber-300" style="white-space:normal;overflow-wrap:anywhere">부관이 들어 있어 빠지는 계정 ${skipped.length}개(게임 .${ADJ_MAIL_MIN_BUILD} 미만으로 저장): ${esc(skipped.map(nameOf).join(", "))}</div>` : "";
+        if (!targets.length) { await dialog("카드 · 룬 · 부관 우편", `<div class="text-xs">보낼 수 있는 계정이 없습니다.</div>${skipHtml}`, "닫기", "bg-slate-600"); throw new Error("보낼 수 있는 계정이 없습니다(부관 우편은 게임 ." + ADJ_MAIL_MIN_BUILD + " 이상 계정만).");
+        }
+        const rows = picked.map((c) => `<div><span class="text-slate-500">${esc(CRA_KIND_KO[c.it.kind])}</span> ${craChip(c.it)} <b class="text-amber-300">× ${c.n}</b></div>`).join("");
+        if (!(await dialog("카드 · 룬 · 부관 우편 보내기", `<div>대상 <b class="text-cyan-300">${targets.length}개</b> 계정${targets.length <= 8 ? ` <span class="text-xs text-slate-400">(${esc(targets.map(nameOf).join(", "))})</span>` : ""}</div><div class="text-xs space-y-0.5">${rows}</div><div class="text-xs">제목: ${esc(title)}</div>${skipHtml}`, "보내기", "bg-emerald-600"))) return;
+        if (!(await envGuard(targets.length, "카드 · 룬 · 부관 우편 보내기"))) return;
+        await sendMailTo(targets, { title, body, items: picked.map((c) => ({ type: c.id, amount: c.n })) });
+        say("cra-msg", `✅ ${targets.length}개 계정에 ${picked.length}종 우편을 보냈습니다.${skipped.length ? ` 빠진 계정 ${skipped.length}개: ${skipped.map(nameOf).join(", ")}` : ""}`);
+        cra.cart = []; craDraw();
+      } catch (e) {
+        say("cra-msg", e.message, false);
+      } finally {
+        cra.busy = false; $("btn-cra-send").disabled = false;
       }
     };
     // 드랍 버프 탭(기존 일괄 · 단건 다이얼로그를 옮김)
