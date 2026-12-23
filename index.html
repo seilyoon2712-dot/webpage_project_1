@@ -580,6 +580,7 @@
     .adj-slotc-in { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 0; max-width: 100%; }
     .adj-slotc-lv { font-size: 11px; font-weight: 800; color: #64748b; white-space: nowrap; }
     .adj-slotc-plus { font-size: 18px; line-height: 1; color: #64748b; }
+    .slot-can { border-color: #4ade80; color: #4ade80; } .slot-can .adj-slotc-plus { color: #4ade80; } /* .301 지금 채울 수 있는 빈 칸(룬 · 부관) */
     .adj-slotc-nm { min-width: 0; font-size: 11px; line-height: 1.2; font-weight: 800; color: #f1f5f9; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; text-align: center; max-width: 100%; }
     #selection-info.is-adj .adj-seltitle { gap: 6px; font-weight: 800; }
     #selection-info.is-adj .adj-selg { font-size: 10px; font-weight: 900; line-height: 15px; padding: 0 5px; border-radius: 5px; border: 1px solid currentColor; }
@@ -1162,6 +1163,7 @@
     .map-pop__dh .m { font-size: 11px; color: #94a3b8; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .map-pop__dh .n { margin-left: auto; font-weight: 800; color: #67e8f9; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .map-pop__foot { position: sticky; bottom: calc(-1rem - env(safe-area-inset-bottom)); z-index: 2; margin: 0 -2px; padding: 0 2px calc(2px + env(safe-area-inset-bottom)); background: rgba(10, 16, 30, 0.97); }
+    .map-pop.is-low .map-pop__foot, .map-pop.is-low2 .map-pop__tabs { position: static; }
     .map-pop__board { position: relative; width: 100%; max-width: min(420px, max(220px, calc(100dvh - 400px))); margin: 0 auto; aspect-ratio: 1; border-radius: 10px; background: #050a16; border: 1px solid rgba(34, 211, 238, 0.25); overflow: hidden; }
     .map-pop__board canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
     .map-pop__stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.85); opacity: 0; padding: 8px 18px; border-radius: 10px; border: 2px solid #fde047; color: #fde047; background: rgba(2, 6, 23, 0.72); font-size: 20px; font-weight: 900; letter-spacing: .12em; transition: opacity .35s, transform .35s; pointer-events: none; }
@@ -1289,7 +1291,8 @@
     #auto-enhance-grid > button, #auto-sell-grid > button { min-height: 36px; } /* 38 B4(기획 승인): 표 칸 터치 높이 36px · 열 수 유지 */
     /* 12-22 .279: 숙련도만(15~42강) · 크리스탈만(79강~) 있는 칸도 같은 줄의 칸과 강 이름 = 위 · 숙련도 = 둘째 줄 · 크리스탈 = 아래로 맞춘다 */
     #auto-sell-grid > button { display: flex; flex-direction: column; justify-content: flex-start; }
-    #auto-sell-grid > button > [data-pc] { margin-top: auto; }
+    #auto-sell-grid > button > [data-pc] { margin-top: auto; gap: 1px; }
+    #auto-sell-grid > button > [data-pc] > svg { flex-shrink: 0; }
     .buff-info-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: 4px; border-radius: 9999px; border: 1px solid #64748b; color: #cbd5e1; font: italic 700 11px/1 Georgia, serif; vertical-align: middle; }
     .buff-info-btn::after { content: ""; position: absolute; inset: -13px; }
     /* 12-16 개인 보스 경험치 충전(UI 시안 P130 · 사용자 확정): 별 + 칸 16개(8×2) · 0이면 별 빗금 · 설명 문구 없음 */
@@ -2366,7 +2369,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence, browserSessionPersistence, deleteUser } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { initializeFirestore, doc, getDoc, getDocs, updateDoc, runTransaction, onSnapshot, collection, query, where, serverTimestamp, arrayUnion } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, doc, getDoc, getDocFromServer, getDocs, updateDoc, deleteDoc, runTransaction, onSnapshot, collection, query, where, serverTimestamp, arrayUnion } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
     const ITEM_CATALOG_MODE = new URLSearchParams(location.search).has("itemCatalog"); // 24-5
     // 12-17 안티치트 C: 디버그 · 점검용 전역(ganghwaSim · ganghwaDropLog 등)은 ?diag=1(이 기기에 기억 · ?diag=0으로 끔)일 때만 window에 단다
     //  게임 상태(state)는 처음부터 window에 없다. 버튼이 부르는 처리 함수(window.openModal 등)는 그대로 — 개발자 도구 감지로 막지 않는다
@@ -2927,6 +2930,7 @@
     let crCache = { sca: null, ver: -1, card: {}, rune: {}, total: {}, capped: {} };
     function crInvalidate() {
       crVer++;
+      equipDotQueue();
       if (typeof invalidateDPSCache === "function") invalidateDPSCache();
     }
     function crTotals() {
@@ -10743,8 +10747,8 @@
         const id = slots[i];
         const inner = !open
           ? `<span class="text-[9px] font-bold text-slate-500 leading-tight text-center">${uiIcon("lock", 12)}<br>Lv.${RUNE_SLOT_LEVELS[i - RUNE_SLOT_BASE].toLocaleString()}</span>`
-          : id ? `<span class="cr-icon cr-g${CR_DEFS[id].grade}">${getCardArt(id, { w: 34 })}</span>` : `<span class="text-slate-600 text-lg">+</span>`;
-        return `<button type="button" ${open && id ? `onclick="openCrDetail('${id}')"` : "disabled"} class="rune-slot absolute w-[42px] h-[42px] rounded-full flex items-center justify-center border-2 ${open ? (id ? "border-emerald-400 bg-slate-900" : "border-slate-500 border-dashed bg-slate-900/60") : "border-slate-800 bg-slate-950/80"}" style="left:${x}px;top:${y}px">${inner}</button>`;
+          : id ? `<span class="cr-icon cr-g${CR_DEFS[id].grade}">${getCardArt(id, { w: 34 })}</span>` : `<span class="${runeCanFill() ? "" : "text-slate-600 "}text-lg">+</span>`;
+        return `<button type="button" ${open && id ? `onclick="openCrDetail('${id}')"` : "disabled"} class="rune-slot absolute w-[42px] h-[42px] rounded-full flex items-center justify-center border-2 ${open ? (id ? "border-emerald-400 bg-slate-900" : `${runeCanFill() ? "slot-can" : "border-slate-500"} border-dashed bg-slate-900/60`) : "border-slate-800 bg-slate-950/80"}" style="left:${x}px;top:${y}px">${inner}</button>`;
       }).join("");
       return `<div class="relative mx-auto mb-2" style="width:${S}px;height:${S}px">${cells}<div class="absolute inset-0 flex items-center justify-center pointer-events-none"><div class="text-center"><div class="text-xs font-bold text-emerald-300">${tk("inv.rune_equip")}</div><div class="text-[10px] text-slate-400">${tk("inv.slots_n", { n: slots.length, max: n })}</div></div></div></div>`;
     }
@@ -11536,6 +11540,7 @@
       adjVer++;
       adjCache = null;
       crVer++; // 기존 효과 키는 카드 · 룬 합산(crTotals)에 더해지므로 그 캐시도 다시
+      equipDotQueue();
       if (typeof invalidateDPSCache === "function") invalidateDPSCache();
     }
     // 불러온 기록 정규화(normalizeProgressFields에서 호출): 모르는 id · 음수 · 잠긴 칸 · 중복 장착 제거
@@ -12444,7 +12449,7 @@
       const cells = ADJ_SLOT_LEVELS.map((lv, i) => {
         const id = eq[i], on = i < open;
         if (!on) return `<div class="adj-slotc is-lock" data-adjslot="${i}"><span class="adj-slotc-in">${uiIcon("lock", 16)}<span class="adj-slotc-lv">${adjUiSlotName(i)}</span></span></div>`;
-        if (!id) return `<button type="button" onclick="adjUiSlotTap(${i})" class="adj-slotc is-empty" data-adjslot="${i}"><span class="adj-slotc-in"><span class="adj-slotc-plus">+</span><span class="adj-slotc-lv">${adjUiSlotName(i)}</span></span></button>`;
+        if (!id) return `<button type="button" onclick="adjUiSlotTap(${i})" class="adj-slotc is-empty${adjCanFill() ? " slot-can" : ""}" data-adjslot="${i}"><span class="adj-slotc-in"><span class="adj-slotc-plus">+</span><span class="adj-slotc-lv">${adjUiSlotName(i)}</span></span></button>`;
         const d = ADJ_DEFS[id];
         return `<button type="button" onclick="adjUiOpenDetail('${id}')" class="adj-slotc is-on adj-g${d.grade}" data-adjslot="${i}" style="--gc:${adjGradeColor(d.grade)}" title="${escapeHtml(adjName(id))}"><span class="adj-slotc-in">${adjUiArt(id, { w: 30 })}<span class="adj-slotc-nm">${escapeHtml(adjName(id))}</span></span></button>`;
       }).join("");
@@ -13141,13 +13146,31 @@
       markJournalDirty();
       syncInventoryUI();
     }
+    // .301 빈 칸 알림: 「빈 칸이 있고 지금 장착할 수 있는 것이 있다」 — 룬 · 부관 판정은 이 두 함수뿐(버튼 · 탭 · 빈 칸이 같이 쓴다). 내 계정(state.sca) 기준
+    //  다시 세는 때 = 카드 · 룬 · 부관이 바뀌거나(crVer) 레벨 · 계정이 바뀐 때만
+    const equipDot = { sca: null, ver: -1, lv: -1, rune: false, adj: false };
+    let equipDotT = 0;
+    function equipDotCalc() { // 바뀌었으면 true
+      const sca = state.sca, lv = sca.level || 1;
+      if (equipDot.sca === sca && equipDot.ver === crVer && equipDot.lv === lv) return false;
+      const rs = sca.runeSlots || [], runes = sca.runes || {};
+      const eq = adjReady ? adjBag().eq : [], own = adjReady ? adjBag().own : {};
+      Object.assign(equipDot, { sca, ver: crVer, lv,
+        rune: rs.length < runeSlotCount(lv) && Object.keys(runes).some((id) => CR_DEFS[id] && CR_DEFS[id].kind === "rune" && runes[id] && runes[id].n > 0 && !rs.includes(id)),
+        adj: eq.some((x, i) => x == null && i < adjSlotCount(lv)) && Object.keys(own).some((id) => ADJ_DEFS[id] && own[id] && own[id].n > 0 && !eq.includes(id)) });
+      return true;
+    }
+    function runeCanFill() { equipDotCalc(); return equipDot.rune; }
+    function adjCanFill() { equipDotCalc(); return equipDot.adj; }
+    function equipDotSync() { if (equipDotCalc()) syncInventoryUI(); } // 버튼 점 + 열린 인벤토리 창
+    function equipDotQueue() { if (!equipDotT) equipDotT = setTimeout(() => { equipDotT = 0; equipDotSync(); }, 0); }
     let lastInvDotOn = null;
-    // 레드닷 = 개봉할 상자가 남아 있음(창을 열어도 유지) 또는 아직 확인 안 한 새 아이템(창을 열면 꺼짐) — 07-A5
+    // 레드닷 = 개봉할 상자가 남아 있음(창을 열어도 유지) 또는 아직 확인 안 한 새 아이템(창을 열면 꺼짐) — 07-A5 · 또는 채울 수 있는 빈 룬 · 부관 칸(채우거나 장착할 것이 없어지면 꺼짐) — .301
     function syncInventoryUI() {
       const invOpen = activeModalType === "inv" && !document.getElementById("game-modal").classList.contains("hidden");
       if (invOpen) state.sca.invNew = false;
       const hasBox = UNIT_BOXES.some((b) => invCount(b.id) > 0);
-      const on = !!state.sca.invNew || hasBox;
+      const on = !!state.sca.invNew || hasBox || runeCanFill() || adjCanFill();
       if (on !== lastInvDotOn) {
         lastInvDotOn = on;
         toggleHidden(document.getElementById("btn-inv-dot"), !on);
@@ -14338,7 +14361,7 @@
     };
     function renderInventoryBody(el) {
       if (!el) return;
-      const tabs = popTabsRow(INVENTORY_TABS.map((t) => ({ id: t.id, icon: t.id === "adj" ? adjUiTabIcon() : popTabIcon(t.id), label: t.label, on: inventoryTab === t.id, onclick: `selectInventoryTab('${t.id}')` }))); // ADJ-UI 훅: 부관 탭 아이콘
+      const tabs = popTabsRow(INVENTORY_TABS.map((t) => ({ id: t.id, icon: t.id === "adj" ? adjUiTabIcon() : popTabIcon(t.id), label: t.label, on: inventoryTab === t.id, onclick: `selectInventoryTab('${t.id}')`, dot: (t.id === "rune" && runeCanFill()) || (t.id === "adj" && adjCanFill()) ? '<span class="icon-reddot"></span>' : "" }))); // ADJ-UI 훅: 부관 탭 아이콘
       let body, stickX = ""; // 12-17 사용자: 탭 아래 주요 버튼 줄(일괄 돌파 · 모두 열기 등)도 탭과 함께 고정
       if (inventoryTab === "adj") { // ADJ-UI 훅
         ({ head: stickX, body } = adjUiInvHtml()); // ADJ-UI 훅: 부관 탭 본문
@@ -19240,6 +19263,20 @@
         setAuthStatus(tk("auth.load_fail"), "err");
         return false;
       }
+      const pend = signupPend();
+      if (pend && pend.uid === user.uid) { // .301 끝을 확인하지 못한 가입: 이어서 끝낸다(문서가 없으면 만들고, 새 계정 시작 값도 넣는다)
+        try {
+          if (!snap.exists()) {
+            const r = await signupFinish(user, pend.id, pend.nick);
+            if (r !== "ok") { signupTell(r, pend.id, pend.nick); return false; }
+          }
+          if (!snap.exists() || !snap.data().tut) await signupStart(user.uid); else signupPendSet(null);
+          snap = await getDoc(doc(db, "users", user.uid));
+        } catch (e) {
+          setAuthStatus(tk("auth.load_fail"), "err");
+          return false;
+        }
+      }
       if (!snap.exists()) {
         setAuthStatus(tk("auth.no_data"), "err");
         return false;
@@ -19334,6 +19371,71 @@
       }
     };
 
+    // .301 가입 중 끊김 보강: 가입 = 인증 계정 → 닉네임 · 계정 문서(한 묶음). 묶음의 응답이 끊기면 「썼는지」를 서버에서 다시 읽어 정한다
+    //  끝을 확인하지 못한 가입은 이 기기에 { uid, id, nick }을 적어 두고(비밀번호는 적지 않음), 같은 아이디로 로그인하거나 다시 가입하면 이어서 끝낸다
+    const SIGNUP_PEND_KEY = "ganghwa_signup_pending";
+    function signupPend() { try { const p = JSON.parse(localStorage.getItem(SIGNUP_PEND_KEY)); return p && p.uid && p.id && p.nick ? p : null; } catch (e) { return null; } }
+    function signupPendSet(p) { try { if (p) localStorage.setItem(SIGNUP_PEND_KEY, JSON.stringify(p)); else localStorage.removeItem(SIGNUP_PEND_KEY); } catch (e) {} }
+    async function signupWrite(uid, id, nick) { // 이미 내 것인 문서는 그대로 두고 없는 것만 만든다(다시 불려도 안전)
+      const nickRef = doc(db, "nicknames", nick.toLowerCase()), userRef = doc(db, "users", uid), now = Date.now();
+      await runTransaction(db, async (tx) => {
+        const n = await tx.get(nickRef), u = await tx.get(userRef);
+        if (u.exists() && u.data().nicknameLower !== nick.toLowerCase()) return; // 앞선 가입이 다른 닉네임으로 이미 끝나 있었다 → 그 계정 그대로
+        if (n.exists() && n.data().uid !== uid) throw new Error("NICK_TAKEN");
+        if (!n.exists()) tx.set(nickRef, { uid, nickname: nick, createdAt: now });
+        if (!u.exists()) tx.set(userRef, {
+          loginId: id,
+          nickname: nick,
+          nicknameLower: nick.toLowerCase(),
+          save: null,
+          adminRev: 0,
+          createdAt: now,
+          updatedAt: now,
+          level: 1,
+          danLevel: 0,
+          masteryLevel: 1,
+          gold: 0,
+          credits: 0,
+          topTier: 0,
+          playTimeSec: 0
+        });
+      });
+    }
+    async function signupRead(uid, nick) { // 서버 값만(8초 안에 못 읽으면 오류)
+      const late = new Promise((_, no) => setTimeout(() => no(new Error("signup-read-timeout")), 8000));
+      const [n, u] = await Promise.race([Promise.all([getDocFromServer(doc(db, "nicknames", nick.toLowerCase())), getDocFromServer(doc(db, "users", uid))]), late]);
+      return { nick: n.exists() && n.data().uid === uid, user: u.exists() };
+    }
+    async function signupUndo(user, nick, hasNick) { // 확실히 실패: 내 닉네임 문서 먼저 → 계정. 닉네임을 못 지웠으면 계정도 남긴다(주인 없는 닉네임이 생기지 않게)
+      if (hasNick) await deleteDoc(doc(db, "nicknames", nick.toLowerCase()));
+      await deleteUser(user);
+      signupPendSet(null);
+    }
+    // 반환 "ok" | "taken"(닉네임을 다른 사람이 씀) | "fail"(확실히 실패 · 정리함) | "unknown"(확인 못 함 · 계정 남김)
+    async function signupFinish(user, id, nick) {
+      signupPendSet({ uid: user.uid, id, nick });
+      let err;
+      try { await signupWrite(user.uid, id, nick); return "ok"; } catch (e) { err = e; }
+      const sure = err && (err.message === "NICK_TAKEN" || err.code === "permission-denied");
+      let r;
+      try {
+        r = await signupRead(user.uid, nick);
+        if (!sure && !(r.nick && r.user)) { await new Promise((ok) => setTimeout(ok, 1500)); r = await signupRead(user.uid, nick); } // 늦게 닿은 쓰기까지 본 뒤에 정한다
+      } catch (e) { return "unknown"; }
+      if (r.nick && r.user) return "ok";
+      if (r.user) return "unknown"; // 이미 있는 계정 문서는 지우지 않는다
+      try { await signupUndo(user, nick, r.nick); } catch (e) { return err.message === "NICK_TAKEN" ? "taken" : "unknown"; }
+      return err.message === "NICK_TAKEN" ? "taken" : "fail";
+    }
+    async function signupStart(uid) { // 37: 새 계정 튜토리얼 시작값(가입 묶음 밖 · 실패해도 이 세션은 새 계정으로 본다 · 다음 로그인 때 다시 넣는다)
+      tutNewSignupUid = uid;
+      try { await updateDoc(doc(db, "users", uid), { tut: { v: TUT_V, main: 0, done: {} }, first_visit: firstVisitInfo() }); signupPendSet(null); } catch (e) { console.warn("[튜토리얼] 시작값 저장 실패", e); } // 12-11 first_visit = 같은 쓰기에 얹음(추가 쓰기 0)
+    }
+    function signupTell(r, id, nick) { // 끝내지 못한 가입 안내
+      if (r === "unknown") { window.setAuthTab("login"); document.getElementById("auth-login-id").value = id; }
+      setAuthStatus(r === "taken" ? tk("auth.nick_taken", { name: nick }) : r === "unknown" ? tk("auth.check_fail") : tk("auth.signup_fail"), "err");
+    }
+
     window.submitSignup = async function () {
       if (opsLoginLock) { opsPopupKeep("maint"); return; } // 12-18 .254: 점검 중 가입 = 점검 팝업(규칙이 가입을 막는다)
       if (authBusy) return;
@@ -19354,10 +19456,10 @@
       if (!nicknameAllowed(nick)) return setAuthStatus(nameRejectText(), "warn"); // 12-12 이름 필터 1단계(허용 문자 · 금칙어 — 어떤 단어인지 알리지 않음)
       setAuthBusy(true);
       setAuthStatus(tk("auth.signing_up"));
-      const nickRef = doc(db, "nicknames", nick.toLowerCase());
+      const pend = signupPend(), again = pend && pend.id === id ? pend : null; // 이 기기에서 끝을 확인하지 못한 같은 아이디의 가입
       try {
-        const pre = await getDoc(nickRef);
-        if (pre.exists()) {
+        const pre = await getDoc(doc(db, "nicknames", nick.toLowerCase()));
+        if (pre.exists() && !(again && pre.data().uid === again.uid)) {
           setAuthStatus(tk("auth.nick_taken", { name: nick }), "err");
           setAuthBusy(false);
           return;
@@ -19370,45 +19472,26 @@
       }
       let cred;
       try {
-        cred = await createUserWithEmailAndPassword(auth, loginIdToEmail(id), pw);
+        try { cred = await createUserWithEmailAndPassword(auth, loginIdToEmail(id), pw); }
+        catch (e) {
+          if (!(again && e && e.code === "auth/email-already-in-use")) throw e;
+          cred = await signInWithEmailAndPassword(auth, loginIdToEmail(id), pw); // 앞서 만들어 둔 내 계정으로 이어서
+          if (cred.user.uid !== again.uid) { await signOut(auth); throw e; }
+        }
       } catch (e) {
         if (opsRejectPopup(e)) return; // 12-17 점검 중 서버 거부 = 점검 팝업
         setAuthStatus(authErrorMessage(e), "err");
         setAuthBusy(false);
         return;
       }
-      try {
-        const now = Date.now();
-        await runTransaction(db, async (tx) => {
-          const n = await tx.get(nickRef);
-          if (n.exists()) throw new Error("NICK_TAKEN");
-          tx.set(nickRef, { uid: cred.user.uid, nickname: nick, createdAt: now });
-          tx.set(doc(db, "users", cred.user.uid), {
-            loginId: id,
-            nickname: nick,
-            nicknameLower: nick.toLowerCase(),
-            save: null,
-            adminRev: 0,
-            createdAt: now,
-            updatedAt: now,
-            level: 1,
-            danLevel: 0,
-            masteryLevel: 1,
-            gold: 0,
-            credits: 0,
-            topTier: 0,
-            playTimeSec: 0
-          });
-        });
-      } catch (e) {
-        try { await deleteUser(cred.user); } catch (e2) {}
-        setAuthStatus(e && e.message === "NICK_TAKEN" ? tk("auth.nick_taken", { name: nick }) : tk("auth.signup_fail"), "err");
+      const done = await signupFinish(cred.user, id, nick);
+      if (done !== "ok") {
+        try { await signOut(auth); } catch (e) {}
+        signupTell(done, id, nick);
         setAuthBusy(false);
         return;
       }
-      // 37: 새 계정 튜토리얼 시작값(가입 트랜잭션 밖 · 실패해도 이 세션은 새 계정으로 본다)
-      tutNewSignupUid = cred.user.uid;
-      try { await updateDoc(doc(db, "users", cred.user.uid), { tut: { v: TUT_V, main: 0, done: {} }, first_visit: firstVisitInfo() }); } catch (e) { console.warn("[튜토리얼] 시작값 저장 실패", e); } // 12-11 first_visit = 같은 쓰기에 얹음(추가 쓰기 0)
+      await signupStart(cred.user.uid);
       setAuthStatus(tk("auth.signup_done"), "ok");
       const ok = await enterAccount(cred.user);
       if (!ok) await signOut(auth);
@@ -21240,7 +21323,7 @@
             const lb = pm.querySelector("[data-lbl]"); if (lb) { lb.style.display = ""; if (pm.clientWidth > 0 && pm.scrollWidth > pm.clientWidth + 1) { lb.style.display = "none"; lblHidden = true; } }
           }
           if (g && g.cry && cryGid == null) cryGid = g.cry.gid;
-          if (pc) setHtmlIfChanged(pc, g && g.cry ? `${crystalIconSvg(g.cry.gid, 9)}${formatNum(g.cry.n)}` : ""); } // 43강 미만 = 비움
+          if (pc) setHtmlIfChanged(pc, g && g.cry ? `${crystalIconSvg(g.cry.gid, 9)}${formatNum(g.cry.n).replace(/^(\d{3})\.\d+/, "$1").replace(/^(\d\d\.\d)\d/, "$1")}` : ""); } // 43강 미만 = 비움 · 숫자 세 개까지만 적어 칸에 맞춘다(100.00M → 100M · 12.67M → 12.6M · 버림) · 그림은 눌리지 않게(아래 CSS)
         const isOn = !!state.autoSellTiers[t], lockT = purifyNoGain(t);
         btn.setAttribute("aria-disabled", lockT ? "true" : "false");
         if (lockT) { setClass(btn, `py-1 px-0.5 rounded text-[11px] font-sc font-bold border transition leading-tight bg-slate-800/70 border-slate-700 text-slate-500 opacity-60${isOn ? " ring-1 ring-violet-400/50" : ""}`); continue; } // 12-15 잠금(켜 둔 것은 옅은 테두리로 표시)
@@ -23868,7 +23951,9 @@
       return k;
     }
     // 지형 1장 만들기(보관 안 함) — 실제 배경(mapFloorBuild) · 미리보기(mapThumbPump)가 같은 함수 · 같은 조합(세트 · 장식 · 프로필 · 시드 = 맵 번호)
-    function mapFloorMake(n) {
+    // .301 idle = 카드 미리보기용: 퍼즐 연출 중에는 쉬었다가 끝난 뒤 이어서(한 장 만드는 데 수백 ms라 연출이 끊긴다)
+    async function mapAnimWait() { do await new Promise((r) => setTimeout(r, 30)); while (mapAnim); }
+    function mapFloorMake(n, idle) {
       const a = mapArtNo(n), dir = `assets/maps/m${String(a).padStart(2, "0")}/`;
       return mapFloorLoadScripts().then(async (man) => {
         const m = man[String(a)], prof = window.MAP_PROFILES && window.MAP_PROFILES[a];
@@ -23881,7 +23966,9 @@
         const drop = new Set((window.DECO_DROP && window.DECO_DROP[a]) || []);
         const decos = [];
         for (let i = 0; i < m.decos.length; i++) if (!drop.has(i)) decos.push({ img: await mapFloorLoadImg(dir + m.decos[i]), w: MAP_DECO_W[i] || 26 });
+        if (idle) await mapAnimWait();
         const cv = window.buildTerrain2({ cols: MAP_FLOOR_COLS, rows: MAP_FLOOR_ROWS, seed: a, divFrac: 0.44, sets, layers: prof.layers, decos, deco: prof.deco, shade: prof.shade, noRotate: prof.noRotate });
+        if (idle) await mapAnimWait();
         cv.__k = mapFloorContrast(cv, mapIsPaid(n) ? 0.75 : 0);
         return cv;
       });
@@ -23990,11 +24077,12 @@
     };
     function mapThumbPump() {
       if (mapThumbBusy || !mapThumbQueue.length) return;
+      if (mapAnim) { setTimeout(mapThumbPump, 200); return; }
       const n = mapThumbQueue.shift();
       if (mapThumbCache.has(n)) { setTimeout(mapThumbPump, 0); return; }
       mapThumbBusy = true;
       const cached = mapFloorCache.get(n);
-      (cached ? Promise.resolve(cached) : mapFloorMake(n)).then((src) => {
+      (cached ? Promise.resolve(cached) : mapFloorMake(n, true)).then((src) => {
         const art = mapPuzzleCrop(src);
         mapThumbCache.set(n, mapThumbFrom(art));
         if (typeof window.onMapThumbReady === "function") try { window.onMapThumbReady(n); } catch (e) {}
@@ -30379,6 +30467,7 @@
 
     let lastEnhanceBonusShown = null;
     function updateHUD() {
+      equipDotSync(); // 레벨 · 계정이 바뀐 때(값이 그대로면 바로 끝남)
       checkAchievements();
       const enhBonus = enhBonusSig(); // 28: 구간 · 관문 줄이 바뀌어도 갱신
       if (enhBonus !== lastEnhanceBonusShown) {
@@ -31069,60 +31158,135 @@
       mapEdgeTo(g, X, Y + s, X, Y, x === 0 ? 0 : -MAP_EDGE.v[y * 17 + x], s);
       g.closePath();
     }
-    function mapDrawBoard(n, cnt) {
-      const cv = document.getElementById("map-board"); if (!cv) return;
-      const g = cv.getContext("2d"), s = MAP_BOARD_PX / 16, A = mapArt(n);
+    // 판 그리기 = 바탕(흐린 그림 + 빈 칸 줄) 1번 + 맞춘 조각을 하나씩. 조각은 그 칸 둘레만 옮겨 그린다. 다음 자리 점선은 연출용 캔버스(#map-fx)에
+    function mapDrawBase(g, A, cnt) {
       g.clearRect(0, 0, MAP_BOARD_PX, MAP_BOARD_PX);
-      cv.dataset.map = A ? String(n) : ""; // 확인용: 지금 판에 그린 맵(빈 판 = "")
-      if (!A) return; // 준비되면 mapFloorBuild → mapPopRender(true)
-      if (n === 0 || mapIsPaid(n)) { g.drawImage(A, 0, 0); return; } // 기본 · 유료 맵 = 그림만(퍼즐 줄 없음)
       g.save(); g.globalAlpha = 0.13; g.filter = "grayscale(1)"; g.drawImage(A, 0, 0); g.restore();
       g.strokeStyle = "rgba(148,163,184,0.16)"; g.lineWidth = 1.2;
-      for (let i = cnt; i < MAP_PIECES; i++) { const [x, y] = MAP_ORDER[i]; mapPiecePath(g, x, y, s); g.stroke(); }
-      for (let i = 0; i < cnt; i++) { const [x, y] = MAP_ORDER[i]; g.save(); mapPiecePath(g, x, y, s); g.clip(); g.drawImage(A, 0, 0); g.restore(); mapPiecePath(g, x, y, s); g.strokeStyle = "rgba(2,6,23,0.55)"; g.lineWidth = 1.4; g.stroke(); }
-      if (cnt < MAP_PIECES) { const [x, y] = MAP_ORDER[cnt]; mapPiecePath(g, x, y, s); g.strokeStyle = "rgba(34,211,238,0.85)"; g.lineWidth = 2.4; g.setLineDash([5, 4]); g.stroke(); g.setLineDash([]); } // 다음 자리
+      for (let i = cnt; i < MAP_PIECES; i++) { const [x, y] = MAP_ORDER[i]; mapPiecePath(g, x, y, MAP_BOARD_PX / 16); g.stroke(); }
     }
+    function mapArtAt(g, A, x, y, s) { // 그림에서 조각 (x, y) 둘레만
+      const m = s * 0.32, X = Math.max(0, Math.floor(x * s - m)), Y = Math.max(0, Math.floor(y * s - m)), w = Math.min(A.width, Math.ceil(x * s + s + m)) - X, h = Math.min(A.height, Math.ceil(y * s + s + m)) - Y;
+      if (w > 0 && h > 0) g.drawImage(A, X, Y, w, h, X, Y, w, h);
+    }
+    function mapDrawPiece(g, A, i) {
+      const s = MAP_BOARD_PX / 16, [x, y] = MAP_ORDER[i];
+      g.save(); mapPiecePath(g, x, y, s); g.clip(); mapArtAt(g, A, x, y, s); g.restore();
+      mapPiecePath(g, x, y, s); g.strokeStyle = "rgba(2,6,23,0.55)"; g.lineWidth = 1.4; g.stroke();
+    }
+    function mapDrawNext(g, n, cnt) { // 다음 자리 점선
+      if (!(n > 0) || mapIsPaid(n) || cnt >= MAP_PIECES || !mapArt(n)) return;
+      const [x, y] = MAP_ORDER[cnt];
+      mapPiecePath(g, x, y, MAP_BOARD_PX / 16); g.strokeStyle = "rgba(34,211,238,0.85)"; g.lineWidth = 2.4; g.setLineDash([5, 4]); g.stroke(); g.setLineDash([]);
+    }
+    function mapFxIdle(n, cnt) { // 연출이 없을 때의 연출용 캔버스 = 다음 자리 점선만
+      const cv = document.getElementById("map-fx"); if (!cv) return;
+      const g = cv.getContext("2d"); g.clearRect(0, 0, MAP_BOARD_PX, MAP_BOARD_PX);
+      mapDrawNext(g, n, cnt);
+    }
+    function mapDrawBoard(n, cnt) {
+      const cv = document.getElementById("map-board"); if (!cv) return;
+      const g = cv.getContext("2d"), A = mapArt(n);
+      if (!mapAnim) mapFxIdle(n, cnt);
+      cv.dataset.map = A ? String(n) : ""; // 확인용: 지금 판에 그린 맵(빈 판 = "")
+      if (!A) { g.clearRect(0, 0, MAP_BOARD_PX, MAP_BOARD_PX); return; } // 준비되면 mapFloorBuild → mapPopRender(true)
+      if (n === 0 || mapIsPaid(n)) { g.clearRect(0, 0, MAP_BOARD_PX, MAP_BOARD_PX); g.drawImage(A, 0, 0); return; } // 기본 · 유료 맵 = 그림만(퍼즐 줄 없음)
+      mapDrawBase(g, A, cnt);
+      for (let i = 0; i < cnt; i++) mapDrawPiece(g, A, i);
+    }
+    let mapAnim = null; // 연출 중 상태(mapAnimLock)
     // 끼움 연출: 아래에서 0.32초 떠올라 제자리 → 테두리 빛 + 불티 6개(입자 12개 이하 · 흔들림 없음). 일괄은 45ms 간격 · 화면에 날아오는 건 최대 24개
+    //  .301: 판은 새로 맞춘 조각만 덧그린다. 끝난 모습(end)은 다른 캔버스에 한 프레임 몇 ms씩 미리 그려 두고 끝날 때 통째로 옮긴다(한 번에 다 그린 판과 같은 그림)
+    //  시계 = 프레임 시간의 합(한 프레임 최대 100ms) — 프레임이 멈추면 연출도 함께 멈췄다가 이어지고, 도장 · 잠금 해제는 연출이 실제로 끝난 프레임에서 한다
     const mapFx = [];
     let mapFxRaf = 0;
     const mapShown = {};
     function mapFxStart() { if (!mapFxRaf) mapFxRaf = requestAnimationFrame(mapFxLoop); }
+    function mapEndStep(a, ms) { // 끝난 모습을 조금씩. 다 그렸으면 true
+      const A = mapArt(a.n);
+      if (!A) return true;
+      if (!a.end) { a.end = document.createElement("canvas"); a.end.width = a.end.height = MAP_BOARD_PX; a.endI = 0; mapDrawBase(a.end.getContext("2d"), A, a.to); return a.to === 0; }
+      const g = a.end.getContext("2d"), t = performance.now();
+      while (a.endI < a.to && performance.now() - t < ms) mapDrawPiece(g, A, a.endI++);
+      return a.endI >= a.to;
+    }
+    function mapPut(a, i) { // 조각 하나를 판에 덧그린다
+      const cv = document.getElementById("map-board"), A = mapArt(a.n);
+      if (cv && A) mapDrawPiece(cv.getContext("2d"), A, i);
+      mapShown[a.n] = i + 1;
+    }
     function mapFxLoop(now) {
       mapFxRaf = 0;
-      const cv = document.getElementById("map-fx");
-      if (!cv || !cv.isConnected) { mapFx.length = 0; return; }
-      const g = cv.getContext("2d"), W = MAP_BOARD_PX; g.clearRect(0, 0, W, W);
-      for (let i = mapFx.length - 1; i >= 0; i--) {
-        const f = mapFx[i], t = (now - f.t0) / f.dur;
-        if (t < 0) continue;
+      const a = mapAnim, cv = document.getElementById("map-fx");
+      if (!a) { mapFx.length = 0; return; }
+      if (!cv || !cv.isConnected || a.n !== mapSel) { mapAnimStop(true); return; }
+      const dt = a.last ? Math.min(100, Math.max(0, now - a.last)) : 0; a.last = now;
+      const ready = mapEndStep(a, 5);
+      if (!a.go) { // 판이 보이는 자리로 옮기는 중(최대 0.6초)
+        if (!mapScrollStep(a, now)) { mapFxStart(); return; }
+        a.go = true; a.t = 0;
+      } else a.t += dt;
+      now = a.t;
+      const g = cv.getContext("2d"), W = MAP_BOARD_PX, shown0 = mapShown[a.n]; g.clearRect(0, 0, W, W);
+      const fly = [];
+      for (let i = 0; i < mapFx.length; i++) {
+        const f = mapFx[i];
+        if (now < f.t0) continue;
+        if (f.kind === "ff") { // 빨리 감기: 입자 없이 판에 바로(한 프레임에 여러 피스)
+          const c = Math.min(f.to, f.from + Math.floor((now - f.t0) / f.iv) + 1);
+          while (mapShown[a.n] < c) mapPut(a, mapShown[a.n]);
+          if (c >= f.to) mapFx.splice(i--, 1);
+          continue;
+        }
+        if (f.kind !== "sweep" && !f.placed && now >= f.t0 + f.dur) { f.placed = true; mapPut(a, f.i); }
+        if (f.kind === "sweep" ? now >= f.t0 + f.dur : now >= f.t0 + f.dur + 300) { mapFx.splice(i--, 1); continue; }
+        fly.push(f);
+      }
+      if (mapShown[a.n] !== shown0) mapShowLight(a.n);
+      mapDrawNext(g, a.n, mapShown[a.n]);
+      for (let i = fly.length - 1; i >= 0; i--) {
+        const f = fly[i], t = (now - f.t0) / f.dur;
         if (f.kind === "sweep") {
-          if (t >= 1) { mapFx.splice(i, 1); continue; }
+          if (!f.on) { f.on = true; mapDoneShow(a.n); } // 완성 도장 · 해금 토스트는 마지막 피스 뒤(데이터는 이미 확정)
           const x = -200 + t * 1080, gr = g.createLinearGradient(x - 160, 0, x + 160, W);
           gr.addColorStop(0, "rgba(253,224,71,0)"); gr.addColorStop(0.5, `rgba(253,224,71,${0.35 * (1 - t * 0.5)})`); gr.addColorStop(1, "rgba(253,224,71,0)");
           g.fillStyle = gr; g.fillRect(0, 0, W, W); g.strokeStyle = `rgba(253,224,71,${0.9 * (1 - t)})`; g.lineWidth = 6; g.strokeRect(3, 3, W - 6, W - 6);
           continue;
         }
-        if (f.n !== mapSel) { mapFx.splice(i, 1); continue; }
-        if (f.kind === "ff") { // 빨리 감기: 입자 없이 판에 바로(한 프레임에 여러 피스)
-          const c = Math.min(f.to, f.from + Math.floor((now - f.t0) / f.iv) + 1);
-          if (c > (mapShown[f.n] || 0)) { mapShown[f.n] = c; mapDrawBoard(f.n, c); mapShowTick(); }
-          if (c >= f.to) mapFx.splice(i, 1);
-          continue;
-        }
-        const k = Math.min(1, t), e = 1 - Math.pow(1 - k, 3), X = f.x * f.s, Y = f.y * f.s;
-        if (k < 1) {
-          const oy = (1 - e) * 120, sc = 1.25 - 0.25 * e;
+        const X = f.x * f.s, Y = f.y * f.s;
+        if (!f.placed) {
+          const e = 1 - Math.pow(1 - t, 3), oy = (1 - e) * 120, sc = 1.25 - 0.25 * e;
           g.save(); g.globalAlpha = 0.35 + 0.65 * e; g.translate(X + f.s / 2, Y + f.s / 2 + oy); g.scale(sc, sc); g.translate(-X - f.s / 2, -Y - f.s / 2);
-          mapPiecePath(g, f.x, f.y, f.s); g.clip(); { const A = mapArt(f.n); if (A) g.drawImage(A, 0, 0); } g.restore();
+          mapPiecePath(g, f.x, f.y, f.s); g.clip(); { const A = mapArt(f.n); if (A) mapArtAt(g, A, f.x, f.y, f.s); } g.restore();
         } else {
           const q = (now - f.t0 - f.dur) / 300;
-          if (!f.placed) { f.placed = true; mapShown[f.n] = (mapShown[f.n] || 0) + 1; mapDrawBoard(f.n, mapShown[f.n]); mapShowSync = 0; mapShowTick(); }
-          if (q >= 1) { mapFx.splice(i, 1); continue; }
           mapPiecePath(g, f.x, f.y, f.s); g.strokeStyle = `rgba(253,230,138,${1 - q})`; g.lineWidth = 3; g.stroke();
           for (let j = 0; j < 6; j++) { const a = j * 1.047 + f.x, r = f.s * (0.5 + q * 0.6); g.fillStyle = `rgba(253,230,138,${0.9 * (1 - q)})`; g.fillRect(X + f.s / 2 + Math.cos(a) * r - 1.5, Y + f.s / 2 + Math.sin(a) * r - 1.5, 3, 3); }
         }
       }
-      if (mapFx.length) mapFxStart();
+      if (mapFx.length || !ready) mapFxStart(); else mapAnimStop();
+    }
+    // 판 전체와 아래 버튼 줄이 함께 보이는 자리로. 화면이 낮아 함께 못 들어가면 판이 잘리지 않는 쪽 — 그동안만 버튼 줄(· 탭)을 붙박이에서 푼다
+    function mapScrollPlan(a) {
+      const mc = document.getElementById("modal-content"), root = document.getElementById("map-root");
+      if (!mc || !root) return;
+      const bd = root.querySelector(".map-pop__board"), foot = root.querySelector(".map-pop__foot"), tabs = root.querySelector(".map-pop__tabs"), V = mc.clientHeight, y0 = mc.getBoundingClientRect().top + mc.clientTop;
+      const S = tabs ? Math.max(0, tabs.offsetHeight + (parseFloat(getComputedStyle(tabs).top) || 0) + (parseFloat(getComputedStyle(mc).paddingTop) || 0)) : 0;
+      const bH = bd.offsetHeight, fH = foot.offsetHeight, top = bd.getBoundingClientRect().top - y0 + mc.scrollTop;
+      const both = S + bH + fH <= V, tabOk = S + bH <= V;
+      root.classList.toggle("is-low", !both); root.classList.toggle("is-low2", !tabOk);
+      const hi = top - (tabOk ? S : 0) - 1, lo = top + bH + (both ? fH : 0) - V + 1; // 이 사이면 다 보인다
+      const max = mc.scrollHeight - V, cur = mc.scrollTop;
+      a.from = cur; a.dest = Math.max(0, Math.min(max, lo > hi ? hi : Math.min(hi, Math.max(lo, cur))));
+      if (Math.abs(a.dest - cur) < 1 || matchMedia("(prefers-reduced-motion: reduce)").matches) { mc.scrollTop = a.dest; a.dest = null; }
+    }
+    function mapScrollStep(a, now) { // 다 옮겼으면 true
+      if (a.dest == null) return true;
+      const mc = document.getElementById("modal-content"); if (!mc) return true;
+      if (!a.s0) a.s0 = now;
+      const k = Math.min(1, (now - a.s0) / 350), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(2 - 2 * k, 2) / 2;
+      mc.scrollTop = a.from + (a.dest - a.from) * e;
+      return k >= 1 && Math.abs(mc.scrollTop - a.dest) < 2 || now - a.s0 >= 550;
     }
     let mapTab = "puzzle";
     window.setMapTab = function (k) {
@@ -31199,8 +31363,21 @@
       el.__fit = el.textContent + "|" + el.clientWidth;
     }
     function mapFitNames(root) { if (!root) return; for (const e of root.querySelectorAll(".map-card__nm")) mapFitText(e); mapFitText(document.getElementById("map-dt")); }
+    function mapCardSync(c, n, pv) { // 카드 1장의 진행 표시
+      c.classList.toggle("is-done", n > 0 && pv >= MAP_PIECES);
+      c.classList.toggle("is-zero", n > 0 && pv === 0);
+      c.querySelector(".map-card__pg").style.visibility = n ? "" : "hidden";
+      c.querySelector(".map-card__pg i").style.width = (pv / MAP_PIECES) * 100 + "%";
+      setText(c.querySelector(".map-card__st"), n === 0 ? tk("map.always") : pv >= MAP_PIECES ? tk("map.unlocked") : pv ? `${pv}/${MAP_PIECES}` : tk("map.not_started"));
+    }
+    function mapShowLight(n) { // 연출 중 = 「n/256」과 고른 카드 1장만
+      const c = document.querySelector(`#map-list .map-card[data-map="${n}"]`), v = mapProgShow(n);
+      if (c) mapCardSync(c, n, v);
+      setText(document.getElementById("map-dn"), `${v}/${MAP_PIECES}`);
+    }
     function mapPopRender(redrawBoard) {
       const root = document.getElementById("map-root"); if (!root) return;
+      if (mapAnim) { if (redrawBoard) mapDrawBoard(mapAnim.n, mapShown[mapAnim.n] || 0); return; } // 연출 중 전체 갱신은 끝난 뒤 1번(그림이 늦게 오면 판만)
       const watching = !!spectatingMemberKey;
       setText(document.getElementById("map-own"), mapFmt(mapPieceCount()));
       const MB = window.mapBuffBreakdown(); // 29-추가: 합계 + 맵별(디자인은 UI Cli)
@@ -31210,9 +31387,8 @@
       const cur = getEquippedMapNo();
       for (const c of root.querySelectorAll(".map-card")) {
         const n = +c.dataset.map, pv = n ? mapProgShow(n) : MAP_PIECES;
-        c.classList.toggle("is-done", n > 0 && pv >= MAP_PIECES);
-        c.classList.toggle("is-zero", n > 0 && pv === 0);
         c.classList.toggle("is-sel", n === mapSel);
+        if (!mapIsPaid(n)) mapCardSync(c, n, pv); else c.classList.toggle("is-done", pv >= MAP_PIECES);
         toggleHidden(c.querySelector(".map-card__eq"), n !== cur);
         if (mapIsPaid(n)) { // 12-15 유료 맵 카드: 진행 막대 · 상태 글자 없음 — 미보유 = 가격만 · 보유 = 「보유」
           c.classList.remove("is-zero");
@@ -31221,9 +31397,6 @@
           setHtmlIfChanged(c.querySelector(".map-card__num"), mapPaidOwned(n) ? tk("shop.owned") : `<span style="display:inline-flex;align-items:center;gap:3px">${creditIconSvg(11)}${MAP_PAID_BY_ID[n].cr}</span>`);
           continue;
         }
-        c.querySelector(".map-card__pg").style.visibility = n ? "" : "hidden";
-        c.querySelector(".map-card__pg i").style.width = (pv / MAP_PIECES) * 100 + "%";
-        setText(c.querySelector(".map-card__st"), n === 0 ? tk("map.always") : pv >= MAP_PIECES ? tk("map.unlocked") : pv ? `${pv}/${MAP_PIECES}` : tk("map.not_started"));
       }
       const n = mapSel, pv = n ? mapProg(n) : MAP_PIECES;
       setText(document.getElementById("map-dt"), n ? (mapIsPaid(n) ? mapTheme(n).name : `${MAP_POS[n]}. ${mapTheme(n).name}`) : mapTheme(0).name); // 12-15 퍼즐 = 표시 위치 번호
@@ -31271,52 +31444,60 @@
       countQuest("mapPiece", r.placed); // 44 피스 맞추기
       // 12-15 사용자 피드백(일괄 맞추기 연출): 데이터 = 이미 확정 → 즉시 저장 뒤 연출(보여 주기만). 빈 자리부터 MAP_ORDER 순서로 하나씩
       //  앞 N − 8개 = 빨리 감기(입자 없이 판에 바로 · 간격 min(45ms, 5초 ÷ (N − 8))) → 마지막 8개 = 정상 속도(45ms · 0.32초 · 불티) → 완성이면 빛 쓸기 0.9초
-      //  연출 중 = 투명 덮개 + 키 입력 막기(닫기 포함) · 팝업이 닫히면(코드 포함) 정리 · 다시 열면 저장 상태 그대로(연출 없음)
+      //  누르면 먼저 판이 보이는 자리로 스크롤(최대 0.6초) · 연출 중 = 투명 덮개 + 키 입력 막기(닫기 포함) · 팝업이 닫히면(코드 포함) 정리 · 다시 열면 저장 상태 그대로(연출 없음)
       markJournalDirty();
       if (typeof paidSaveNow === "function") paidSaveNow(); else scheduleBackgroundSave();
-      mapAnimStop();
-      const vis = Math.min(r.placed, 8), ff = r.placed - vis, iv = ff > 0 ? Math.min(45, 5000 / ff) : 0, ffDur = ff * iv;
+      const bd = document.getElementById("map-board");
+      if (!bd || bd.dataset.map !== String(n) || mapShown[n] !== have) mapDrawBoard(n, have);
       mapShown[n] = have;
-      mapDrawBoard(n, have);
-      const s = MAP_BOARD_PX / 16, t0 = performance.now();
-      if (ff > 0) mapFx.push({ kind: "ff", n, from: have, to: have + ff, t0, iv });
-      for (let i = 0; i < vis; i++) { const [x, y] = MAP_ORDER[have + ff + i]; mapFx.push({ n, x, y, s, t0: t0 + ffDur + i * 45, dur: 320 }); }
-      const endAt = ffDur + (vis - 1) * 45 + 320 + 300 + (r.done ? 120 + 900 : 0);
-      mapAnimLock(n, endAt);
+      const vis = Math.min(r.placed, 8), ff = r.placed - vis, iv = ff > 0 ? Math.min(45, 5000 / ff) : 0, ffDur = ff * iv, s = MAP_BOARD_PX / 16;
+      mapFx.length = 0; // t0 = 연출 시계(ms · 스크롤이 끝난 때가 0)
+      if (ff > 0) mapFx.push({ kind: "ff", n, from: have, to: have + ff, t0: 0, iv });
+      for (let i = 0; i < vis; i++) { const p = have + ff + i, [x, y] = MAP_ORDER[p]; mapFx.push({ n, i: p, x, y, s, t0: ffDur + i * 45, dur: 320 }); }
       if (r.done) {
-        mapFx.push({ kind: "sweep", t0: t0 + ffDur + (vis - 1) * 45 + 440, dur: 900 });
+        mapFx.push({ kind: "sweep", t0: ffDur + (vis - 1) * 45 + 440, dur: 900 });
         progFirst("mp" + n); // 퍼널: 맵 n 해금
         invalidateDPSCache();
-        const doneAt = ffDur + (vis - 1) * 45 + 440;
-        mapAnim.timers.push(setTimeout(() => { // 완성 도장 · 해금 토스트는 마지막 피스 뒤(데이터는 이미 확정)
-          if (mapSel === n) document.getElementById("map-stamp")?.classList.add("on");
-          const mc = document.getElementById("modal-content"); if (mc) mc.scrollTo({ top: mc.scrollHeight, behavior: "smooth" }); // 완성 순간 판 전체가 보이게(아래 고정 버튼 줄에 가리지 않게)
-          showToast(tk("map.got_puzzle", { n: MAP_POS[n] || n, name: mapTheme(n).name }), "celebrate");
-        }, doneAt));
       }
+      mapAnimLock(n, have + r.placed, r.done);
+      mapScrollPlan(mapAnim);
       mapFxStart();
-      mapPopRender(false);
+      mapShowLight(n);
       updateHUD();
     };
-    // 연출 잠금: 게임 팝업 위 투명 덮개(판 · 버튼 · 닫기 · 바깥 탭) + 키 입력(Esc · 단축키) 막기 · 끝나면 풀림
-    let mapAnim = null;
+    // 연출 잠금: 게임 팝업 위 투명 덮개(판 · 버튼 · 닫기 · 바깥 탭) + 키 입력(Esc · 단축키) 막기 · 누른 순간부터 연출이 실제로 끝날 때까지
+    //  탭이 숨겨지거나 · 창이 닫히거나 · 프레임이 멈춰 10초가 다 되면 저장 상태로 보이고 풀린다
+    const MAP_LOCK_MAX_MS = 9500;
     const mapProgShow = (n) => (mapAnim && mapAnim.n === n ? Math.min(mapProg(n), mapShown[n] || 0) : mapProg(n)); // 연출 중 = 판에 보이는 수(카드 · 「n/256」)
-    let mapShowSync = 0;
-    function mapShowTick() { const t = performance.now(); if (t - mapShowSync < 90) return; mapShowSync = t; mapPopRender(false); } // 연출 중 표시 수 갱신(0.09초 간격)
-    function mapAnimLock(n, ms) {
+    function mapDoneShow(n) { // 완성 도장 · 해금 토스트(한 번만)
+      if (!mapAnim || !mapAnim.done) return;
+      mapAnim.done = false;
+      if (mapSel === n) document.getElementById("map-stamp")?.classList.add("on");
+      showToast(tk("map.got_puzzle", { n: MAP_POS[n] || n, name: mapTheme(n).name }), "celebrate");
+    }
+    function mapAnimLock(n, to, done) {
       const gm = document.getElementById("game-modal");
       let lk = document.getElementById("map-lock");
       if (!lk && gm) { lk = document.createElement("div"); lk.id = "map-lock"; lk.style.cssText = "position:absolute;inset:0;z-index:80;background:transparent;cursor:wait;touch-action:none"; gm.appendChild(lk); }
-      mapAnim = { n, timers: [setTimeout(() => mapAnimStop(), ms)] };
+      mapAnim = { n, to, done, t: 0, last: 0, go: false, timer: setTimeout(() => mapAnimStop(true), MAP_LOCK_MAX_MS) };
     }
-    function mapAnimStop(abort) {
-      const a = mapAnim;
-      if (a) for (const t of a.timers) clearTimeout(t);
+    function mapAnimStop(abort) { // abort = 중간에 끊김: 저장 상태 그대로(남은 연출 없음)
+      const a = mapAnim; if (!a) return;
+      clearTimeout(a.timer);
+      cancelAnimationFrame(mapFxRaf); mapFxRaf = 0;
+      mapFx.length = 0;
+      if (a.done) mapDoneShow(a.n);
       mapAnim = null;
-      if (a) mapPopRender(false); // 표시 수를 저장값으로
-      if (a && abort) { mapFx.length = 0; const v = mapProg(a.n); mapShown[a.n] = v; mapDrawBoard(a.n, v); document.getElementById("map-stamp")?.classList.toggle("on", a.n > 0 && v >= MAP_PIECES); } // 중간에 끊기면 저장 상태 그대로(연출 없음)
+      const v = mapProg(a.n), bd = document.getElementById("map-board"); mapShown[a.n] = v;
+      if (a.n === mapSel && bd) {
+        if (!abort && v === a.to && a.end && a.endI >= a.to) { const g = bd.getContext("2d"); g.clearRect(0, 0, MAP_BOARD_PX, MAP_BOARD_PX); g.drawImage(a.end, 0, 0); mapFxIdle(a.n, v); } else mapDrawBoard(a.n, v);
+        document.getElementById("map-stamp")?.classList.toggle("on", v >= MAP_PIECES);
+      }
+      document.getElementById("map-root")?.classList.remove("is-low", "is-low2");
+      mapPopRender(false);
       const lk = document.getElementById("map-lock"); if (lk) lk.remove();
     }
+    document.addEventListener("visibilitychange", () => { if (document.hidden && mapAnim) mapAnimStop(true); });
     window.addEventListener("keydown", (e) => { if (mapAnim) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     // 12-15 유료 맵 효과 문구 · 구매(크레딧 · 즉시 저장 · 결과 = 통합 보상 팝업 없이 토스트)
     function mapPaidBuffText(d) { return skinStatLines(d.buff).join(" · "); } // 12-15 문구 = MAP_PAID 값에서 skinStat.* 키(값은 한 곳)
@@ -32498,7 +32679,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-23.300";
+    const BUILD_ID = "2026-12-23.301";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
