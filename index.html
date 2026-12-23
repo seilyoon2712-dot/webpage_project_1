@@ -20435,15 +20435,8 @@
       lobbyApplyText();
       window.refreshRoomList();
     };
-    // 12-16 로컬 v0.52: 로비 고정 글자(요소 안 글자 노드만 바꿈 · 아이콘 그대로) — 키가 없으면 ko 원문
+    // 로비 고정 글자는 마크업의 data-tk 한 곳에서만 넣는다(12-23: 여기서 또 붙여 버튼 글자가 두 번 나왔다) — 여기서는 방 코드가 들어가는 줄만
     function lobbyApplyText() {
-      const setTail = (el, txt) => { if (!el) return; const tn = [...el.childNodes].reverse().find((n) => n.nodeType === 3 && n.textContent.trim()); if (tn) { if (tn.textContent !== txt) tn.textContent = txt; } else el.appendChild(document.createTextNode(txt)); };
-      const h = document.querySelector("#lobby-room-box .lb-head h2");
-      if (h) { const tn = [...h.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()); const t = lbT("lobby.open_rooms", "열린 방"); if (tn && tn.textContent !== t) tn.textContent = t; }
-      setTail(document.getElementById("btn-make-room"), lbT("lobby.create_room", "내 방 만들기"));
-      setTail(document.getElementById("btn-join-code"), lbT("lobby.join_by_code", "코드로 참가"));
-      { const b = document.querySelector("#lobby-sheet .lb-sheet__no"); if (b) b.textContent = lbT("common.cancel", "취소"); }
-      { const b = document.querySelector("#lobby-return-box .lb-ret__go"); if (b) b.textContent = lbT("common.back", "돌아가기"); }
       { const sp = document.querySelector("#lobby-return-box > span"), code = state.roomCode || "----"; if (sp && tk("lobby.joined_room") !== "lobby.joined_room") { const parts = lbT("lobby.joined_room", "방 {code} 참가 중", { code: "\u0000" }).split("\u0000"); sp.innerHTML = `${escapeHtml(parts[0] || "")}<b id="lobby-return-code" class="font-sc">${escapeHtml(code)}</b>${escapeHtml(parts[1] || "")}`; } }
     }
 
@@ -32322,7 +32315,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-23.296";
+    const BUILD_ID = "2026-12-23.297";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
