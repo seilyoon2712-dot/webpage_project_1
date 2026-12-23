@@ -1094,10 +1094,35 @@
     .sc-panel .pop-stick.pop-stick--mid { margin: 0 -16px; padding: 8px 16px; width: calc(100% + 32px); } /* 첫 줄이 아닌 줄(제목 아래 등) · 가운데 정렬 상자에서도 양끝까지 */
     /* 보스 탭: 바깥 스크롤 없음 — 콘솔 높이 안에 맞추고 개인 보스 격자만 안쪽 스크롤 */
     #console-body:not(.hidden):has(> #panel-boss:not(.hidden)) { overflow: hidden; display: flex; flex-direction: column; }
-    #console-body > #panel-boss:not(.hidden) { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr) auto; }
-    @media (min-width: 768px) { #console-body > #panel-boss:not(.hidden) { grid-template-rows: minmax(0, 1fr); } }
-    #pb-box { display: flex; flex-direction: column; min-height: 0; }
-    #pb-box > #personal-boss-grid { flex: 1 1 auto; min-height: 0; grid-auto-rows: max-content; } /* 높이가 줄어도 칸은 찌그러지지 않고 격자만 스크롤 */
+    /* 12-23 .298(사용자 · 테스터: 보스 칸이 작아 안 보임): 어느 화면에서나 보스 칸 2줄이 온전히 보이게 — 가로 = 두 칸 나란히 · 세로 = 위아래. 가로 패널은 보스 탭일 때만 24px 높다(낮은 화면은 치명 저항 줄을 빼는 대신 8px) */
+    #console-body:has(> #panel-boss:not(.hidden)) { padding: 6px 8px; }
+    #console-body > #panel-boss:not(.hidden) { flex: 1 1 auto; min-height: 0; gap: 8px; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(156px, 1fr) minmax(0, auto); } /* 세로: 156px = 머리줄 + 보스 칸 2줄 + 다음 줄 조금. 파티 보스 글이 길어도 이 높이는 지킨다 */
+    body:not(.is-portrait) #console-body:has(> #panel-boss:not(.hidden)) { --pb-up: 24px; height: calc(13rem + var(--pb-up) - var(--dock-h, 0px)); max-height: none; }
+    body:not(.is-portrait) #console-body > #panel-boss:not(.hidden) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
+    #panel-boss > div { padding: 6px 8px; min-height: 0; }
+    #pb-box, #zone-box { display: flex; flex-direction: column; }
+    #zone-box > * { flex: none; } #zone-box > #zone-summary { flex: 0 1 auto; min-height: 0; overflow-y: auto; } /* 글이 아주 길 때만 글 안쪽이 스크롤 — 버튼은 언제나 보임 */
+    #zone-box > :first-child > :first-child { white-space: nowrap; }
+    #pb-box > #personal-boss-grid { flex: 1 1 auto; min-height: 0; max-height: none; grid-auto-rows: max-content; gap: 6px; padding-right: 4px; scrollbar-gutter: stable; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; } /* 높이가 줄어도 칸은 찌그러지지 않고 격자만 스크롤 */
+    body.is-portrait #pb-box > #personal-boss-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; max-height: 140px; }
+    #personal-boss-grid::-webkit-scrollbar { width: 10px; }
+    #personal-boss-grid::-webkit-scrollbar-track { background: #0f172a; border-radius: 5px; box-shadow: inset 0 0 0 1px #334155; }
+    #personal-boss-grid::-webkit-scrollbar-thumb { background: #22d3ee; border-radius: 5px; border: 2px solid #0f172a; min-height: 28px; }
+    #personal-boss-grid::-webkit-scrollbar-thumb:hover { background: #67e8f9; }
+    #personal-boss-grid > button { padding: 3px 0; white-space: nowrap; }
+    #personal-boss-grid > button > :first-child { font-size: 15px; line-height: 17px; letter-spacing: -0.02em; }
+    @media (max-height: 499px) {
+      body:not(.is-portrait) #console-body:has(> #panel-boss:not(.hidden)) { --pb-up: 8px; }
+      body:not(.is-portrait) #personal-boss-grid .pb-cr { display: none; }
+      body:not(.is-portrait) #pb-box > #personal-boss-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      body:not(.is-portrait) #zone-summary { line-height: 15px; } body:not(.is-portrait) #zone-summary > * + * { margin-top: 0; }
+      body:not(.is-portrait) #zone-box > :first-child { margin-bottom: 2px; }
+      body:not(.is-portrait) #zone-box .zrw-acts { margin-top: 2px; row-gap: 4px; } body:not(.is-portrait) #zone-box .zrw-c > svg { width: 18px; height: 18px; } body:not(.is-portrait) #zone-box .zrw-c { line-height: 12px; }
+    }
+    @media (max-height: 499px) and (max-width: 767px) { /* 폭이 좁아 파티 보스 글이 두 줄이 되는 화면 */
+      body:not(.is-portrait) #console-body:has(> #panel-boss:not(.hidden)) { --pb-up: 26px; }
+      body:not(.is-portrait) #zone-box > :first-child > :first-child { font-size: 11px; letter-spacing: -0.03em; }
+    }
     /* 가로: 맵 폭을 넘지 않게. 좁으면 버튼 줄이 요약 아래로 내려간다(버튼 글자는 접지 않음) */
     #selection-info {
       max-width: calc(100% - 1.5rem);
@@ -1162,8 +1187,9 @@
     body .bg-cyan-600 { background-color: #0e7490; }    /* 활성 버튼 흰 글자 3.7 → 5.4:1 */
     .text-\[8px\], .text-\[9px\], .text-\[10px\] { font-size: 11px !important; }  /* 본문 11px 이상(38-2) */
     .icon-sub { font-size: 10px !important; }  /* 아이콘 아래 타이머 배지(아이콘 폭 24.7px 안) */
-    .pb-hp, .pb-cr { font-size: 11px !important; line-height: 1.15; letter-spacing: -0.02em; } /* 개인 보스 5열 카드: 11px 하한(기획 .138 수정 ①) — 좁으면 숫자 · HP, 「치명 저항」 · n%로 2줄 */
-    .pb-hp b, .pb-cr b { font-weight: inherit; white-space: nowrap; display: inline-block; }
+    .pb-hp, .pb-cr { font-size: 11px !important; line-height: 13px; letter-spacing: -0.02em; } /* 개인 보스 5열 카드: 11px 하한(기획 .138 수정 ①) — 좁으면 「HP」 글자를 빼고 「치명 저항」은 방패 그림으로(한 줄 유지) */
+    .pb-hp b, .pb-cr b { font-weight: inherit; white-space: nowrap; }
+    .pb-cr svg { display: none !important; } .pb-cr b + b { margin-left: 3px; }
     .map-card__num, .map-card__eq { font-size: 11px !important; }
     body .bg-amber-600\/90 { background-color: rgb(120 53 15 / 0.95); } /* 선택된 허수아비 카드: 밝은 주황 위 분홍 · 흰 글자 2.0~3.8 → 5:1 이상(테두리 · 링으로 선택 표시 유지) */
     body .bg-amber-600 { background-color: #b45309; }   /* 활성 탭(주황) 흰 글자 3.2 → 5.0:1 */
@@ -1267,7 +1293,6 @@
     .pbc-badge { display: inline-flex; align-items: center; margin-left: 2px; font: 800 10px/12px system-ui, sans-serif; color: #fde047; vertical-align: 1px; font-variant-numeric: tabular-nums; }
     .pbc-badge .pbc-star { width: 11px; height: 11px; }
     .pbc-badge.pbc-off { color: #94a3b8; }
-    .pbc-row { display: inline-flex; align-items: center; gap: 2px; flex: none; }
     .pbc-meter { display: inline-flex; align-items: center; gap: 5px; font: 800 11px/1 system-ui, sans-serif; color: #fde047; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .pbc-meter.pbc-off { color: #94a3b8; }
     .pbc-pips { display: grid; grid-template-columns: repeat(var(--cols, 10), 6px); grid-auto-rows: 8px; gap: 2px; }
@@ -1279,18 +1304,34 @@
     .pbc-pip.over { background: linear-gradient(#fdba74, #ea580c); box-shadow: 0 0 4px rgba(249, 115, 22, .8); } /* 11~15칸 = 앞 칸부터 주황으로 덮음 */
     .pbc-meter.is-over .pbc-n { color: #fb923c; }
     #pb-box { container-type: inline-size; }
-    body.is-portrait #zone-summary > * + * { margin-top: 0; }
-    body.is-portrait #personal-boss-grid > button { padding-left: 0; padding-right: 0; } /* 일본어 「クリティカル耐性」 3px 넘침 */
-    .pb-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 7px; margin-bottom: 8px; min-height: 28px; }
-    .pb-head .pbc-n { min-width: 36px; } .pb-head .pbm { width: 92px; } .pb-head .pbm > b { flex: 1; min-width: 0; } /* 값이 바뀌어도 폭 고정 = 한 줄 ↔ 두 줄로 안 튐 */
-    .pb-head__t { display: flex; align-items: center; gap: 5px; flex: 1000 1 auto; min-width: 0; }
-    .pb-head__t > .buff-info-btn { margin-left: auto; flex: none; z-index: 1; }
-    .pb-head__t > .buff-info-btn::after { inset: -20px -27px -9px 0; } /* 왼쪽은 현상수배 버튼과 안 겹치게 좁히고 오른쪽(표시뿐인 별 칸) 위로 넓힘 */
-    @container (max-width: 520px) { .pb-head__t > .buff-info-btn::after { inset: -20px -14px -9px; } }
-    .pb-head__t > .pbb-btn::before { content: ""; position: absolute; inset: -15px -9px -5px -11px; }
-    .pb-head__t > .pbb-btn { z-index: 1; }
-    .pb-head .pbc-row { flex: 1 0 auto; gap: 7px; justify-content: space-between; }
-    .pb-head .pbc-row > .pbk { margin-left: 7px; }
+    body.is-portrait #zone-summary { line-height: 15px; } body.is-portrait #zone-summary > * + * { margin-top: 0; }
+    body.is-portrait #zone-box > :first-child { margin-bottom: 2px; }
+    body.is-portrait #zone-box .zrw-acts { margin-top: 2px; row-gap: 4px; } body.is-portrait #zone-box .zrw-c > svg { width: 18px; height: 18px; } body.is-portrait #zone-box .zrw-c { line-height: 12px; }
+    body.is-portrait #personal-boss-grid > button { padding: 2px 0; }
+    .pb-head { flex: none; display: flex; align-items: center; gap: 7px; margin-bottom: 6px; height: 28px; white-space: nowrap; } /* 12-23 .298: 언제나 한 줄 — 좁으면 칸 막대부터 숨긴다(「10/10」은 남김) */
+    .pb-head > * { flex: none; }
+    .pb-head > #pb-title { flex: 1 1 auto; min-width: 0; font-size: 13px; }
+    .pb-head .pbc-n { min-width: 36px; } .pb-head .pbm { width: 92px; } .pb-head .pbm > b { flex: 1; min-width: 0; } /* 값이 바뀌어도 폭 고정 */
+    .pb-head > .buff-info-btn { margin-left: 0; width: 20px; height: 20px; }
+    /* 누르는 크기 44px — 위로 넓힌다(아래는 보스 칸). 옆 버튼과 겹치지 않게 좌우를 나눔 */
+    .pb-head > .buff-info-btn { z-index: 1; } .pb-head > .buff-info-btn::after { inset: -16px -17px -10px -9px; }
+    .pb-head .pbm > button::after, .pb-head .pbk::after { inset: -11px 0 -7px; }
+    .pb-head .pbm > button:first-child::after { left: -15px; } .pb-head .pbm > button:last-child::after { left: -12px; right: -3px; }
+    @container (max-width: 480px) { .pb-head .pbc-pips { display: none; } }
+    @container (max-width: 520px) {
+      #personal-boss-grid > button > :first-child { font-size: 13px; line-height: 15px; }
+      #personal-boss-grid .pb-u, #personal-boss-grid .pb-crl { display: none; }
+      #personal-boss-grid .pb-cr svg { display: inline-block !important; }
+    }
+    @container (max-width: 700px) { :lang(ja) #personal-boss-grid .pb-crl { display: none; } :lang(ja) #personal-boss-grid .pb-cr svg { display: inline-block !important; } }
+    @container (max-width: 385px) {
+      .pb-head { gap: 5px; } .pb-head > #pb-title { font-size: 12px; letter-spacing: -0.02em; } .pb-head > #pb-title svg { display: none !important; }
+      .pb-head .pbc-meter { margin-right: 2px; gap: 3px; } .pb-head .pbc-n { min-width: 34px; }
+      .pb-head .pbm { width: 74px; } .pb-head .pbm > button { width: 22px; } .pb-head .pbm > button:first-child::after { left: -16px; right: -7px; } .pb-head .pbm > button:last-child::after { left: -20px; right: -3px; } .pb-head .pbm > b { min-width: 0; } .pb-head .pbm.is-on > b { font-size: 14px; }
+      .pb-head .pbk { padding: 0 4px; gap: 2px; }
+      #personal-boss-grid > button > :first-child { letter-spacing: -0.04em; }
+    }
+    @container (max-width: 325px) { .pb-head { gap: 3px; } .pb-head .pbc-meter { margin-right: 4px; } .pb-head > #pb-title { font-size: 11px; letter-spacing: -0.04em; } }
     .pbm { display: inline-flex; align-items: center; height: 28px; border-radius: 9px; background: rgba(2, 6, 23, .7); border: 1px solid #475569; }
     .pbm > button { position: relative; width: 30px; height: 26px; display: inline-flex; align-items: center; justify-content: center; color: #fde047; touch-action: manipulation; }
     .pbm > button::after { content: ""; position: absolute; inset: -9px 0; }
@@ -1335,12 +1376,6 @@
     .zbh-row > div { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; /* 일본어 「ルーンチケット」가 375에서 한 줄에 들어가는 폭 */ }
     .zbh-c { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; line-height: 14px; text-align: center; color: #e2e8f0; min-width: 0; overflow-wrap: anywhere; }
     .zbh-c > svg { width: 30px; height: 30px; display: block; }
-    .pbb-btn { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; background: linear-gradient(#78350f, #451a03); border: 1.5px solid #fbbf24; box-shadow: 0 0 6px rgba(251, 191, 36, .6); animation: pbbGlow 1.6s ease-in-out infinite; }
-    .pbb-btn::after { content: ""; position: absolute; inset: -2px; border-radius: 9px; border: 2px solid #fde68a; opacity: 0; animation: pbbRing 1.6s ease-out infinite; pointer-events: none; }
-    .pbb-btn svg { width: 18px; height: 18px; display: block; }
-    @keyframes pbbGlow { 50% { box-shadow: 0 0 12px rgba(251, 191, 36, .95); border-color: #fde68a; } }
-    @keyframes pbbRing { 0% { opacity: .85; transform: scale(1); } 100% { opacity: 0; transform: scale(1.35); } }
-    @media (prefers-reduced-motion: reduce) { .pbb-btn, .pbb-btn::after { animation: none; } }
     .pb-nochg { filter: grayscale(1); opacity: .5; cursor: not-allowed; }
     .pbc-help__ex { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 8px 6px; margin-bottom: 10px; border-radius: 10px; background: rgba(2, 6, 23, .55); border: 1px solid #1e293b; }
     .sel-detail-btn { position: relative; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; color: #94a3b8; background: rgba(30, 41, 59, 0.8); border: 1px solid #334155; }
@@ -1905,14 +1940,13 @@
       <div id="panel-boss" class="hidden grid-cols-1 md:grid-cols-2 gap-3 text-xs">
         <div id="pb-box" class="bg-slate-900/80 border border-rose-500/40 rounded-xl p-2.5">
           <div class="pb-head">
-            <span class="pb-head__t"><span id="pb-title" class="font-bold text-rose-400 min-w-0"><i data-ic="swords"></i></span>
-            <button type="button" id="pb-bounty-btn" class="pbb-btn hidden" onclick="openBounty()" aria-label="현상수배" data-tk-aria="event.tab.bounty"></button>
-            <button type="button" id="pbc-help-btn" class="buff-info-btn" onclick="openModal('pbcharge')" aria-label="경험치 충전" data-tk-aria="expcharge.title">?</button></span>
-            <span class="pbc-row"><span id="pb-charge" class="pbc-meter"><span class="pbc-star"></span><span class="pbc-pips"></span><b class="pbc-n">10/10</b></span><span class="pbm"><button type="button" onclick="pbMultStep(-1)" aria-label="−1"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M9 1.5 L3 6 L9 10.5 Z" fill="currentColor"/></svg></button><b>×1</b><button type="button" onclick="pbMultStep(1)" aria-label="+1"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 1.5 L9 6 L3 10.5 Z" fill="currentColor"/></svg></button></span><button type="button" id="pb-buy-btn" class="pbk" onclick="openPbBuy()"><span>+5</span><span class="pbk__c"></span><span class="pbk__n">3/3</span></button></span>
+            <span id="pb-title" class="font-bold text-rose-400"><i data-ic="swords"></i></span>
+            <span id="pb-charge" class="pbc-meter"><span class="pbc-star"></span><span class="pbc-pips"></span><b class="pbc-n">10/10</b></span><span class="pbm"><button type="button" onclick="pbMultStep(-1)" aria-label="−1"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M9 1.5 L3 6 L9 10.5 Z" fill="currentColor"/></svg></button><b>×1</b><button type="button" onclick="pbMultStep(1)" aria-label="+1"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 1.5 L9 6 L3 10.5 Z" fill="currentColor"/></svg></button></span><button type="button" id="pb-buy-btn" class="pbk" onclick="openPbBuy()"><span>+5</span><span class="pbk__c"></span><span class="pbk__n">3/3</span></button>
+            <button type="button" id="pbc-help-btn" class="buff-info-btn" onclick="openModal('pbcharge')" aria-label="경험치 충전" data-tk-aria="expcharge.title">?</button>
           </div>
           <div id="personal-boss-grid" class="grid grid-cols-5 sm:grid-cols-6 gap-1.5 max-h-32 overflow-y-auto pr-0.5"></div>
         </div>
-        <div class="bg-slate-900/80 border border-purple-500/40 rounded-xl p-2.5">
+        <div id="zone-box" class="bg-slate-900/80 border border-purple-500/40 rounded-xl p-2.5">
           <div class="flex items-center justify-between mb-2">
             <span class="font-bold text-purple-300"><i data-ic="shield"></i> <span data-tk="zone.panel_title">파티 보스 존 (1인 1기 · 최대 4인)</span></span>
             <button type="button" class="buff-info-btn shrink-0" onclick="openModal('zbhelp')" aria-label="파티 보스" data-tk-aria="zone.help_title">?</button>
@@ -2576,7 +2610,7 @@
         party: { pow: 0.774, capPct: 15 } // 보상당 % = min(capPct, Lv^pow) · low 티켓 1장
       },
       golden: { pct: 3, countRows: [[0, 20], [1, 40], [2, 30], [3, 10]], boxRows: [[-1, 30], [0, 65], [1, 5]], expMult: 5 }, // 개인 보스 대박: 처치당 pct% · 상자 개수 · 등급(같은 급 허수아비 동급 상자 기준 ±)
-      bounty: { waitMin: 10, boxCountRows: [[0, 65], [1, 30], [2, 5]], pickSpan: 3, expMultMin: 1.5, expMultMax: 3 } // 현상수배(개인 보스 처치) 상자 = 대박 등급표
+      bounty: { waitMin: 10, boxCountRows: [[0, 65], [1, 30], [2, 5]], pickSpan: 2, expMultMin: 1.8, expMultMax: 2.2 } // 현상수배(개인 보스 처치) 상자 = 대박 등급표
     };
     const DT = DROP_TUNING;
     // 30-2: 110 → 111 · 111 → 112는 「봉인 강」 — 고정 확률(어떤 보정도 없음) · 자동/일괄 강화 제외 · 수동 단건 + 확인
@@ -9021,22 +9055,22 @@
     function getTotalDPS(res = currentTargetCritRes()) {
       return getHuntBaseDPS() * critFactor(res);
     }
+    function unitsBaseDPS(units) { // 이 유닛들이 사냥할 때의 DPS(치명 전 · 지휘관 · 부관 제외)
+      const atkMult = getAtkMult();
+      const aspdMult = getAspdMult();
+      let sum = 0;
+      for (const u of units) {
+        const cfg = UNITS_DB[u.tier - 1];
+        if (cfg) sum += cfg.atk * atkMult * unitAtkSegMult(u.tier) * (cfg.aspd * aspdMult); // 43
+      }
+      return sum;
+    }
     function getHuntBaseDPS() {
       const now = performance.now();
       if (now - cachedDpsTimestamp < 60 && cachedTotalDPS >= 0) {
         return cachedTotalDPS;
       }
-      const atkMult = getAtkMult();
-      const aspdMult = getAspdMult();
-      const avgCritFactor = 1;
-
-      let sum = 0;
-      for (const u of huntFighters()) {
-        const cfg = UNITS_DB[u.tier - 1];
-        if (cfg) {
-          sum += cfg.atk * atkMult * unitAtkSegMult(u.tier) * (cfg.aspd * aspdMult) * avgCritFactor; // 43
-        }
-      }
+      const sum = unitsBaseDPS(huntFighters());
       cachedTotalDPS = sum;
       cachedDpsTimestamp = now;
       return sum;
@@ -15852,16 +15886,16 @@
                   C.tl += E.crt * P; C.cr += E.cr * P;
                 }
               }
-              // 19-H 현상수배: 수령 10분 뒤 발주 → 초록(권장 DPS 이상) 최고 단계·아래 2단계 중 균등 1종을 1회 처치(전투 30초 이내는 무시) → 바로 수령
+              // 19-H 현상수배: 수령 10분 뒤 발주 → 초록(권장 DPS 이상) 최고 단계 · 바로 아래 단계 중 균등 1종을 1회 처치(전투 30초 이내는 무시) → 바로 수령
               ev.b += dt;
               if (ev.b >= (BOUNTY_WAIT_MS / 1000) * evMul) {
-                // 12-18 T-19 실게임 방식(bountyIssueSpec): 의뢰 보스 = 그 단계 개인 보스 원래 스펙 · 단계 = min(최고 처치 단계(없으면 1), 지금 DPS로 22.1초 안에 잡는 가장 높은 단계) · 없으면 발급하지 않고 다시 5분 대기
+                // 12-18 T-19 실게임 방식(발급 규칙과 같은 함수): 의뢰 보스 = 그 단계 개인 보스 원래 스펙 · 단계 = min(최고 처치 단계(없으면 1), 지금 DPS로 22.1초 안에 잡는 가장 높은 단계) · 없으면 발급하지 않고 다시 5분 대기
                 //  칸이 있어야 소환(칸 0이면 칸이 찰 때까지 미룸 · acq.bountyNoChg) · 처치 = 1칸 소모 + 그 단계 개인 보스 처치 경험치(handleBossDefeated) + 의뢰 보상(최고 처치 단계 표)
                 if (!(Number(sim.pbChg) >= 1)) { if (!ev.bWait) { ev.bWait = true; acq.bountyNoChg = (acq.bountyNoChg || 0) + 1; } ev.b = (BOUNTY_WAIT_MS / 1000) * evMul; } // 의뢰 1건당 1회로 센다
                 else {
                   ev.b = 0; ev.bWait = false; L.bounty++; bf("u_bounty");
-                  // 12-18 .256: 실게임과 같은 선택(pickBountyStage) — 녹색 = 봇 개인 보스 처치 판정과 같은 식(권장 DPS = 방어 + 체력 ÷ 제한 시간) · G~G−2 균등 · 없으면 1
-                  const st = pickBountyStage((bb) => dpsVs(bossCritResist(bb)) * cBdm >= bb.defenseDPS + bb.hp / bb.fightWindowSec);
+                  // 12-18 .256: 실게임과 같은 선택(bountyPick) — 녹색 = 봇 개인 보스 처치 판정과 같은 식(권장 DPS = 방어 + 체력 ÷ 제한 시간) · G · G−1 균등(G를 간신히 넘으면 G−1) · 없으면 1
+                  const st = bountyPick((bb) => (dpsVs(bossCritResist(bb)) * cBdm) / (bb.defenseDPS + bb.hp / bb.fightWindowSec));
                   if (!st) { L.bounty--; acq.bountyNone = (acq.bountyNone || 0) + 1; } else {
                   sim.pbChg -= 1; kills++; acq.pbossKills++; acq.bountyKills = (acq.bountyKills || 0) + 1;
                   sim.exp += PERSONAL_BOSSES[st - 1].rewardExp * (opts.expMult || 1) * pbExpMult() * playerExpMult(); // 개인 보스 처치 경험치(칸 소모)
@@ -16695,8 +16729,8 @@
       { const bt = sca.bounty && typeof sca.bounty === "object" ? sca.bounty : {};
         const raw = Math.floor(num(bt.stage));
         const st = raw >= 1 && raw <= PERSONAL_BOSS_COUNT ? raw : 0; // 범위 밖 = 의뢰 없음(대기)
-        sca.bounty = { stage: st, issuedAt: num(bt.issuedAt), done: st > 0 && bt.done === true, nextAt: num(bt.nextAt), seen: bt.seen === true, ...(bt.v === 2 ? { v: 2 } : {}), ...(st > 0 && bt.done === true && num(bt.m) >= 2 ? { m: Math.min(PB_MULT_MAX, Math.floor(num(bt.m))) } : {}) }; // m = 처치 때 배수(지급 대기 중에만 · 지시서 53)
-        } // 12-18 T-19: v 2 = 원래 스펙 규칙으로 발급한 의뢰(없는 진행 중 의뢰는 즉시 재발급)
+        sca.bounty = { stage: st, issuedAt: num(bt.issuedAt), done: st > 0 && bt.done === true, nextAt: num(bt.nextAt), seen: bt.seen === true, ...(bt.v === 2 ? { v: 2 } : {}), ...(st > 0 && num(bt.cap) >= 1 ? { cap: Math.floor(num(bt.cap)), capG: Math.floor(num(bt.capG)) } : {}), ...(st > 0 && bt.done === true && num(bt.m) >= 2 ? { m: Math.min(PB_MULT_MAX, Math.floor(num(bt.m))) } : {}) }; // m = 처치 때 배수(지급 대기 중에만 · 지시서 53)
+        } // 12-18 T-19: v 2 = 원래 스펙 규칙으로 발급한 의뢰(없는 진행 중 의뢰 = 단계 그대로 새 규칙으로) · cap · capG = 처치 실패 뒤 상한
       const ach = sca.achievements && typeof sca.achievements === "object" ? sca.achievements : {};
       sca.achievements = {};
       for (const a of ACHIEVEMENTS) if (Number(ach[a.id]) > 0) sca.achievements[a.id] = Number(ach[a.id]);
@@ -21445,7 +21479,7 @@
       }
     ];
     // 지시서 19-H 긴급 현상수배: 처음 시작 / 마지막 수령 + 10분(12-23 · 서버 시각) → 초록 테두리 개인 보스 중 무작위 1종 처치 의뢰
-    //  보상 = 그 보스 경험치 × 1.5~3(완료 순간이 아니라 수령 순간 굴림 — 결과 전 비노출 §0) + 그 보스 대박 드롭 상자표로 0~2개(30/50/20)
+    //  보상 = 그 보스 경험치 × 1.8~2.2(완료 순간이 아니라 수령 순간 굴림 — 결과 전 비노출 §0) + 그 보스 대박 드롭 상자표로 0~2개(30/50/20)
     //  저장 bounty = { stage(0 = 대기), issuedAt, done, nextAt(다음 발주 서버 시각), seen(새 의뢰 확인) }
     //  12-22 지시서 50 §9: 이벤트 탭이 아니라 전용 팝업(#bounty-modal) — 여는 곳 = 보스 탭 현상수배 버튼 · 퀘스트 「이동」. 이벤트 버튼의 레드닷 · 남은 시간 · 바로 열리는 탭 계산에는 들어가지 않는다
     function isBountyOpen() {
@@ -21454,6 +21488,7 @@
     }
     window.openBounty = function () {
       if (outGameDefer("bounty", () => window.openBounty())) return;
+      bountyRefreshCheck(serverNowMs(), true);
       const b = state.sca.bounty;
       if (b && b.stage > 0 && !b.seen) { b.seen = true; scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname); }
       document.getElementById("bounty-modal")?.classList.remove("hidden");
@@ -21469,14 +21504,19 @@
     const BOUNTY_EXP_MULT_MIN = DT.bounty.expMultMin;
     const BOUNTY_EXP_MULT_MAX = DT.bounty.expMultMax;
     const BOUNTY_BOX_COUNT_ROWS = DT.bounty.boxCountRows;
-    // 발주 대상(테스터 12-08 개정): 초록 테두리(권장 DPS 이상) 중 가장 높은 단계 G와 그 아래 두 단계(G, G−1, G−2) 중 균등 1종.
+    // 발주 대상(테스터 12-08 개정 · 12-23 .298): 초록 테두리(권장 DPS 이상) 중 가장 높은 단계 G와 바로 아래 단계(G−1) 중 균등 1종.
     //  1단계 ~ G 전체에서 고르던 종전 방식은 대부분 너무 쉬운 보스가 걸려 보상이 무의미했다. 초록이 없으면 1단계
     const BOUNTY_PICK_SPAN = DT.bounty.pickSpan;
-    function pickBountyStage(isGreen) {
-      let top = 0;
-      for (const b of PERSONAL_BOSSES) if (b.stage > top && isGreen(b)) top = b.stage;
-      if (!top) return 1;
-      const rows = [];
+    //  ratio(보스) = 내 DPS ÷ 권장 DPS(1 이상 = 초록). 기준 단계를 간신히 넘으면(1.05배 미만) 치명 운으로 질 수 있어 그 −1만 준다
+    const BOUNTY_SAFE_RATIO = 1.05;
+    function bountyTop(ratio) { // 초록 최고 단계(없으면 1)
+      let top = 1;
+      for (const b of PERSONAL_BOSSES) if (b.stage > top && ratio(b) >= 1) top = b.stage;
+      return top;
+    }
+    function bountyPick(ratio, cap = Infinity) { // 기준 단계(상한 cap 안) 또는 그 −1 중 균등 · 1단계가 하한 — 발급 · 하향 · 상향 · 봇 공용
+      const top = Math.max(1, Math.min(bountyTop(ratio), cap)), rows = [];
+      if (top > 1 && ratio(PERSONAL_BOSSES[top - 1]) < BOUNTY_SAFE_RATIO) return top - 1;
       for (let st = top; st > Math.max(0, top - BOUNTY_PICK_SPAN); st--) rows.push([st, 1]);
       return rollWeighted(rows);
     }
@@ -21489,46 +21529,101 @@
     //  DPS = 군단 DPS(그 보스 치명 저항) × 개인 보스 피해 − 그 보스 방어(관통 반영) — 실제 전투 · 권장 DPS와 같은 식
     const BOUNTY_KILL_SEC = (BOUNTY_FIGHT_SEC - BOUNTY_APPROACH_SEC) * BOUNTY_HP_RATIO;
     // 12-18 사용자 피드백(.256): 단계 선택은 12-08 규칙으로 되돌림 — 개인 보스 탭과 같은 녹색 판정(personalBossDpsGrade === "ok" = 권장 DPS 이상)의 최고 단계 G 기준
-    //  G · G−1 · G−2 중 균등 1종(pickBountyStage · DT.bounty.pickSpan) · 녹색 없으면 1단계 · 최고 처치 단계 · 22.1초 상한은 걷음(.250에서 선택 규칙까지 바꾼 것은 범위 초과)
+    //  G · G−1 중 균등 1종(bountyPick · DT.bounty.pickSpan) · 녹색 없으면 1단계 · 최고 처치 단계 · 22.1초 상한은 걷음(.250에서 선택 규칙까지 바꾼 것은 범위 초과)
     //  보스 = 그 단계 개인 보스 원래 스펙(T-19 유지) · 개인 보스 탭에는 단계 잠금이 없다(전체 비활성만)
-    function bountyIssueSpec() {
-      return { stage: pickBountyStage((b) => personalBossDpsGrade(b) === "ok") };
+    // 12-23 .298 의뢰 단계 규칙(사용자 지시) — 유닛을 대부분 잃어도 잡을 수 있는 단계로 내려오고, 잠시 옮길 때는 내려가지 않는다
+    //  ga = 지금 사냥 중인 유닛 DPS로 본 초록 최고 단계 · gp = 본진 + 사냥터 유닛을 강한 순으로 정원까지 채웠을 때(파티 보스에 보낸 유닛 제외) · 초록이 없으면 1
+    //  확인 = 30초마다 · 현상수배 창을 열 때 · 의뢰 보스 처치 실패 직후(싸우는 중에는 안 바꿈). 저장은 단계가 바뀐 때만 · 토스트 · 팝업 없음 · seen 유지
+    //  cap · capG(저장) = 처치 실패 뒤 상한(실패 단계 − 1) · 실패 때의 gp — gp가 그보다 오르거나 의뢰를 끝내면 풀린다
+    const BOUNTY_REFRESH_MS = 30 * 1000;
+    let bountyChkAt = -1e9, bountyLowAt = 0, bountyBusyAt = 0, bountyLowGp = 0; // 마지막 30초 확인 때 · 「의뢰 > ga」를 처음 본 때 · 「이동 중」을 처음 본 때 · ④로 내렸을 때의 gp(기기 경과 시간 · 저장 안 함)
+    const bountyPos = new WeakMap(); // 사냥터 안 유닛의 직전 위치 — 목적지에 못 닿고 멈춘 유닛을 이동 중으로 세지 않으려고
+    function bountyDpsReady() {
+      const now = performance.now();
+      let n = 0, moving = false;
+      for (const u of state.units) {
+        const h = huntState(u);
+        if (h === "zone" || h === "base") continue;
+        n++;
+        if (h !== "hunt" || !u.inHunt) { moving = true; continue; } // 걸어 들어가는 중 · 돌아가는 중 · 입장 대기
+        const p = bountyPos.get(u), far = Math.hypot(u.tx - u.x, u.ty - u.y) > 2;
+        if (p && now - p.t < 100) { if (p.mv) moving = true; continue; }
+        const mv = far && (!p || Math.hypot(u.x - p.x, u.y - p.y) > 1);
+        bountyPos.set(u, { x: u.x, y: u.y, t: now, mv });
+        if (mv) moving = true;
+      }
+      return n > 0 && !moving;
     }
-    // 12-17 현상수배 안전장치(사용자 결정 · T-16): 활성 의뢰를 발급 3분 안에 처치하지 못했으면 다시 발급(최고 처치 단계 · 지금 DPS) · hp 없는 옛 의뢰는 즉시
-    //  의뢰 보스와 싸우는 중이면 전투가 끝난 뒤 · 토스트 · 팝업 없음(포스터 · 강조 버튼만) · seen 유지 · 칸 · 보상 · 5분 대기 규칙은 그대로
-    const BOUNTY_REFRESH_MS = 3 * 60 * 1000;
-    function bountyReissue(now) {
-      const b = state.sca.bounty;
-      if (!b || !(b.stage > 0) || b.done) return false;
-      const sp = bountyIssueSpec(), t = Math.round(now != null ? now : Date.now());
-      const { hp: _oldHp, ...rest } = b; // 12-18: 옛 별도 체력 필드는 버린다
-      state.sca.bounty = sp ? { ...rest, stage: sp.stage, issuedAt: t, done: false, v: 2 } : { stage: 0, issuedAt: 0, done: false, nextAt: t + bountyWaitMs(), seen: false }; // 잡을 단계가 없으면 의뢰를 거두고 대기
+    function bountyBase() { // 지금 기준값 { ready, ga, gp } · ra · rp = 그 기준의 ratio
+      const mk = (base) => (b) => personalBossMyDPS(b, base) / personalBossRecommendDPS(b);
+      const best = state.units.filter((u) => !u.inZone).sort((a, b) => b.tier - a.tier).slice(0, getHuntCap());
+      const ra = mk(getHuntBaseDPS()), rp = mk(unitsBaseDPS(best));
+      return { ready: bountyDpsReady(), ga: bountyTop(ra), gp: bountyTop(rp), ra, rp };
+    }
+    const bountyNowRatio = (B) => (B.ready ? B.ra : B.rp); // 사냥 유닛이 있고 이동 중이 아니면 ga, 아니면 gp
+    // 바꿀 기준(null = 그대로) — lowOk · busyOk = 「의뢰 > ga」 · 「이동 중」이 30초 간격으로 2번째
+    function bountyTarget(stage, B, cap, lowOk, busyOk) {
+      if (stage > B.gp) return B.ready && B.ga <= B.gp ? B.ra : B.rp; // ① 가진 유닛을 다 채워도 못 잡는다 = 바로 하향
+      if (!B.ready) return busyOk && B.gp > bountyLowGp && stage < Math.min(B.gp, cap) - 1 ? B.rp : null; // ③ 사냥 유닛 없음 · 이동 중 = 유지. 계속되면 gp 기준으로 상향만(④로 내린 적이 있으면 gp가 그때보다 올라야 — 오르내림 반복 방지)
+      if (stage > B.ga) return lowOk ? B.ra : null; // ④
+      return stage < Math.min(B.ga, cap) - 1 ? B.ra : null; // ⑤ · ⑥
+    }
+    function bountySetStage(b, stage, now) {
+      state.sca.bounty = { ...b, stage, issuedAt: Math.round(now != null ? now : Date.now()) };
+      bountyLowAt = bountyBusyAt = 0;
       scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
-      try { syncBountyPane(); } catch (e) {}
+      try { syncBountyPane(); } catch (e) {} // 창이 열려 있으면 그림 · 이름을 그 자리에서(누르는 순간 보이던 단계 = 소환되는 단계)
+    }
+    function bountyFix(b) { // 옛 규칙 의뢰(판 표시 v 2 없음 · 별도 체력 hp) → 단계는 그대로 새 규칙으로. 단계가 맞는지는 다음 확인이 본다
+      const { hp: _oldHp, ...rest } = b;
+      return (state.sca.bounty = { ...rest, v: 2 });
+    }
+    // 반환 = 단계가 바뀌었나. force = 30초를 기다리지 않음(창을 열 때)
+    function bountyRefreshCheck(now, force) {
+      let b = state.sca.bounty;
+      if (!b || !(b.stage > 0) || b.done) return false;
+      if (state.personalBoss && state.personalBoss.bounty) return false;
+      if (b.v !== 2) b = bountyFix(b);
+      const t = performance.now();
+      if (!force && t - bountyChkAt < BOUNTY_REFRESH_MS) return false;
+      if (!force) bountyChkAt = t;
+      const B = bountyBase();
+      if (b.cap && B.gp > b.capG) { const { cap: _c, capG: _g, ...rest } = b; b = state.sca.bounty = rest; }
+      const low = B.ready && b.stage > B.ga, again = (at) => at > 0 && t - at >= BOUNTY_REFRESH_MS;
+      const r = bountyTarget(b.stage, B, b.cap || Infinity, low && again(bountyLowAt), !B.ready && again(bountyBusyAt));
+      if (!low) bountyLowAt = 0; else if (!bountyLowAt) bountyLowAt = t;
+      if (B.ready) bountyBusyAt = 0; else if (!bountyBusyAt) bountyBusyAt = t;
+      if (!r) return false;
+      const st = bountyPick(r, b.cap || Infinity);
+      if (st === b.stage) return false;
+      if (low && b.stage <= B.gp) bountyLowGp = B.gp;
+      bountySetStage(b, st, now);
       return true;
     }
-    function bountyRefreshCheck(now) {
+    // ② 의뢰 보스 처치 실패(시간 초과): B = 전투가 끝나기 직전의 기준값 → 실패한 단계보다 최소 1단계 낮게
+    function bountyOnFail(stage, B) {
       const b = state.sca.bounty;
-      if (!b || !(b.stage > 0) || b.done) return;
-      if (state.personalBoss && state.personalBoss.bounty) return; // 진행 중인 의뢰 전투는 무효로 만들지 않는다
-      if (b.v !== 2) { bountyReissue(now); return; } // 12-18 T-19: 옛 규칙(별도 체력) 의뢰 = 판 표시(v 2) 없음 → 즉시 새 규칙으로
-      if (now != null && Number(b.issuedAt) > 0 && now - Number(b.issuedAt) >= BOUNTY_REFRESH_MS) bountyReissue(now);
+      if (!b || b.stage !== stage || b.done) return;
+      const cap = Math.max(1, stage - 1), nb = { ...b, cap, capG: B.gp };
+      const st = bountyPick(bountyNowRatio(B), cap);
+      if (st === stage) { state.sca.bounty = nb; return; } // 1단계 = 하한
+      bountySetStage(nb, st, serverNowMs());
     }
     function tickBounty() {
       const b = state.sca.bounty;
       if (!b) return;
       const now = serverNowMs();
       if (now != null && b.stage > 0 && b.done) { grantBounty(true); return; } // 사용자 12-08: 처치 시 서버 시각이 없었으면 확보되는 대로 자동 완료
-      bountyRefreshCheck(now); // 12-17 3분 리프레시 · 옛 의뢰 즉시
+      bountyRefreshCheck(now);
       if (now == null || b.stage > 0) return; // 서버 시각이 없으면 발주하지 않는다(19-B)
       if (!b.nextAt) { b.nextAt = Math.round(now + bountyWaitMs()); return; } // 처음 시작
       if (now < b.nextAt) return;
-      const sp = bountyIssueSpec();
-      if (!sp) { b.nextAt = Math.round(now + bountyWaitMs()); return; } // 12-18: 지금 DPS로 잡을 단계가 없으면 발급하지 않고 다시 대기
-      const stage = sp.stage;
+      const B = bountyBase(), stage = bountyPick(bountyNowRatio(B));
+      bountyChkAt = performance.now();
+      bountyLowAt = bountyBusyAt = bountyLowGp = 0;
       state.sca.bounty = { stage, issuedAt: Math.round(now), done: false, nextAt: 0, seen: false, v: 2 };
       showToast(tkOr("bounty.arrived", "긴급 현상수배: {boss} 처치 의뢰가 들어왔어요", { boss: PERSONAL_BOSSES[stage - 1].name }), "info", "target", { full: true }); // 창이 열려 있어도 보스 이름이 끝까지(넘치면 두 줄)
-      bountyBtnFx = true; // 새 의뢰 = 버튼 등장 효과 1회(3분 재발급에는 없음)
+      bountyBtnFx = true; // 새 의뢰 = 버튼 등장 효과 1회(단계가 바뀔 때는 없음)
       scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
     }
     function bountyOnBossDefeated(stage) {
@@ -21585,9 +21680,7 @@
       const b = state.sca.bounty;
       if (!b || !b.stage || b.done) return;
       if (pbChgGet() < 1) { showToast(tkL("expcharge.help_3", "칸이 없으면 보스를 부를 수 없어요.").join(" "), "warn"); return; } // 12-17 충전 개편
-      if (b.v !== 2) bountyReissue(serverNowMs()); // 12-18 T-19: 옛 규칙 의뢰는 소환 전에 새 규칙으로 다시 발급
-      const nb = state.sca.bounty;
-      if (!nb || !(nb.stage > 0)) { syncBountyPane(); syncEventUI(); return; } // 지금 잡을 단계가 없어 의뢰가 거둬졌다
+      const nb = b.v !== 2 ? bountyFix(b) : b; // 옛 규칙 의뢰는 소환 전에 새 규칙으로
       window.closeBounty();
       window.summonPersonalBoss(nb.stage, { bounty: true }); // 12-18: 의뢰 보스 = 그 단계 개인 보스 원래 스펙
     };
@@ -25001,8 +25094,12 @@
       const h = getTotalDPS(res);
       return h > 0 ? (h * commanderDpsPct()) / 100 : 0;
     }
+    function armyDpsOf(base, res) { // 유닛 DPS(치명 전) → 군단 DPS(지휘관 · 부관 포함)
+      const h = base * critFactor(res);
+      return h > 0 ? h + (h * commanderDpsPct()) / 100 + adjHuntDps(h) : 0; // ADJ-CORE 훅: 부관 몫(지휘관이 들어가는 곳에 똑같이)
+    }
     function getArmyDPS(res = currentTargetCritRes()) {
-      return getTotalDPS(res) + getCommanderDPS(res) + getAdjDPS(res); // ADJ-CORE 훅: 부관 몫(지휘관이 들어가는 곳에 똑같이)
+      return armyDpsOf(getHuntBaseDPS(), res);
     }
     // 사냥 자리 = 사냥터 아래쪽 모서리(허수아비 뒤, 전선 대형 밖) · 대기 자리 = 본진 아래쪽 모서리(사냥터 경계 앞)
     // 기획 .189 후속 ①②: 지휘관이 「보이는 사냥터」 안에 몸 · 이름표 · 발밑 원까지 다 들어오는 자리 범위(월드)
@@ -26418,8 +26515,8 @@
       pGrid.innerHTML = PERSONAL_BOSSES.map((b) => `
         <button data-stage="${b.stage}" onclick="summonPersonalBoss(${b.stage})" class="sc-btn sc-btn-crimson py-1.5 px-0.5 rounded-lg text-center flex flex-col items-center border-2" title="${b.name} (${L10N_LANG === "ko" ? "제한 " : ""}${personalBossTimeLimit()}s · ${personalBossInfoLine(b)})">
           <span class="font-sc font-bold text-white">${tkOr("dummy.stage", "{n}단계", { n: b.stage })}</span>
-          <span class="pb-hp text-amber-200"><b>${formatNum(b.hp)}</b> <b>HP</b></span>${bossCritResist(b) > 0 ? `
-          <span class="pb-cr text-sky-300">${critResText(bossCritResist(b)).replace(/^(.*) (\S+)$/, "<b>$1</b> <b>$2</b>").replace("<b>クリティカル耐性", '<b style="letter-spacing:-.12em">クリティカル</b><b>耐性')}</span>` : ""}
+          <span class="pb-hp text-amber-200"><b>${formatNum(b.hp)}</b><b class="pb-u"> HP</b></span>${bossCritResist(b) > 0 ? `
+          <span class="pb-cr text-sky-300">${uiIcon("shield", 11)}${critResText(bossCritResist(b)).replace(/^(.*) (\S+)$/, '<b class="pb-crl">$1</b><b>$2</b>')}</span>` : ""}
         </button>
       `).join("");
       syncPersonalBossButtons();
@@ -26528,7 +26625,6 @@
         document.querySelectorAll("#pbc-tab .pbc-star, #pb-charge .pbc-star, #pbc-ban .pbc-star").forEach((e) => { e.innerHTML = star; });
         const pips = document.querySelector("#pb-charge .pbc-pips");
         if (pips && !pips.children.length) { for (let i = 0; i < c.max; i++) pips.appendChild(document.createElement("i")).className = "pbc-pip"; pbcPipLayout(pips, c.max); }
-        const bb = document.getElementById("pb-bounty-btn"); if (bb) { bb.innerHTML = qS(18, QACT.bounty); bb.setAttribute("aria-label", tk("event.tab.bounty")); }
         const hb = document.getElementById("pbc-help-btn"); if (hb) hb.setAttribute("aria-label", pbcT("expcharge.title", "경험치 충전"));
         pbcStarDone = true;
       }
@@ -26557,9 +26653,6 @@
           setText(ban.querySelector("b"), off ? "0" : "+" + formatNum(expPaid(Math.round(cfg.rewardExp * pbExpMult())) * Math.max(1, pb.mult || 1)));
         }
       }
-      // 12-17 보스 탭 현상수배 강조 버튼: 의뢰가 활성(처치 전)일 때만 · 누르면 현상수배 팝업
-      const bb = document.getElementById("pb-bounty-btn"), bo = state.sca && state.sca.bounty;
-      if (bb) toggleHidden(bb, !(bo && bo.stage > 0 && !bo.done));
       // 12-17 칸 0 = 소환 버튼 비활성 모양(현상수배 의뢰 소환) — 개인 보스 단계 버튼은 syncPersonalBossButtons
       const go = document.getElementById("bounty-summon-btn");
       if (go && !go.classList.contains("hidden")) { go.disabled = off; go.classList.toggle("pb-nochg", off); } // 보일 때 = 의뢰 중(처치 전)
@@ -26612,8 +26705,9 @@
       const c = PERSONAL_BOSSES.find((x) => x.stage === cfg.stage) || cfg;
       return Math.round(personalBossDefense(c) + c.hp / c.fightWindowSec);
     }
+    const personalBossMyDPS = (cfg, base) => armyDpsOf(base, bossCritResist(cfg)) * getPersonalBossDmgMult(); // 22-7: 그 보스 저항 기준 최종 치명 · base = 유닛 DPS
     function personalBossDpsGrade(cfg) {
-      const my = getArmyDPS(bossCritResist(cfg)) * getPersonalBossDmgMult(); // 22-7: 그 보스 저항 기준 최종 치명
+      const my = personalBossMyDPS(cfg, getHuntBaseDPS());
       const def = personalBossDefense(cfg);
       return my >= personalBossRecommendDPS(cfg) ? "ok" : my > def ? "mid" : "low";
     }
@@ -26632,9 +26726,8 @@
     };
     function syncPersonalBossButtons() {
       const grid = document.getElementById("personal-boss-grid");
-      // 21 보정 2-3): 제목의 제한 시간 = 실제 제한(카드·룬 pbTime 반영)
       const pbTitle = document.getElementById("pb-title");
-      if (pbTitle) setIconText(pbTitle, "swords", tkOr("pboss.panel_title", "개인 보스 (1~{max}단계 · 제한 {s}초)", { max: PERSONAL_BOSS_COUNT, s: personalBossTimeLimit() }));
+      if (pbTitle) setIconText(pbTitle, "swords", tkOr("ach.grp_boss", "개인 보스"));
       if (!grid || !grid.children.length) return;
       const cd = personalBossCooldown > 0;
       const busy = !!state.personalBoss;
@@ -26645,7 +26738,9 @@
         const grade = personalBossDpsGrade(cfg);
         btn.disabled = cd || busy || nochg;
         setClass(btn, `sc-btn sc-btn-crimson py-1.5 px-0.5 rounded-lg text-center flex flex-col items-center border-2 ${PB_GRADE_CLASS[grade]} ${cd ? "grayscale opacity-50" : ""}${nochg && !cd ? " pb-nochg" : ""}`);
-        setText(btn.querySelector(".pb-hp"), cd ? `${personalBossCooldown.toFixed(1)}` : `${formatNum(cfg.hp)} HP`);
+        const hp = btn.querySelector(".pb-hp");
+        setText(hp.children[0], cd ? personalBossCooldown.toFixed(1) : formatNum(cfg.hp));
+        setText(hp.children[1], cd ? "" : " HP");
         const tip = `${cfg.name} (${L10N_LANG === "ko" ? "제한 " : ""}${personalBossTimeLimit()}s · ${personalBossInfoLine(cfg)})`; // 카드·룬이 바뀌면 방어 · 권장도 따라 바뀐다
         if (btn.title !== tip) btn.title = tip;
       }
@@ -29248,8 +29343,10 @@
       if (state.personalBoss) {
         state.personalBoss.timer -= dt;
         if (state.personalBoss.timer <= 0) {
+          const failB = state.personalBoss.bounty ? bountyBase() : null, failSt = state.personalBoss.stage; // 유닛이 다시 모이기 전 값
           showToast(tkOr("pboss.timeout", "{boss} 제한시간({s}초) 초과! 허수아비로 돌아가요", { boss: state.personalBoss.fullName || state.personalBoss.name, s: state.personalBoss.limit || 30 }), "error", "alarm");
           endPersonalBoss();
+          if (failB) bountyOnFail(failSt, failB);
         }
       }
 
@@ -29520,7 +29617,9 @@
         } else {
           farmSec -= Math.min(gap, state.personalBoss.timer);
           bossNote = ` · ${tk("resume.boss_timeout")}`;
+          const failB = state.personalBoss.bounty ? bountyBase() : null, failSt = state.personalBoss.stage;
           endPersonalBoss();
+          if (failB) bountyOnFail(failSt, failB);
         }
         personalBossCooldown = Math.max(0, personalBossCooldown - Math.max(0, farmSec));
       }
@@ -30198,13 +30297,15 @@
       for (const b of PERSONAL_BOSSES) if (personalBossDpsGrade(b) === "ok") best = b.stage;
       return best;
     }
+    //  탭을 열 때 한 번만 부른다(그 뒤 유저가 움직인 자리는 건드리지 않음). 줄 경계에 맞춰 위쪽 줄이 잘리지 않게 — 2줄이 보이면 아랫줄, 3줄이면 가운데 줄
     function scrollPersonalBossGridToBest() {
       const grid = document.getElementById("personal-boss-grid");
       if (!grid || grid.scrollHeight <= grid.clientHeight) return;
+      const tops = [...new Set([...grid.children].map((b) => b.offsetTop))], y0 = tops[0];
       const btn = grid.querySelector(`[data-stage="${getBestKillablePersonalBossStage()}"]`);
       if (!btn) return;
-      const top = btn.offsetTop - grid.offsetTop;
-      grid.scrollTop = Math.max(0, top - (grid.clientHeight - btn.offsetHeight) / 2);
+      const row = tops.indexOf(btn.offsetTop), full = Math.max(1, Math.floor((grid.clientHeight + 6) / (btn.offsetHeight + 6)));
+      grid.scrollTop = tops[Math.max(0, row - Math.floor(full / 2))] - y0;
     }
     // 선택한 탭이 탭 줄 밖에 있으면 보이도록 가로 스크롤(세로 페이지 스크롤은 건드리지 않음)
     function scrollConsoleTabIntoView(tab) {
@@ -30238,6 +30339,7 @@
         if (state.activeTab === "buy") renderTierBuyGrid();
         if (state.activeTab === "auto") buildAutoEnhanceGrid();
         if (state.activeTab === "sell") buildAutoSellGrid();
+        if (state.activeTab === "boss") requestAnimationFrame(scrollPersonalBossGridToBest);
       }
       resizeCanvas();
     }
@@ -32315,7 +32417,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-23.297";
+    const BUILD_ID = "2026-12-23.298";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
