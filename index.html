@@ -23457,14 +23457,16 @@
     let cw = MAP_W;
     let ch = MAP_H;
     let dividerX = Math.floor(MAP_W * 0.44);
-    let isPortrait = (() => {
+    const savedOrientation = () => { const v = localStorage.getItem(ORIENTATION_KEY); return v === "portrait" || v === "landscape" ? v : ""; }; // 유저가 직접 고른 방향
+    const orientationForWindow = () => {
       if (window.innerWidth < 640) return true; // 12-15: 폭 640 미만은 세로 배치(가로 배치는 상단 아이콘 줄 · 재화 칸이 잘림 — 진짜 375 확인)
-      const saved = localStorage.getItem(ORIENTATION_KEY);
-      if (saved === "portrait" || saved === "landscape") return saved === "portrait";
+      const saved = savedOrientation();
+      if (saved) return saved === "portrait";
       // 첫 방문 기본값: 세로로 든 터치 기기만 세로, 그 외(데스크톱)는 현행 가로
       const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
-      return coarse && window.innerHeight > window.innerWidth;
-    })();
+      return !!coarse && window.innerHeight > window.innerWidth;
+    };
+    let isPortrait = orientationForWindow();
     let screenW = DESIGN_WIDTH;
     let screenH = DESIGN_HEIGHT;
     let canvasDpr = 1;
@@ -24345,7 +24347,9 @@
         if (full.width < 1 || full.height < 1) return;
         const v = elRect(el);
         let covered = false;
-        if (v) { const top = document.elementsFromPoint(v.x + v.w / 2, v.y + v.h / 2).find((e) => !e.closest("#tut-layer")); covered = !!top && !el.contains(top) && !top.contains(el); }
+        if (v) { const top = document.elementsFromPoint(v.x + v.w / 2, v.y + v.h / 2).find((e) => !e.closest("#tut-layer")); covered = !!top && !el.contains(top) && !top.contains(el);
+          // 세로에서 열린 하단 서랍이 서랍 밖의 대상(선택 창 버튼 등)을 덮으면 접는다 — 강조가 떠 있는 채 창이 좁아져 세로로 바뀐 때(.304)
+          if (covered && isPortrait && !state.consoleCollapsed) { const bc = document.getElementById("bottom-console"); if (bc && bc.contains(top) && !bc.contains(el)) { setConsoleCollapsed(true); return; } } }
         for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
           const ps = getComputedStyle(p), sy = /auto|scroll/.test(ps.overflowY) && p.scrollHeight > p.clientHeight + 1, sx = /auto|scroll/.test(ps.overflowX) && p.scrollWidth > p.clientWidth + 1;
           if (!sy && !sx) continue;
@@ -24510,9 +24514,12 @@
         } else els.root.style.visibility = "hidden"; // 처음부터 대상이 없으면 띄우지 않는다
         raf = requestAnimationFrame(loop);
       }
+      function openDockFor(target) {
+        try { const t = typeof target === "string" && target ? document.querySelector(target) : null; if (t && t.closest("#hud-dock") && isPortrait && !state.consoleCollapsed) { const mn = document.querySelector("main"); if (mn && t.getBoundingClientRect().top < mn.getBoundingClientRect().top) setConsoleCollapsed(true); } } catch (e) {} // 12-16: 버튼 줄은 서랍 위로 올라가 보이므로 접지 않음 — 올라간 버튼 줄이 상단 바 아래로 가려질 때만 접는다
+      }
       function show(o) {
         // 12-15 시안 B: 강조 대상이 하단 버튼 줄 안이면(세로) 열린 하단 탭 서랍을 먼저 접는다 — 서랍이 버튼 줄을 덮으므로(12단계 사냥 배치 · 가방 · 맵 · 이벤트 · 능력치 · 카드 · 펫 · 크리스탈 안내)
-        try { const t = o && typeof o.target === "string" && o.target ? document.querySelector(o.target) : null; if (t && t.closest("#hud-dock") && isPortrait && !state.consoleCollapsed) { const mn = document.querySelector("main"); if (mn && t.getBoundingClientRect().top < mn.getBoundingClientRect().top) setConsoleCollapsed(true); } } catch (e) {} // 12-16: 버튼 줄은 서랍 위로 올라가 보이므로 접지 않음 — 올라간 버튼 줄이 상단 바 아래로 가려질 때만 접는다
+        openDockFor(o && o.target);
         build();
         restoreCovers();
         // 덮개가 이미 떠 있으면(hold 중 · show 중) 끊지 않고 구멍만 0.2초 이동
@@ -24562,7 +24569,15 @@
         clearTimeout(holdTimer);
         holdTimer = setTimeout(hide, Math.min(HOLD_MAX_MS, ms || HOLD_MS));
       }
-      return { show, hide, hold, resolve, get lost() { return !!cur && !cur.free && missSince > 0 && performance.now() - missSince >= MISS_MAX_MS; }, get active() { return !!cur; }, get holding() { return holding; } };
+      // 화면 방향이 바뀜: 대상을 새 배치에서 다시 찾아 보이게 한다(서랍에 덮인 버튼 줄 · 화면 밖 유닛)
+      function replace() {
+        if (!cur) return;
+        restoreCovers();
+        openDockFor(cur.target);
+        cur.moved = false;
+        revealAt = 0;
+      }
+      return { show, hide, hold, replace, resolve, get lost() { return !!cur && !cur.free && missSince > 0 && performance.now() - missSince >= MISS_MAX_MS; }, get active() { return !!cur; }, get holding() { return holding; } };
     })();
     window.tutUI = tutUI;
     // 사용자 12-12 크리티컬: 상단 바 모드는 화면 폭으로만 — 크기 변경 · 방향 전환 때만 다시 정한다(여유폭 ±20px로 경계 떨림 방지)
@@ -24708,18 +24723,52 @@
         syncOrientationUI();
         return;
       }
+      applyOrientation(next, true);
+      showToast(isPortrait ? tk("view.now_portrait") : tk("view.now_landscape"), "info", isPortrait ? "phone" : "monitor");
+    };
+    // 방향 바꾸기 한 곳(직접 고름 · 창 크기에 맞춤 공통)
+    let landFold = null; // 창 크기 때문에 세로로 바뀌기 전 하단 칸 접힘 — 다시 넓어지면 그대로
+    function applyOrientation(next, manual) {
+      const wasFold = !!state.consoleCollapsed, wasPortrait = isPortrait;
       isPortrait = next;
       cameraPlaced = false; // 회전 후 resizeCanvas가 본진 중심으로
+      camTween = null;
+      for (const k in camSaved) if (camSaved[k]) camSaved[k].full = true; // 저장해 둔 카메라 자리는 옛 방향의 좌표 → 돌아갈 때 전체 보기로
       syncOrientationUI();
       fitPortraitFrame();
-      setConsoleCollapsed(consoleStartsCollapsed());
+      // 창 크기에 맞춘 것이면 보고 있던 탭을 닫지 않는다. 세로에서 서랍이 보스 · 존 패널을 덮는 때만 접는다
+      let fold = consoleStartsCollapsed();
+      if (!manual) {
+        if (next) {
+          if (!wasPortrait) landFold = wasFold;
+          fold = wasFold || !!dailyRun || !!state.zone.viewing;
+          if (dailyRun && !wasFold) dailyRun.open = true; // 도전이 끝나면 다시 펼친다
+        } else if (!fold && landFold != null) fold = landFold;
+      }
+      if (!next) { landFold = null; if (dailyRun) dailyRun.open = false; }
+      setConsoleCollapsed(fold);
       resizeCanvas();
       { // 12-11 기획: 방향 전환 = 유닛 크기(unitBodyR) 변경 → 사냥 진형도 새 크기로 다시 잡는다(본진은 resizeCanvas 쪽에서 이미 재정렬)
         const hs = state.units.filter(huntPlanned); // T-31: 돌아가는 유닛은 그대로
         if (hs.length) try { layoutHuntStacks(hs); } catch (e) {}
       }
-      showToast(isPortrait ? tk("view.now_portrait") : tk("view.now_landscape"), "info", isPortrait ? "phone" : "monitor");
-    };
+      if (dailyRun) { dailyRun.turned = true; requestAnimationFrame(() => { if (dailyRun) window.focusCameraOnBoss(); }); }
+      tutUI.replace();
+    }
+    // 창 크기에 맞춰 방향을 다시 정한다: 유저가 직접 고른 적이 없을 때만 · 폭이 바뀐 때만(글자판이 올라와 높이만 줄어든 것은 아니다)
+    let orientW = window.innerWidth;
+    function syncOrientationToWindow() {
+      const w = window.innerWidth;
+      if (w === orientW || w < 200) return; // 200 미만 = 최소화 · 숨은 창
+      const vv = window.visualViewport;
+      if (vv && vv.scale > 1.01) return; // 손가락으로 확대한 동안
+      orientW = w;
+      if (savedOrientation()) return;
+      const next = orientationForWindow();
+      if (next === isPortrait) return;
+      applyOrientation(next, false);
+      window.dispatchEvent(new Event("resize")); // 채팅 · 말풍선처럼 창 크기로 자리를 잡는 것들도 새 배치로
+    }
     // 세로 9:16 프레임: 실제로 보이는 영역(visualViewport) − 안전 영역 안에서 가장 큰 9:16, 가운데 정렬. 100vh 미사용
     const safeAreaProbe = document.createElement("div");
     safeAreaProbe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
@@ -24759,6 +24808,7 @@
     function scheduleFitFrame() {
       clearTimeout(fitFrameTimer);
       fitFrameTimer = setTimeout(() => {
+        syncOrientationToWindow();
         fitPortraitFrame();
         resizeCanvas();
       }, 100);
@@ -27146,6 +27196,7 @@
         k.u.inZone = k.inZone && state.zone.unitId === k.u.id;
       }
       Object.assign(state.commander, r.cmd);
+      if (r.turned) { const hs = state.units.filter(huntPlanned); if (hs.length) try { layoutHuntStacks(hs); } catch (e) {} } // 도전 중 화면 방향이 바뀜 → 사냥 진형을 새 크기로
       clearStageFx();
       invalidateDPSCache();
       dailyHud();
@@ -27162,32 +27213,39 @@
     }
     function dailyFinish() {
       const r = dailyRestore(), v = r.dmg, before = dailyMine().best, isNew = v > before && Number.isFinite(v);
-      if (isNew) { const rec = { day: dailyDayNo(), best: v }; dailyLocal = rec; dailySave(rec, r.dps); }
-      openDailyResult(v, isNew, r.open);
+      openDailyResult(v, isNew ? null : false, r.open, before);
+      if (!isNew) return;
+      // 「최고 기록 갱신」은 저장 답을 받은 뒤에만 붙인다(거부 · 무응답이면 끝까지 붙지 않음 · 창은 바로 뜬다)
+      const rec = { day: dailyDayNo(), best: v }, seq = dailyResSeq;
+      dailyLocal = rec;
+      Promise.resolve(dailySave(rec, r.dps)).then((saved) => { if (seq === dailyResSeq && saved != null) dailyResultMark(saved); });
     }
     // 저장: 일반 저장과 따로 네 칸을 한 번에 · 날짜가 바뀐 첫 기록이면 저장돼 있던 기록을 직전 칸에 그대로 옮긴다
     //  트랜잭션 = 끊긴 동안 쌓아 두지 않는다(거부 · 10초 무응답이면 버리고 다시 보내지 않음)
     async function dailySave(rec, dps) {
-      if (!db || !accountProfile) return;
+      if (!db || !accountProfile) return null;
       const ref = doc(db, "users", accountProfile.uid);
-      let dead = false, to = 0;
+      let dead = false, to = 0, had = 0; // had = 서버에 이미 있던 더 높은 오늘 기록(다른 기기)
       try {
         await Promise.race([
           runTransaction(db, async (tx) => {
             const od = (await tx.get(ref)).data() || {};
             if (dead) throw new Error("daily-timeout");
             const same = Number(od.dbDay) === rec.day;
-            if (same && !(rec.best > Number(od.dbBest || 0))) return;
+            if (same && !(rec.best > Number(od.dbBest || 0))) { had = Number(od.dbBest) || 0; return; }
             const f = { dbDay: rec.day, dbBest: rec.best, dbAt: serverTimestamp(), dbDps: dps, saveSession: SESSION_ID };
             if (!same && od.dbAt) Object.assign(f, { dbpDay: od.dbDay, dbpBest: od.dbBest, dbpAt: od.dbAt, dbpDps: od.dbDps == null ? null : od.dbDps });
             tx.update(ref, f);
           }, { maxAttempts: 1 }),
           new Promise((_, rej) => { to = setTimeout(() => { dead = true; rej(new Error("daily-timeout")); }, 10000); })
         ]);
-        if (!dailyRemote || dailyRemote.day !== rec.day || dailyRemote.best < rec.best) dailyRemote = { ...rec };
+        const best = Math.max(rec.best, had);
+        if (!dailyRemote || dailyRemote.day !== rec.day || dailyRemote.best < best) dailyRemote = { day: rec.day, best };
+        return !had; // true = 새 기록 · false = 이미 더 높은 기록이 있음 · null = 저장하지 못함
       } catch (e) {
         if (DIAG_ON) console.warn("[일일 보스] 기록 저장 실패", e && (e.code || e.message || e));
         showToast(tkL("daily.save_fail", "기록을 저장하지 못했어요").join(" "), "error", "alarm");
+        return null;
       } finally {
         clearTimeout(to);
         if (dailyLocal === rec) dailyLocal = null;
@@ -27212,15 +27270,22 @@
       setText(document.getElementById("db-hud-name"), dailyTitle());
       setText(document.getElementById("db-hud-dmg"), r.dmg > 0 ? formatNum(r.dmg) : "0");
     }
-    function openDailyResult(v, isNew, reopen) {
+    let dailyResSeq = 0;
+    // 기록 표시: null = 저장 답을 기다리는 중 · 저장 못 함(표시 없음 · 자리는 남겨 창 크기가 그대로) / true = 최고 기록 갱신 / false = 기록 유지
+    function dailyResultMark(isNew, best = dailyMine().best) {
+      const b = document.getElementById("db-res-badge");
+      setText(b, tk(isNew === false ? "daily.keep_best" : "daily.new_best"));
+      b.classList.toggle("k", isNew === false);
+      b.style.visibility = isNew == null ? "hidden" : "";
+      setText(document.getElementById("db-res-best"), best > 0 ? formatNum(best) : "—");
+    }
+    function openDailyResult(v, isNew, reopen, best) {
+      dailyResSeq++;
       const m = document.getElementById("db-res");
       m.dataset.open = reopen ? "1" : "";
       setText(document.getElementById("db-res-title"), dailyTitle());
       setText(document.getElementById("db-res-v"), formatNum(v));
-      const b = document.getElementById("db-res-badge");
-      setText(b, tk(isNew ? "daily.new_best" : "daily.keep_best"));
-      b.classList.toggle("k", !isNew);
-      setText(document.getElementById("db-res-best"), formatNum(dailyMine().best));
+      dailyResultMark(isNew, best);
       toggleHidden(m, false);
     }
     window.closeDailyResult = function () {
@@ -33078,7 +33143,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-23.303";
+    const BUILD_ID = "2026-12-23.304";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });

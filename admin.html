@@ -50,6 +50,7 @@
       <button data-tab="coupons" class="tab-btn btn bg-slate-800 text-slate-300">🎟️ 쿠폰 관리</button>
       <button data-tab="rankex" class="tab-btn btn bg-slate-800 text-slate-300">🚫 랭킹 제외</button>
       <button data-tab="cs" class="tab-btn btn bg-slate-800 text-slate-300">💬 CS 문의</button>
+      <button data-tab="chat" class="tab-btn btn bg-slate-800 text-slate-300">🗨️ 글로벌 채팅</button>
       <button data-tab="ops" class="tab-btn btn bg-slate-800 text-slate-300">🛠️ 점검 관리</button>
       <button data-tab="cheat" class="tab-btn btn bg-slate-800 text-slate-300">🚩 치트 의심</button>
       <button data-tab="danger" class="tab-btn btn bg-slate-800 text-rose-300">⚠️ 일괄 초기화</button>
@@ -215,6 +216,34 @@
     </section>
 
     <!-- 일괄 초기화 -->
+    <!-- 글로벌 채팅(서버 Cli 12-23 · 지시서 57): 최근 50건 보기 · 한 줄 삭제 · 채팅 제한 · 해제 -->
+    <section id="tab-chat" class="hidden panel p-4 space-y-3">
+      <div class="flex flex-wrap items-center gap-2"><span class="text-sm font-bold text-cyan-300">글로벌 채팅</span><button id="btn-gc-reload" class="btn bg-slate-700 text-slate-100">새로고침</button><span id="gc-count" class="text-xs text-slate-400"></span></div>
+      <div class="text-xs text-slate-400">최근 50건입니다(아래가 새 글). 삭제한 글은 모든 화면에서 바로 사라집니다. 제한된 계정은 글을 보낼 수 없고 읽기는 됩니다.</div>
+      <div id="gc-msg" class="text-xs min-h-[1rem]"></div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs">
+          <thead class="text-slate-400 border-b border-slate-700"><tr><th>시각</th><th>닉네임</th><th>내용</th><th></th></tr></thead>
+          <tbody id="gc-tbody"></tbody>
+        </table>
+      </div>
+      <div class="pt-3 border-t border-slate-800 space-y-2">
+        <div class="text-sm font-bold text-amber-300">채팅 제한 계정</div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="gm-id" class="inp w-44" maxlength="40" placeholder="아이디" autocomplete="off" />
+          <select id="gm-kind" class="inp w-28"><option value="h1">1시간</option><option value="d1">1일</option><option value="forever">영구</option></select>
+          <input id="gm-reason" class="inp w-64" maxlength="200" placeholder="사유 (선택)" />
+          <button id="btn-gm-add" class="btn bg-amber-700 text-white">제한</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead class="text-slate-400 border-b border-slate-700"><tr><th>아이디</th><th>닉네임</th><th>끝나는 시각</th><th>사유</th><th>등록 시각</th><th></th></tr></thead>
+            <tbody id="gm-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <!-- 점검 관리(서버 Cli 12-17): config/ops = { maint: { on, title, body, startText, endText, allowUids, startedAt, by }, minBuild, minBuildAt, by } -->
     <section id="tab-ops" class="hidden panel p-4 space-y-4">
       <div class="flex flex-wrap items-center gap-2"><span class="text-sm font-bold text-cyan-300">점검 관리</span><span id="ops-state" class="text-xs"></span></div>
@@ -375,7 +404,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { initializeFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, increment, getCountFromServer, runTransaction, deleteField, query, where, limit, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, increment, getCountFromServer, runTransaction, deleteField, query, where, limit, orderBy, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // === ENV-TABLE BEGIN === (12-22 환경 분리 A단계 · 게임 index.html 과 관리자 admin.html 에 같은 글자로 둔다 · tools/check_admin_api.py 가 대조)
     //  주소(origin) → 환경 → Firebase 프로젝트. 표에 없는 주소에서는 서버에 붙지 않는다(기본값 없음)
@@ -601,12 +630,13 @@
     document.querySelectorAll(".tab-btn").forEach((b) => {
       b.onclick = () => {
         document.querySelectorAll(".tab-btn").forEach((x) => { x.className = `tab-btn btn ${x === b ? "bg-cyan-600 text-white" : "bg-slate-800 text-slate-300"}`; });
-        for (const t of ["accounts", "coupons", "rankex", "cs", "ops", "cheat", "danger"]) $(`tab-${t}`).classList.toggle("hidden", t !== b.dataset.tab);
+        for (const t of ["accounts", "coupons", "rankex", "cs", "chat", "ops", "cheat", "danger"]) $(`tab-${t}`).classList.toggle("hidden", t !== b.dataset.tab);
         if (b.dataset.tab === "ops") loadOps();
         if (b.dataset.tab === "cheat") renderCheat();
         if (b.dataset.tab === "coupons") loadCoupons();
         if (b.dataset.tab === "rankex") openRankExclude();
         if (b.dataset.tab === "cs") loadCs();
+        if (b.dataset.tab === "chat") openChat();
       };
     });
     function openTab(name) { document.querySelector(`.tab-btn[data-tab="${name}"]`).click(); }
@@ -1119,6 +1149,136 @@
         say("rx-msg", `${b.dataset.rxId} 계정의 제외를 해제했습니다.`, true);
       } catch (err) { b.disabled = false; say("rx-msg", `해제하지 못했습니다: ${err.message}`, false); }
     });
+
+    // ---------------------------------------------------------------- 글로벌 채팅(지시서 57)
+    // === SERVER-API chat BEGIN === (원본: tests/rules/chatApi.mjs — 고칠 때는 원본을 고치고 그대로 옮긴다 · tools/check_admin_api.py 가 대조)
+    const CHAT_KEEP = 50;        // 남기는 건수 = 화면이 읽는 건수(정리 함수 functions/rankingJob.js 의 CHAT_KEEP 과 같게)
+    const CHAT_MAX_LEN = 60;     // 규칙의 상한과 같게
+    const CHAT_GAP_MS = 3000;    // 규칙의 간격과 같게
+    const CHAT_MUTE_KINDS = { h1: { label: "1시간", ms: 3600000 }, d1: { label: "1일", ms: 86400000 }, forever: { label: "영구", ms: 0 } };
+
+    function makeChatApi(fs) {
+      const { Timestamp, collection, deleteDoc, doc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, where, writeBatch } = fs;
+      const ms = (t) => (t && t.toMillis ? t.toMillis() : 0);
+      const line = (d) => { const x = d.data(); return { id: d.id, uid: x.uid || "", n: x.n || "", t: x.t || "", atMs: ms(x.at) }; };
+
+      // [게임] 보내기: 글 + 마지막 글 시각(그 글의 id)을 한 묶음으로. 반환: 글의 문서 id nickname = 계정 문서의 닉네임 그대로(다르면 거부된다)
+      //   거부(permission-denied)되는 경우: 3초 안 연속 · 채팅 제한 · 점검 중 · 닉네임 불일치 · 61자 이상 · 빈 글
+      async function send(db, uid, nickname, text) {
+        const batch = writeBatch(db);
+        const ref = doc(collection(db, "globalChat"));
+        batch.set(ref, { uid, n: nickname, t: text, at: serverTimestamp() });
+        batch.set(doc(db, "chatRate", uid), { at: serverTimestamp(), last: ref.id });
+        await batch.commit();
+        return ref.id;
+      }
+      // [게임] 듣기용 조회: 처음 = 최근 50건 / 다시 열 때 = 마지막으로 받은 글 시각(afterMs) 뒤의 글만(바뀐 만큼만 읽는다)
+      //   onSnapshot(listenQuery(db, afterMs), snap => snap.docChanges() …) — 화면이 안 보이면 바로 구독을 끊는다
+      function listenQuery(db, afterMs) {
+        const col = collection(db, "globalChat");
+        return afterMs > 0
+          ? query(col, where("at", ">", Timestamp.fromMillis(afterMs)), orderBy("at", "desc"), limit(CHAT_KEEP))
+          : query(col, orderBy("at", "desc"), limit(CHAT_KEEP));
+      }
+
+      // 최근 50건(오래된 것 → 새 것). 반환: [{ id, uid, n, t, atMs }]
+      async function recent(db) {
+        const snap = await getDocs(query(collection(db, "globalChat"), orderBy("at", "desc"), limit(CHAT_KEEP)));
+        return snap.docs.map(line).reverse();
+      }
+      // 한 줄 삭제
+      async function removeLine(db, id) {
+        await deleteDoc(doc(db, "globalChat", id));
+      }
+      // 채팅 제한: kind = "h1" | "d1" | "forever" · account = { uid, loginId, nickname } · 이미 있으면 덮어쓴다(기간을 새로 센다)
+      async function mute(db, account, kind, reasonInput, nowMs) {
+        if (!account || !account.uid) throw new Error("계정을 먼저 찾아 주세요");
+        const k = CHAT_MUTE_KINDS[kind];
+        if (!k) throw new Error("기간을 골라 주세요");
+        const until = k.ms > 0 ? Timestamp.fromMillis((nowMs || Date.now()) + k.ms) : null;
+        await setDoc(doc(db, "chatMute", account.uid), { until, loginId: account.loginId || "", nickname: account.nickname || "", reason: String(reasonInput || "").trim().slice(0, 200), at: serverTimestamp() });
+      }
+      // 해제
+      async function unmute(db, uid) {
+        await deleteDoc(doc(db, "chatMute", uid));
+      }
+      // 제한 목록(최근 등록 순). untilMs 0 = 영구 · over = 기간이 지남(규칙은 이미 통과시킨다 · 기록으로 남아 있을 뿐)
+      async function mutes(db, nowMs) {
+        const now = nowMs || Date.now();
+        const snap = await getDocs(collection(db, "chatMute"));
+        return snap.docs.map((d) => {
+          const x = d.data(), untilMs = ms(x.until);
+          return { uid: d.id, loginId: x.loginId || "", nickname: x.nickname || "", reason: x.reason || "", atMs: ms(x.at), untilMs, over: untilMs > 0 && untilMs < now };
+        }).sort((a, b) => b.atMs - a.atMs);
+      }
+      // 계정 삭제 때: 그 계정이 쓴 글 · 마지막 글 시각 · 채팅 제한을 지운다. 반환: 지운 글 수
+      async function purgeUser(db, uid) {
+        const snap = await getDocs(query(collection(db, "globalChat"), where("uid", "==", uid)));
+        const batch = writeBatch(db);
+        snap.docs.slice(0, 400).forEach((d) => batch.delete(d.ref));
+        batch.delete(doc(db, "chatRate", uid));
+        batch.delete(doc(db, "chatMute", uid));
+        await batch.commit();
+        return Math.min(400, snap.size);
+      }
+
+      return { send, listenQuery, recent, removeLine, mute, unmute, mutes, purgeUser };
+    }
+    // === SERVER-API chat END ===
+    const chatApi = makeChatApi({ Timestamp, collection, deleteDoc, doc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, where, writeBatch });
+    let chatRows = [];
+    const chatAccountOf = (r) => { const a = accounts.find((x) => x.uid === r.uid); return { uid: r.uid, loginId: a ? a.loginId : "", nickname: a ? a.nickname : r.n }; };
+    const chatMuteBtns = (i) => Object.keys(CHAT_MUTE_KINDS).map((k) => `<button class="btn bg-amber-800 text-white" data-gc-mute="${i}" data-kind="${k}">${CHAT_MUTE_KINDS[k].label}</button>`).join(" ");
+    async function loadChat() {
+      chatRows = await chatApi.recent(db);
+      $("gc-count").textContent = `최근 ${chatRows.length}건`;
+      $("gc-tbody").innerHTML = chatRows.length
+        ? chatRows.map((r, i) => `<tr><td class="whitespace-nowrap">${esc(fmtTime(r.atMs))}</td><td class="font-bold text-cyan-200">${esc(r.n)}</td><td class="whitespace-normal break-all">${esc(r.t)}</td><td class="whitespace-nowrap"><button class="btn bg-rose-800 text-white" data-gc-del="${i}">삭제</button> <span class="text-slate-500">제한</span> ${chatMuteBtns(i)}</td></tr>`).join("")
+        : `<tr><td colspan="4" class="text-slate-500">글이 없습니다.</td></tr>`;
+      const ms = await chatApi.mutes(db);
+      $("gm-tbody").innerHTML = ms.length
+        ? ms.map((m) => `<tr><td class="font-bold text-amber-200">${esc(m.loginId) || "-"}</td><td>${esc(m.nickname)}</td><td>${m.untilMs ? esc(fmtTime(m.untilMs)) + (m.over ? ' <span class="text-slate-500">(지남)</span>' : "") : '<span class="text-rose-300">영구</span>'}</td><td class="whitespace-normal">${esc(m.reason) || '<span class="text-slate-500">-</span>'}</td><td>${esc(fmtTime(m.atMs))}</td><td><button class="btn bg-slate-700 text-slate-100" data-gm-off="${esc(m.uid)}">해제</button></td></tr>`).join("")
+        : `<tr><td colspan="6" class="text-slate-500">제한된 계정이 없습니다.</td></tr>`;
+    }
+    const openChat = () => loadChat().then(() => say("gc-msg", "", true)).catch((e) => say("gc-msg", `불러오지 못했습니다: ${e.message}`, false));
+    $("btn-gc-reload").onclick = openChat;
+    $("gc-tbody").addEventListener("click", async (e) => {
+      const del = e.target.closest("[data-gc-del]"), mu = e.target.closest("[data-gc-mute]");
+      const r = chatRows[Number((del && del.dataset.gcDel) || (mu && mu.dataset.gcMute))];
+      if (!r) return;
+      try {
+        if (del) {
+          if (!confirm(`「${r.n} : ${r.t}」 글을 삭제할까요?`)) return;
+          await chatApi.removeLine(db, r.id);
+          await loadChat();
+          say("gc-msg", "글을 삭제했습니다.", true);
+        } else {
+          const k = CHAT_MUTE_KINDS[mu.dataset.kind];
+          if (!confirm(`${r.n} 계정의 채팅을 제한할까요? (${k.label})`)) return;
+          await chatApi.mute(db, chatAccountOf(r), mu.dataset.kind, `글: ${r.t}`);
+          await loadChat();
+          say("gc-msg", `${r.n} 계정의 채팅을 제한했습니다(${k.label}).`, true);
+        }
+      } catch (err) { say("gc-msg", `처리하지 못했습니다: ${err.message}`, false); }
+    });
+    $("gm-tbody").addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-gm-off]");
+      if (!b || !confirm("채팅 제한을 해제할까요?")) return;
+      try { await chatApi.unmute(db, b.dataset.gmOff); await loadChat(); say("gc-msg", "채팅 제한을 해제했습니다.", true); }
+      catch (err) { say("gc-msg", `해제하지 못했습니다: ${err.message}`, false); }
+    });
+    $("btn-gm-add").onclick = async () => {
+      const id = $("gm-id").value.trim();
+      if (!id) { say("gc-msg", "아이디를 입력해 주세요.", false); return; }
+      try {
+        const acc = await rankExApi.findAccount(db, id, null);
+        if (!acc) { say("gc-msg", `「${id}」 계정을 찾지 못했습니다.`, false); return; }
+        await chatApi.mute(db, acc, $("gm-kind").value, $("gm-reason").value);
+        $("gm-id").value = ""; $("gm-reason").value = "";
+        await loadChat();
+        say("gc-msg", `${acc.loginId}(${acc.nickname}) 계정의 채팅을 제한했습니다(${CHAT_MUTE_KINDS[$("gm-kind").value].label}).`, true);
+      } catch (e) { say("gc-msg", `제한하지 못했습니다: ${e.message}`, false); }
+    };
 
     // ---------------------------------------------------------------- 계정 DB
     async function loadAccounts() {
@@ -1953,6 +2113,8 @@
       batch.delete(doc(db, "users", a.uid));
       if (a.nicknameLower) batch.delete(doc(db, "nicknames", a.nicknameLower));
       await batch.commit();
+      // 지시서 57: 그 계정의 글로벌 채팅 글 · 마지막 글 시각 · 채팅 제한도 지운다. 실패해도 계정 삭제는 끝난 것으로 둔다(글은 50건 정리로 사라진다)
+      try { await chatApi.purgeUser(db, a.uid); } catch (e) { console.warn("채팅 자료 정리 실패", e); }
     }
     // 지시서 37: 튜토리얼 진행 배지 · 「튜토 초기화」. tut 없음 = 이 기능 전 가입(완료 간주). 판 번호는 게임 TUT_V 와 같게
     const ADMIN_TUT_V = 1;
