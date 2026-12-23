@@ -381,6 +381,7 @@
     //  주소(origin) → 환경 → Firebase 프로젝트. 표에 없는 주소에서는 서버에 붙지 않는다(기본값 없음)
     //  firebase = 웹 앱 설정값(공개용 식별자 — 비밀이 아니다. 접근 통제는 Firestore 보안 규칙이 한다)
     //  strict = 서버 이름표(config/env)가 없으면 접속 중단(새 프로젝트용) · confirmWord = 관리자 일괄 작업 전에 직접 칠 낱말
+    //  접속 정보와 안전장치만 둔다. 기능 켜고 끄기는 넣지 않는다(12-23 사용자 결정: 환경마다 기능이 다르지 않게)
     const ENV_TABLE = {
       test: {
         label: "TEST", hosts: ["seilyoon2712-dot.github.io"], strict: false, confirmWord: "",
