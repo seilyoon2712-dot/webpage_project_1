@@ -1301,8 +1301,6 @@
     .pbm.is-on { border-color: #fbbf24; background: linear-gradient(#78350f, #451a03); box-shadow: 0 0 8px rgba(251, 191, 36, .55); }
     .pbm.is-on > b { font-size: 15px; color: #fef08a; text-shadow: 0 0 6px rgba(253, 224, 71, .7); }
     .pbm.is-lock { opacity: .6; } /* 전투 중 = 배수 고정(숫자는 읽힘) */
-    .pbm.is-big { height: 46px; border-radius: 12px; } .pbm.is-big > button { width: 52px; height: 44px; } .pbm.is-big > button::after { display: none; }
-    .pbm.is-big > b { min-width: 52px; font-size: 17px; } .pbm.is-big.is-on > b { font-size: 21px; }
     .pbk { position: relative; display: inline-flex; align-items: center; gap: 3px; height: 28px; padding: 0 5px; border-radius: 9px; background: linear-gradient(#047857, #064e3b); border: 1px solid #6ee7b7; color: #ecfdf5; font: 800 12px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .pbk::after { content: ""; position: absolute; inset: -9px 0; }
     .pbk > * { pointer-events: none; }
@@ -2257,7 +2255,6 @@
           <div id="bounty-stamp" class="bp-stamp hidden" data-tk="bounty.done" data-tk-aria="bounty.done" aria-label="완료">완료</div>
         </div>
         <div id="bounty-status" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
-        <span id="bounty-mult" class="hidden"><span class="pbm is-big"><button type="button" onclick="pbMultStep(-1)" aria-label="−1"><svg viewBox="0 0 12 12" width="18" height="18" aria-hidden="true"><path d="M9 1.5 L3 6 L9 10.5 Z" fill="currentColor"/></svg></button><b>×1</b><button type="button" onclick="pbMultStep(1)" aria-label="+1"><svg viewBox="0 0 12 12" width="18" height="18" aria-hidden="true"><path d="M3 1.5 L9 6 L3 10.5 Z" fill="currentColor"/></svg></button></span></span>
         <button type="button" id="bounty-summon-btn" data-tk="bounty.summon" onclick="summonBountyBoss()" class="hidden sc-btn sc-btn-crimson w-full py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50">의뢰 보스 소환</button>
         <button type="button" id="bounty-claim-btn" data-tk="common.claim_reward" onclick="claimBounty()" class="hidden sc-btn sc-btn-gold w-full py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50">보상 받기</button>
       </div>
@@ -21541,11 +21538,11 @@
       bountyBtnFx = true; // 새 의뢰 = 버튼 등장 효과 1회(3분 재발급에는 없음)
       scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
     }
-    function bountyOnBossDefeated(stage, n = 1) {
+    function bountyOnBossDefeated(stage) {
       const b = state.sca.bounty;
       if (!b || b.stage !== stage || b.done) return;
       b.done = true;
-      if (n > 1) b.m = n; else delete b.m; // 지시서 53: 지급이 서버 시각을 기다려도 배수 그대로
+      delete b.m; // 12-23 사용자: 의뢰는 언제나 ×1 — 배수(m)를 새로 남기지 않는다(.295 이전에 처치하고 지급을 기다리던 m은 grantBounty가 1회 지급)
       // 사용자 12-08: 처치하면 이벤트 창에 다시 들어갈 필요 없이 그 자리에서 자동 완료 → 5분 대기 시작(서버 시각이 없으면 확보 후 tickBounty가 처리)
       if (serverNowMs() != null) grantBounty(true);
       else showToast(tkOr("bounty.kill_pending", "현상수배 처치 완료 · 서버 시각을 확인하면 자동으로 지급돼요"), "success");
@@ -21569,7 +21566,7 @@
       const now = serverNowMs();
       if (now == null) { if (!auto) showToast(tkOr("event.time_retry", "서버 시각을 확인하는 중이에요. 잠시 뒤 다시 해 주세요."), "warn"); return; }
       const n = Math.max(1, Math.floor(Number(b.m) || 1)), r = { exp: 0, mult: 0, boxes: [] };
-      for (let i = 0; i < n; i++) { // 지시서 53: 배수만큼 각각 굴려 합한다(배율도 합 = 받은 경험치 ÷ 그 보스 경험치)
+      for (let i = 0; i < n; i++) { // .295 이전에 기다리던 의뢰만 n > 1: 배수만큼 각각 굴려 합한다(배율도 합 = 받은 경험치 ÷ 그 보스 경험치)
         const o = rollBountyReward(b.stage);
         r.exp += expPaid(o.exp); r.mult += o.mult; r.boxes.push(...o.boxes);
       }
@@ -21638,9 +21635,8 @@
       } else if (b.stage > 0) {
         const cfg = PERSONAL_BOSSES[b.stage - 1];
         setHtmlIfChanged(info, `<div>${cfg.name}</div><div class="text-[11px] font-bold opacity-80">${tkOr("bounty.goal", "목표 {n}기 처치", { n: 1 })} · ${b.done ? tkOr("bounty.done", "완료") : tkOr("bounty.active", "의뢰 중")}</div>`);
-        const mu = pbMultView().m, muT = mu > 1 ? ` <b class="bp-mult">×${mu}</b>` : ""; // 지시서 53: 받을 보상 = 배수만큼
         // 결과 전에는 범위만(§0)
-        setHtmlIfChanged(reward, `<span class="inline-flex items-center gap-1">${uiIcon("star", 16, "#b45309")}${tkOr("item.exp", "경험치")}${muT}</span><span class="inline-flex items-center gap-1">${uiIcon("gift", 16, "#b45309")}${tkOr("box.range", "상자 {range}개", { range: `0~${2 * mu}` })}</span>`);
+        setHtmlIfChanged(reward, `<span class="inline-flex items-center gap-1">${uiIcon("star", 16, "#b45309")}${tkOr("item.exp", "경험치")}</span><span class="inline-flex items-center gap-1">${uiIcon("gift", 16, "#b45309")}${tkOr("box.range", "상자 {range}개", { range: "0~2" })}</span>`);
         toggleHidden(stamp, !b.done);
         setText(document.getElementById("bounty-status"), b.done ? tkOr("bounty.killed", "처치 완료") : "");
       } else {
@@ -21650,7 +21646,7 @@
         setText(document.getElementById("bounty-status"), nextLine); // 포스터 아래 한 줄
       }
       if (claim) { const on = b.stage > 0 && b.done; claim.disabled = !on; toggleHidden(claim, !on); }
-      if (go) { const on = !showDone && b.stage > 0 && !b.done, nochg = pbChgGet() < 1; go.disabled = !on || nochg; go.classList.toggle("pb-nochg", on && nochg); toggleHidden(go, !on); toggleHidden(document.getElementById("bounty-mult"), !on); } // 12-17 칸 0 = 비활성 모양
+      if (go) { const on = !showDone && b.stage > 0 && !b.done, nochg = pbChgGet() < 1; go.disabled = !on || nochg; go.classList.toggle("pb-nochg", on && nochg); toggleHidden(go, !on); } // 12-17 칸 0 = 비활성 모양
     }
     // 12-22 지시서 50 §9: 현상수배 = 게임 화면 버튼 + 전용 팝업(이벤트 팝업에서 분리)
     //  버튼을 숨기는 조건은 여기 한 곳 — 일일 보스 도전 중(dailyOnScreen())도 이 줄에 더한다
@@ -26451,7 +26447,7 @@
     function pbChgTick(dt) { if (!state.sca || !(dt > 0)) return; const v = pbChgGet(); if (v < PB_CHG.max) pbChgSet(Math.min(PB_CHG.max, v + dt / PB_CHG.sec)); }
     function pbChgAdd(sec) { pbChgTick(sec); } // 꺼져 있던 시간(음수 · 0은 무시)
     function pbChgTake(n = 1) { const v = pbChgGet(); if (v < n) return false; pbChgSet(v - n); markJournalDirty(); return true; }
-    // 배수(×1~×10 · 저장하지 않음 = 다시 접속하면 ×1): 소환할 때 state.personalBoss.mult로 굳는다. 두 자리(보스 탭 · 현상수배 팝업)가 같은 값을 쓴다
+    // 배수(×1~×10 · 저장하지 않음 = 다시 접속하면 ×1): 소환할 때 state.personalBoss.mult로 굳는다. 현상수배 의뢰는 언제나 ×1(12-23 사용자 · 이 값을 쓰지도 바꾸지도 않는다)
     let pbMult = 1;
     const pbMultMax = () => Math.max(1, Math.min(PB_MULT_MAX, Math.floor(pbChgGet())));
     const pbMultGet = () => Math.max(1, Math.min(pbMult, pbMultMax()));
@@ -26502,7 +26498,6 @@
       if (v.lock || n === v.m) return;
       window.setPbMult(n);
       syncPbMult();
-      if (!document.getElementById("bounty-modal").classList.contains("hidden")) syncBountyPane();
     };
     function syncPbMult() { // 고정 요소 — 클래스 · 글자 · 속성만
       const v = pbMultView();
@@ -26678,7 +26673,7 @@
       const bty = !!(opt && opt.bounty === true), cfg = bty ? { ...base, bounty: true } : base; // 12-18 T-19: 의뢰 보스 = 그 단계 개인 보스 원래 스펙(체력 · 방어 · 그림) · 별도 체력 폐기
       const limit = personalBossTimeLimit();
       saveCamFor("boss"); // 12-11: 복귀 때 되돌릴 카메라
-      state.personalBoss = { ...cfg, maxHp: cfg.hp, timer: limit, limit, mult: pbMultGet() }; // 지시서 53: 배수는 소환할 때 굳는다
+      state.personalBoss = { ...cfg, maxHp: cfg.hp, timer: limit, limit, mult: bty ? 1 : pbMultGet() }; // 의뢰 = 언제나 ×1 · 지시서 53: 배수는 소환할 때 굳는다
       requestAnimationFrame(frameBossIfInView); // 12-10: 체력 창이 뜬 다음 프레임에 창 ~ 발끝이 들어오게
       reformHunters();
       showToast(tkOr("pboss.summon", "{boss} 소환! (제한시간 {s}초 · {info})", { boss: cfg.fullName, s: limit, info: personalBossInfoLine(state.personalBoss) }), "warn", "boss");
@@ -26700,12 +26695,12 @@
 
     function handleBossDefeated(boss) {
       const cfg = PERSONAL_BOSSES[boss.stage - 1] || boss;
-      const n = Math.max(1, Math.min(Math.floor(Number(boss.mult) || 1), Math.floor(pbChgGet()))); // 지시서 53 배수(소환 때 굳은 값) = 보상을 n번 따로 굴려 합한다
+      const n = boss.bounty ? 1 : Math.max(1, Math.min(Math.floor(Number(boss.mult) || 1), Math.floor(pbChgGet()))); // 지시서 53 배수(소환 때 굳은 값) = 보상을 n번 따로 굴려 합한다
       progCount("pboss", n); // 12-10 A · 현상수배 처치 포함
       countQuest("pboss", n); // 44
       endPersonalBoss();
       const charged = pbChgTake(n); // 12-16 T-12 충전식: 칸이 있으면 처치 경험치 100%(소모) · 없으면 플레이어 경험치 0(소환 · 상자 · 티켓 · 미션은 그대로)
-      pbMult = pbMultGet(); // 남은 칸이 배수보다 적으면 남은 칸 수로 · 칸이 없으면 ×1
+      if (!boss.bounty) pbMult = pbMultGet(); // 의뢰는 고른 배수를 건드리지 않는다 · 남은 칸이 배수보다 적으면 남은 칸 수로 · 칸이 없으면 ×1
       let exp = 0, golden = false, cores = 0;
       const bossTickets = [], boxes = [];
       for (let i = 0; i < n; i++) {
@@ -26719,7 +26714,7 @@
       progStep5("pb", state.sca.bossMax); // 퍼널
       exp = addExp(exp, false, true); // 획득 배수는 위에서 1번분마다 곱했다
       checkAchievements(boss.stage);
-      if (boss && boss.bounty) bountyOnBossDefeated(cfg.stage, n); // 12-17: 의뢰로 부른 보스만(같은 단계 일반 소환은 의뢰 완료 아님)
+      if (boss && boss.bounty) bountyOnBossDefeated(cfg.stage); // 12-17: 의뢰로 부른 보스만(같은 단계 일반 소환은 의뢰 완료 아님)
       addPetCore(cores, `pboss:${cfg.stage}`);
       const tally = (ids) => { const c = {}; for (const id of ids) c[id] = (c[id] || 0) + 1; return Object.entries(c); };
       for (const [id, k] of tally(bossTickets)) addInventoryItem(id, k, `pboss:${cfg.stage}`);
@@ -32327,7 +32322,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-23.295";
+    const BUILD_ID = "2026-12-23.296";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
