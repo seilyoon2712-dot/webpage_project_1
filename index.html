@@ -10354,10 +10354,10 @@
       updateHUD();
       // 12-14 통합 보상 팝업: 출석 토스트 대체 · 도장 연출(0.5초) 끝난 뒤 팝업 — 출석 창을 안 띄우는 경우(튜토리얼 중 등)는 바로
       //  자동 지급 뒤 출석 창 = openAttendance({ stamp, items }) — 도장 연출 끝에 UI가 하단 보상 패널(기획 12-14) · 창을 안 띄우면(튜토리얼 중 등) 바로 패널
-      const tutOn = !!tutData && tutData.main < TUTORIAL_MAIN.length;
-      const stampOn = QUEST_V2_OPEN && attendOpenOnGrant && !tutOn;
+      //  12-23 .299: 첫 튜토리얼 중에도 창을 띄운다. 여는 시점은 입장 대기열(outGameFlush) 한 곳 — 오프라인 보상 → 출석 → 보상 시트 → 튜토리얼
+      const stampOn = QUEST_V2_OPEN && attendOpenOnGrant;
       if (!stampOn) rewardPopup(rt("reward.title.attend", { n: cell }), items);
-      if (stampOn) setTimeout(() => { const go = () => { if (offPopupOpen()) { offAfter.push(go); return; } window.openAttendance({ stamp: true, items }); }; if (!outGameDefer("attend", go)) go(); }, 400); // 12-16 오프라인 보상 팝업이 떠 있으면 닫힌 뒤
+      if (stampOn) outGameQueue.set("attend", () => window.openAttendance({ stamp: true, items }));
       attendOpenOnGrant = false;
     }
     // UI가 읽는 출석 보기 값: 칸(1~28) · 바퀴 · 오늘 받았는지(날짜 문자열 비교용)
@@ -12821,21 +12821,14 @@
     //  순서: ① 뽑기 버튼 강조 → ② 뽑기 팝업 자동 열림 · 부관 탭 강조 → ③ 「무료」 버튼(이 단계에서만) → B의 무료 뽑기
     //        → ④ 실루엣 카드 뒤집기(레어 · 컷씬 없음) → ⑤ 결과 확인 → ⑥ 부관 탭 장착 칸(Lv 12 첫 칸) 눌러 장착 → ⑦ 본진에서 지휘관 옆 확인 → 끝
     //  다시 안 띄움: 플래그는 B의 sca.adj.tutFree 하나 — 뽑기 전 이탈 = 다음 접속에 ①부터 · 뽑은 뒤 이탈 = 다시 안 뜸
-    const adjTut = { step: 0, shown: 0, since: 0, calm: 0, id: null, slot: 0 };
+    const adjTut = { step: 0, shown: 0, since: 0, id: null, slot: 0 };
     function adjTutOn() {
       return adjTut.step > 0;
     }
-    function adjTutAnyPopup() {
-      for (const m of document.querySelectorAll('[id$="-modal"], #ops-modal, #cr-reveal, #cr-detail, #gacha-odds, #gacha-confirm, #paid-confirm')) if (!m.classList.contains("hidden") && m.getClientRects().length) return true;
-      return false;
-    }
     function adjTutCanStart() {
-      if (!accountProfile && !window.__dbgRun) return false;
-      if (typeof opsFreeze !== "undefined" && opsFreeze) return false;
-      if (!adjTutFreeAvailable() || isOutGame() || spectatingMemberKey || state.zone.viewing || !state.commander.placed) return false;
+      if (!tutGateOk() || !adjTutFreeAvailable() || !state.commander.placed) return false;
       if (tutData && (tutData.main < TUTORIAL_MAIN.length || tutRt.endPending)) return false; // 첫 튜토리얼이 먼저
-      if (tutUI.active || tutUI.holding || tutRt.tip) return false;
-      return !adjTutAnyPopup();
+      return !guideNext(); // 진행 안내가 남았으면 그쪽 먼저(종전 순서)
     }
     const adjTutLines = (k, ko, v) => tkL(k, ko, v);
     function adjTutShow(n, o) { // 같은 단계는 한 번만 띄운다(tutUI가 대상 위치를 매 프레임 다시 잰다)
@@ -12877,10 +12870,7 @@
     function adjTutTick() {
       const T = adjTut, now = performance.now();
       if (T.step === 0) {
-        if (!adjTutCanStart()) { T.calm = 0; return; }
-        if (!T.calm) { T.calm = now; return; }
-        if (now - T.calm < 2000) return; // 접속 직후 출석 · 오프라인 보상 창이 먼저 뜰 시간을 준다
-        T.calm = 0;
+        if (!adjTutCanStart()) return;
         T.step = 1; T.shown = 0; T.since = now;
       }
       const gachaOpen = !document.getElementById("gacha-modal").classList.contains("hidden");
@@ -16785,7 +16775,7 @@
       if (!outGameEls) outGameEls = ["auth-screen", "lobby-modal"].map((id) => document.getElementById(id));
       return outGameEls.some((el) => el && !el.classList.contains("hidden"));
     }
-    // 아웃게임 동안 막은 팝업 · 자동 연출 = 입장 대기열(종류당 1개 · 마지막 것). 게임 화면 진입 뒤 튜토리얼 → 출석 → 나머지 순서로 하나씩
+    // 아웃게임 동안 막은 팝업 · 자동 연출 = 입장 대기열(종류당 1개 · 마지막 것). 게임 화면 진입 뒤 오프라인 보상 → 출석 → 보상 → 튜토리얼 → 나머지 순서로 하나씩(12-23 .299)
     const outGameQueue = new Map();
     function outGameDefer(kind, fn) {
       if (!isOutGame()) return false;
@@ -16794,11 +16784,20 @@
       return true;
     }
     const OUTGAME_WAIT_MODALS = ["off-modal", "reward-modal", "sealed-enh-modal", "sell-confirm-modal", "box-room-modal", "pet-confirm-modal", "pb-buy-modal", "pet-result-modal", "cr-bulk-modal", "cry-modal", "stat-reset-modal", "gacha-modal", "event-modal", "bounty-modal", "game-modal", "shop-modal", "attend-modal", "quest-modal"];
+    const OUTGAME_FIRST = ["offline", "attend", "rewardPop", "reward"]; // 튜토리얼보다 먼저 띄우는 것(이 순서)
+    // 자동으로 뜨는 창: 로비 동안 · 튜토리얼 중이면 대기열로(지급은 부르는 쪽이 이미 끝냈다)
+    function popupDefer(kind, fn) {
+      if (!isOutGame() && !tutRunning()) return false;
+      outGameQueue.delete(kind);
+      outGameQueue.set(kind, fn);
+      return true;
+    }
     function outGameFlush() {
       if (!outGameQueue.size || isOutGame() || document.hidden) return;
-      if (typeof tutData !== "undefined" && tutData && (tutData.main < TUTORIAL_MAIN.length || tutRt.shownKey)) return; // 튜토리얼 먼저
-      if (OUTGAME_WAIT_MODALS.some((id) => { const e = document.getElementById(id); return e && !e.classList.contains("hidden"); })) return; // 하나씩
-      const kind = outGameQueue.has("offline") ? "offline" : outGameQueue.has("attend") ? "attend" : outGameQueue.keys().next().value; // 12-16 오프라인 보상 먼저 → 출석
+      if (tutRunning()) return; // 진행 중인 튜토리얼 묶음은 끝까지 · 그동안 생긴 창은 끝난 뒤
+      if (rsheetOpen() || OUTGAME_WAIT_MODALS.some((id) => { const e = document.getElementById(id); return e && !e.classList.contains("hidden"); })) return; // 하나씩
+      const kind = OUTGAME_FIRST.find((k) => outGameQueue.has(k)) || outGameQueue.keys().next().value;
+      if (!OUTGAME_FIRST.includes(kind) && !(state.zone.viewing || spectatingMemberKey) && !tutGateOk(TUT_READY_MS + 1500)) return; // 나머지(환급 안내 등)는 튜토리얼 뒤
       const fn = outGameQueue.get(kind);
       outGameQueue.delete(kind);
       try { fn(); } catch (e) { console.warn("[입장 대기열]", kind, e); }
@@ -19988,7 +19987,7 @@
       const list = mergeRewardItems(items);
       if (!list.length) return;
       const og = !!(opts && opts.outgame); // 로비 자체 보상(쿠폰)만 아웃게임에서 띄운다
-      if (!og && outGameDefer("reward", () => showRewardPopup(title, items, icon))) return;
+      if (!og && popupDefer("rewardPop", () => showRewardPopup(title, items, icon))) return;
       const modal = document.getElementById("reward-modal");
       if (modal) modal.classList.toggle("outgame-ok", og);
       setIconText(document.getElementById("reward-title"), icon, title);
@@ -20121,13 +20120,21 @@
       if (!rsheet || performance.now() - rsheet.openedAt < 250) return;
       closeRewardSheet(); // 막지 않음 — 탭은 아래 화면에 그대로 간다
     }
+    const rewardHold = []; // 미뤄 둔 보상 시트 [items, opts] — 표시만 미룬다(지급은 끝난 상태)
+    function rewardHoldShow() {
+      const h = rewardHold.splice(0);
+      outGameQueue.delete("reward");
+      for (const [it, o] of h) showRewardSheet(it, o);
+    }
+    const rsheetOpen = () => { const e = document.getElementById("reward-sheet"); return !!e && !e.classList.contains("hidden"); }; // 사라지는 0.18초까지 = 열림
     function showRewardSheet(items, opts = {}) {
       const src = Array.isArray(items) ? items : [];
       const addLooks = rsheetMergeLooks(src.filter(rsheetIsLook));
       const add = mergeRewardItems(src.filter((it) => it && !rsheetIsLook(it) && REWARD_ITEM_DEFS[it.type])).filter((it) => REWARD_ITEM_DEFS[it.type]);
       if (!add.length && !addLooks.length) { if (opts.onClose) opts.onClose(); return; }
       const og = !!opts.outgame;
-      if (!og && outGameDefer("reward", () => showRewardSheet(items, opts))) return;
+      if (!og && (isOutGame() || tutRunning() || outGameQueue.has("attend"))) { rewardHold.push([items, opts]); outGameQueue.set("reward", rewardHoldShow); return; } // 로비 · 튜토리얼 중 · 출석 창이 기다리는 중 = 뒤에(여러 건은 합쳐서)
+      if (!og && rewardHold.length) rewardHoldShow(); // 미뤄 둔 것을 같은 시트에 합친다
       const el = rsheetEl();
       el.classList.toggle("outgame-ok", og);
       const fresh = !rsheet;
@@ -29480,7 +29487,6 @@
     //  g < 20분 = 접속 중과 같은 수익(오프라인 효율 곱 없음 · 버프는 접속 중처럼 적용)
     const OFF_REWARD = { on: true, minSec: 20 * 60, baseCapSec: 3 * 3600, cBase: 5, cDiv: 10, cMax: 25 };
     let loginSavedAt = null; // 재접속: 서버 시각으로 찍힌 마지막 저장 시각(ms) — 서버 시각을 처음 받을 때 한 번 판정
-    const offAfter = []; // 오프라인 보상 팝업이 닫힌 뒤 띄울 것(출석)
     const offTutOn = () => typeof tutData !== "undefined" && !!tutData && tutData.main < TUTORIAL_MAIN.length;
     function handleAway(gapSec, src) {
       if (!(gapSec > 5) || !state.sca) return;
@@ -29560,7 +29566,7 @@
     function offPopupShow() {
       const p = offPendingGet();
       if (!p || offTutOn()) return;
-      if (outGameDefer("offline", offPopupShow)) return; // 로비 · 대기열: 출석보다 먼저(outGameFlush 우선순위)
+      if (popupDefer("offline", offPopupShow)) return; // 로비 · 대기열: 출석보다 먼저(outGameFlush 우선순위)
       const t = (key, ko, v) => tkL(key, ko, v).join(" ");
       let m = document.getElementById("off-modal");
       if (!m) {
@@ -29592,9 +29598,7 @@
     function offPopupHide() {
       const m = document.getElementById("off-modal");
       if (m) m.classList.add("hidden");
-      while (offAfter.length) { const f = offAfter.shift(); try { f(); } catch (e) {} }
     }
-    const offPopupOpen = () => { const m = document.getElementById("off-modal"); return !!m && !m.classList.contains("hidden"); };
     const OFFLINE_CAP_SEC = 12 * 3600;
     function offlineCapSec() {
       return OFFLINE_CAP_SEC + crEff("offCap") * 60; // 21-B 카드·룬(분, 상한 +12시간)
@@ -31371,11 +31375,11 @@
     };
     const TUT_TIP_KEYS = Object.keys(TUTORIAL_TIPS);
     // 판정 · 대기: 이 창들이 떠 있으면 튜토리얼은 숨었다가 닫힌 뒤 다시 띄운다
-    const TUT_BLOCK_MODALS = ["auth-screen", "reward-modal", "room-leave-modal", "sealed-enh-modal", "sell-confirm-modal", "box-room-modal", "pet-confirm-modal", "pb-buy-modal", "pet-result-modal", "cr-bulk-modal", "cry-modal", "stat-reset-modal", "gacha-modal", "event-modal", "bounty-modal", "game-modal"];
+    const TUT_BLOCK_MODALS = ["auth-screen", "reward-modal", "room-leave-modal", "sealed-enh-modal", "sell-confirm-modal", "box-room-modal", "pet-confirm-modal", "pb-buy-modal", "pet-result-modal", "cr-bulk-modal", "cry-modal", "stat-reset-modal", "gacha-modal", "event-modal", "bounty-modal", "game-modal", "off-modal", "attend-modal", "shop-modal", "quest-modal"];
 
     let tutNewSignupUid = "";
     let tutData = null; // null = 튜토리얼 없음(기존 계정 · 로그인 전)
-    const tutRt = { step: null, tip: null, shownKey: "", startMaxId: 0, boughtId: 0, forced: false, clicked: false, missSince: 0, queue: [], lastTipAt: -1e9, partySession: false, lastWriteAt: 0, chk: null, okPending: false, endPending: false, holdAt: 0, lockUntil: 0, welcomed: false, stepPressed: false, pendingAct: false, pendingNext: false, lastEatAt: 0, shownAt: 0, pendingKey: "" };
+    const tutRt = { step: null, tip: null, shownKey: "", startMaxId: 0, boughtId: 0, forced: false, clicked: false, missSince: 0, queue: [], lastTipAt: -1e9, partySession: false, lastWriteAt: 0, chk: null, okPending: false, endPending: false, holdAt: 0, lockUntil: 0, welcomed: false, stepPressed: false, pendingAct: false, pendingNext: false, lastEatAt: 0, shownAt: 0, pendingKey: "", run: false };
     function tutNormalize(t) {
       if (!t || typeof t !== "object") return null;
       const done = {};
@@ -31393,6 +31397,7 @@
       tutRt.okPending = false;
       tutRt.endPending = false;
       tutRt.welcomed = false;
+      tutRt.run = false;
       setTimeout(tutSelfCheck, 3000); // 세이브를 불러온 뒤(퍼널 tut_chk는 불러온 진행 기록에)
     }
     // 관리자 「튜토 초기화」가 계정 문서를 바꾸면(내 쓰기 직후 3초는 무시) 다음 진입부터 처음부터
@@ -31402,6 +31407,7 @@
       const back = t.main < tutData.main || Object.keys(t.done).length < Object.keys(tutData.done).length;
       if (!back) return;
       tutData = t;
+      tutRt.run = false;
       tutRt.partySession = false;
       tutRt.forced = false;
       tutRt.queue = [];
@@ -31457,10 +31463,43 @@
     function tutBlocked() {
       return TUT_BLOCK_MODALS.some((id) => { const e = document.getElementById(id); return e && !e.classList.contains("hidden"); });
     }
+    // ── 튜토리얼을 띄워도 되는가(12-23 .299 · 기획 지시) — 첫 튜토리얼 · 상황별 안내 · 진행 안내 · 단수 · 파티 보스 · 부관이 묶음을 시작할 때 모두 tutGateOk 하나만 본다
+    //  순서 = 오프라인 보상 → 출석 창 → 보상 시트 → 전부 닫힘 → 본진 화면 1초 → 튜토리얼. 자동으로 뜨는 창을 새로 만들면: ① popupDefer로 띄우고 ② 튜토리얼보다 먼저면 OUTGAME_FIRST에 ③ id가 -modal로 끝나지 않으면 TUT_GATE_PANELS에 넣는다
+    const TUT_READY_MS = 1000, TUT_ATTEND_WAIT_MS = 10000;
+    const TUT_GATE_PANELS = "#reward-sheet, #cr-reveal, #cr-ticket-fx, #cr-detail, #gacha-odds, #gacha-confirm, #paid-confirm, #hud-more-pop, #lobby-sheet";
+    const tutGate = { since: 0, enterAt: 0 };
+    function tutRunning() { // 튜토리얼 묶음이 떠 있거나 진행 중
+      try { return tutRt.run || !!tutRt.shownKey || tutUI.active || tutUI.holding || adjTutOn() || !!guideRt.def; } catch (e) { return false; } // 불러오는 중(선언 전)
+    }
+    function tutAnyPopup() {
+      for (const m of document.querySelectorAll('[id$="-modal"], .fx-cover, ' + TUT_GATE_PANELS)) if (!m.classList.contains("hidden") && m.getClientRects().length) return true;
+      return false;
+    }
+    function tutAttendSettled() { // 오늘 출석 판정이 끝났나. 서버 시각을 못 받으면 게임 화면에 들어온 뒤 10초까지만 기다린다
+      if (!accountProfile || !state.sca) return true;
+      const now = serverNowMs(), a = state.sca.attend;
+      return (now != null && !!a && a.day === qDayNo(now)) || performance.now() - tutGate.enterAt > TUT_ATTEND_WAIT_MS;
+    }
+    function tutCalm() {
+      if (!accountProfile && !window.__dbgRun && !tutRt.dbg) return false;
+      if (document.hidden || isOutGame() || spectatingMemberKey || state.zone.viewing || (typeof opsFreeze !== "undefined" && opsFreeze)) return false;
+      if (tutRunning() || OUTGAME_FIRST.some((k) => outGameQueue.has(k)) || !tutAttendSettled()) return false;
+      return !tutAnyPopup();
+    }
+    function tutGateTick() {
+      const now = performance.now();
+      if (isOutGame()) tutGate.enterAt = 0; else if (!tutGate.enterAt) tutGate.enterAt = now;
+      if (!tutCalm()) tutGate.since = 0; else if (!tutGate.since) tutGate.since = now;
+    }
+    setInterval(tutGateTick, 100);
+    function tutGateOk(ms = TUT_READY_MS) {
+      tutGateTick();
+      return tutGate.since > 0 && performance.now() - tutGate.since >= ms;
+    }
     function tutCtx() {
       if (adjTutOn()) return "busy"; // ADJ-UI 훅: 부관 튜토리얼 중에는 상황별 안내를 띄우지 않는다
       if (!accountProfile && !window.__dbgRun && !tutRt.dbg) return "busy";
-      if (tutBlocked()) return "busy";
+      if (tutBlocked() || rsheetOpen()) return "busy";
       if (tutLobbyOpen()) return state.roomCode ? "busy" : "lobby"; // 12-11: 방에 붙은 채 새로고침해 뜬 로비 위에는 튜토리얼 안 띄움(새 계정 로비 안내 1~3단계만 로비에서)
       if (state.zone.viewing || spectatingMemberKey) return "away";
       return "game";
@@ -31693,6 +31732,7 @@
         if (ty === "dblclick" && !tutInBubble(e)) { tutEat(e); return; } // 동급 전체 선택
         if (tutRt.shownKey === "m0" && !tutInBubble(e)) { tutEat(e); return; } // 환영 말풍선 = 「다음」만
         if (ty === "click" && tutTipHit(e) && !tutInBubble(e)) return void tutTipPressed(); // 안내를 닫고 누름은 그대로 통과
+        if (ty === "click" && tutRt.pendingAct && tutActHit(e)) { tutEat(e); return; } // 12-23 .299: 잠금 중에 누르기 시작해 풀린 직후 뗀 누름 — 미뤄 둔 처리(tutFlushPending)가 동작을 대신 한다(종전: 누름 1번이 사라짐)
         if (ty === "click" && tutActHit(e)) tutAfterPress();
         if ((ty === "pointerdown" || ty === "touchstart") && tutActHit(e)) tutRt.pendingAct = tutRt.pendingNext = false; // 직접 누름이 통과했으면 미뤄 둔 것은 버린다 // 대상 누름 한 번 끝 → 남은 연타는 조용히 무시
         // 「다음」 · 「확인」은 좌표로 직접 처리한다(말풍선이 움직이는 중에도 첫 누름 1회만 · 버튼 click은 버린다 — 두 번 넘김 방지)
@@ -31724,7 +31764,7 @@
 
     // ── 흐름(0.3초마다)
     function tutTick() {
-      if (!tutData) { if (tutRt.shownKey || tutRt.holdAt) tutHide(); return; }
+      if (!tutData) { tutRt.run = false; if (tutRt.shownKey || tutRt.holdAt) tutHide(); return; }
       if (tutRt.holdAt && performance.now() - tutRt.holdAt >= TUT_HOLD_MAX_MS) tutHide();
       const ctx = tutCtx();
       // 상황별 트리거 → 대기열(한 번 넣으면 조건이 사라져도 남는다)
@@ -31734,6 +31774,15 @@
         let hit = false;
         try { hit = !!tp.when(); } catch (e) {}
         if (hit) tutRt.queue.push(k);
+      }
+      const mainOn = tutData.main < TUTORIAL_MAIN.length || tutRt.endPending;
+      if (!mainOn || ctx === "lobby" || ctx === "away") tutRt.run = false;
+      if (mainOn && ctx === "game" && !tutRt.run) { // 게임 화면 묶음 시작(3 → 4단계 · 다시 접속) = 출석 · 보상이 모두 닫히고 1초 뒤
+        const s0 = tutRt.step;
+        if (s0 && s0.at === "lobby" && s0.done && s0.done()) { if (s0.n === tutData.main + 1) tutFinishMain(s0.n); else tutRt.step = null; } // 로비 단계는 방에 들어온 순간 끝
+        if (tutRt.shownKey || tutRt.holdAt) tutHide();
+        if (!tutGateOk()) return;
+        tutRt.run = true;
       }
       if (tutData.main < TUTORIAL_MAIN.length) {
         tutRt.tip = null;
@@ -31781,13 +31830,14 @@
       }
       // 상황별 — 30초에 1개 · 화면이 맞을 때만
       if (tutRt.tip) {
-        if (tutRt.tip.at !== ctx) { tutHide(); return; }
+        if (tutRt.tip.at !== ctx) { tutRt.tip = null; tutHide(); return; } // 대기열에 남아 있다 → 그 화면이 다시 조용해지면 띄운다
         tutShow(tutRt.tip, "t" + tutRt.tip.key, { next: tk("common.ok"), tap: true });
         return;
       }
       if (performance.now() / 1000 - tutRt.lastTipAt < TUT_TIP_GAP_SEC) return;
       const key = tutRt.queue.find((k) => TUTORIAL_TIPS[k].at === ctx && !tutData.done[k] && (!TUTORIAL_TIPS[k].now || TUTORIAL_TIPS[k].when()));
       if (!key) return;
+      if (ctx === "game" && !tutGateOk()) return;
       const tp = TUTORIAL_TIPS[key];
       if (!document.querySelector(tp.sel)) { console.warn(`[튜토리얼] 안내 ${key} 대상 없음(${tp.sel}) — 건너뜀`); tutFinishTip(key); return; }
       tutRt.tip = { ...tp, key };
@@ -31947,13 +31997,15 @@
       if (tutUI.resolve(danTutSel(st))) { danTut.at = performance.now(); return; }
       if (performance.now() - danTut.at > 2000) { console.warn(`[${guideRt.def.key} 튜토리얼] ${n}단계 대상 없음 — 다시 열거나 넘어감`); if (danTut.retry === n) { danTut.retry = 0; danTutNext(n); } else { danTut.retry = n; danTutGo(n); } }
     }
+    function guideNext() { // 지금 띄울 진행 안내
+      const top = atkTopEver();
+      return GUIDE_DEFS.find((g) => !guideDone(g.key) && top >= g.top && (!g.when || g.when()));
+    }
     function guideTick() {
       if (guideRt.def && guideRt.def.flow) danTutTick();
       if (guideRt.def) { tutRt.lastTipAt = performance.now() / 1000; return; } // 진행 중: 상황별 안내는 뒤로
-      if (!accountProfile && !window.__dbgRun) return;
-      if (isOutGame() || document.hidden || outGameQueue.size) return;
-      if (tutData && (tutData.main < TUTORIAL_MAIN.length || tutRt.endPending || tutRt.tip)) return;
-      if (tutRt.shownKey || tutUI.active || tutBlocked() || state.zone.viewing || spectatingMemberKey) return;
+      if (!tutGateOk()) return;
+      if (tutData && (tutData.main < TUTORIAL_MAIN.length || tutRt.endPending)) return;
       const top = atkTopEver();
       // 12-15 기획(T-06 보충): 이미 지난 계정 = 밀린 안내를 다음 접속 때 1회씩 · 한 번에 4개 이상 밀렸으면 높은 강 쪽 마지막 2개만 남기고 나머지는 완료 처리
       const due = GUIDE_DEFS.filter((g) => !g.flow && !guideDone(g.key) && top >= g.top);
@@ -31963,7 +32015,7 @@
         progFirst("guide_skip", { n: due.length - 2 });
         scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
       }
-      const d = GUIDE_DEFS.find((g) => !guideDone(g.key) && top >= g.top && (!g.when || g.when()));
+      const d = guideNext();
       if (!d) return;
       if (d.flow) { guideRt.def = d; danTutGo(1); return; }
       guideRt.def = d; guideRt.i = 0;
@@ -32417,7 +32469,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-23.298";
+    const BUILD_ID = "2026-12-23.299";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
