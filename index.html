@@ -5782,10 +5782,18 @@
       const seq = ++rankSeq, tab = rankTab;
       rankView = null; renderRanking();
       if (!window.rankApi || !window.rankApi.load) return;
-      Promise.resolve(window.rankApi.load(tab)).then((v) => { if (seq === rankSeq && tab === rankTab) { rankView = v || null; renderRanking(); } })
+      Promise.resolve(window.rankApi.load(tab)).then((v) => { if (seq === rankSeq && tab === rankTab) { rankView = v || null; rankShownAt = window.rankApi.at ? window.rankApi.at(tab) : 0; renderRanking(); } })
         .catch((e) => { if (DIAG_ON) console.warn("[랭킹] 불러오기 실패", e && (e.code || e.message || e)); if (seq === rankSeq && tab === rankTab) { rankView = { err: true }; renderRanking(); } }); // 12-17: 실패를 「불러오는 중」으로 두지 않는다
     }
     window.retryRanking = function () { loadRanking(); };
+    // 창을 열어 둔 채 새 집계가 나오면 그 자리에서 바꾼다(불러오는 중으로 비우지 않음 · 실패하면 보던 순위 그대로 두고 1분 뒤 다시)
+    let rankShownAt = 0;
+    setInterval(() => {
+      if (document.hidden || !rankView || document.getElementById("rank-modal").classList.contains("hidden")) return;
+      if (!window.rankApi || !window.rankApi.due || !(window.rankApi.due(rankTab) || window.rankApi.at(rankTab) !== rankShownAt)) return;
+      const seq = rankSeq, tab = rankTab;
+      Promise.resolve(window.rankApi.load(tab)).then((v) => { if (v && seq === rankSeq && tab === rankTab) { rankView = v; rankShownAt = window.rankApi.at(tab); renderRanking(); } }).catch(() => {});
+    }, 5000);
     window.openRanking = function (tab) {
       if (tab && RANK_TABS.some((t) => t.id === tab)) rankTab = tab;
       document.getElementById("rank-modal").classList.remove("hidden");
@@ -22581,7 +22589,18 @@
     //   서버 rankings/current = { updatedAt, everyMin: 60, tabs: { dps · level · mastery · dan: [{ n, v, lv, at, ap, sk, dan }] } } · 순위 = 배열 순서(상위 100)
     //   내 순위 = 닉네임으로 찾기(없으면 rank 없음 = 「100위 밖」) · 결과 문서는 갱신 주기(everyMin) 안에 다시 읽지 않는다
     const RANK_SRV_TAB = { db: "daily", dps: "dps", lv: "level", ms: "mastery", dan: "dan" };
-    let rankDoc = null, rankDocAt = 0, rankDocP = null;
+    let rankDoc = null, rankDocAt = 0, rankDocP = null, rankDocMiss = 0, rankDocFail = 0;
+    // 순위를 다시 읽을 때 = 새 집계가 나왔을 때(마지막 집계 시각 + 집계 주기 + 조금). 읽은 때부터 세면 집계가 끝나도 한 주기만큼 더 옛 순위가 보인다(사용자 12-23)
+    //  아직 안 바뀌었으면 1 · 2 · 4분…으로 벌려 다시 읽는다(집계가 멈춰도 계속 읽지 않게). 모두가 같은 순간에 읽지 않게 기기마다 0~20초 어긋난다
+    const RANK_LAG_MS = 15000 + Math.floor(Math.random() * 20000);
+    const rankStampMs = (d) => (d && d.updatedAt ? (typeof d.updatedAt.toMillis === "function" ? d.updatedAt.toMillis() : Number(d.updatedAt) || 0) : 0);
+    const rankMissNext = (old, d, miss) => (old && rankStampMs(old) === rankStampMs(d) ? miss + 1 : 0);
+    function rankDue(d, readAt, miss, defMin) {
+      if (!d) return true;
+      const every = Math.max(1, Number(d.everyMin) || defMin) * 60000, now = serverNowMs();
+      if (Date.now() - readAt < Math.min(every, 60000 * Math.pow(2, Math.min(miss, 10)))) return false;
+      return (now == null ? Date.now() : now) >= rankStampMs(d) + every + RANK_LAG_MS;
+    }
     const RANK_FETCH_TIMEOUT_MS = 10000;
     // 랭킹 DPS(지시서 50 §8 · 12-22 사용자): 치명 저항 0 기준(지휘관 · 부관 포함) — 지금 치는 대상과 관계없이 같은 계정이면 같은 값. 저장(f.dps)과 랭킹 팝업의 내 값이 이 함수를 쓴다
     //  HUD · 능력치 창 · 전투 · 파티원에게 보내는 값(멤버 스냅숏 dps)은 지금 대상 기준 그대로
@@ -22589,17 +22608,15 @@
       try { const v = getArmyDPS(0); return Number.isFinite(v) && v > 0 ? Math.min(v, Number.MAX_VALUE) : 0; } catch (e) { return 0; }
     }
     // ── 일일 보스 순위: rankings/daily { day, updatedAt, everyMin, list } · day가 오늘이 아니면 빈 순위(자정 뒤 첫 집계 전)
-    let dailyRank = null, dailyRankAt = 0, dailyRankP = null;
+    let dailyRank = null, dailyRankAt = 0, dailyRankP = null, dailyRankMiss = 0, dailyRankFail = 0;
     async function dailyRankFetch() {
-      const every = Math.max(1, Number(dailyRank && dailyRank.everyMin) || 10) * 60000;
-      if (dailyRank && Number(dailyRank.day) === dailyDayNo() && Date.now() - dailyRankAt < every) return dailyRank;
-      if (dailyRank && Date.now() - dailyRankAt < 60000) return dailyRank; // 날짜가 막 바뀐 때도 1분에 한 번만 읽는다
+      if (!rankDue(dailyRank, dailyRankAt, dailyRankMiss, 10)) return dailyRank;
       if (!dailyRankP) {
         let to = 0;
         const p = Promise.race([
-          getDoc(doc(db, "rankings", "daily")).then((snap) => { dailyRank = snap.exists() ? snap.data() : { list: [] }; dailyRankAt = Date.now(); return dailyRank; }),
+          getDoc(doc(db, "rankings", "daily")).then((snap) => { const d = snap.exists() ? snap.data() : { list: [] }; dailyRankMiss = rankMissNext(dailyRank, d, dailyRankMiss); dailyRank = d; dailyRankAt = Date.now(); return d; }),
           new Promise((_, rej) => { to = setTimeout(() => rej(new Error("rank-timeout")), RANK_FETCH_TIMEOUT_MS); })
-        ]).finally(() => { clearTimeout(to); if (dailyRankP === p) dailyRankP = null; });
+        ]).catch((e) => { dailyRankFail = Date.now(); throw e; }).finally(() => { clearTimeout(to); if (dailyRankP === p) dailyRankP = null; });
         dailyRankP = p;
       }
       return dailyRankP;
@@ -22618,20 +22635,21 @@
       return tab === "lv" ? s.level || 1 : tab === "ms" ? s.masteryLevel || 1 : s.danLevel || 0;
     }
     async function rankFetch() {
-      const every = Math.max(1, Number(rankDoc && rankDoc.everyMin) || 60) * 60000;
-      if (rankDoc && Date.now() - rankDocAt < every) return rankDoc;
+      if (!rankDue(rankDoc, rankDocAt, rankDocMiss, 60)) return rankDoc;
       // 12-17 사용자 피드백: 읽기가 끝나지 않으면(네트워크 끊김 · 백그라운드 복귀) 약속이 남아 이후 모든 열기가 영구 대기 → 10초 시간 제한 · 넘으면 비우고 실패 처리(다음 열기 · 탭 전환 · 다시 시도에서 새로 읽음)
       if (!rankDocP) {
         let to = 0;
         const p = Promise.race([
-          getDoc(doc(db, "rankings", "current")).then((snap) => { rankDoc = snap.exists() ? snap.data() : { tabs: {} }; rankDocAt = Date.now(); return rankDoc; }),
+          getDoc(doc(db, "rankings", "current")).then((snap) => { const d = snap.exists() ? snap.data() : { tabs: {} }; rankDocMiss = rankMissNext(rankDoc, d, rankDocMiss); rankDoc = d; rankDocAt = Date.now(); return d; }),
           new Promise((_, rej) => { to = setTimeout(() => rej(new Error("rank-timeout")), RANK_FETCH_TIMEOUT_MS); })
-        ]).finally(() => { clearTimeout(to); if (rankDocP === p) rankDocP = null; });
+        ]).catch((e) => { rankDocFail = Date.now(); throw e; }).finally(() => { clearTimeout(to); if (rankDocP === p) rankDocP = null; });
         rankDocP = p;
       }
       return rankDocP;
     }
     window.rankApi = {
+      at(tab) { return tab === "db" ? dailyRankAt : rankDocAt; }, // 마지막으로 읽은 시각(보스 탭 칸이 먼저 읽었어도 열린 창이 따라 바뀌게)
+      due(tab) { return !!db && Date.now() - (tab === "db" ? dailyRankFail : rankDocFail) >= 60000 && ( /* 저절로 읽다 실패했으면 1분 쉰다(직접 열거나 다시 시도를 누르면 바로 읽는다) */ tab === "db" ? rankDue(dailyRank, dailyRankAt, dailyRankMiss, 10) : rankDue(rankDoc, rankDocAt, rankDocMiss, 60)); },
       async load(tab) { if (tab === "db") return dailyRankView(db ? await dailyRankFetch() : null); return rankViewOf(db || rankDoc ? await rankFetch() : { tabs: {} }, tab); }
     };
     function rankViewOf(d, tab) {
@@ -22641,7 +22659,7 @@
         const all = list.map(ent);
         const myNick = activeCommanderNickname || (state.sca && state.sca.nickname) || (accountProfile && accountProfile.nickname) || "";
         const mine = myNick ? all.find((e) => e.nick === myNick) : null;
-        const ms = d && d.updatedAt ? (typeof d.updatedAt.toMillis === "function" ? d.updatedAt.toMillis() : Number(d.updatedAt) || 0) : 0;
+        const ms = rankStampMs(d);
         return { top: all.slice(0, 3), rows: all.slice(3), me: mine || { rank: null, out: true, nick: myNick, value: rankMyVal(tab), dan: (state.sca && state.sca.danLevel) || 0 }, updatedAt: ms };
       }
     }
@@ -27216,7 +27234,7 @@
       const card = document.getElementById("db-card");
       if (!card || !card.offsetParent) return;
       const me = dailyMine();
-      if (db && accountProfile && Date.now() - dailyCardAsk > 60000 && serverNowMs() != null) { dailyCardAsk = Date.now(); dailyRankFetch().then(renderDailyCard).catch(() => {}); }
+      if (db && accountProfile && Date.now() - dailyCardAsk > 5000 && serverNowMs() != null) { dailyCardAsk = Date.now(); if (rankApi.due("db")) dailyRankFetch().then(renderDailyCard).catch(() => {}); } // 새 집계가 나왔을 때만 읽는다
       setText(document.getElementById("db-card-best"), me.best > 0 ? formatNum(me.best) : "—");
       const v = dailyRankView(dailyRank).me, rk = v && v.rank;
       setText(document.getElementById("db-card-rank"), !rk ? "—" : rk > 100 ? tk("rank.outside") : tk("daily.rank_n", { n: rk }));
@@ -33060,7 +33078,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-23.302";
+    const BUILD_ID = "2026-12-23.303";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
