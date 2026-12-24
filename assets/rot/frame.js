@@ -9,6 +9,19 @@
   const LIST = [
     { id: "path", name: { ko: "보물 발판", en: "Treasure Steps", "zh-Hans": "宝藏踏板", "zh-Hant": "寶藏踏板", ja: "宝の足場" } }
   ];
+  // 도중 보상 종류 → 실제로 주는 것(지시서 64 · 65). 바깥(게임 · 관리자)이 gift()로 읽는다 — 미니게임은 종류 이름만 안다
+  //  per = 알린 n마다 하나(max까지) · one = 2배가 붙지 않음
+  const GIFTS = {
+    core1: { type: "core", amount: 1 }, core2: { type: "core", amount: 2 }, core3: { type: "core", amount: 3 }, core8: { type: "core", amount: 8 },
+    box4: { type: "box", amount: 4 },
+    coreLeft: { type: "core", amount: 1, per: true, max: 6, one: true }
+  };
+  // 종류 · { n, x2 } → { type, amount }. 모르는 종류 · 줄 것이 없으면 null
+  function gift(kind, opt) {
+    const g = Object.prototype.hasOwnProperty.call(GIFTS, kind) ? GIFTS[kind] : null, o = opt || {}; if (!g) return null;
+    const n = g.per ? Math.min(g.max, Math.max(0, Math.floor(Number(o.n)) || 0)) : 1, amount = g.amount * n * (o.x2 === true && !g.one ? 2 : 1);
+    return amount > 0 ? { type: g.type, amount } : null;
+  }
   const LANGS = ["ko", "en", "zh-Hans", "zh-Hant", "ja"], LOAD_MS = 15000, defs = {}, loading = {};
   const TXT = {
     fail: { ko: "불러오지 못했어요", en: "Couldn't load", "zh-Hans": "加载失败", "zh-Hant": "載入失敗", ja: "読み込めませんでした" },
@@ -54,19 +67,19 @@
   // 지휘관 기본 외형(4장 · 0.2초마다). 바깥이 지금 외형을 그려 주지 않을 때 쓴다
   function baseHero(im, cv, sec) { const w = im.height, g = cv.getContext("2d"); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false; g.drawImage(im, (Math.floor(sec * 5) % 4) * w, 0, w, w, 0, 0, cv.width, cv.height); }
 
-  // 열기: open(칸, { game, seed, day, lang, progress, reduced, hero, clears, onStart, onProgress, onMid, onClear, onFail, onDone }) → { close, pause, resume, retry, force, progress }
+  // 열기: open(칸, { game, seed, day, lang, progress, reduced, hero, clears, onStart, onProgress, onMid, onGive, onClear, onFail, onDone }) → { close, pause, resume, retry, force, progress }
   function open(el, o) {
     const id = String(o.game), seed = String(o.seed), day = Math.min(4, Math.max(1, Math.floor(Number(o.day)) || 1)), lang = LANGS.includes(o.lang) ? o.lang : "ko", reduced = !!o.reduced;
     if (el.__rot) el.__rot.close();
     const old = o.progress, keep = old && old.v === 1 && old.game === id && old.seed === seed && old.day === day; // 다른 판의 진행 상황은 쓰지 않는다
-    // 진행 상황 = 한 겹짜리 값(그대로 저장할 수 있게 게임 상태는 글자로) · n = 이 판에서 쓴 난수 수 · mid = 이미 알린 도중 보상 · tries = 몇 번째 도전(0 · 1) · on = 시작했는지(바깥이 onStart를 주지 않으면 처음부터 시작한 판)
-    let P = keep ? { v: 1, game: id, seed, day, tries: Math.max(0, old.tries | 0), n: Math.max(0, old.n | 0), mid: Array.isArray(old.mid) ? [...old.mid] : [], end: old.end === "clear" || old.end === "fail" ? old.end : "", g: typeof old.g === "string" ? old.g : "", on: old.on !== false }
-      : { v: 1, game: id, seed, day, tries: 0, n: 0, mid: [], end: "", g: "", on: typeof o.onStart !== "function" };
+    // 진행 상황 = 한 겹짜리 값(그대로 저장할 수 있게 게임 상태는 글자로) · n = 이 판에서 쓴 난수 수 · mid = 이미 알린 도중 보상 번호 · got = 이미 알린 도중 보상 이름 · k = 다시 하기로 이어지는 값(글자) · tries = 몇 번째 도전(0 · 1) · on = 시작했는지(바깥이 onStart를 주지 않으면 처음부터 시작한 판)
+    let P = keep ? { v: 1, game: id, seed, day, tries: Math.max(0, old.tries | 0), n: Math.max(0, old.n | 0), mid: Array.isArray(old.mid) ? [...old.mid] : [], got: Array.isArray(old.got) ? [...old.got] : [], k: typeof old.k === "string" ? old.k : "", end: old.end === "clear" || old.end === "fail" ? old.end : "", g: typeof old.g === "string" ? old.g : "", on: old.on !== false }
+      : { v: 1, game: id, seed, day, tries: 0, n: 0, mid: [], got: [], k: "", end: "", g: "", on: typeof o.onStart !== "function" };
     const host = document.createElement("div"); host.style.cssText = "position:absolute;inset:0"; el.appendChild(host);
     const root = host.attachShadow({ mode: "open" }), style = document.createElement("style"), stage = document.createElement("div"); // 바깥 화면(게임 · 관리자)의 꾸밈이 섞이지 않게
     style.textContent = CSS; root.append(style); stage.className = "rot-stage"; if (reduced) stage.classList.add("rot-still"); root.append(stage);
     let closed = false, held = false, seen = true, run = null, token = 0, W = el.clientWidth, H = el.clientHeight;
-    const snap = () => ({ ...P, mid: [...P.mid] });
+    const snap = () => ({ ...P, mid: [...P.mid], got: [...P.got] });
     const tell = (name, ...a) => { try { return typeof o[name] === "function" ? o[name](...a) : undefined; } catch (e) { console.error("[로테이션] 바깥 처리 오류", name, e); } };
     const active = () => !closed && !held && seen && !document.hidden;
 
@@ -97,7 +110,7 @@
         root: stage, seed, day, lang, reduced, tries: P.tries, ended: P.end, state: P.g ? JSON.parse(P.g) : null,
         get w() { return W; }, get h() { return H; },
         get started() { return P.on; }, // false = 아직 횟수를 쓰지 않은 판
-        get given() { return P.mid.length; }, // 이 판에서 이미 준 도중 보상 수(다시 하기에서도 이어서 센다)
+        get given() { return P.mid.length + P.got.length; }, // 이 판에서 이미 준 도중 보상 수(다시 하기에서도 이어서 센다)
         get clears() { const c = typeof o.clears === "function" ? tell("clears") : o.clears; return c && c.per > 0 ? { v: c.v, per: c.per, big: !!c.big } : null; }, // 회차 누적 클리어 · 한 칸당 몇 번 · 지금 칸이 마지막(큰) 칸인지. clear() 뒤에 읽으면 이번 것까지
         hero: (cv, sec) => { if (!heroBad) try { return o.hero(cv, sec); } catch (e) { heroBad = true; console.warn("[로테이션] 지휘관 그리기", e); } if (im.__hero) baseHero(im.__hero, cv, sec); }, // 정의에 hero: true 를 적은 게임만
         img: (k) => im[k], url: (k) => im[k].src,
@@ -114,6 +127,10 @@
         start: () => { if (!me.on || over()) return false; if (P.on) return true; if (tell("onStart", snap()) !== true) return false; P.on = true; emit(); return true; }, // 시작을 누름: 바깥이 횟수를 쓰고 true / 못 쓰면 false
         save: (s) => { if (!me.on || !P.on || over()) return; P.g = JSON.stringify(s); emit(); },
         mid: (i, pos) => { i |= 0; if (!me.on || !P.on || over() || i < 1 || P.mid.includes(i)) return null; P.mid.push(i); emit(); return tell("onMid", { index: i, at: pos || null, progress: snap() }) || []; }, // 보여 줄 보상 [{ icon, amount }] · 이미 알린 것이면 null
+        // 종류로 알리는 도중 보상: 이름은 이 판에서 한 번만(다시 하기에서도). 보여 줄 보상 [{ type, icon, amount }] · 이미 알린 이름이면 null · 모르는 종류면 [](주지 않고 이름만 남는다)
+        give: (name, kind, opt) => { name = String(name); if (!me.on || !P.on || over() || !/^[\w-]{1,24}$/.test(name) || P.got.includes(name)) return null; const q = opt || {}; P.got.push(name); emit(); return tell("onGive", { name, kind: String(kind), n: q.n === undefined ? 1 : q.n, x2: q.x2 === true, at: q.at || null, progress: snap() }) || []; },
+        keep: (v) => { if (!me.on || !P.on || over()) return; P.k = JSON.stringify(v); emit(); }, // 다시 하기에도 이어지는 값(연 상자 · 쓴 카드). save한 값은 다시 하기에서 지워진다
+        get kept() { return P.k ? JSON.parse(P.k) : null; },
         clear: () => finish("clear", "onClear"),
         fail: () => finish("fail", "onFail"),
         done: () => { if (!me.on || P.end !== "clear" || taken) return; taken = true; tell("onDone", snap()); }, // 클리어 보상 「받기」까지 끝남(지급은 onClear에서 이미 했다)
@@ -141,5 +158,5 @@
     };
     el.__rot = handle; start(); return handle;
   }
-  window.RotFrame = { list: LIST, langs: LANGS, define, open, title: (id, lang) => { const g = entry(id); return g ? g.name[lang] || g.name.ko : id; } };
+  window.RotFrame = { list: LIST, langs: LANGS, define, open, gift, gifts: Object.keys(GIFTS), title: (id, lang) => { const g = entry(id); return g ? g.name[lang] || g.name.ko : id; } };
 })();
