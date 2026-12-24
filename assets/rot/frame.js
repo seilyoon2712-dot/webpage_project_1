@@ -7,13 +7,14 @@
   const SELF = document.currentScript ? document.currentScript.src : "", BASE = SELF.replace(/[^/]*$/, ""), VER = (SELF.split("?")[1] || "").replace(/^v=/, "");
   // 완성된 게임만 적는다(순서 = 회차 순서). 비어 있으면 관리자 탭도 숨는다. { id, name: { ko, en, "zh-Hans", "zh-Hant", ja } }
   const LIST = [
-    { id: "path", name: { ko: "보물 발판", en: "Treasure Steps", "zh-Hans": "宝藏踏板", "zh-Hant": "寶藏踏板", ja: "宝の足場" } }
+    { id: "path", name: { ko: "보물 발판", en: "Treasure Steps", "zh-Hans": "寻宝踏石", "zh-Hant": "尋寶踏石", ja: "宝の飛び石" } },
+    { id: "sach", name: { ko: "짝 잇기", en: "Linked Pairs", "zh-Hans": "图案连线", "zh-Hant": "圖案連線", ja: "ペアつなぎ" } }
   ];
   // 도중 보상 종류 → 실제로 주는 것(지시서 64 · 65). 바깥(게임 · 관리자)이 gift()로 읽는다 — 미니게임은 종류 이름만 안다
   //  per = 알린 n마다 하나(max까지) · one = 2배가 붙지 않음
   const GIFTS = {
-    core1: { type: "core", amount: 1 }, core2: { type: "core", amount: 2 }, core3: { type: "core", amount: 3 }, core8: { type: "core", amount: 8 },
-    box4: { type: "box", amount: 4 },
+    core1: { type: "core", amount: 1 }, core2: { type: "core", amount: 2 }, core3: { type: "core", amount: 3 }, core5: { type: "core", amount: 5 }, core8: { type: "core", amount: 8 }, core12: { type: "core", amount: 12 },
+    box3: { type: "box", amount: 3 }, box4: { type: "box", amount: 4 },
     coreLeft: { type: "core", amount: 1, per: true, max: 6, one: true }
   };
   // 종류 · { n, x2 } → { type, amount }. 모르는 종류 · 줄 것이 없으면 null
