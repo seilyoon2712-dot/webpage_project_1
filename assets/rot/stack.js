@@ -33,7 +33,7 @@ var R = (function () {
     else { how = "cut"; var l = Math.max(x0 - w0 / 2, x0 + d - c.w / 2), r = Math.min(x0 + w0 / 2, x0 + d + c.w / 2); nx = (l + r) / 2; nw = r - l; if (nw < MIN) { nw = Math.min(MIN, c.w); nx = d > 0 ? r - nw / 2 : l + nw / 2; } }
     if (S.glue > 0) S.glue--; S.fl++; S.x = nx; S.w = nw; S.T.push([nx, nw, c.k]); ev.push({ t: "land", how: how, d: d, land: land, c: c, x0: x0, x: nx, w: nw, fl: S.fl });
     if (gold) { S.got.push(S.fl); var q = rnd(); ev.push({ t: "gold", name: "gold" + S.fl, kind: q < 0.03 ? "core5" : q < 0.08 ? "core2" : "core1" }); }
-    if (S.fl >= N) { S.end = "win"; ev.push({ t: "end", win: true, name: "top", kind: rnd() < 0.5 ? "core1" : "core2" }); return ev; }
+    if (S.fl >= N) { S.end = "win"; ev.push({ t: "end", win: true }); return ev; }
     var o = null; if (has(WHEN, S.fl)) { var k = S.E[S.ev++]; ev.push({ t: k, side: S.x, w0: S.w }); var z = ev[ev.length - 1]; if (k === "glue") S.glue = 2; else if (k === "base") S.w = TOP; else if (k === "bird") { z.dir = rnd() < 0.5 ? -1 : 1; var cut = Math.min(S.w * BIRD, S.w - MIN); if (cut > 0) { S.w -= cut; S.x -= (z.dir * cut) / 2; } z.cut = Math.max(0, cut); } else o = k === "ice" ? { k: "ice", ice: rnd() < 0.5 ? -1 : 1 } : { v: SPEED[S.day - 1] * WIND, wind: 1 }; z.x = S.x; z.w = S.w; if (k === "base" || k === "bird") { var top = S.T[S.T.length - 1]; top[0] = S.x; top[1] = S.w; } }
     if (has(PICK, S.fl) && !has(S.got, S.fl + 1)) { S.ask = true; ev.push({ t: "ask" }); return ev; }
     hang(S, "wood", S.w, o); ev.push({ t: "hang" }); return ev;
@@ -46,7 +46,7 @@ var R = (function () {
 RotFrame.define({
   id: "stack",
   rules: R,
-  images: { g1: "g1.png", g2: "g2.png", g3: "g3.png", g4: "g4.png", cloud: "cloud.png", star: "star.png", box: "box.png", ic: "ic.png", fx_gather: "../path/fx_gather.png", fx_boom: "../path/fx_boom.png", fx_fade: "../path/fx_fade.png", fx_pillar: "../path/fx_pillar.png", fx_goal: "../path/fx_goal.png", goal: "../path/goal.png", goal_open: "../path/goal_open.png", chest: "../path/chest.png", chest_open: "../path/chest_open.png", key: "../path/key.png", btn_go: "../ui/btn_go.png", btn_go_on: "../ui/btn_go_on.png", btn_win: "../ui/btn_win.png", btn_win_on: "../ui/btn_win_on.png", btn_off: "../ui/btn_off.png", cell_on: "../ui/cell_on.png", slot: "../ui/slot.png", gauge_gold: "../ui/gauge_gold.png", ic_ok: "../ui/ic_ok.png" },
+  images: { g1: "g1.png", g2: "g2.png", g3: "g3.png", g4: "g4.png", cloud: "cloud.png", star: "star.png", box: "box.png", ic: "ic.png", fx_gather: "../path/fx_gather.png", fx_boom: "../path/fx_boom.png", fx_fade: "../path/fx_fade.png", fx_pillar: "../path/fx_pillar.png", fx_goal: "../path/fx_goal.png", goal: "../path/goal.png", gs_lock: "../../box/gs_lock.png", gs_ready: "../../box/gs_ready.png", gl_lock: "../../box/gl_lock.png", gl_ready: "../../box/gl_ready.png", chest: "../path/chest.png", key: "../path/key.png", btn_go: "../ui/btn_go.png", btn_go_on: "../ui/btn_go_on.png", btn_win: "../ui/btn_win.png", btn_win_on: "../ui/btn_win_on.png", btn_off: "../ui/btn_off.png", cell_on: "../ui/cell_on.png", slot: "../ui/slot.png", gauge_gold: "../ui/gauge_gold.png", ic_ok: "../ui/ic_ok.png" },
   css: `.w{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:linear-gradient(rgba(4,6,15,.55),rgba(4,6,15,.55)),#070b1e var(--space) 50% 30%/cover;image-rendering:pixelated}
 .w.is-row{flex-direction:row;align-items:flex-end}
 .st{position:relative;flex:none;border-radius:8px;overflow:hidden;background:#070b1e;box-shadow:0 0 0 2px #04060f}
@@ -64,13 +64,14 @@ RotFrame.define({
 .ttl::before,.ttl::after{content:"";position:absolute;left:8%;right:8%;height:2px;background:linear-gradient(90deg,transparent,#ffcf5c,transparent)}.ttl::before{top:0}.ttl::after{bottom:0}
 @keyframes p-ttl{from{transform:scale(1.7);opacity:0}to{transform:none;opacity:1}}
 .gain{position:absolute;left:0;right:0;bottom:0;padding:26px 0 14px;display:flex;flex-direction:column;align-items:center;gap:9px;background:linear-gradient(180deg,rgba(4,6,15,0),rgba(4,6,15,.88) 38%)}
-.rew{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-.rew>span{display:inline-flex;align-items:center;gap:4px;padding:5px 10px 5px 7px;border-radius:10px;background:rgba(15,23,42,.92);border:1px solid rgba(253,230,138,.45);font-size:15px;font-weight:800;color:#fef3c7;white-space:nowrap;animation:p-gain .4s cubic-bezier(.2,1.4,.4,1) .12s both}.rew>span:nth-child(2){animation-delay:.2s}.rew>span:nth-child(n+3){animation-delay:.28s}
-.rew svg{width:26px;height:26px}
-@keyframes p-gain{from{transform:translateY(-70px) scale(.3);opacity:0}to{transform:none;opacity:1}}
+.rew{position:absolute;z-index:1;display:flex;justify-content:center;gap:10px;width:max-content;transform:translate(-50%,-50%)}
+.rew>span{display:inline-flex;align-items:center;gap:6px;padding:7px 14px 7px 9px;border:0 solid transparent;border-image:var(--cell) 6 fill/12px;image-rendering:pixelated;font-size:28px;font-weight:900;line-height:1;color:#fff3c4;text-shadow:0 2px 0 #04060f;white-space:nowrap;animation:p-out .62s both}.rew>span:nth-child(2){animation-delay:.16s}.rew>span:nth-child(n+3){animation-delay:.3s}
+.rew svg,.rew>span>img{width:40px;height:40px}
+.rew>span.is-top{font-size:34px;color:#fff;filter:drop-shadow(0 0 5px #fff6c8) drop-shadow(0 0 14px #ffc83d)}.rew>span.is-top svg{width:52px;height:52px}
+@keyframes p-out{0%{transform:translate(var(--dx,0),var(--dy,0)) scale(.15);opacity:0;animation-timing-function:cubic-bezier(.15,.7,.4,1)}12%{opacity:1}62%{transform:translate(0,-16px) scale(1.18);animation-timing-function:ease-in}82%{transform:translate(0,3px) scale(.96)}100%{transform:none;opacity:1}}
 .pips{display:flex;align-items:center;gap:7px}.pips>i{width:34px;height:14px;border:0 solid transparent;border-image:var(--slot) 6 fill/6px;image-rendering:pixelated;position:relative}
 .pips>i.on::after{content:"";position:absolute;inset:4px;background:var(--gold) 0 0/8px 100%;image-rendering:pixelated}.pips>i.new::after{transform-origin:0 50%;animation:p-pip .4s ease-out .45s both}@keyframes p-pip{from{transform:scaleX(0)}to{transform:none}}
-.pips>img{width:46px;image-rendering:pixelated}.pips.is-full>img{animation:p-full .5s cubic-bezier(.2,1.5,.4,1) .85s both;filter:drop-shadow(0 0 5px #ffd35c)}@keyframes p-full{45%{transform:scale(1.35,.8)}}
+.pips>img{width:52px;margin:-8px 0 -4px;image-rendering:auto}.pips.is-full>img{animation:p-full .5s cubic-bezier(.2,1.5,.4,1) .85s both;filter:drop-shadow(0 0 5px #ffd35c)}@keyframes p-full{45%{transform:scale(1.35,.8)}}
 .tray{position:absolute;z-index:3;left:6px;top:6px;display:flex;gap:6px;pointer-events:none;opacity:0;transition:opacity .18s}.tray.on{opacity:1}
 .tray>span{display:flex;align-items:center;gap:4px;height:38px;padding:0 11px 0 7px;border:0 solid transparent;border-image:var(--cell) 6 fill/12px;image-rendering:pixelated;font-size:18px;font-weight:900;color:#fff}.tray svg{width:26px;height:26px}.tray>.wait{display:none}
 .fly{position:absolute;z-index:4;left:0;top:0;width:28px;height:28px;pointer-events:none;will-change:transform;filter:drop-shadow(0 0 4px rgba(255,224,130,.9))}.fly svg{width:28px;height:28px}
@@ -104,11 +105,11 @@ RotFrame.define({
     clear: { ko: "클리어", en: "Clear", "zh-Hans": "通关", "zh-Hant": "通關", ja: "クリア" },
     help: { ko: "도움말", en: "Help", "zh-Hans": "帮助", "zh-Hant": "說明", ja: "ヘルプ" },
     close: { ko: "닫기", en: "Close", "zh-Hans": "关闭", "zh-Hant": "關閉", ja: "閉じる" },
-    h_top: { ko: "움직이는 상자를 눌러 떨어뜨려 20층까지 쌓으면 클리어. 어긋난 만큼 잘려 탑이 좁아져요.", en: "Tap to drop the moving crate and stack 20 floors. Whatever hangs over is cut off and the tower gets narrower.", "zh-Hans": "点击放下移动的箱子，叠到20层即可通关。偏出的部分会被切掉，塔会变窄。", "zh-Hant": "點擊放下移動的箱子，疊到20層即可通關。偏出的部分會被切掉，塔會變窄。", ja: "動く箱をタップで落とし、20階まで積むとクリア。ずれた分は切れて、タワーがせまくなります。" },
-    h_pick: { ko: "5 · 10 · 15층 다음 상자는 골라요. 금 상자에는 펫 코어 1개(92%) · 2개(5%) · 5개(3%)가 들었지만, 그 위로 탑이 좁아져요.", en: "After floors 5, 10 and 15, you pick the next crate. A golden one holds 1 (92%), 2 (5%) or 5 (3%) Pet Cores, but the tower gets narrower from there.", "zh-Hans": "第5 · 10 · 15层之后可以选择下一个箱子。金箱内有宠物核心1个(92%) · 2个(5%) · 5个(3%)，但塔会从那里变窄。", "zh-Hant": "第5 · 10 · 15層之後可以選擇下一個箱子。金箱內有寵物核心1個(92%) · 2個(5%) · 5個(3%)，但塔會從那裡變窄。", ja: "5・10・15階の次の箱は選べます。金の箱にはペットコア1個(92%)・2個(5%)・5個(3%)が入っていますが、そこからタワーがせまくなります。" },
+    h_top: { ko: "화면을 누르면 움직이는 상자가 떨어져요. 20층까지 쌓으면 클리어. 아래 상자 밖으로 나간 부분은 잘려서 탑이 좁아져요.", en: "Tap the screen to drop the moving crate. Stack 20 floors to clear. Any part past the crate below is cut off, so the tower gets narrower.", "zh-Hans": "点击屏幕，移动的箱子就会落下。叠到20层即可通关。超出下方箱子的部分会被切掉，塔会变窄。", "zh-Hant": "點擊螢幕，移動的箱子就會落下。疊到20層即可通關。超出下方箱子的部分會被切掉，塔會變窄。", ja: "画面を押すと動く箱が落ちます。20階まで積むとクリア。下の箱からはみ出した分は切れて、タワーがせまくなります。" },
+    n_clear: { ko: "클리어 보상", en: "Clear Reward", "zh-Hans": "通关奖励", "zh-Hant": "通關獎勵", ja: "クリア報酬" }, d_clear: { ko: "아래 중 하나를 받아요. 카드 · 룬 티켓 1~3장(50%) · 유닛 상자 2~5개(40%) · 크레딧 1(10%)", en: "You get one of these: 1–3 Card · Rune Tickets (50%), 2–5 Unit Boxes (40%), or 1 Credit (10%).", "zh-Hans": "获得以下其中一种：卡牌 · 符文券1~3张(50%) · 单位宝箱2~5个(40%) · 信用点1(10%)", "zh-Hant": "獲得以下其中一種：卡牌 · 符文券1~3張(50%) · 單位寶箱2~5個(40%) · 信用點1(10%)", ja: "次のどれか1つをもらえます。カード・ルーンチケット1〜3枚(50%)・兵力の箱2〜5個(40%)・クレジット1(10%)" }, d_clear_core: { ko: "펫 코어 1개도 함께 받아요.", en: "You also get Pet Cores ×1.", "zh-Hans": "另外还会获得宠物核心1个。", "zh-Hant": "另外還會獲得寵物核心1個。", ja: "さらにペットコア1個ももらえます。" },
+    h_pick: { ko: "5 · 10 · 15층을 쌓으면 다음 상자를 골라요. 금 상자를 쌓으면 펫 코어 1개(92%) · 2개(5%) · 5개(3%)를 받지만 탑이 좁아져요.", en: "After floors 5, 10 and 15, pick the next crate. Stack a golden crate to get 1 (92%), 2 (5%) or 5 (3%) Pet Cores, but the tower gets narrower.", "zh-Hans": "叠完第5 · 10 · 15层后选择下一个箱子。叠上金箱可获得宠物核心1个(92%) · 2个(5%) · 5个(3%)，但塔会变窄。", "zh-Hant": "疊完第5 · 10 · 15層後選擇下一個箱子。疊上金箱可獲得寵物核心1個(92%) · 2個(5%) · 5個(3%)，但塔會變窄。", ja: "5・10・15階を積むと次の箱を選べます。金の箱を積むとペットコア1個(92%)・2個(5%)・5個(3%)をもらえますが、タワーがせまくなります。" },
     n_fit: { ko: "딱 맞게", en: "Perfect Fit", "zh-Hans": "完美对齐", "zh-Hant": "完美對齊", ja: "ぴったり" }, d_fit: { ko: "거의 어긋나지 않으면 잘리지 않고 탑이 조금 넓어져요.", en: "Land it almost exactly and nothing is cut. The tower even gets a little wider.", "zh-Hans": "几乎没有偏差时不会被切，塔还会变宽一点。", "zh-Hant": "幾乎沒有偏差時不會被切，塔還會變寬一點。", ja: "ほとんどずれなければ切れず、タワーが少し広がります。" },
-    n_spare: { ko: "여분 상자", en: "Spare Crates", "zh-Hans": "备用箱子", "zh-Hant": "備用箱子", ja: "予備の箱" }, d_spare: { ko: "완전히 빗나가면 1개를 쓰고 그 층을 다시 쌓아요. 없을 때 빗나가면 실패.", en: "A complete miss uses one and you retry that floor. Miss with none left and you fail.", "zh-Hans": "完全落空时用掉1个，重新叠这一层。没有备用时落空则失败。", "zh-Hant": "完全落空時用掉1個，重新疊這一層。沒有備用時落空則失敗。", ja: "完全に外すと1つ使って、その階をやり直します。ないときに外すと失敗。" },
-    n_top: { ko: "20층 보물", en: "Floor 20 Treasure", "zh-Hans": "20层宝物", "zh-Hant": "20層寶物", ja: "20階の宝" }, d_top: { ko: "펫 코어 1개(50%) · 2개(50%)", en: "1 (50%) or 2 (50%) Pet Cores", "zh-Hans": "宠物核心1个(50%) · 2个(50%)", "zh-Hant": "寵物核心1個(50%) · 2個(50%)", ja: "ペットコア1個(50%)・2個(50%)" },
+    n_spare: { ko: "여분 상자", en: "Spare Crates", "zh-Hans": "备用箱子", "zh-Hant": "備用箱子", ja: "予備の箱" }, d_spare: { ko: "완전히 빗나가면 1개를 쓰고 다시 쌓아요. 여분이 없으면 실패.", en: "If you miss completely, 1 is used and you try again. With none left, you fail.", "zh-Hans": "完全落空时用掉1个并重新叠放。没有备用箱子则失败。", "zh-Hant": "完全落空時用掉1個並重新疊放。沒有備用箱子則失敗。", ja: "完全に外すと1つ使って積み直します。予備がなければ失敗。" },
     h_ev: { ko: "쌓다가 생기는 일", en: "Surprises on the Way Up", "zh-Hans": "途中的意外", "zh-Hant": "途中的意外", ja: "とちゅうで起こること" },
     n_glue: { ko: "끈끈이", en: "Sticky Honey", "zh-Hans": "黏黏蜜", "zh-Hant": "黏黏蜜", ja: "ねばねば" }, d_glue: { ko: "다음 두 번은 어긋나도 잘리지 않아요.", en: "The next two crates aren't cut even if they're off.", "zh-Hans": "接下来两次即使偏了也不会被切。", "zh-Hant": "接下來兩次即使偏了也不會被切。", ja: "次の2回は、ずれても切れません。" },
     n_base: { ko: "새 받침", en: "New Base", "zh-Hans": "新底座", "zh-Hant": "新底座", ja: "新しい土台" }, d_base: { ko: "탑 폭이 처음 크기로 돌아와요.", en: "The tower returns to its full width.", "zh-Hans": "塔恢复到最初的宽度。", "zh-Hant": "塔恢復到最初的寬度。", ja: "タワーの幅が最初の大きさに戻ります。" },
@@ -285,8 +286,7 @@ RotFrame.define({
 
   // ── 정해진 것을 먼저 저장하고, 받을 보상을 알린 뒤에 보여 준다. 수량은 돌려받은 것만 쓴다
   function where(x, y) { return { x: st.offsetLeft + (x / VW) * SW, y: st.offsetTop + (y / VW) * SW }; }
-  function keep(ev) { ev.forEach(function (e) { if (e.t === "end" && e.win) S.top = e.kind; }); ctx.save(S); if (S.got.length) ctx.keep(R.memo(S)); ev.forEach(function (e) { if (e.t === "gold") e.r = ctx.give(e.name, e.kind, { at: where(VW / 2, VH / 2) }) || []; }); if (S.end === "win") last(); return ev; }
-  var fin = null; function last() { if (!fin) fin = { top: ctx.give("top", S.top || "core1", { at: where(VW / 2, VH / 2) }) || [] }; return fin; }
+  function keep(ev) { ctx.save(S); if (S.got.length) ctx.keep(R.memo(S)); ev.forEach(function (e) { if (e.t === "gold") e.r = ctx.give(e.name, e.kind, { at: where(VW / 2, VH / 2) }) || []; }); return ev; }
 
   // ── 버튼 · 여분 상자
   function crates(broke) { var h = "", n = S.max - S.miss; for (var j = 0; j < S.max; j++) h += '<span class="' + (j < n ? "" : "is-br") + '"><u style="background-position:' + -46 * (j < n ? IC.crate : IC.broken) + 'px 0"></u></span>'; if (hud.__h !== h) hud.innerHTML = hud.__h = h; hud.classList.toggle("is-six", S.max > 3); hud.setAttribute("aria-label", ctx.t("n_spare") + " " + Math.max(0, n)); var e = broke && hud.children[Math.max(0, n)]; if (e && !still) e.animate([{ transform: "scale(1.5)", filter: "brightness(2.2)" }, { transform: "scale(.8)" }, { transform: "scale(1)", filter: "none" }], 420); }
@@ -313,14 +313,24 @@ RotFrame.define({
 
   // ── 끝: 20층 위로 큰 상자가 내려앉아 열린다
   function finish() {
-    lock(1); set("play"); L.hang = false; L.box = null; var F = last(), c = [CX, VH * 0.6], t = 200; L.cam = camTo(); var ty = function () { return Y(V.length) + 6; };
+    lock(1); set("play"); L.hang = false; L.box = null; var c = [CX, VH * 0.6], t = 200; L.cam = camTo(); var ty = function () { return Y(V.length) + 6; };
     at(t, 360, function (q) { var y = q < 0.62 ? 1 - Math.pow(q / 0.62, 2) : Math.sin(((q - 0.62) / 0.38) * Math.PI) * 0.09; L.dim = 0.35 * q; L.big = { goal: 0, x: X(S.x), y: ty() - y * 320 }; }, function () { fx("boom", X(S.x), ty() - 20, 1.6); });
-    at(t + 500, 680, function (q) { L.big = { goal: Math.min(14, 1 + Math.floor(q * 14)), x: X(S.x), y: ty() }; L.rx = X(S.x); L.ry = ty() - 60; L.rc = ""; L.rays = clamp(q * 1.6); }); at(t + 760, 1, null, function () { fx("boom", 70, 150, 1); fx("boom", VW - 84, 130, 1); prize(F.top, 1); }); at(t + 1700, 1, null, function () { pz.classList.add("hidden"); fly(F.top, X(S.x), 130); }); at(t + 1850, 1, null, win); at(t + 2300, 1, null, function () { lock(0); });
+    at(t + 500, 680, function (q) { L.big = { goal: Math.min(14, 1 + Math.floor(q * 14)), x: X(S.x), y: ty() }; L.rx = X(S.x); L.ry = ty() - 60; L.rc = ""; L.rays = clamp(q * 1.6); }); at(t + 760, 1, null, function () { fx("boom", 70, 150, 1); fx("boom", VW - 84, 130, 1); }); at(t + 760, 1, null, win); at(t + 1400, 1, null, function () { lock(0); });
   }
   function win() {
-    rew = ctx.clear() || []; end = "win"; var C = ctx.clears, pip = "";
-    if (C && C.v > 0) { var n = ((C.v - 1) % C.per) + 1; for (var j = 0; j < C.per; j++) pip += '<i class="' + (j < n ? "on" : "") + (j === n - 1 ? " new" : "") + '"></i>'; pip = '<div class="pips' + (n === C.per ? " is-full" : "") + '">' + pip + '<img src="' + ctx.url((C.big ? "goal" : "chest") + (n === C.per ? "_open" : "")) + '" alt=""></div>'; }
-    title('<div class="gain"><div class="rew">' + rew.map(function (r) { return "<span>" + r.icon + "<b>" + (r.amount || 1).toLocaleString() + "</b></span>"; }).join("") + "</div>" + pip + "</div>"); set("take");
+    end = "win"; if (reveal("core1", L.big.x, L.big.y - 70, CX, Math.max(118, L.big.y - 178), VW)) { fx("pillar", L.big.x, L.big.y, 1.7); fx("boom", L.big.x, L.big.y - 70, 2); }
+  }
+  // ── 클리어 보상(모든 게임 같음): 끝을 저장하는 그 자리에서 한꺼번에 정해 받고, 마지막 상자에서 나와 보이다가 「받기」를 누르면 가방으로 날아간다
+  function prizes(core) { var a = []; [core ? ctx.give("end_core", core) : null, ctx.give("end", "clear"), ctx.clear()].forEach(function (l) { (l || []).forEach(function (r) { var o = a.filter(function (q) { return q.type && q.type === r.type; })[0]; if (o) o.amount += r.amount || 1; else a.push(Object.assign({}, r)); }); }); return a; }
+  function pips() { // 다음 클리어 칸까지. 다 채웠어도 미션 탭에서 받기 전이라 「받을 수 있음」 그림
+    var C = ctx.clears, h = ""; if (!C || !(C.v > 0)) return ""; var n = ((C.v - 1) % C.per) + 1; for (var j = 0; j < C.per; j++) h += '<i class="' + (j < n ? "on" : "") + (j === n - 1 ? " new" : "") + '"></i>';
+    return '<div class="gain"><div class="pips' + (n === C.per ? " is-full" : "") + '">' + h + '<img src="' + ctx.url((C.big ? "gl_" : "gs_") + (n === C.per ? "ready" : "lock")) + '" alt=""></div></div>';
+  }
+  function reveal(core, mx, my, x, y, U) { // (mx, my) = 상자 입 · (x, y) = 보상이 자리 잡는 곳 · U = 그 자리의 폭 기준
+    rew = prizes(core); var z = SW / U, top = false;
+    title('<div class="rew">' + rew.map(function (r) { var c = r.type === "credit" || r.type === "credits"; top = top || c; return "<span" + (c ? ' class="is-top"' : "") + ">" + r.icon + "<b>" + (r.amount || 1).toLocaleString() + "</b></span>"; }).join("") + "</div>" + pips());
+    var w = ov.querySelector(".rew"); w.style.left = x * z + "px"; w.style.top = y * z + "px"; [].forEach.call(w.children, function (e) { e.style.setProperty("--dx", (mx - x) * z - (e.offsetLeft + e.offsetWidth / 2 - w.offsetWidth / 2) + "px"); e.style.setProperty("--dy", (my - y) * z + "px"); });
+    if (rew.length) set("take"); else { set("off"); ctx.after(1800, function () { ctx.done(); }); } return top;
   }
   function title(more) { ov.innerHTML = '<div class="ttl">' + ctx.t("clear") + "</div>" + more; ov.classList.remove("hidden"); }
   function shown() { look(); L.cam = camTo(); L.px = L.tx = S.x; L.dim = 0.35; L.rays = 1; L.rx = CX; L.ry = Y(V.length) - 54; L.big = { goal: 14, x: CX, y: Y(V.length) + 6 }; } // 이미 끝난 판을 다시 열었을 때
@@ -334,7 +344,7 @@ RotFrame.define({
   // ── 도움말
   function help(on) {
     hp.classList.toggle("hidden", !on); L.seen = []; if (!on) return; var I = function (n) { return '<u style="background-position:' + -46 * IC[n] + 'px 0"></u>'; }, bx = function (k, w) { return '<s style="background-position:50% ' + -48 * KN[k] + "px;width:" + w + 'px"></s>'; }, row = function (k, i) { return "<div>" + i + "<span><b>" + ctx.t("n_" + k) + "</b>" + ctx.t("d_" + k) + "</span></div>"; };
-    hp.innerHTML = "<header>" + ctx.t("help") + '<button type="button" aria-label="' + ctx.t("close") + '"></button></header><p>' + ctx.t("h_top") + '</p><section><div class="ck">' + I("goldc") + CORE + "<em>1~5</em></div><p>" + ctx.t("h_pick") + "</p></section>" + row("fit", bx("red", 46)) + row("spare", I("crate")) + row("top", '<img src="' + ctx.url("chest") + '" alt="">') + "<h4>" + ctx.t("h_ev") + "</h4>" + row("glue", I("glue")) + row("base", I("plank")) + row("ice", bx("ice", 46)) + row("wind", I("wind")) + row("bird", I("bird")); hp.style.setProperty("--bx", u("box")); hp.scrollTop = 0; hp.querySelector("button").onclick = function () { help(false); };
+    hp.innerHTML = "<header>" + ctx.t("help") + '<button type="button" aria-label="' + ctx.t("close") + '"></button></header><p>' + ctx.t("h_top") + "</p>" + "<div><img src='" + ctx.url("goal") + "' alt=''><span><b>" + ctx.t("n_clear") + "</b>" + ctx.t("d_clear") + "<br>" + ctx.t("d_clear_core") + "</span></div>" + '<section><div class="ck">' + I("goldc") + CORE + "<em>1~5</em></div><p>" + ctx.t("h_pick") + "</p></section>" + row("fit", bx("red", 46)) + row("spare", I("crate")) + "<h4>" + ctx.t("h_ev") + "</h4>" + row("glue", I("glue")) + row("base", I("plank")) + row("ice", bx("ice", 46)) + row("wind", I("wind")) + row("bird", I("bird")); hp.style.setProperty("--bx", u("box")); hp.scrollTop = 0; [].forEach.call(hp.querySelectorAll("p,div>span"), function (e) { var n = e.lastChild, i; if (!n || n.nodeType !== 3 || n.data.length < 9) return; i = document.createElement("span"); i.style.whiteSpace = "nowrap"; i.textContent = n.data.slice(-4); n.data = n.data.slice(0, -4); e.appendChild(i); }); /* 마지막 줄에 한 글자만 남지 않게 끝 네 글자는 붙여 둔다 */ hp.querySelector("button").onclick = function () { help(false); };
   }
   ctx.on(qb, "click", function () { help(hp.classList.contains("hidden")); });
   ctx.on(c2, "pointerdown", function (e) { if (e.button > 0) return; if (mode === "play") e.preventDefault(); press(e); });
@@ -344,7 +354,7 @@ RotFrame.define({
   if (end) { if (end === "win") { shown(); title(""); } else { look(); L.cam = camTo(); L.px = L.tx = S.x; L.dim = 0.4; } set(end === "win" || ctx.tries ? "off" : "again"); }
   else if (!ctx.started) { V = [[0, 150], [3, 147], [-1, 143], [2, 140]].map(function (a, i) { return { x: a[0], w: a[1], k: i % 2 ? "red" : "wood" }; }); L.logo = 1; L.hang = true; set("start"); at(0, 1e9, function () { L.x = still ? -70 : Math.sin(clk / 1100) * 92; }); } else { if (!old) ctx.save(S); begin(); }
   ctx.frame(tick); ctx.after(900, function () { st.classList.remove("is-in"); btn.classList.remove("is-in"); }); draw();
-  var forced = false; return { force: function (k) { if (end || forced) return; forced = true; TL = []; L.fx = []; L.fly = []; L.big = L.bird = L.line = null; L.red = L.rays = L.dim = 0; if (L.off) L.off(); [gf, pz].forEach(function (e) { e.classList.add("hidden"); }); if (L.logo) { L.logo = 0; look(); } if (k === "clear") { while (S.T.length < R.N) { S.T.push([S.x, S.w, S.T.length % 2 ? "red" : "wood"]); } S.fl = R.N; fin = { top: [] }; S.end = "win"; look(); finish(); } else lose(); } };
+  var forced = false; return { force: function (k) { if (end || forced) return; forced = true; TL = []; L.fx = []; L.fly = []; L.big = L.bird = L.line = null; L.red = L.rays = L.dim = 0; if (L.off) L.off(); [gf, pz].forEach(function (e) { e.classList.add("hidden"); }); if (L.logo) { L.logo = 0; look(); } if (k === "clear") { while (S.T.length < R.N) { S.T.push([S.x, S.w, S.T.length % 2 ? "red" : "wood"]); } S.fl = R.N; S.end = "win"; look(); finish(); } else lose(); } };
   }
 });
 })();

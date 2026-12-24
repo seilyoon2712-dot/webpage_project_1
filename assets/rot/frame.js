@@ -21,8 +21,13 @@
     box1: { type: "box", amount: 1 }, box3: { type: "box", amount: 3 }, box4: { type: "box", amount: 4 },
     coreLeft: { type: "core", amount: 1, per: true, max: 6, one: true }
   };
-  // 종류 · { n, x2 } → { type, amount }. 모르는 종류 · 줄 것이 없으면 null
+  // 클리어 보상 "clear"(로테이션 트러블슈팅 §2): 셋 중 하나. [무게, 나오는 것(같은 확률), [수량, 무게]…]. 2배가 붙지 않는다
+  const CLEAR = [[50, ["tCard", "tRune"], [[1, 60], [2, 30], [3, 10]]], [40, ["box"], [[2, 1], [3, 1], [4, 1], [5, 1]]], [10, ["credit"], [[1, 1]]]];
+  const draw = (rows, x, w) => { x *= rows.reduce((a, r) => a + w(r), 0); return rows.find((r) => (x -= w(r)) < 0) || rows[rows.length - 1]; };
+  function clearGift(r) { const g = draw(CLEAR, r[0], (q) => q[0]); return { type: g[1][Math.floor(r[1] * g[1].length)], amount: draw(g[2], r[2], (q) => q[1])[0] }; }
+  // 종류 · { n, x2 } → { type, amount }. 모르는 종류 · 줄 것이 없으면 null. "clear"는 틀이 판 번호로 정한 r(수 3개)을 함께 받는다
   function gift(kind, opt) {
+    if (kind === "clear") return opt && Array.isArray(opt.r) ? clearGift(opt.r) : null;
     const g = Object.prototype.hasOwnProperty.call(GIFTS, kind) ? GIFTS[kind] : null, o = opt || {}; if (!g) return null;
     const n = g.per ? Math.min(g.max, Math.max(0, Math.floor(Number(o.n)) || 0)) : 1, amount = g.amount * n * (o.x2 === true && !g.one ? 2 : 1);
     return amount > 0 ? { type: g.type, amount } : null;
@@ -77,8 +82,8 @@
     const id = String(o.game), seed = String(o.seed), day = Math.min(4, Math.max(1, Math.floor(Number(o.day)) || 1)), lang = LANGS.includes(o.lang) ? o.lang : "ko", reduced = !!o.reduced;
     if (el.__rot) el.__rot.close();
     const old = o.progress, keep = old && old.v === 1 && old.game === id && old.seed === seed && old.day === day; // 다른 판의 진행 상황은 쓰지 않는다
-    // 진행 상황 = 한 겹짜리 값(그대로 저장할 수 있게 게임 상태는 글자로) · n = 이 판에서 쓴 난수 수 · mid = 이미 알린 도중 보상 번호 · got = 이미 알린 도중 보상 이름 · k = 다시 하기로 이어지는 값(글자) · tries = 몇 번째 도전(0 · 1) · on = 시작했는지(바깥이 onStart를 주지 않으면 처음부터 시작한 판)
-    let P = keep ? { v: 1, game: id, seed, day, tries: Math.max(0, old.tries | 0), n: Math.max(0, old.n | 0), mid: Array.isArray(old.mid) ? [...old.mid] : [], got: Array.isArray(old.got) ? [...old.got] : [], k: typeof old.k === "string" ? old.k : "", end: old.end === "clear" || old.end === "fail" ? old.end : "", g: typeof old.g === "string" ? old.g : "", on: old.on !== false }
+    // 진행 상황 = 한 겹짜리 값(그대로 저장할 수 있게 게임 상태는 글자로) · n = 이 판에서 쓴 난수 수 · mid = 이미 알린 도중 보상 번호 · got = 이미 알린 도중 보상 이름 · k = 다시 하기로 이어지는 값(글자) · tries = 몇 번째 도전(0 · 1) · w = 정해진 클리어 보상 [[종류, 수량]](끝 연출 중에 닫았다 열어도 같은 것을 보이려고) · on = 시작했는지(바깥이 onStart를 주지 않으면 처음부터 시작한 판)
+    let P = keep ? { v: 1, game: id, seed, day, tries: Math.max(0, old.tries | 0), n: Math.max(0, old.n | 0), mid: Array.isArray(old.mid) ? [...old.mid] : [], got: Array.isArray(old.got) ? [...old.got] : [], k: typeof old.k === "string" ? old.k : "", end: old.end === "clear" || old.end === "fail" ? old.end : "", g: typeof old.g === "string" ? old.g : "", on: old.on !== false, ...(Array.isArray(old.w) ? { w: old.w } : {}) }
       : { v: 1, game: id, seed, day, tries: 0, n: 0, mid: [], got: [], k: "", end: "", g: "", on: typeof o.onStart !== "function" };
     const host = document.createElement("div"); host.style.cssText = "position:absolute;inset:0"; el.appendChild(host);
     const root = host.attachShadow({ mode: "open" }), style = document.createElement("style"), stage = document.createElement("div"); // 바깥 화면(게임 · 관리자)의 꾸밈이 섞이지 않게
@@ -110,6 +115,14 @@
       });
       const over = () => P.end !== "", emit = () => tell("onProgress", snap()), H0 = hash(`${seed}|board`), H1 = hash(`${seed}|play|${P.tries}`);
       const finish = (k, name) => { if (!me.on || !P.on || over()) return undefined; P.end = k; emit(); return tell(name, snap()); };
+      // 클리어 보상: 판 번호로 정해 한 번만 준다. 이미 준 판을 다시 열면 주지 않고 같은 것을 보여만 준다(again)
+      const prize = (name, q) => {
+        const e = { name, kind: "clear", n: 1, x2: false, at: q.at || null };
+        if (P.w) return tell("onGive", { ...e, again: P.w, progress: snap() }) || [];
+        if (P.got.includes(name)) return null;
+        const h = hash(`${seed}|clear`); P.got.push(name); emit(); const out = tell("onGive", { ...e, r: [at(h, 0), at(h, 1), at(h, 2)], progress: snap() }) || [];
+        P.w = out.map((x) => [x.id || x.type, x.amount]); emit(); return out;
+      };
       const ctx = {
         // 넘겨받는 값
         root: stage, seed, day, lang, reduced, tries: P.tries, ended: P.end, state: P.g ? JSON.parse(P.g) : null,
@@ -133,7 +146,7 @@
         save: (s) => { if (!me.on || !P.on || over()) return; P.g = JSON.stringify(s); emit(); },
         mid: (i, pos) => { i |= 0; if (!me.on || !P.on || over() || i < 1 || P.mid.includes(i)) return null; P.mid.push(i); emit(); return tell("onMid", { index: i, at: pos || null, progress: snap() }) || []; }, // 보여 줄 보상 [{ icon, amount }] · 이미 알린 것이면 null
         // 종류로 알리는 도중 보상: 이름은 이 판에서 한 번만(다시 하기에서도). 보여 줄 보상 [{ type, icon, amount }] · 이미 알린 이름이면 null · 모르는 종류면 [](주지 않고 이름만 남는다)
-        give: (name, kind, opt) => { name = String(name); if (!me.on || !P.on || over() || !/^[\w-]{1,24}$/.test(name) || P.got.includes(name)) return null; const q = opt || {}; P.got.push(name); emit(); return tell("onGive", { name, kind: String(kind), n: q.n === undefined ? 1 : q.n, x2: q.x2 === true, at: q.at || null, progress: snap() }) || []; },
+        give: (name, kind, opt) => { name = String(name); if (!me.on || !P.on || over() || !/^[\w-]{1,24}$/.test(name)) return null; const q = opt || {}; if (kind === "clear") return prize(name, q); if (P.got.includes(name)) return null; P.got.push(name); emit(); return tell("onGive", { name, kind: String(kind), n: q.n === undefined ? 1 : q.n, x2: q.x2 === true, at: q.at || null, progress: snap() }) || []; },
         keep: (v) => { if (!me.on || !P.on || over()) return; P.k = JSON.stringify(v); emit(); }, // 다시 하기에도 이어지는 값(연 상자 · 쓴 카드). save한 값은 다시 하기에서 지워진다
         get kept() { return P.k ? JSON.parse(P.k) : null; },
         clear: () => finish("clear", "onClear"),
@@ -163,5 +176,5 @@
     };
     el.__rot = handle; start(); return handle;
   }
-  window.RotFrame = { list: LIST, langs: LANGS, define, open, gift, gifts: Object.keys(GIFTS), title: (id, lang) => { const g = entry(id); return g ? g.name[lang] || g.name.ko : id; } };
+  window.RotFrame = { list: LIST, langs: LANGS, define, open, gift, gifts: [...Object.keys(GIFTS), "clear"], title: (id, lang) => { const g = entry(id); return g ? g.name[lang] || g.name.ko : id; } };
 })();

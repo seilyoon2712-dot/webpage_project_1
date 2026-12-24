@@ -161,7 +161,7 @@ const R = (() => {
 RotFrame.define({
   id: "sach",
   rules: R,
-  images: { bg: "bg.png", tiles: "tiles.png", ic: "ic.png", cover: "cover.png", fx_gather: "../path/fx_gather.png", fx_boom: "../path/fx_boom.png", fx_fade: "../path/fx_fade.png", fx_pillar: "../path/fx_pillar.png", fx_goal: "../path/fx_goal.png", goal: "../path/goal.png", goal_open: "../path/goal_open.png", chest: "../path/chest.png", chest_open: "../path/chest_open.png", key: "../path/key.png", btn_go: "../ui/btn_go.png", btn_go_on: "../ui/btn_go_on.png", btn_win: "../ui/btn_win.png", btn_win_on: "../ui/btn_win_on.png", btn_off: "../ui/btn_off.png", cell_on: "../ui/cell_on.png", slot: "../ui/slot.png", gauge_gold: "../ui/gauge_gold.png", ic_ok: "../ui/ic_ok.png" },
+  images: { bg: "bg.png", tiles: "tiles.png", ic: "ic.png", cover: "cover.png", fx_gather: "../path/fx_gather.png", fx_boom: "../path/fx_boom.png", fx_fade: "../path/fx_fade.png", fx_pillar: "../path/fx_pillar.png", fx_goal: "../path/fx_goal.png", goal: "../path/goal.png", gs_lock: "../../box/gs_lock.png", gs_ready: "../../box/gs_ready.png", gl_lock: "../../box/gl_lock.png", gl_ready: "../../box/gl_ready.png", chest: "../path/chest.png", chest_open: "../path/chest_open.png", key: "../path/key.png", btn_go: "../ui/btn_go.png", btn_go_on: "../ui/btn_go_on.png", btn_win: "../ui/btn_win.png", btn_win_on: "../ui/btn_win_on.png", btn_off: "../ui/btn_off.png", cell_on: "../ui/cell_on.png", slot: "../ui/slot.png", gauge_gold: "../ui/gauge_gold.png", ic_ok: "../ui/ic_ok.png" },
   css: `.w{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:linear-gradient(rgba(4,6,15,.55),rgba(4,6,15,.55)),#070b1e var(--space) 50% 30%/cover;image-rendering:pixelated}
 .w.is-row{flex-direction:row;align-items:flex-end}
 .st{position:relative;flex:none;border-radius:8px;overflow:hidden;background:#070b1e;box-shadow:0 0 0 2px #04060f}
@@ -179,13 +179,14 @@ RotFrame.define({
 .ttl::before,.ttl::after{content:"";position:absolute;left:8%;right:8%;height:2px;background:linear-gradient(90deg,transparent,#ffcf5c,transparent)}.ttl::before{top:0}.ttl::after{bottom:0}
 @keyframes p-ttl{from{transform:scale(1.7);opacity:0}to{transform:none;opacity:1}}
 .gain{position:absolute;left:0;right:0;bottom:0;padding:26px 0 14px;display:flex;flex-direction:column;align-items:center;gap:9px;background:linear-gradient(180deg,rgba(4,6,15,0),rgba(4,6,15,.88) 38%)}
-.rew{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-.rew>span{display:inline-flex;align-items:center;gap:4px;padding:5px 10px 5px 7px;border-radius:10px;background:rgba(15,23,42,.92);border:1px solid rgba(253,230,138,.45);font-size:15px;font-weight:800;color:#fef3c7;white-space:nowrap;animation:p-gain .4s cubic-bezier(.2,1.4,.4,1) .12s both}.rew>span:nth-child(2){animation-delay:.2s}.rew>span:nth-child(n+3){animation-delay:.28s}
-.rew svg{width:26px;height:26px}
-@keyframes p-gain{from{transform:translateY(-70px) scale(.3);opacity:0}to{transform:none;opacity:1}}
+.rew{position:absolute;z-index:1;display:flex;justify-content:center;gap:10px;width:max-content;transform:translate(-50%,-50%)}
+.rew>span{display:inline-flex;align-items:center;gap:6px;padding:7px 14px 7px 9px;border:0 solid transparent;border-image:var(--cell) 6 fill/12px;image-rendering:pixelated;font-size:28px;font-weight:900;line-height:1;color:#fff3c4;text-shadow:0 2px 0 #04060f;white-space:nowrap;animation:p-out .62s both}.rew>span:nth-child(2){animation-delay:.16s}.rew>span:nth-child(n+3){animation-delay:.3s}
+.rew svg,.rew>span>img{width:40px;height:40px}
+.rew>span.is-top{font-size:34px;color:#fff;filter:drop-shadow(0 0 5px #fff6c8) drop-shadow(0 0 14px #ffc83d)}.rew>span.is-top svg{width:52px;height:52px}
+@keyframes p-out{0%{transform:translate(var(--dx,0),var(--dy,0)) scale(.15);opacity:0;animation-timing-function:cubic-bezier(.15,.7,.4,1)}12%{opacity:1}62%{transform:translate(0,-16px) scale(1.18);animation-timing-function:ease-in}82%{transform:translate(0,3px) scale(.96)}100%{transform:none;opacity:1}}
 .pips{display:flex;align-items:center;gap:7px}.pips>i{width:34px;height:14px;border:0 solid transparent;border-image:var(--slot) 6 fill/6px;image-rendering:pixelated;position:relative}
 .pips>i.on::after{content:"";position:absolute;inset:4px;background:var(--gold) 0 0/8px 100%;image-rendering:pixelated}.pips>i.new::after{transform-origin:0 50%;animation:p-pip .4s ease-out .45s both}@keyframes p-pip{from{transform:scaleX(0)}to{transform:none}}
-.pips>img{width:46px;image-rendering:pixelated}.pips.is-full>img{animation:p-full .5s cubic-bezier(.2,1.5,.4,1) .85s both;filter:drop-shadow(0 0 5px #ffd35c)}@keyframes p-full{45%{transform:scale(1.35,.8)}}
+.pips>img{width:52px;margin:-8px 0 -4px;image-rendering:auto}.pips.is-full>img{animation:p-full .5s cubic-bezier(.2,1.5,.4,1) .85s both;filter:drop-shadow(0 0 5px #ffd35c)}@keyframes p-full{45%{transform:scale(1.35,.8)}}
 .tray{position:absolute;z-index:3;left:6px;top:6px;display:flex;gap:6px;pointer-events:none;opacity:0;transition:opacity .18s}.tray.on{opacity:1}
 .tray>span{display:flex;align-items:center;gap:4px;height:38px;padding:0 11px 0 7px;border:0 solid transparent;border-image:var(--cell) 6 fill/12px;image-rendering:pixelated;font-size:18px;font-weight:900;color:#fff}.tray svg{width:26px;height:26px}.tray>.wait{display:none}
 .fly{position:absolute;z-index:4;left:0;top:0;width:28px;height:28px;pointer-events:none;will-change:transform;filter:drop-shadow(0 0 4px rgba(255,224,130,.9))}.fly svg{width:28px;height:28px}
@@ -199,7 +200,7 @@ RotFrame.define({
 .wh svg{width:34px;height:34px;display:block;margin:auto}.wh .f{fill:#fff}.wh .on .f{fill:#ffe08a}@keyframes p-wh{from{transform:scale(0)}to{transform:none}}
 .pz{position:absolute;z-index:2;left:0;right:0;top:20%;display:flex;justify-content:center;pointer-events:none}.pz>span{display:flex;align-items:center;gap:6px;font-size:44px;font-weight:900;line-height:1;color:#fff3c4;text-shadow:0 3px 0 #a8480a,0 -2px 0 #04060f,2px 0 0 #04060f,-2px 0 0 #04060f,0 6px 0 #04060f;animation:p-pz .42s cubic-bezier(.2,1.5,.4,1) both}.pz svg{width:52px;height:52px;filter:drop-shadow(0 3px 0 #04060f)}.pz.is-1>span{font-size:54px}.pz.is-2>span{font-size:68px;color:#fff;text-shadow:0 4px 0 #86198f,0 -2px 0 #04060f,2px 0 0 #04060f,-2px 0 0 #04060f,0 7px 0 #04060f}.pz.is-2 svg{width:74px;height:74px}
 @keyframes p-pz{from{transform:translateY(80px) scale(.2);opacity:0}to{transform:none;opacity:1}}
-.hp u{flex:none;width:48px;height:48px;background:var(--ic) 0 0/432px 48px;image-rendering:pixelated}
+.hp div>img{flex:none;width:48px;height:48px;image-rendering:pixelated}.hp u{flex:none;width:48px;height:48px;background:var(--ic) 0 0/432px 48px;image-rendering:pixelated}
 .rot-still *{animation:none!important;transition:none!important}`,
   text: {
     start: { ko: "시작", en: "Start", "zh-Hans": "开始", "zh-Hant": "開始", ja: "スタート" },
@@ -211,19 +212,20 @@ RotFrame.define({
     clear: { ko: "클리어", en: "Clear", "zh-Hans": "通关", "zh-Hant": "通關", ja: "クリア" },
     help: { ko: "도움말", en: "Help", "zh-Hans": "帮助", "zh-Hant": "說明", ja: "ヘルプ" },
     close: { ko: "닫기", en: "Close", "zh-Hans": "关闭", "zh-Hant": "關閉", ja: "閉じる" },
-    h_top: { ko: "같은 그림 두 개를 이어 모두 없애면 클리어. 길은 두 번까지 꺾을 수 있어요.", en: "Link two matching pictures to remove them. Clear them all. The path can turn up to twice.", "zh-Hans": "连接两个相同的图案并全部消除即可通关。路线最多可以拐两次弯。", "zh-Hant": "連接兩個相同的圖案並全部消除即可通關。路線最多可以轉兩次彎。", ja: "同じ絵を2つつないで、すべて消すとクリア。道は2回まで曲がれます。" },
-    h_aid: { ko: "도움은 3번. 안 쓰고 남기면 1번마다 펫 코어를 받아요.", en: "You have 3 hints. Each one left over gives Pet Cores.", "zh-Hans": "提示有3次。每剩余1次可获得宠物核心。", "zh-Hant": "提示有3次。每剩餘1次可獲得寵物核心。", ja: "ヒントは3回。残した分だけペットコアをもらえます。" },
+    h_top: { ko: "같은 그림 두 개를 이으면 사라져요. 모두 없애면 클리어. 잇는 선은 2번까지 꺾을 수 있어요.", en: "Link two matching pictures to remove them. Remove them all to clear. The line can turn up to 2 times.", "zh-Hans": "连接两个相同的图案即可消除，全部消除即可通关。连线最多可以拐2次弯。", "zh-Hant": "連接兩個相同的圖案即可消除，全部消除即可通關。連線最多可以轉2次彎。", ja: "同じ絵を2つつなぐと消えます。すべて消すとクリア。つなぐ線は2回まで曲がれます。" },
+    n_clear: { ko: "클리어 보상", en: "Clear Reward", "zh-Hans": "通关奖励", "zh-Hant": "通關獎勵", ja: "クリア報酬" }, d_clear: { ko: "아래 중 하나를 받아요. 카드 · 룬 티켓 1~3장(50%) · 유닛 상자 2~5개(40%) · 크레딧 1(10%)", en: "You get one of these: 1–3 Card · Rune Tickets (50%), 2–5 Unit Boxes (40%), or 1 Credit (10%).", "zh-Hans": "获得以下其中一种：卡牌 · 符文券1~3张(50%) · 单位宝箱2~5个(40%) · 信用点1(10%)", "zh-Hant": "獲得以下其中一種：卡牌 · 符文券1~3張(50%) · 單位寶箱2~5個(40%) · 信用點1(10%)", ja: "次のどれか1つをもらえます。カード・ルーンチケット1〜3枚(50%)・兵力の箱2〜5個(40%)・クレジット1(10%)" }, d_clear_core: { ko: "펫 코어 5개도 함께 받아요.", en: "You also get Pet Cores ×5.", "zh-Hans": "另外还会获得宠物核心5个。", "zh-Hant": "另外還會獲得寵物核心5個。", ja: "さらにペットコア5個ももらえます。" },
+    h_aid: { ko: "도움을 쓰면 이을 수 있는 짝 하나를 보여 줘요. 3번 쓸 수 있어요.", en: "Hint shows you one pair you can link. You can use it 3 times.", "zh-Hans": "使用提示会显示一对可以连接的图案，共可使用3次。", "zh-Hant": "使用提示會顯示一對可以連接的圖案，共可使用3次。", ja: "ヒントを使うと、つなげる組を1つ表示します。3回まで使えます。" },
     h_sp: { ko: "특별한 짝", en: "Special Pairs", "zh-Hans": "特殊图案", "zh-Hant": "特殊圖案", ja: "特別な絵" },
     n_box: { ko: "보물 상자", en: "Treasure Chest", "zh-Hans": "宝箱", "zh-Hant": "寶箱", ja: "宝箱" }, d_box: { ko: "펫 코어 2개(30%) · 5개(20%) · 12개(8%) · 유닛 상자 3개(20%) · 그림 8개가 뒤섞임(22%)", en: "2 Pet Cores (30%), 5 (20%), 12 (8%), 3 Unit Boxes (20%), or 8 pictures shuffle (22%)", "zh-Hans": "宠物核心2个(30%) · 5个(20%) · 12个(8%) · 单位宝箱3个(20%) · 8个图案打乱(22%)", "zh-Hant": "寵物核心2個(30%) · 5個(20%) · 12個(8%) · 單位寶箱3個(20%) · 8個圖案打亂(22%)", ja: "ペットコア2個(30%)・5個(20%)・12個(8%)・兵力の箱3個(20%)・絵が8個入れかわる(22%)" },
     n_wheel: { ko: "바람개비", en: "Pinwheel", "zh-Hans": "风车", "zh-Hant": "風車", ja: "風車" }, d_wheel: { ko: "고른 방향으로 그림을 모두 밀어요. 한 번 누르면 미리 보이고, 다시 누르면 정해져요.", en: "Push every picture one way. Tap once to preview, tap again to confirm.", "zh-Hans": "把所有图案推向所选方向。点一次可预览，再点一次确定。", "zh-Hant": "把所有圖案推向所選方向。點一次可預覽，再點一次確定。", ja: "選んだ方向へ絵をすべて寄せます。1回押すと見本、もう1回で決定。" },
     n_star: { ko: "별똥별", en: "Shooting Star", "zh-Hans": "流星", "zh-Hant": "流星", ja: "流れ星" }, d_star: { ko: "다른 짝 2개가 저절로 이어져요.", en: "Links 2 other pairs for you.", "zh-Hans": "自动连接另外2对图案。", "zh-Hant": "自動連接另外2對圖案。", ja: "ほかの2組が自動でつながります。" },
-    h_ev: { ko: "깜짝 일: 6짝마다 하나", en: "Surprises: one every 6 pairs", "zh-Hans": "惊喜：每消除6对发生一次", "zh-Hant": "驚喜：每消除6對發生一次", ja: "びっくり：6組ごとに1つ" },
-    n_gold: { ko: "황금 짝", en: "Golden Pair", "zh-Hans": "黄金图案", "zh-Hant": "黃金圖案", ja: "黄金の絵" }, d_gold: { ko: "남은 보석만큼 펫 코어를 받아요. 다른 짝을 3번 이을 때마다 보석이 하나씩 줄어요(5개 → 2개).", en: "Gives Pet Cores for the gems left. One gem fades every 3 other links (5 down to 2).", "zh-Hans": "按剩余宝石数获得宠物核心。每连接3次其他图案，宝石减少1颗（5颗→2颗）。", "zh-Hant": "依剩餘寶石數獲得寵物核心。每連接3次其他圖案，寶石減少1顆（5顆→2顆）。", ja: "残った宝石の数だけペットコアをもらえます。ほかを3回つなぐごとに1つ減ります(5→2)。" },
+    h_ev: { ko: "하다가 생기는 일", en: "Surprises", "zh-Hans": "途中的意外", "zh-Hant": "途中的意外", ja: "とちゅうで起こること" },
+    n_gold: { ko: "황금 짝", en: "Golden Pair", "zh-Hans": "黄金图案", "zh-Hant": "黃金圖案", ja: "黄金の絵" }, d_gold: { ko: "다른 짝보다 먼저 이을수록 펫 코어를 많이 받아요(최대 5개 · 최소 2개).", en: "Link it before other pairs to get more Pet Cores (5 at most, 2 at least).", "zh-Hans": "比其他图案越早连接，获得的宠物核心越多（最多5个 · 最少2个）。", "zh-Hant": "比其他圖案越早連接，獲得的寵物核心越多（最多5個 · 最少2個）。", ja: "ほかの組より先につなぐほど、ペットコアを多くもらえます(最大5個・最少2個)。" },
     n_rain: { ko: "별비", en: "Star Rain", "zh-Hans": "星雨", "zh-Hant": "星雨", ja: "星の雨" }, d_rain: { ko: "짝 2개가 저절로 이어져요.", en: "Links 2 pairs for you.", "zh-Hans": "自动连接2对图案。", "zh-Hant": "自動連接2對圖案。", ja: "2組が自動でつながります。" },
-    n_cloud: { ko: "먹구름", en: "Dark Clouds", "zh-Hans": "乌云", "zh-Hant": "烏雲", ja: "黒い雲" }, d_cloud: { ko: "그림 5개를 가려요. 옆 그림을 없애면 걷혀요.", en: "Hides 5 pictures. Clear one next to it to blow it away.", "zh-Hans": "遮住5个图案。消除旁边的图案即可散去。", "zh-Hant": "遮住5個圖案。消除旁邊的圖案即可散去。", ja: "絵を5個かくします。となりの絵を消すと晴れます。" },
+    n_cloud: { ko: "먹구름", en: "Dark Clouds", "zh-Hans": "乌云", "zh-Hant": "烏雲", ja: "黒い雲" }, d_cloud: { ko: "그림 5개를 가려요. 옆 그림을 없애면 사라져요.", en: "Hides 5 pictures. Clear a picture next to it to remove it.", "zh-Hans": "遮住5个图案。消除旁边的图案就会消失。", "zh-Hant": "遮住5個圖案。消除旁邊的圖案就會消失。", ja: "絵を5個かくします。となりの絵を消すと消えます。" },
     n_wind: { ko: "장난바람", en: "Playful Wind", "zh-Hans": "调皮的风", "zh-Hant": "調皮的風", ja: "いたずら風" }, d_wind: { ko: "그림 8개의 자리가 뒤섞여요.", en: "Shuffles 8 pictures.", "zh-Hans": "打乱8个图案的位置。", "zh-Hant": "打亂8個圖案的位置。", ja: "絵が8個入れかわります。" },
     n_ice: { ko: "얼음", en: "Ice", "zh-Hans": "冰块", "zh-Hant": "冰塊", ja: "氷" }, d_ice: { ko: "옆 그림을 없애면 녹아요.", en: "Clear a picture next to it to melt it.", "zh-Hans": "消除旁边的图案即可融化。", "zh-Hant": "消除旁邊的圖案即可融化。", ja: "となりの絵を消すととけます。" },
-    n_vine: { ko: "덩굴", en: "Vines", "zh-Hans": "藤蔓", "zh-Hant": "藤蔓", ja: "ツタ" }, d_vine: { ko: "옆 그림을 없애면 걷혀요. 그냥 두면 5짝마다 한 칸씩 번져요.", en: "Clear a picture next to it to remove it. Left alone, it spreads every 5 links.", "zh-Hans": "消除旁边的图案即可清除。放着不管，每连接5对蔓延一格。", "zh-Hant": "消除旁邊的圖案即可清除。放著不管，每連接5對蔓延一格。", ja: "となりの絵を消すと消えます。放っておくと5組ごとに1マス広がります。" },
+    n_vine: { ko: "덩굴", en: "Vines", "zh-Hans": "藤蔓", "zh-Hant": "藤蔓", ja: "ツタ" }, d_vine: { ko: "옆 그림을 없애면 사라져요. 그냥 두면 점점 번져요.", en: "Clear a picture next to it to remove it. If you leave it, it keeps spreading.", "zh-Hans": "消除旁边的图案就会消失。不处理会越长越多。", "zh-Hant": "消除旁邊的圖案就會消失。不處理會越長越多。", ja: "となりの絵を消すと消えます。そのままにすると広がっていきます。" },
     h_stuck: { ko: "이을 짝이 없으면 그림이 저절로 섞여요.", en: "If no pair can be linked, the pictures shuffle by themselves.", "zh-Hans": "没有可连接的图案时会自动打乱。", "zh-Hant": "沒有可連接的圖案時會自動打亂。", ja: "つなげる組がないときは、自動でまぜ直します。" }
   },
   create(ctx) {
@@ -434,8 +436,7 @@ RotFrame.define({
 
   // ── 정해진 것을 먼저 저장하고, 받을 보상을 알린 뒤에 보여 준다. 수량은 돌려받은 것만 쓴다
   function where(x, y) { return { x: st.offsetLeft + (x / VW) * SW, y: st.offsetTop + (y / VW) * SW }; }
-  function keep(ev) { S.aid = null; ctx.save(S); ev.forEach(function (e) { if (e.kind) e.r = ctx.give(e.name, e.kind, { n: e.n, at: where(VW / 2, VH / 2) }) || []; }); if (S.end) last(); return ev; }
-  var fin = null; function last() { if (!fin) fin = { help: (S.help > 0 && ctx.give("help", "coreLeft", { n: S.help })) || [], end: ctx.give("end", "core5") || [] }; return fin; }
+  function keep(ev) { S.aid = null; ctx.save(S); ev.forEach(function (e) { if (e.kind) e.r = ctx.give(e.name, e.kind, { n: e.n, at: where(VW / 2, VH / 2) }) || []; }); return ev; }
 
   // ── 버튼 · 보상 비행(말판과 같은 것)
   function set(m) {
@@ -460,18 +461,26 @@ RotFrame.define({
 
   // ── 끝: 판이 비면 달빛이 들고, 남은 도움이 코어가 되고, 큰 상자가 떨어져 열린다
   function finish() {
-    lock(1); var F = last(), t = 0, c = [VW / 2, VH * 0.66]; tiles = []; set("aid"); btn.disabled = true;
+    lock(1); var t = 0, c = [VW / 2, VH * 0.66]; tiles = []; set("aid"); btn.disabled = true;
     at(0, 700, function (q) { L.moon = Math.round(io(q) * 24) / 24; }); t = 420;
-    if (F.help.length) { var n = S.help; for (var i = 0; i < n; i++) (function (i) { at(t + i * 170, 1, null, function () { S.help = n - i - 1; set("aid"); btn.disabled = true; if (!still) btn.lastChild.animate([{ transform: "scale(1)" }, { transform: "scale(1.6)" }, { transform: "scale(1)" }], 200); fx("boom", VW / 2 + (i - (n - 1) / 2) * 60, VH - 70, 0.7); }); })(i); at(t + 60, 1, null, function () { fly(F.help, VW / 2, VH - 70); }); t += n * 170 + 420; }
-    at(t, 1, null, function () { fx("gather", c[0], c[1] - 60, 1.4); fly(F.end, c[0], c[1] - 60); }); t += 620;
     at(t, 340, function (q) { var y = q < 0.62 ? 1 - Math.pow(q / 0.62, 2) : Math.sin(((q - 0.62) / 0.38) * Math.PI) * 0.09; L.dim = 0.45 * q; L.big = { goal: 0, x: c[0], y: c[1] + 60 - y * 320 }; }, function () { fx("boom", c[0], c[1] + 40, 1.6); });
     at(t + 480, 680, function (q) { L.big = { goal: Math.min(14, 1 + Math.floor(q * 14)), x: c[0], y: c[1] + 60 }; L.rx = c[0]; L.ry = c[1]; L.rc = ""; L.rays = clamp(q * 1.6); });
     at(t + 700, 1, null, function () { fx("boom", 70, 150, 1); fx("boom", VW - 64, 130, 1); }); at(t + 820, 1, null, win); at(t + 1300, 1, null, function () { lock(0); });
   }
   function win() {
-    rew = ctx.clear() || []; end = "win"; var C = ctx.clears, pip = "";
-    if (C && C.v > 0) { var n = ((C.v - 1) % C.per) + 1; for (var j = 0; j < C.per; j++) pip += '<i class="' + (j < n ? "on" : "") + (j === n - 1 ? " new" : "") + '"></i>'; pip = '<div class="pips' + (n === C.per ? " is-full" : "") + '">' + pip + '<img src="' + ctx.url((C.big ? "goal" : "chest") + (n === C.per ? "_open" : "")) + '" alt=""></div>'; }
-    title('<div class="gain"><div class="rew">' + rew.map(function (r) { return "<span>" + r.icon + "<b>" + (r.amount || 1).toLocaleString() + "</b></span>"; }).join("") + "</div>" + pip + "</div>"); set("take");
+    end = "win"; if (reveal("core5", VW / 2, VH * 0.66 - 10, VW / 2, VH * 0.36, VW)) { fx("pillar", L.big.x, L.big.y, 1.7); fx("boom", L.big.x, L.big.y - 70, 2); }
+  }
+  // ── 클리어 보상(모든 게임 같음): 끝을 저장하는 그 자리에서 한꺼번에 정해 받고, 마지막 상자에서 나와 보이다가 「받기」를 누르면 가방으로 날아간다
+  function prizes(core) { var a = []; [core ? ctx.give("end_core", core) : null, ctx.give("end", "clear"), ctx.clear()].forEach(function (l) { (l || []).forEach(function (r) { var o = a.filter(function (q) { return q.type && q.type === r.type; })[0]; if (o) o.amount += r.amount || 1; else a.push(Object.assign({}, r)); }); }); return a; }
+  function pips() { // 다음 클리어 칸까지. 다 채웠어도 미션 탭에서 받기 전이라 「받을 수 있음」 그림
+    var C = ctx.clears, h = ""; if (!C || !(C.v > 0)) return ""; var n = ((C.v - 1) % C.per) + 1; for (var j = 0; j < C.per; j++) h += '<i class="' + (j < n ? "on" : "") + (j === n - 1 ? " new" : "") + '"></i>';
+    return '<div class="gain"><div class="pips' + (n === C.per ? " is-full" : "") + '">' + h + '<img src="' + ctx.url((C.big ? "gl_" : "gs_") + (n === C.per ? "ready" : "lock")) + '" alt=""></div></div>';
+  }
+  function reveal(core, mx, my, x, y, U) { // (mx, my) = 상자 입 · (x, y) = 보상이 자리 잡는 곳 · U = 그 자리의 폭 기준
+    rew = prizes(core); var z = SW / U, top = false;
+    title('<div class="rew">' + rew.map(function (r) { var c = r.type === "credit" || r.type === "credits"; top = top || c; return "<span" + (c ? ' class="is-top"' : "") + ">" + r.icon + "<b>" + (r.amount || 1).toLocaleString() + "</b></span>"; }).join("") + "</div>" + pips());
+    var w = ov.querySelector(".rew"); w.style.left = x * z + "px"; w.style.top = y * z + "px"; [].forEach.call(w.children, function (e) { e.style.setProperty("--dx", (mx - x) * z - (e.offsetLeft + e.offsetWidth / 2 - w.offsetWidth / 2) + "px"); e.style.setProperty("--dy", (my - y) * z + "px"); });
+    if (rew.length) set("take"); else { set("off"); ctx.after(1800, function () { ctx.done(); }); } return top;
   }
   function title(more) { ov.innerHTML = '<div class="ttl">' + ctx.t("clear") + "</div>" + more; ov.classList.remove("hidden"); }
   function shown() { L.moon = 1; L.dim = 0.45; L.rays = 1; L.rx = VW / 2; L.ry = VH * 0.66; L.big = { goal: 14, x: VW / 2, y: VH * 0.66 + 60 }; tiles = []; } // 이미 끝난 판을 다시 열었을 때
@@ -488,7 +497,7 @@ RotFrame.define({
   // ── 도움말
   function help(on) {
     hp.classList.toggle("hidden", !on); if (!on) return; var row = function (k, i) { return '<div><u style="background-position:-' + i * 48 + 'px 0"></u><span><b>' + ctx.t("n_" + k) + "</b>" + ctx.t("d_" + k) + "</span></div>"; }, D = R.DAY[day - 1];
-    hp.innerHTML = "<header>" + ctx.t("help") + '<button type="button" aria-label="' + ctx.t("close") + '"></button></header><p>' + ctx.t("h_top") + "</p><p>" + ctx.t("h_aid") + "</p>" + (D.ice ? row("ice", 7) : "") + (D.vine ? row("vine", 8) : "") + "<h4>" + ctx.t("h_sp") + "</h4>" + row("box", 0) + row("wheel", 1) + row("star", 2) + "<h4>" + ctx.t("h_ev") + "</h4>" + row("gold", 6) + row("rain", 5) + row("cloud", 3) + row("wind", 4) + '<p style="margin-top:8px">' + ctx.t("h_stuck") + "</p>"; hp.scrollTop = 0; hp.querySelector("button").onclick = function () { help(false); };
+    hp.innerHTML = "<header>" + ctx.t("help") + '<button type="button" aria-label="' + ctx.t("close") + '"></button></header><p>' + ctx.t("h_top") + "</p><p>" + ctx.t("h_aid") + "</p>" + "<div><img src='" + ctx.url("goal") + "' alt=''><span><b>" + ctx.t("n_clear") + "</b>" + ctx.t("d_clear") + "<br>" + ctx.t("d_clear_core") + "</span></div>" + (D.ice ? row("ice", 7) : "") + (D.vine ? row("vine", 8) : "") + "<h4>" + ctx.t("h_sp") + "</h4>" + row("box", 0) + row("wheel", 1) + row("star", 2) + "<h4>" + ctx.t("h_ev") + "</h4>" + row("gold", 6) + row("rain", 5) + row("cloud", 3) + row("wind", 4) + '<p style="margin-top:8px">' + ctx.t("h_stuck") + "</p>"; hp.scrollTop = 0; [].forEach.call(hp.querySelectorAll("p,div>span"), function (e) { var n = e.lastChild, i; if (!n || n.nodeType !== 3 || n.data.length < 9) return; i = document.createElement("span"); i.style.whiteSpace = "nowrap"; i.textContent = n.data.slice(-4); n.data = n.data.slice(0, -4); e.appendChild(i); }); /* 마지막 줄에 한 글자만 남지 않게 끝 네 글자는 붙여 둔다 */ hp.querySelector("button").onclick = function () { help(false); };
   }
   ctx.on(qb, "click", function () { help(hp.classList.contains("hidden")); });
   ctx.on(btn, "click", function () { if (mode === "start") start(); else if (mode === "aid") aid(); else if (mode === "take") take(); else if (mode === "again") ctx.retry(); });
@@ -496,7 +505,7 @@ RotFrame.define({
   if (end) { if (end === "win") { shown(); title(""); } else { lay(); L.dim = 0.5; } set(end === "win" || ctx.tries ? "off" : "again"); }
   else if (!ctx.started) { L.logo = 1; L.moon = 1; set("start"); } else { if (!old) ctx.save(S); begin(!old); }
   ctx.frame(tick); ctx.after(900, function () { st.classList.remove("is-in"); btn.classList.remove("is-in"); }); draw();
-  var forced = false; return { force: function (k) { if (end || forced) return; forced = true; TL = []; L.fx = []; L.stars = []; L.swirl = L.gust = L.prev = L.sel = null; wh.classList.add("hidden"); pz.classList.add("hidden"); if (k === "clear") { S.help = 0; fin = { help: [], end: [] }; finish(); } else lose(); } };
+  var forced = false; return { force: function (k) { if (end || forced) return; forced = true; TL = []; L.fx = []; L.stars = []; L.swirl = L.gust = L.prev = L.sel = null; wh.classList.add("hidden"); pz.classList.add("hidden"); if (k === "clear") { finish(); } else lose(); } };
   }
 });
 })();

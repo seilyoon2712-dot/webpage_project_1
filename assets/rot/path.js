@@ -11,9 +11,9 @@ const R = (() => {
     [[4, 10, 13, 17, 21, 25, 27], [2, 9, 16, 22], [5, 14, 24], { 6: 2, 11: 3, 18: 4, 26: 3, 29: 5 }, [8, 20]]
   ];
   const DECK = ["big", "tre", "tre", "box", "dbl", "tail", "rest", "pick", "pick", "head", "head", "tired"];
-  const GIVE = { big: "core8", tre: "core3", box: "box4" }, LEFT = 13, END = 30, CHAIN = 2, PER = 4;
+  const GIVE = { big: "core8", tre: "core3", box: "box4" }, LEFT = 13, END = 30, CHAIN = 2;
   const day = (d) => { const [a, b, c, v, w] = MAP[d - 1], o = {}; a.forEach((i) => { o[i] = ["chest"]; }); b.forEach((i) => { o[i] = ["card"]; }); c.forEach((i) => { o[i] = ["wing"]; }); w.forEach((i) => { o[i] = ["whirl"]; }); for (const i in v) o[i] = ["vine", v[i]]; return o; };
-  const fresh = (got) => ({ r: 2, pos: 0, left: LEFT, got: got.slice(), dbl: 0, want: 0, card: null, mv: 0, bonus: 0 });
+  const fresh = (got) => ({ r: 2, pos: 0, left: LEFT, got: got.slice(), dbl: 0, want: 0, card: null, mv: 0 });
   const cap = (p) => Math.max(0, Math.min(END, p));
   const gain = (S, ev, at, name, kind, more) => { const x2 = !!S.dbl; S.dbl = 0; ev.push({ t: "gain", at, name: name + at, kind, x2, ...more }); }; // 이름 = 칸 번호로 고정(두 번 주지 않게)
   function settle(S, M, rnd, ev) { // 멈춘 칸의 효과를 끝까지(카드를 고르는 자리에서 멈춘다)
@@ -30,7 +30,6 @@ const R = (() => {
       if (c === "wing") move(3); else if (c === "vine") move(-M[at][1]);
       else { const q = Math.floor(rnd() * 8); move(q < 4 ? q + 1 : 3 - q); }
     }
-    if (S.pos >= END && !S.bonus) S.bonus = Math.floor(S.left / PER);
     return ev;
   }
   function press(S, M, rnd, pick) {
@@ -48,14 +47,14 @@ const R = (() => {
     else { S.pos = cap(at + (c === "tail" ? 5 : -4)); S.mv++; ev.push({ t: c, from: at, to: S.pos }); settle(S, M, rnd, ev); }
     return { c, ev };
   }
-  return { MAP, DECK, GIVE, END, PER, day, fresh, press, choose, cap };
+  return { MAP, DECK, GIVE, END, day, fresh, press, choose, cap };
 })();
 RotFrame.define({
   id: "path",
   hero: true,
   rules: R, // 화면 없이 규칙만(자동 판 시험용)
   images: {
-    feet: "feet.png", bg: "bg.png", gate: "gate.png", goal: "goal.png", chest: "chest.png", wing: "wing.png", pad_empty: "pad_empty.png", pad_reward: "pad_reward.png", pad_jump: "pad_jump.png", lit_0: "lit_0.png", lit_1: "lit_1.png", lit_2: "lit_2.png", lit_3: "lit_3.png", lit_4: "lit_4.png", fall_l: "fall_l.png", fall_r: "fall_r.png", fall_b: "fall_b.png", fx_chest: "fx_chest.png", fx_wing: "fx_wing.png", fx_gather: "fx_gather.png", fx_boom: "fx_boom.png", fx_step: "fx_step.png", fx_fade: "fx_fade.png", fx_pillar: "fx_pillar.png", fx_goal: "fx_goal.png", pad_card: "pad_card.png", pad_whirl: "pad_whirl.png", pad_vine: "pad_vine.png", whirl: "whirl.png", gcard: "gcard.png", cards: "cards.png", fx_vine: "fx_vine.png", fx_whirl: "fx_whirl.png", chest_open: "chest_open.png", goal_open: "goal_open.png",
+    feet: "feet.png", bg: "bg.png", gate: "gate.png", goal: "goal.png", chest: "chest.png", wing: "wing.png", pad_empty: "pad_empty.png", pad_reward: "pad_reward.png", pad_jump: "pad_jump.png", lit_0: "lit_0.png", lit_1: "lit_1.png", lit_2: "lit_2.png", lit_3: "lit_3.png", lit_4: "lit_4.png", fall_l: "fall_l.png", fall_r: "fall_r.png", fall_b: "fall_b.png", fx_chest: "fx_chest.png", fx_wing: "fx_wing.png", fx_gather: "fx_gather.png", fx_boom: "fx_boom.png", fx_step: "fx_step.png", fx_fade: "fx_fade.png", fx_pillar: "fx_pillar.png", fx_goal: "fx_goal.png", pad_card: "pad_card.png", pad_whirl: "pad_whirl.png", pad_vine: "pad_vine.png", whirl: "whirl.png", gcard: "gcard.png", cards: "cards.png", fx_vine: "fx_vine.png", fx_whirl: "fx_whirl.png", ubox: "../../box/s24.png", gs_lock: "../../box/gs_lock.png", gs_ready: "../../box/gs_ready.png", gl_lock: "../../box/gl_lock.png", gl_ready: "../../box/gl_ready.png",
     btn_go: "../ui/btn_go.png", btn_go_on: "../ui/btn_go_on.png", btn_win: "../ui/btn_win.png", btn_win_on: "../ui/btn_win_on.png", btn_off: "../ui/btn_off.png", cell_on: "../ui/cell_on.png", slot: "../ui/slot.png", gauge_gold: "../ui/gauge_gold.png", ic_ok: "../ui/ic_ok.png", key: "key.png", space: "../ui/space.png"
   },
   css: `.w{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:linear-gradient(rgba(4,6,15,.55),rgba(4,6,15,.55)),#070b1e var(--space) 50% 30%/cover;image-rendering:pixelated}
@@ -85,13 +84,14 @@ RotFrame.define({
 .ttl::before,.ttl::after{content:"";position:absolute;left:8%;right:8%;height:2px;background:linear-gradient(90deg,transparent,#ffcf5c,transparent)}.ttl::before{top:0}.ttl::after{bottom:0}
 @keyframes p-ttl{from{transform:scale(1.7);opacity:0}to{transform:none;opacity:1}}
 .gain{position:absolute;left:0;right:0;bottom:0;padding:26px 0 14px;display:flex;flex-direction:column;align-items:center;gap:9px;background:linear-gradient(180deg,rgba(4,6,15,0),rgba(4,6,15,.88) 38%)}
-.rew{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-.rew>span{display:inline-flex;align-items:center;gap:4px;padding:5px 10px 5px 7px;border-radius:10px;background:rgba(15,23,42,.92);border:1px solid rgba(253,230,138,.45);font-size:15px;font-weight:800;color:#fef3c7;white-space:nowrap;animation:p-gain .4s cubic-bezier(.2,1.4,.4,1) .12s both}.rew>span:nth-child(2){animation-delay:.2s}.rew>span:nth-child(n+3){animation-delay:.28s}
-.rew svg{width:26px;height:26px}
-@keyframes p-gain{from{transform:translateY(-70px) scale(.3);opacity:0}to{transform:none;opacity:1}}
+.rew{position:absolute;z-index:1;display:flex;justify-content:center;gap:10px;width:max-content;transform:translate(-50%,-50%)}
+.rew>span{display:inline-flex;align-items:center;gap:6px;padding:7px 14px 7px 9px;border:0 solid transparent;border-image:var(--cell) 6 fill/12px;image-rendering:pixelated;font-size:28px;font-weight:900;line-height:1;color:#fff3c4;text-shadow:0 2px 0 #04060f;white-space:nowrap;animation:p-out .62s both}.rew>span:nth-child(2){animation-delay:.16s}.rew>span:nth-child(n+3){animation-delay:.3s}
+.rew svg,.rew>span>img{width:40px;height:40px}
+.rew>span.is-top{font-size:34px;color:#fff;filter:drop-shadow(0 0 5px #fff6c8) drop-shadow(0 0 14px #ffc83d)}.rew>span.is-top svg{width:52px;height:52px}
+@keyframes p-out{0%{transform:translate(var(--dx,0),var(--dy,0)) scale(.15);opacity:0;animation-timing-function:cubic-bezier(.15,.7,.4,1)}12%{opacity:1}62%{transform:translate(0,-16px) scale(1.18);animation-timing-function:ease-in}82%{transform:translate(0,3px) scale(.96)}100%{transform:none;opacity:1}}
 .pips{display:flex;align-items:center;gap:7px}.pips>i{width:34px;height:14px;border:0 solid transparent;border-image:var(--slot) 6 fill/6px;image-rendering:pixelated;position:relative}
 .pips>i.on::after{content:"";position:absolute;inset:4px;background:var(--gold) 0 0/8px 100%;image-rendering:pixelated}.pips>i.new::after{transform-origin:0 50%;animation:p-pip .4s ease-out .45s both}@keyframes p-pip{from{transform:scaleX(0)}to{transform:none}}
-.pips>img{width:46px;image-rendering:pixelated}.pips.is-full>img{animation:p-full .5s cubic-bezier(.2,1.5,.4,1) .85s both;filter:drop-shadow(0 0 5px #ffd35c)}@keyframes p-full{45%{transform:scale(1.35,.8)}}
+.pips>img{width:52px;margin:-8px 0 -4px;image-rendering:auto}.pips.is-full>img{animation:p-full .5s cubic-bezier(.2,1.5,.4,1) .85s both;filter:drop-shadow(0 0 5px #ffd35c)}@keyframes p-full{45%{transform:scale(1.35,.8)}}
 .tray{position:absolute;z-index:3;left:6px;top:6px;display:flex;gap:6px;pointer-events:none;opacity:0;transition:opacity .18s}.tray.on{opacity:1}
 .tray>span{display:flex;align-items:center;gap:4px;height:38px;padding:0 11px 0 7px;border:0 solid transparent;border-image:var(--cell) 6 fill/12px;image-rendering:pixelated;font-size:18px;font-weight:900;color:#fff}.tray svg{width:26px;height:26px}.tray>.wait{display:none}
 .fly{position:absolute;z-index:4;left:0;top:0;width:28px;height:28px;pointer-events:none;will-change:transform;filter:drop-shadow(0 0 4px rgba(255,224,130,.9))}.fly svg{width:28px;height:28px}
@@ -112,7 +112,7 @@ RotFrame.define({
 .tags>u{z-index:2}
 .hp{position:absolute;inset:0;z-index:5;overflow-y:auto;overscroll-behavior:contain;padding:0 10px 14px;background:#0b1030;font-size:13px;line-height:1.4;color:#dbe4ff;touch-action:pan-y;color-scheme:dark;scrollbar-width:thin}
 .hp header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;height:44px;margin:0 -10px 6px;padding:0 2px 0 10px;background:#141b45;font-size:15px;font-weight:900;color:#fff}.hp header>button{width:44px;height:44px;margin:0;padding:0;border:0;background:none;cursor:pointer}.hp header>button::before{content:"\\d7";display:block;width:28px;margin:8px;border-radius:50%;background:#33407a;color:#fff;font:900 16px/28px system-ui,sans-serif}
-.hp p{margin:0 0 8px}.hp h4{margin:12px 0 6px;font-size:15px;color:#ffe29a}.hp div{display:flex;align-items:center;gap:9px;min-height:44px;padding:3px 0;border-top:1px solid rgba(124,156,240,.25)}.hp canvas{flex:none;width:52px;height:52px;image-rendering:pixelated}.hp .pic{flex:none;width:64px;height:58px;background-size:1000px 154px;border-radius:6px}.hp div>span:not(.pic){min-width:0;flex:1}.hp b{display:block;font-size:14px;color:#fff}.hp em{flex:none;font-style:normal;font-weight:800;color:#ffe29a}
+.hp p{margin:0 0 8px}.hp h4{margin:12px 0 6px;font-size:15px;color:#ffe29a}.hp div{display:flex;align-items:center;gap:9px;min-height:44px;padding:3px 0;border-top:1px solid rgba(124,156,240,.25)}.hp div>img{flex:none;width:52px;height:52px;image-rendering:pixelated}.hp canvas{flex:none;width:52px;height:52px;image-rendering:pixelated}.hp .pic{flex:none;width:64px;height:58px;background-size:1000px 154px;border-radius:6px}.hp div>span:not(.pic){min-width:0;flex:1}.hp b{display:block;font-size:14px;color:#fff}.hp em{flex:none;font-style:normal;font-weight:800;color:#ffe29a}
 .rot-still *{animation:none!important;transition:none!important}`,
   text: {
     start: { ko: "시작", en: "Start", "zh-Hans": "开始", "zh-Hant": "開始", ja: "スタート" },
@@ -123,8 +123,9 @@ RotFrame.define({
     clear: { ko: "클리어", en: "Clear", "zh-Hans": "通关", "zh-Hant": "通關", ja: "クリア" },
     help: { ko: "도움말", en: "Help", "zh-Hans": "帮助", "zh-Hant": "說明", ja: "ヘルプ" },
     close: { ko: "닫기", en: "Close", "zh-Hans": "关闭", "zh-Hant": "關閉", ja: "閉じる" },
-    h_top: { ko: "13번 안에 성에 도착하면 클리어. 남은 횟수 4번마다 펫 코어 1개를 더 받아요.", en: "Reach the castle within 13 moves to clear. Every 4 moves left gives 1 more Pet Core.", "zh-Hans": "13次以内到达城堡即可通关。每剩余4次，额外获得1个宠物核心。", "zh-Hant": "13次以內到達城堡即可通關。每剩餘4次，額外獲得1個寵物核心。", ja: "13回以内にお城に着くとクリア。残り4回ごとに、ペットコアをさらに1個もらえます。" },
-    h_chain: { ko: "한 번에 이어서 움직이는 것은 2번까지예요. 그 뒤에 멈춘 칸에서는 더 움직이지 않아요.", en: "After each move, tiles and cards can move you up to 2 more times. After that, the tile you stop on won't move you.", "zh-Hans": "每次前进后，最多再连续移动2次，之后停下的格子不会再让你移动。", "zh-Hant": "每次前進後，最多再連續移動2次，之後停下的格子不會再讓你移動。", ja: "1回進むごとに、続けて動くのは2回まで。その後に止まったマスでは、もう動きません。" },
+    h_top: { ko: "13번 안에 성에 도착하면 클리어.", en: "Reach the castle within 13 moves to clear.", "zh-Hans": "13次以内到达城堡即可通关。", "zh-Hant": "13次以內到達城堡即可通關。", ja: "13回以内にお城に着くとクリア。" },
+    n_clear: { ko: "클리어 보상", en: "Clear Reward", "zh-Hans": "通关奖励", "zh-Hant": "通關獎勵", ja: "クリア報酬" }, d_clear: { ko: "아래 중 하나를 받아요. 카드 · 룬 티켓 1~3장(50%) · 유닛 상자 2~5개(40%) · 크레딧 1(10%)", en: "You get one of these: 1–3 Card · Rune Tickets (50%), 2–5 Unit Boxes (40%), or 1 Credit (10%).", "zh-Hans": "获得以下其中一种：卡牌 · 符文券1~3张(50%) · 单位宝箱2~5个(40%) · 信用点1(10%)", "zh-Hant": "獲得以下其中一種：卡牌 · 符文券1~3張(50%) · 單位寶箱2~5個(40%) · 信用點1(10%)", ja: "次のどれか1つをもらえます。カード・ルーンチケット1〜3枚(50%)・兵力の箱2〜5個(40%)・クレジット1(10%)" },
+    h_chain: { ko: "한 번 나아갈 때 날개 · 덩굴 · 회오리로 더 움직이는 것은 2번까지예요.", en: "Each time you go, wings, vines and whirlwinds can move you up to 2 more times.", "zh-Hans": "每次前进后，风之翼 · 藤蔓 · 旋风最多再让你移动2次。", "zh-Hant": "每次前進後，風之翼 · 藤蔓 · 旋風最多再讓你移動2次。", ja: "1回進むごとに、つばさ・ツタ・つむじ風でさらに動くのは2回までです。" },
     n_chest: { ko: "상자", en: "Chest", "zh-Hans": "宝箱", "zh-Hant": "寶箱", ja: "宝箱" },
     d_chest: { ko: "펫 코어 1개(90%) · 2개(10%)", en: "1 Pet Core (90%) or 2 (10%)", "zh-Hans": "宠物核心 1个(90%) · 2个(10%)", "zh-Hant": "寵物核心 1個(90%) · 2個(10%)", ja: "ペットコア 1個(90%)・2個(10%)" },
     n_card: { ko: "황금 카드", en: "Golden Card", "zh-Hans": "黄金卡牌", "zh-Hant": "黃金卡牌", ja: "黄金のカード" },
@@ -141,17 +142,17 @@ RotFrame.define({
     c_big: { ko: "큰 보물", en: "Grand Treasure", "zh-Hans": "大宝藏", "zh-Hant": "大寶藏", ja: "大きな宝" }, e_big: { ko: "펫 코어 {n}개", en: "{n} Pet Cores", "zh-Hans": "宠物核心{n}个", "zh-Hant": "寵物核心{n}個", ja: "ペットコア{n}個" },
     c_tre: { ko: "보물", en: "Treasure", "zh-Hans": "宝藏", "zh-Hant": "寶藏", ja: "宝" }, e_tre: { ko: "펫 코어 {n}개", en: "{n} Pet Cores", "zh-Hans": "宠物核心{n}个", "zh-Hant": "寵物核心{n}個", ja: "ペットコア{n}個" },
     c_box: { ko: "상자 더미", en: "Box Pile", "zh-Hans": "宝箱堆", "zh-Hant": "寶箱堆", ja: "箱の山" }, e_box: { ko: "유닛 상자 {n}개", en: "{n} Unit Boxes", "zh-Hans": "单位宝箱{n}个", "zh-Hant": "單位寶箱{n}個", ja: "兵力の箱{n}個" },
-    c_dbl: { ko: "두 배", en: "Double", "zh-Hans": "双倍", "zh-Hant": "雙倍", ja: "2倍" }, e_dbl: { ko: "이번 판에서 다음에 받는 상자나 카드 보상이 2배", en: "Your next chest or card reward this game is doubled", "zh-Hans": "本局下一次宝箱或卡牌奖励翻倍", "zh-Hant": "本局下一次寶箱或卡牌獎勵加倍", ja: "この回で次にもらう宝箱かカードの報酬が2倍" },
+    c_dbl: { ko: "두 배", en: "Double", "zh-Hans": "双倍", "zh-Hant": "雙倍", ja: "2倍" }, e_dbl: { ko: "다음에 여는 상자나 카드의 보상이 2배(이번 판만)", en: "The next chest or card reward you get is doubled (this game only)", "zh-Hans": "下一个宝箱或卡牌的奖励翻倍（仅限本局）", "zh-Hant": "下一個寶箱或卡牌的獎勵加倍（僅限本局）", ja: "次に開ける宝箱かカードの報酬が2倍（この回だけ）" },
     c_tail: { ko: "순풍", en: "Tailwind", "zh-Hans": "顺风", "zh-Hant": "順風", ja: "追い風" }, e_tail: { ko: "앞으로 5칸", en: "5 tiles forward", "zh-Hans": "前进5格", "zh-Hant": "前進5格", ja: "5マス進む" },
     c_rest: { ko: "여유", en: "Second Wind", "zh-Hans": "从容", "zh-Hant": "從容", ja: "ゆとり" }, e_rest: { ko: "남은 횟수 +2", en: "+2 moves", "zh-Hans": "剩余次数 +2", "zh-Hant": "剩餘次數 +2", ja: "残り回数 +2" },
-    c_pick: { ko: "원하는 숫자", en: "Any Number", "zh-Hans": "任选数字", "zh-Hant": "任選數字", ja: "好きな数字" }, e_pick: { ko: "다음 한 번은 1~6 중에 골라요", en: "Choose 1–6 for your next move", "zh-Hans": "下一次可从1~6中选择", "zh-Hant": "下一次可從1~6中選擇", ja: "次の1回は1〜6から選べる" },
+    c_pick: { ko: "원하는 숫자", en: "Any Number", "zh-Hans": "任选数字", "zh-Hant": "任選數字", ja: "好きな数字" }, e_pick: { ko: "다음 한 번은 나아갈 칸 수를 1~6 중에 골라요", en: "Choose how many tiles to move next time (1–6)", "zh-Hans": "下一次可从1~6中选择前进的格数", "zh-Hant": "下一次可從1~6中選擇前進的格數", ja: "次の1回は進むマスの数を1〜6から選べます" },
     c_head: { ko: "역풍", en: "Headwind", "zh-Hans": "逆风", "zh-Hant": "逆風", ja: "向かい風" }, e_head: { ko: "뒤로 4칸", en: "4 tiles back", "zh-Hans": "后退4格", "zh-Hant": "後退4格", ja: "4マス戻る" },
     c_tired: { ko: "피로", en: "Fatigue", "zh-Hans": "疲惫", "zh-Hant": "疲憊", ja: "疲れ" }, e_tired: { ko: "남은 횟수 -1", en: "-1 move", "zh-Hans": "剩余次数 -1", "zh-Hant": "剩餘次數 -1", ja: "残り回数 -1" }
   },
   create(ctx) {
   var W = 256, H = 320, still = ctx.reduced, clk = 0, IM = {}, P = {}, T = { list: [], fx: [] }, BAG = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M18.5 12.5 V8 Q18.5 3.5 24 3.5 Q29.5 3.5 29.5 8 V12.5" fill="none" stroke="#bbf7d0" stroke-width="2.8" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V41 Q39 45 35 45 H13 Q9 45 9 41 Z" fill="#15803d" stroke="#bbf7d0" stroke-width="2.4" stroke-linejoin="round"/><rect x="13.5" y="30.5" width="21" height="11" rx="2.6" fill="#166534" stroke="#bbf7d0" stroke-width="2.1"/><path d="M17 34.5 H31" stroke="#bbf7d0" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V24 Q24 31 9 24 Z" fill="#22c55e" stroke="#bbf7d0" stroke-width="2.2" stroke-linejoin="round"/><rect x="22" y="23" width="4" height="7" fill="#713f12"/><rect x="19.6" y="25" width="8.8" height="7.2" rx="1.3" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/><rect x="22.5" y="27.3" width="3" height="2.6" fill="#78350f"/></svg>';
   var DAY = R.day(ctx.day), kind = function (i) { return DAY[i] ? DAY[i][0] : "empty"; };
-  var CORE = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M24 4 L41 14 V34 L24 44 L7 34 V14 Z" fill="#312e81" stroke="#c7d2fe" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 L34 18 V30 L24 36 L14 30 V18 Z" fill="#6366f1" stroke="#e0e7ff" stroke-width="1.6"/><circle cx="24" cy="24" r="4.5" fill="#fef3c7"/></svg>', BOX = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M7 19 Q7 9 24 9 Q41 9 41 19 Z" fill="#b45309" stroke="#0b1020" stroke-width="2.2" stroke-linejoin="round"/><rect x="7" y="19" width="34" height="21" rx="2.5" fill="#b45309" stroke="#0b1020" stroke-width="2.2"/><path d="M7 19 H41" stroke="#0b1020" stroke-width="2.2"/><path d="M7 19 Q7 9 24 9 Q41 9 41 19" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.6"/><path d="M12 24 V36 M36 24 V36" stroke="#0b1020" stroke-opacity=".35" stroke-width="2"/><text x="24" y="40.5" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="24" font-weight="900" fill="#fde047" stroke="#0b1020" stroke-width="2.2" paint-order="stroke" stroke-linejoin="round">?</text></svg>';
+  var CORE = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M24 4 L41 14 V34 L24 44 L7 34 V14 Z" fill="#312e81" stroke="#c7d2fe" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 L34 18 V30 L24 36 L14 30 V18 Z" fill="#6366f1" stroke="#e0e7ff" stroke-width="1.6"/><circle cx="24" cy="24" r="4.5" fill="#fef3c7"/></svg>', BOX = '<svg viewBox="390 0 24 24" width="26" height="26" aria-hidden="true" style="overflow:hidden"><image href="' + ctx.url("ubox") + '" width="416" height="24"/></svg>';
   var PAD = { empty: "pad_empty", chest: "pad_reward", card: "pad_card", wing: "pad_jump", whirl: "pad_whirl", vine: "pad_vine" };
   var ROAD = [[16,278],[35,263],[62,251],[91,247],[120,244],[150,241],[179,238],[199,221],[180,208],[151,206],[121,207],[92,209],[63,205],[52,185],[70,171],[99,169],[129,171],[158,173],[187,170],[199,154],[176,140],[146,138],[117,136],[87,135],[60,129],[56,108],[85,103],[114,105],[143,103],[169,89],[193,71]]; // 0 = 시작 자리(판 밖) · 1~30 = 칸
   var BACK = ROAD.map(function (p, i) { return i; }).slice(1, 30).sort(function (a, b) { return ROAD[a][1] - ROAD[b][1]; });
@@ -409,10 +410,8 @@ RotFrame.define({
   }
 
   // ── 정해진 것을 먼저 저장하고(다시 하기로 이어질 칸 → 자리), 받을 보상을 알린 뒤에 보여 준다. 수량은 돌려받은 것만 쓴다
-  var left = null; // 성 도착: 남은 횟수로 받은 것
   function where(i) { var p = i === 30 ? GATE : ROAD[i]; return { x: st.offsetLeft + (p[0] / W) * SW, y: st.offsetTop + (p[1] / H) * SW * 1.25 }; }
-  function bonus() { if (!left) left = (S.bonus && ctx.give("left", "coreLeft", { n: S.bonus, at: where(30) })) || []; return left; }
-  function keep(ev) { ctx.keep(S.got); ctx.save(S); ev.forEach(function (e) { if (e.kind) e.r = ctx.give(e.name, e.kind, { x2: e.x2, at: where(e.at) }) || []; }); if (S.pos >= 30) bonus(); return ev; }
+  function keep(ev) { ctx.keep(S.got); ctx.save(S); ev.forEach(function (e) { if (e.kind) e.r = ctx.give(e.name, e.kind, { x2: e.x2, at: where(e.at) }) || []; }); return ev; }
 
   // ── 한 번 나아가기
   function press(n) {
@@ -422,7 +421,7 @@ RotFrame.define({
   }
   function after() {
     V.pos = S.pos; V.left = S.left; V.got = S.got.slice(); if (!!V.dbl !== !!S.dbl) dbl(S.dbl); P.put(ROAD[V.pos][0], ROAD[V.pos][1]);
-    if (S.card) return openCards(); if (S.pos >= 30) return tally(); if (S.left <= 0) return lose(); if (S.want) return pickMode(); set("go");
+    if (S.card) return openCards(); if (S.pos >= 30) return win(); if (S.left <= 0) return lose(); if (S.want) return pickMode(); set("go");
   }
   // 원하는 숫자: 버튼 자리가 1~6으로 바뀌고 도착할 칸이 길 위에서 빛난다
   function pickMode() { var m = {}; for (var n = 1; n < 7; n++) { var p = R.cap(S.pos + n); (m[p] = m[p] || []).push(n); } P.L.pick = m; P.L.hot = 0; tags(); set("pick"); }
@@ -467,28 +466,13 @@ RotFrame.define({
   }
   ctx.on(cd, "click", function () { P.skip(); });
 
-  // ── 성에 도착: 남은 횟수가 하나씩 성으로 날아가 4번마다 코어 1개가 된다 → 클리어 연출
-  function tally() {
-    var had = V.left, n = Math.floor(had / R.PER) * R.PER, r = bonus(), i = 0, sent = 0; set("go"); btn.disabled = true;
-    var pay = function (k) { if (k > sent && r.length) { fly([{ type: r[0].type, icon: r[0].icon, amount: k - sent }], GATE[0], GATE[1] - 6); sent = k; } };
-    if (!n || !r.length) return win(); begin(function () { pay(n / R.PER); V.left = had - n; win(); }); if (still) return P.run();
-    (function tick() {
-      if (i >= n) return at(420, 1, null, function () { if (P.run) P.run(); });
-      at(i ? 130 : 260, 1, null, function () {
-        i++; V.left = had - i; set("go"); btn.disabled = true; var e = document.createElement("div"), m = i; e.className = "fly"; e.innerHTML = '<img src="' + ctx.url("feet") + '" width="28" height="28" alt="">'; st.appendChild(e);
-        e.animate([{ transform: "translate(" + (SW * 0.8) + "px," + (SW * 1.25 - 20) + "px) scale(1)" }, { transform: "translate(" + ((GATE[0] / W) * SW - 14) + "px," + ((GATE[1] / H) * SW * 1.25 - 20) + "px) scale(.6)" }], { duration: 300, easing: "ease-in", fill: "both" }).onfinish = function () { e.remove(); if (P.run && m % R.PER === 0) { P.fx("boom", GATE[0], GATE[1] - 6, 0.7); pay(m / R.PER); } };
-        tick();
-      });
-    })();
-  }
-
   // ── 도움말: 칸 5종 · 카드 12장 구성 · 상자 확률
   function help(on) {
     hp.classList.toggle("hidden", !on); if (!on) return;
     var row = function (k) { return '<div><canvas width="34" height="34" data-k="' + k + '"></canvas><span><b>' + ctx.t("n_" + k) + "</b>" + ctx.t("d_" + k) + "</span></div>"; };
-    hp.innerHTML = '<header>' + ctx.t("help") + '<button type="button" aria-label="' + ctx.t("close") + '"></button></header><p>' + ctx.t("h_top") + "</p>" + ["chest", "card", "wing", "vine", "whirl"].map(row).join("") + "<p style=\"margin-top:8px\">" + ctx.t("h_chain") + "</p><h4>" + ctx.t("h_deck") + "</h4>" + FACE.map(function (c) { return '<div><span class="pic" style="background-position:-' + ((FACE.indexOf(c) + 1) * 100 + 18) + 'px -33px"></span><span><b>' + ctx.t("c_" + c) + "</b>" + ctx.t("e_" + c, { n: num(c) }) + "</span><em>" + ctx.t("n", { n: R.DECK.filter(function (d) { return d === c; }).length }) + "</em></div>"; }).join("");
+    hp.innerHTML = '<header>' + ctx.t("help") + '<button type="button" aria-label="' + ctx.t("close") + '"></button></header><p>' + ctx.t("h_top") + "</p>" + "<div><img src='" + ctx.url("goal") + "' alt=''><span><b>" + ctx.t("n_clear") + "</b>" + ctx.t("d_clear") + "</span></div>" + ["chest", "card", "wing", "vine", "whirl"].map(row).join("") + "<p style=\"margin-top:8px\">" + ctx.t("h_chain") + "</p><h4>" + ctx.t("h_deck") + "</h4>" + FACE.map(function (c) { return '<div><span class="pic" style="background-position:-' + ((FACE.indexOf(c) + 1) * 100 + 18) + 'px -33px"></span><span><b>' + ctx.t("c_" + c) + "</b>" + ctx.t("e_" + c, { n: num(c) }) + "</span><em>" + ctx.t("n", { n: R.DECK.filter(function (d) { return d === c; }).length }) + "</em></div>"; }).join("");
     [].forEach.call(hp.querySelectorAll("canvas"), function (v) { var g = v.getContext("2d"), k = v.dataset.k, w = k === "vine" ? 30 : 0; cel(g, PAD[k], w, 0, 17, 33); if (k === "chest") pic(g, "chest", 17, 26); if (k === "wing") pic(g, "wing", 17, 23); if (k === "whirl") cel(g, "whirl", 22, 0, 17, 29); if (k === "card") pic(g, "gcard", 17, 23); });
-    hp.scrollTop = 0; hp.querySelector("button").onclick = function () { help(false); };
+    hp.scrollTop = 0; [].forEach.call(hp.querySelectorAll("p,div>span"), function (e) { var n = e.lastChild, i; if (!n || n.nodeType !== 3 || n.data.length < 9) return; i = document.createElement("span"); i.style.whiteSpace = "nowrap"; i.textContent = n.data.slice(-4); n.data = n.data.slice(0, -4); e.appendChild(i); }); /* 마지막 줄에 한 글자만 남지 않게 끝 네 글자는 붙여 둔다 */ hp.querySelector("button").onclick = function () { help(false); };
   }
   ctx.on(qb, "click", function () { if (P.run) P.skip(); help(true); });
 
@@ -496,10 +480,20 @@ RotFrame.define({
   function win() {
     set("go"); btn.disabled = true; qb.classList.add("hidden");
     P.win(function () { // 클리어 글자가 나오는 순간
-      rew = ctx.clear() || []; V.end = "win"; var C = ctx.clears, pip = "";
-      if (C && C.v > 0) { var n = ((C.v - 1) % C.per) + 1; for (var j = 0; j < C.per; j++) pip += '<i class="' + (j < n ? "on" : "") + (j === n - 1 ? " new" : "") + '"></i>'; pip = '<div class="pips' + (n === C.per ? " is-full" : "") + '">' + pip + '<img src="' + ctx.url((C.big ? "goal" : "chest") + (n === C.per ? "_open" : "")) + '" alt=""></div>'; }
-      title('<div class="gain"><div class="rew">' + rew.map(function (r) { return "<span>" + r.icon + "<b>" + (r.amount || 1).toLocaleString() + "</b></span>"; }).join("") + "</div>" + pip + "</div>"); set("take");
+      V.end = "win"; if (reveal("", BIG[0], BIG[1] - 44, BIG[0], 88, W)) { P.fx("pillar", BIG[0], BIG[1], 1.6); P.fx("boom", BIG[0], 88, 1.4); }
     });
+  }
+  // ── 클리어 보상(모든 게임 같음): 끝을 저장하는 그 자리에서 한꺼번에 정해 받고, 마지막 상자에서 나와 보이다가 「받기」를 누르면 가방으로 날아간다
+  function prizes(core) { var a = []; [core ? ctx.give("end_core", core) : null, ctx.give("end", "clear"), ctx.clear()].forEach(function (l) { (l || []).forEach(function (r) { var o = a.filter(function (q) { return q.type && q.type === r.type; })[0]; if (o) o.amount += r.amount || 1; else a.push(Object.assign({}, r)); }); }); return a; }
+  function pips() { // 다음 클리어 칸까지. 다 채웠어도 미션 탭에서 받기 전이라 「받을 수 있음」 그림
+    var C = ctx.clears, h = ""; if (!C || !(C.v > 0)) return ""; var n = ((C.v - 1) % C.per) + 1; for (var j = 0; j < C.per; j++) h += '<i class="' + (j < n ? "on" : "") + (j === n - 1 ? " new" : "") + '"></i>';
+    return '<div class="gain"><div class="pips' + (n === C.per ? " is-full" : "") + '">' + h + '<img src="' + ctx.url((C.big ? "gl_" : "gs_") + (n === C.per ? "ready" : "lock")) + '" alt=""></div></div>';
+  }
+  function reveal(core, mx, my, x, y, U) { // (mx, my) = 상자 입 · (x, y) = 보상이 자리 잡는 곳 · U = 그 자리의 폭 기준
+    rew = prizes(core); var z = SW / U, top = false;
+    title('<div class="rew">' + rew.map(function (r) { var c = r.type === "credit" || r.type === "credits"; top = top || c; return "<span" + (c ? ' class="is-top"' : "") + ">" + r.icon + "<b>" + (r.amount || 1).toLocaleString() + "</b></span>"; }).join("") + "</div>" + pips());
+    var w = ov.querySelector(".rew"); w.style.left = x * z + "px"; w.style.top = y * z + "px"; [].forEach.call(w.children, function (e) { e.style.setProperty("--dx", (mx - x) * z - (e.offsetLeft + e.offsetWidth / 2 - w.offsetWidth / 2) + "px"); e.style.setProperty("--dy", (my - y) * z + "px"); });
+    if (rew.length) set("take"); else { set("off"); ctx.after(1800, function () { ctx.done(); }); } return top;
   }
   function title(more) { ov.innerHTML = '<div class="ttl">' + ctx.t("clear") + "</div>" + more; ov.classList.remove("hidden"); }
   function lose() { btn.disabled = true; P.lose(function () { var r = ctx.fail() || []; V.end = "lose"; if (r.length) fly(r, P.x, P.y - 20); set(ctx.tries ? "off" : "again"); }); }
