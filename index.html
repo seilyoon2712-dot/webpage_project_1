@@ -1152,11 +1152,12 @@
     #personal-boss-grid::-webkit-scrollbar-track { background: #0f172a; border-radius: 5px; box-shadow: inset 0 0 0 1px #334155; }
     #personal-boss-grid::-webkit-scrollbar-thumb { background: #22d3ee; border-radius: 5px; border: 2px solid #0f172a; min-height: 28px; }
     #personal-boss-grid::-webkit-scrollbar-thumb:hover { background: #67e8f9; }
-    #personal-boss-grid > button { padding: 0.5px 0; min-height: 40px; justify-content: center; white-space: nowrap; } /* 12-24 .311: 글자 = 허수아비 칸과 같게(12px · 줄 16px) · 칸 가운데 · 칸 높이는 .298 그대로 */
-    #personal-boss-grid > button > * { line-height: 16px; }
+    #personal-boss-grid > button { padding: 0.5px 0; min-height: 40px; justify-content: center; white-space: nowrap; } /* 12-24 .311: 글자 = 허수아비 칸과 같게(12px) · 칸 가운데 · 칸 높이는 .298 그대로 */
+    #personal-boss-grid > button > * { line-height: 14px; }
+    #personal-boss-grid > button:has(> .pb-cr) { min-height: 53px; } /* .312: 줄 간격만 14px(좁은 칸 13px) — 석 줄 칸도 높이는 그대로 */
     @media (max-height: 499px) {
       body:not(.is-portrait) #console-body:has(> #panel-boss:not(.hidden)) { --pb-up: 8px; }
-      body:not(.is-portrait) #personal-boss-grid .pb-cr { display: none; }
+      body:not(.is-portrait) #personal-boss-grid .pb-cr { display: none; } body:not(.is-portrait) #personal-boss-grid > button:has(> .pb-cr) { min-height: 38px; }
       body:not(.is-portrait) #pb-box > #personal-boss-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     }
     @media (max-height: 499px) and (max-width: 767px) { /* 폭이 좁아 파티 보스 글이 두 줄이 되는 화면 */
@@ -1356,8 +1357,8 @@
     .pb-head .pbm > button:first-child::after { left: -15px; } .pb-head .pbm > button:last-child::after { left: -12px; right: -3px; }
     @container (max-width: 480px) { .pb-head .pbc-pips { display: none; } }
     @container (max-width: 520px) {
-      #personal-boss-grid > button { padding: 1px 0; min-height: 38px; } #personal-boss-grid > button > * { line-height: 15px; } /* 좁은 칸은 .298 높이에 석 줄이 들어가게 */
-      body.is-portrait #personal-boss-grid > button { padding: 0; min-height: 36px; }
+      #personal-boss-grid > button { padding: 1px 0; min-height: 38px; } #personal-boss-grid > button:has(> .pb-cr) { min-height: 51px; } #personal-boss-grid > button > * { line-height: 13px; } /* 좁은 칸은 .298 높이에 석 줄이 들어가게 */
+      body.is-portrait #personal-boss-grid > button { padding: 0; min-height: 36px; } body.is-portrait #personal-boss-grid > button:has(> .pb-cr) { min-height: 49px; }
     }
     @container (max-width: 310px) { #pb-box > #personal-boss-grid { column-gap: 3px; padding-right: 2px; margin: 0 -5px; } } /* 작은 가로(667×375): 다른 언어의 「Stage 120」이 테두리에 닿지 않게 칸 폭만 5px 넓힌다 */
     /* 「HP」 · 「치명 저항 18.7%」와 테두리 사이가 5px보다 좁아지는 폭부터 방패 + 숫자(언어마다 글자 폭이 달라 실제로 잰 값) */
@@ -1712,6 +1713,13 @@
     #db-hud .m{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}
     #db-hud .m span{font-size:11px;line-height:14px;color:#cbd5e1;font-weight:700}
     #db-hud .m b{font-size:22px;line-height:26px;color:#fff;font-weight:900}
+    #db-hud.is-side{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 6px;padding:6px 8px} /* 왼쪽 띠(좁음): 이름 한 줄 / 시간 · 피해 · 나가기 */
+    #db-hud.is-side .m{display:contents}
+    #db-hud.is-side .m span{grid-column:1/-1;grid-row:1;white-space:nowrap}
+    #db-hud.is-side .m b{font-size:17px;white-space:nowrap;align-self:center}
+    #db-hud.is-side .t{width:42px;height:42px;font-size:15px}
+    #db-hud.is-side .t svg{width:100%;height:100%}
+    #db-hud.is-side .x{min-width:48px;margin-right:0;padding:0 8px}
     #db-hud .x{flex:none;min-width:56px;height:44px;margin-right:-4px;padding:0 12px;border-radius:10px;border:1px solid #64748b;background:#334155;color:#f1f5f9;font-size:13px;font-weight:800;white-space:nowrap;touch-action:manipulation}
     @media(max-width:400px){#db-hud{gap:8px}#db-hud .m b{font-size:17px}#db-hud .x{padding:0 10px}} /* 나가기 버튼이 들어온 만큼 좁은 화면은 피해 숫자를 줄인다 */
     #db-cnt{position:absolute;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:120px;line-height:1;font-weight:900;color:#fde68a;-webkit-text-stroke:4px #451a03;paint-order:stroke fill;text-shadow:0 0 24px rgba(251,191,36,.55)}
@@ -2103,7 +2111,7 @@
           </div>
           <div id="db-card" style="border:1px solid rgba(251,191,36,.45)">
             <div class="h" style="color:#fcd34d"><i data-ic="swords"></i><span data-tk="daily.name">일일 보스</span><button type="button" class="buff-info-btn shrink-0" style="margin-left:auto" onclick="openModal('dbhelp')" aria-label="일일 보스" data-tk-aria="daily.name">?</button></div>
-            <div class="di"><img src="assets/sprites/bosses/daily.png" alt=""><span class="n" data-tk="daily.boss_name">불멸의 산맥</span><div class="kv"><span data-tk="daily.best">오늘 최고</span><b id="db-card-best" style="color:#fde68a">—</b></div><div class="kv"><span data-tk="daily.my_rank">내 순위</span><b id="db-card-rank">—</b></div></div>
+            <div class="di"><img src="assets/sprites/bosses/daily2_0.png" alt=""><span class="n" data-tk="daily.boss_name">불멸의 산맥</span><div class="kv"><span data-tk="daily.best">오늘 최고</span><b id="db-card-best" style="color:#fde68a">—</b></div><div class="kv"><span data-tk="daily.my_rank">내 순위</span><b id="db-card-rank">—</b></div></div>
             <div class="bt"><button type="button" onclick="openRanking('db')" style="background:#1e293b;border-color:#64748b" data-tk="rank.title">랭킹</button><button type="button" id="db-card-go" onclick="startDailyBoss()" style="flex:1.6 1 auto;background:linear-gradient(#f59e0b,#b45309);border-color:#fde68a" data-tk="daily.go">도전</button></div>
           </div>
         </div>
@@ -2327,7 +2335,7 @@
     </div>
   </div>
   <!-- 일일 보스 결과 창(지시서 50 · 55) -->
-  <div id="db-res" class="fx-cover hidden"><div class="sc-panel"><div id="db-res-title" class="ti"></div><img src="assets/sprites/bosses/daily.png" alt=""><div class="l" data-tk="daily.this_run">이번 피해</div><div id="db-res-v" class="v"></div><div id="db-res-badge" class="bd"></div><div class="be"><span data-tk="daily.best">오늘 최고</span><b id="db-res-best"></b></div><div class="bt"><button type="button" onclick="closeDailyResult()" data-tk="common.close">닫기</button><button type="button" class="p sc-btn sc-btn-gold" onclick="dailyResultRank()" data-tk="daily.view_rank">랭킹 확인</button></div></div></div>
+  <div id="db-res" class="fx-cover hidden"><div class="sc-panel"><div id="db-res-title" class="ti"></div><img src="assets/sprites/bosses/daily2_0.png" alt=""><div class="l" data-tk="daily.this_run">이번 피해</div><div id="db-res-v" class="v"></div><div id="db-res-badge" class="bd"></div><div class="be"><span data-tk="daily.best">오늘 최고</span><b id="db-res-best"></b></div><div class="bt"><button type="button" onclick="closeDailyResult()" data-tk="common.close">닫기</button><button type="button" class="p sc-btn sc-btn-gold" onclick="dailyResultRank()" data-tk="daily.view_rank">랭킹 확인</button></div></div></div>
   <div id="rank-modal" class="fx-cover hidden fixed inset-0 z-[55] bg-slate-950/85 flex items-center justify-center p-3" onclick="if(event.target===this)closeRanking()">
     <div class="sc-panel rounded-2xl w-full max-w-sm p-4 border-amber-400/60 flex flex-col gap-2 max-h-full">
       <div class="flex w-full items-center justify-between">
@@ -5141,7 +5149,7 @@
     // U-4 보스 도트: manifest.bosses["p0"~"p31"(개인 5단계마다) · "z0"~"z9"(파티 5레벨마다)] = { f, w, h, idle }
     //  원점 = 보스 중심, 반경 r(판정 그대로). 키 = 2.15r, 발 = 중심 + 0.92r. 유닛이 오는 왼쪽을 보도록 좌우 반전. 대기 4프레임 2.5fps
     function bossSpriteKey(kind, n) {
-      if (kind === "d") return "d0"; // 일일 보스(그림 1장)
+      if (kind === "d") return "d0"; // 일일 보스(대기 8칸 · 발구르기는 DAILY_ST)
       return kind === "z" ? "z" + Math.min(9, Math.floor(((n || 1) - 1) / 5)) : "p" + Math.min(PERSONAL_BOSS_TITLES.length - 1, Math.floor(((n || 1) - 1) / 5));
     }
     // 보스 오오라(코드 이펙트 · 그림 뒤 · 반경 비례 · 화면 흔들림 없음 · 입자 ≤ 12)
@@ -5292,18 +5300,67 @@
       const n = Number(String(key).slice(1));
       return (key[0] === "z" ? ZBOSS_FACING : PBOSS_FACING)[n] || "R";
     }
-    // 일일 보스 오오라(시안 UI_50): 금빛 후광 + 발밑 고리 + 떠오르는 조각 10개
-    function drawDailyAura(g, r, t) {
+    // 일일 보스(기획 12-24): 등 수정 빛 번짐 · 발밑 틈의 빛 · 몸을 도는 바위 4개 · 전투 5초 · 10초 발구르기 — 전부 daily2_fx.png 한 장 · 그리기 전용(피해 · 난수에 닿지 않는다)
+    //  시트: 먼지 벽 5칸(108×62) · 돌 3칸 / 바위 4칸(36×44) · 틈(208×56) · 틈의 빛(208×56) · 수정 빛(64×64 = 몸 그림의 320×320 범위) / 갈라짐 빛(206×42) / 발구르기 칸마다의 수정 빛 12칸(32×32 = 320×320)
+    const DAILY_FX = "bosses/daily2_fx.png";
+    const DAILY_ST = { f: "bosses/daily2_st.png", w: 256, h: 272 }; // 발구르기 12칸 — 발끝은 대기 그림과 같고 머리 위로 16점 더 높다
+    const DAILY_STOMP_AT = [5, 10], DAILY_STOMP_HIT = 6; // 땅을 치는 시각(전투 시작 뒤 초) · 치는 칸
+    const DAILY_STOMP_DUR = [0.1, 0.08, 0.08, 0.09, 0.1, 0.34, 0.05, 0.24, 0.08, 0.09, 0.1, 0.1]; // 움츠림 → 앞몸 들기 → 멈춤 → 내려찍기(가장 빠름) → 눌린 채 버팀 → 일어서기
+    const DAILY_STOMP_PRE = DAILY_STOMP_DUR.slice(0, DAILY_STOMP_HIT).reduce((a, b) => a + b, 0), DAILY_STOMP_LEN = DAILY_STOMP_DUR.reduce((a, b) => a + b, 0);
+    const DAILY_DUST_SEC = 0.85, DAILY_CRACK_SEC = 0.6;
+    const DAILY_STONES = [[-1, 0.5, 1.05], [-1, 0.95, 0.8], [-1, 1.3, 1.2], [1, 0.55, 1.2], [1, 0.9, 0.95], [1, 1.25, 1.3]]; // 튀는 돌 6개: 방향 · 옆 속도 · 위 속도(정해 둔 값 — 난수를 쓰지 않는다)
+    // 지금 칸과 충격 뒤 흐른 시간. 대기는 발구르기 앞뒤에서 늘 첫 칸으로 이어지게 토막마다 숨 쉬는 길이를 맞춘다
+    function dailyPose(spec, time) {
+      if (uiReducedMotion()) return { col: 0, hit: -1 };
+      const e = dailyRun && dailyRun.ph === "fight" ? DAILY_SEC - dailyRun.t : -1;
+      if (e < 0) return { col: Math.floor((((time || 0) / 2.1) % 1) * spec.idle), hit: -1 };
+      let from = 0, to = DAILY_SEC, hit = -1;
+      for (const at of DAILY_STOMP_AT) {
+        const s0 = at - DAILY_STOMP_PRE, s1 = s0 + DAILY_STOMP_LEN;
+        if (e >= at) hit = e - at;
+        if (e >= s0 && e < s1) { let k = 0, c = e - s0; while (k < DAILY_STOMP_DUR.length - 1 && c >= DAILY_STOMP_DUR[k]) c -= DAILY_STOMP_DUR[k++]; return { col: k, hit, st: true }; }
+        if (e < s0) { to = s0; break; }
+        from = s1;
+      }
+      const n = Math.max(1, Math.round((to - from) / 2.1));
+      return { col: Math.floor((((e - from) / (to - from)) * n % 1) * spec.idle), hit };
+    }
+    // back = 몸 뒤(틈 · 수정 빛 · 뒤쪽 바위) / 아니면 몸 앞(앞쪽 바위 · 충격). k = 그림 한 점의 크기, face = 좌우 방향
+    function drawDailyFx(g, r, t, k, face, hit, back, st = -1) {
+      const im = getSpriteSheet(DAILY_FX);
+      if (!im) return;
+      if (uiReducedMotion()) t = 0;
+      const a0 = g.globalAlpha, foot = r * 0.92, sm = g.imageSmoothingEnabled, flash = hit >= 0 && hit < 0.7 ? 1 - hit / 0.7 : 0;
       g.save();
-      const G = g.createRadialGradient(0, -0.1 * r, r * 0.2, 0, -0.1 * r, r * 1.25);
-      G.addColorStop(0, "rgba(251,191,36,.30)"); G.addColorStop(0.7, "rgba(180,83,9,.14)"); G.addColorStop(1, "rgba(180,83,9,0)");
-      g.fillStyle = G; g.beginPath(); g.arc(0, -0.1 * r, r * 1.25, 0, Math.PI * 2); g.fill();
-      const a0 = g.globalAlpha;
-      g.translate(0, r * 0.9); g.scale(1, 0.3);
-      g.strokeStyle = "#fbbf24"; g.lineWidth = Math.max(r * 0.05, worldFontForScreenPx(2)); g.globalAlpha = a0 * 0.85;
-      g.beginPath(); g.arc(0, 0, r * 1.05, 0, Math.PI * 2); g.stroke();
-      g.scale(1, 1 / 0.3); g.fillStyle = "#fde68a";
-      for (let k = 0; k < 10; k++) { const p = (t * 0.35 + k * 0.1) % 1, z = r * 0.07; g.globalAlpha = a0 * (1 - p) * 0.9; g.fillRect(Math.cos(k * 2.4) * r, -p * r * 1.6, z, z); }
+      if (back) {
+        const w = 208 * k * 1.25, h = 56 * k * 1.25, y = foot - h * 0.62;
+        g.imageSmoothingEnabled = false;
+        g.globalAlpha = a0 * 0.85; g.drawImage(im, 160, 68, 208, 56, -w / 2, y, w, h);
+        g.globalAlpha = a0 * Math.min(1, 0.62 + 0.2 * Math.sin(t * 1.9) + flash * 0.4); g.drawImage(im, 376, 68, 208, 56, -w / 2, y, w, h);
+        if (hit >= 0 && hit < DAILY_CRACK_SEC) { // 갈라짐: 가운데에서 번쩍 퍼진 뒤 0.5초 남았다가 사라진다
+          const o = Math.min(1, 0.35 + hit / 0.09), z = k * 1.85, cw2 = 206 * o, y2 = foot - 4 * k - 21 * z;
+          g.globalAlpha = a0 * (hit < 0.4 ? 1 : 1 - (hit - 0.4) / (DAILY_CRACK_SEC - 0.4));
+          for (let n = hit < 0.14 ? 2 : 1; n > 0; n--) { g.drawImage(im, 103 - cw2 / 2, 130, cw2, 42, -cw2 / 2 * z, y2, cw2 * z, 42 * z); g.globalCompositeOperation = "lighter"; }
+          g.globalCompositeOperation = "source-over";
+        }
+        g.imageSmoothingEnabled = true;
+        g.globalAlpha = a0 * Math.min(1, 0.5 + 0.12 * Math.sin(t * 1.9 + 1) + flash * 0.5);
+        g.scale(face, 1); g.drawImage(im, st < 0 ? 592 : st * 32, st < 0 ? 64 : 176, st < 0 ? 64 : 32, st < 0 ? 64 : 32, -160 * k, foot - 296 * k, 320 * k, 320 * k); g.scale(face, 1);
+      }
+      g.imageSmoothingEnabled = false;
+      for (let i = 0; i < 4; i++) {
+        const th = t * 0.42 + i * 1.571 + (i % 2) * 0.35, sn = Math.sin(th);
+        if (sn < 0 !== back) continue;
+        const x = Math.cos(th) * r * (1.12 + (i % 3) * 0.05), y = r * ([-0.42, 0.1, -0.12, 0.3][i] + sn * 0.16 + Math.sin(t * 1.3 + i * 2) * 0.03), z = k * (sn < 0 ? 1.15 : 1.4);
+        g.globalAlpha = a0; g.drawImage(im, i * 36, 64, 36, 44, x - 18 * z, y - 22 * z, 36 * z, 44 * z);
+      }
+      if (!back && hit >= 0 && hit < DAILY_DUST_SEC) { // 먼지 고리: 앞발 밑에서 몸 폭 바깥까지 양쪽으로
+        const p = hit / DAILY_DUST_SEC, go = 1 - (1 - p) * (1 - p) * (1 - p), c = p < 0.3 ? 0 : Math.min(4, 1 + Math.floor((p - 0.3) / 0.175)), z = k * (0.75 + 0.6 * Math.min(1, p * 4)), lead = k * (50 + 135 * go);
+        g.globalAlpha = a0;
+        for (const d of [1, -1]) { g.save(); g.scale(d, 1); g.drawImage(im, c * 108, 0, 108, 62, lead - 106 * z, foot + 3 * k - 62 * z, 108 * z, 62 * z); g.restore(); }
+        for (let i = 0; i < 6; i++) { const [d, vx, vy] = DAILY_STONES[i], q = hit / 0.7, up = vy * 4 * q * (1 - q) * 62; if (q >= 1) break; const n = i % 3, z2 = k * 1.6; g.drawImage(im, 545 + n * 14, 2, 10, 10, d * k * (34 + vx * 120 * q) - 5 * z2, foot - up * k - 8 * z2, 10 * z2, 10 * z2); }
+      }
+      g.imageSmoothingEnabled = sm;
       g.restore();
     }
     function drawBossSpriteModel(g, key, x, y, r, time, alpha, label, labelColor) {
@@ -5311,8 +5368,11 @@
       if (!spec) return false;
       const img = getSpriteSheet(spec.f);
       if (!img) return false;
-      const col = spec.idle > 1 ? Math.floor(((time || 0) * 2.5) % spec.idle) : 0;
-      const hh = r * 2.15, ww = hh * spec.w / spec.h;
+      const daily = key[0] === "d" ? dailyPose(spec, time) : null, stImg = daily ? getSpriteSheet(DAILY_ST.f) : null; // 발구르기 그림은 미리 받아 두고, 못 받았으면 대기 첫 칸
+      if (daily && daily.st && !stImg) { daily.st = false; daily.col = 0; }
+      const col = daily ? daily.col : spec.idle > 1 ? Math.floor(((time || 0) * 2.5) % spec.idle) : 0;
+      const hh = r * 2.15, ww = hh * spec.w / spec.h, face = spriteFaceSign(bossFacingOf(key));
+      let dAt = -1;
       g.save();
       g.globalAlpha *= alpha == null ? 1 : alpha;
       g.translate(x, y);
@@ -5320,18 +5380,20 @@
       {
         const at = bossAuraClock(x, y, r);
         const kz = key[0] === "z";
-        if (at >= 0 && key[0] === "d") drawDailyAura(g, r, at);
+        if (daily) { dAt = at; if (at >= 0) drawDailyFx(g, r, at, hh / spec.h, face, daily.hit, true, daily.st ? daily.col : -1); }
         else if (at >= 0) drawBossAura(g, kz ? "z" : "p", Number(key.slice(1)) >= (kz ? 5 : 12), r, at);
       }
       g.fillStyle = "rgba(0, 0, 0, 0.35)";
       g.beginPath();
-      g.ellipse(0, r * 0.9, r * 0.55, r * 0.14, 0, 0, Math.PI * 2);
+      g.ellipse(0, r * (daily ? 0.86 : 0.9), r * (daily ? 0.95 : 0.55), r * 0.14, 0, 0, Math.PI * 2);
       g.fill();
-      g.scale(spriteFaceSign(bossFacingOf(key)), 1);
+      g.scale(face, 1);
       const prev = g.imageSmoothingEnabled;
       g.imageSmoothingEnabled = false;
-      g.drawImage(img, col * spec.w, 0, spec.w, spec.h, -ww / 2, r * 0.92 - hh, ww, hh);
+      if (daily && daily.st) { const k = hh / spec.h, h2 = DAILY_ST.h * k; g.drawImage(stImg, col * DAILY_ST.w, 0, DAILY_ST.w, DAILY_ST.h, -ww / 2, r * 0.92 - h2, DAILY_ST.w * k, h2); }
+      else g.drawImage(img, col * spec.w, 0, spec.w, spec.h, -ww / 2, r * 0.92 - hh, ww, hh);
       g.imageSmoothingEnabled = prev;
+      if (dAt >= 0) { g.scale(face, 1); drawDailyFx(g, r, dAt, hh / spec.h, face, daily.hit, false); }
       g.restore();
       if (label && false) { // 화면 배치 개선: 보스 이름 · Lv은 상단 상황판에만(같은 정보 두 곳 금지)
         g.save();
@@ -24336,6 +24398,7 @@
       if (Math.abs(t - camPad.t) < 0.5 && Math.abs(r - camPad.r) < 0.5 && Math.abs(b - camPad.b) < 0.5) return;
       const wasFull = camera.zoom <= camMinZoom() + 0.01;
       camPad.t = t; camPad.r = r; camPad.b = b;
+      if (dailyRun && dailyRun.team && !camUserMoved) { frameCameraOnDaily(); return; } // team = 대열을 정한 뒤
       if (wasFull) { camera.zoom = camMinZoom(); camera.y = -1e9; }
       clampCamera();
       syncZoomUI();
@@ -24364,14 +24427,29 @@
       clampCamera();
       syncZoomUI();
     }
+    // 일일 보스(기획 12-24): 보스 몸과 떠도는 바위 · 대열 · 지휘관이 다 들어오는 가장 큰 배율(빈 본진은 화면 밖으로) — 이름표 · 피해 숫자 몫은 화면 px로 남긴다
+    function frameCameraOnDaily() {
+      const bp = getPersonalBossPos(), R = DAILY_BOSS_R(), [bx, by] = worldToScreenRaw(bp.x, bp.y), px = 1 / Math.max(0.05, canvasCssScale);
+      let x0 = bx - R * 1.3, x1 = bx + R * 1.3, y0 = by - R * 1.2, y1 = by + R * 1.05;
+      const add = (x, y, r) => { const [sx, sy] = worldToScreenRaw(x, y); x0 = Math.min(x0, sx - r); x1 = Math.max(x1, sx + r); y0 = Math.min(y0, sy - r); y1 = Math.max(y1, sy + r); };
+      for (const u of dailyRun.team) add(u.tx, u.ty, unitBodyR(u.tier));
+      const c = commanderSpot(true); add(c.x, c.y, commanderR());
+      const mx = 24 * px, mt = 22 * px, mb = 8 * px, w = screenW - camPad.r, h = screenH - camPad.t - camPad.b;
+      const z = Math.max(camMinZoom(), Math.min(CAM_BOSS_MAX_ZOOM, (w - mx * 2) / (x1 - x0), (h - mt - mb) / (y1 - y0)));
+      camera.zoom = z;
+      camera.x = (x0 + x1) / 2 - w / z / 2;
+      camera.y = (y0 + y1) / 2 - (camPad.t + (h + mt - mb) / 2) / z;
+      clampCamera();
+      syncZoomUI();
+    }
     // 지금 화면의 보스(파티 존 화면이면 파티 보스, 아니면 개인 보스)에 맞춘다
     window.focusCameraOnBoss = function (zoom) {
       if (state.zone.viewing) {
         const b = ZONE_BOSS_POS();
         frameCameraOnBoss(b.x, b.y, getZoneBossRadius(getZoneBoss(state.zone.kills).level), 1.74, zoom);
       } else if (dailyRun) {
-        const b = getPersonalBossPos();
-        frameCameraOnBoss(b.x, b.y, DAILY_BOSS_R(), 1.56, zoom);
+        if (zoom == null) frameCameraOnDaily();
+        else { const b = getPersonalBossPos(); frameCameraOnBoss(b.x, b.y, DAILY_BOSS_R(), 1.56, zoom); }
       } else if (state.personalBoss) {
         const b = getPersonalBossPos();
         frameCameraOnBoss(b.x, b.y, getPersonalBossRadius(state.personalBoss.stage), 1.56, zoom);
@@ -24518,7 +24596,7 @@
       const zc = document.getElementById("zoom-controls");
       // 왼쪽 빈 띠가 넓으면(가로 화면 · 콘솔 펼침 등) 파티 카드 · 상황판 · 존 패널을 그 띠에 세운다 → 맵을 하나도 가리지 않는다
       const gutterL = fr.left - host.left;
-      const side = !isPortrait && gutterL >= 280;
+      const side = !isPortrait && gutterL >= (dailyRun ? 200 : 280); // 낮은 가로 화면의 일일 보스: 시간 줄을 옆 띠로 비켜 무대를 다 쓴다
       const sideW = Math.min(360, gutterL - HUD_M * 2);
       // 지시서 61: 세로에서 전장 아래 왼쪽에 떠 있는 세 버튼 줄 — 가리는 높이(act)만큼 존 정보 · 선택 창 · 카메라를 위로
       const actH = isPortrait ? parseFloat(getComputedStyle(document.body).getPropertyValue("--act-h")) || 0 : 0;
@@ -24588,7 +24666,7 @@
         if (vis(bb)) y = Math.max(y, btB); // 상황판 배너가 있으면 그 아래로
       }
       place(bb, true);
-      place(document.getElementById("db-hud"), true);
+      { const dh = document.getElementById("db-hud"); if (dh.classList.contains("is-side") !== side) dh.classList.toggle("is-side", side); place(dh, true); }
       let bottom = 0;
       if (zp) {
         if (zp.classList.contains("is-stacked") !== side) zp.classList.toggle("is-stacked", side);
@@ -25730,7 +25808,7 @@
     }
     // 사냥 전선의 기준 목표: 개인 보스 전투 중이면 보스, 아니면 허수아비
     function getHuntTarget() {
-      if (dailyRun) { const p = getPersonalBossPos(); return { x: p.x, y: p.y, r: DAILY_BOSS_R() }; }
+      if (dailyRun) { const p = getPersonalBossPos(); return { x: p.x, y: p.y, r: DAILY_LINE_R() }; }
       if (state.personalBoss) {
         const p = getPersonalBossPos();
         return { x: p.x, y: p.y, r: getPersonalBossRadius(state.personalBoss.stage) };
@@ -27970,7 +28048,9 @@
     //  프레임이 끊겨도 같은 값: 공격 대기 시간의 남은 몫을 다음 프레임으로 넘기고, 마지막 프레임은 남은 시간만큼만 싸운다
     //  화면을 벗어나거나 끊기면 무효(dailyAbort) · 도전 중 자동 구매 · 강화 · 정화는 멈춘다(본진으로 물러난 유닛이 재료로 쓰이지 않게)
     const DAILY_SEC = 15, DAILY_COUNT_SEC = 3, DAILY_MOVE_MAX_SEC = 3;
-    const DAILY_BOSS_R = () => getPersonalBossRadius(1);
+    // 기획 12-24: 보이는 크기와 대열이 서는 기준을 나눈다 — 그림 · 카메라 · 맞는 자리 · 피해 숫자 · 충돌 영역 = DAILY_BOSS_R(보이는 키 = 종전의 1.8배) / 대열 = DAILY_LINE_R(최대 238)
+    const DAILY_BOSS_R = () => getPersonalBossRadius(1) * 1.7;
+    const DAILY_LINE_R = () => Math.min(238, DAILY_BOSS_R());
     let dailyRemote = null; // 서버에 저장된 오늘 기록 { day, best }
     let dailyLocal = null; // 저장 중인 기록(성공하면 dailyRemote로 · 실패하면 버림)
     const dailyDayNo = (ms = serverNowMs()) => (ms == null ? 0 : Math.floor((ms + KST_OFFSET_MS) / 86400000));
@@ -28006,12 +28086,12 @@
       run.team = pool.slice(0, getHuntCap());
       const ids = new Set(run.team.map((u) => u.id));
       c.manual = false;
+      dailyHud();
+      layoutStageHud(); // 시간 줄 자리를 먼저 잡아야 대열 · 지휘관 자리가 보이는 범위에 맞는다
       layoutHuntStacks(run.team, getHuntTarget());
       layoutBaseStacks(state.units.filter((u) => !ids.has(u.id)));
       clearStageFx();
       invalidateDPSCache();
-      dailyHud();
-      layoutStageHud();
       requestAnimationFrame(() => { if (dailyRun === run) window.focusCameraOnBoss(); });
       updateHUD();
     };
@@ -28132,7 +28212,7 @@
     }
     // ── 화면
     const dailyTitle = () => `${tk("daily.name")} · ${tk("daily.boss_name")}`;
-    const DAILY_IMG = "assets/sprites/bosses/daily.png";
+    const DAILY_IMG = "assets/sprites/bosses/daily2_0.png";
     const DAILY_RING = 2 * Math.PI * 20;
     function dailyHud() {
       const h = document.getElementById("db-hud"), n = document.getElementById("db-cnt"), r = dailyRun;
@@ -30493,7 +30573,7 @@
       return { key: "d" + idx, x: dp.x, y: dp.y, r, w: (spr ? r * 1.24 : r) + 14, px: 13 * 1.3 };
     }
     function bossTextTarget(key, x, y, r) {
-      return { key, x, y, r, w: r * 1.35, px: 0 }; // 도트 윗끝 1.23r · 오오라 고리(개인 1.35r) 바깥
+      return { key, x, y, r, w: r * (key === "db" ? 1.12 : 1.35), px: 0 }; // 일일 보스 = 수정 끝(1.13r) 바로 위 · // 도트 윗끝 1.23r · 오오라 고리(개인 1.35r) 바깥
     }
     function addTargetText(tg, kind, val, color, crit) {
       if (ownFxSuppressed && fxOwner === "self") return;
@@ -31415,7 +31495,10 @@
 
         // 12-11 충돌 영역: 대상(허수아비 · 개인 보스)을 화면 깊이 순서에 끼워 그린다 — 대상 발밑보다 뒤(화면 위)에 선 유닛은 대상에 가려진다
         const drawHuntTargetNow = () => {
-          if (dailyRun) { const bp = getPersonalBossPos(); drawBossSpriteModel(ctx, "d0", bp.x, bp.y, DAILY_BOSS_R(), timeSec, 1); return; }
+          if (dailyRun) { const bp = getPersonalBossPos(); drawBossSpriteModel(ctx, "d0", bp.x, bp.y, DAILY_BOSS_R(), timeSec, 1);
+            { const [px, py] = worldToCssPx(bp.x, bp.y), q = DAILY_BOSS_R() * Math.max(0.05, canvasCssScale) * camera.zoom; dummyTagBox = [px - q * 0.92, py - q * 0.95, px + q * 0.92, py + q * 0.85]; } // 강 표지 · 지휘관 이름표가 보스 몸을 피해 간다
+            return;
+          }
           if (state.personalBoss) {
             const bp = getPersonalBossPos();
             const pr = getPersonalBossRadius(state.personalBoss.stage);
@@ -34049,7 +34132,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-24.311";
+    const BUILD_ID = "2026-12-24.312";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
