@@ -23527,7 +23527,8 @@
       sach: { free: 1, at: [1, 2, 3, 4, 5, 6], pack: 1, core: 0, ar: 1.25 },
       mine: { free: 3, at: [2, 4, 6, 8, 13, 15], pack: 2, core: 6, ar: 1.25 },
       stack: { free: 5, at: [4, 8, 12, 16, 21, 27], pack: 4, core: 4, ar: 1.25 },
-      spot: { free: 2, at: [2, 4, 6, 8, 10, 12], pack: 2, core: 0, ar: 1.25 }
+      spot: { free: 2, at: [2, 4, 6, 8, 10, 12], pack: 2, core: 0, ar: 1.25 },
+      sort: { free: 2, at: [2, 4, 6, 8, 10, 12], pack: 2, core: 2, ar: 1.25 }
     };
     const ROT_MARK_RW = [ // 코어 = 지시서 65 §11
       [QR("credit", 1), QR("core", 5), QR("box", 4)],
@@ -35020,7 +35021,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-24.319";
+    const BUILD_ID = "2026-12-25.320";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
