@@ -1288,6 +1288,7 @@
     #event-modal:has(.ev-plated:not(.hidden)) #event-title + button { display: none; }
     #event-modal:has(.ev-plated:not(.hidden)) #event-title { height: 0; margin: 0; }
     /* 41-3 보급 투하 */
+    #supply-status:empty:has(+ #supply-claim-btn:not(.hidden)) { display: none; } /* .314: 결과 칸이 두 줄일 때 받기 버튼이 잘리지 않게 빈 줄을 접는다 */
     #supply-stage svg { display: block; width: 100%; max-width: 330px; height: auto; margin: 0 auto; overflow: hidden; border-radius: 14px; }
     #supply-stage .sp-fall { transform: translateY(0); }
     #supply-stage.is-drop .sp-fall { animation: spDrop 1.15s cubic-bezier(.2,.75,.35,1) both; }
@@ -2508,6 +2509,7 @@
         <div id="shell-result" class="hidden w-full rounded-xl border py-2 px-3 text-center">
           <div id="shell-result-pct" class="font-black"></div>
           <div id="shell-result-exp" class="text-sm text-slate-200 font-bold mt-0.5"></div>
+          <div id="shell-result-bonus" class="sp-chips is-big hidden"></div>
         </div>
         <div id="shell-status" class="text-xs text-amber-200 font-bold min-h-[1.25rem] text-center"></div>
         <div id="shell-max-note" class="hidden text-[11px] text-violet-200/80 font-bold text-center" data-tkey="orbfind.maxlevel_note">만렙: 크레딧만 나와요</div>
@@ -2758,7 +2760,7 @@
     // =========================================================================
     const BALANCE_TUNING = {
       unit: { atkBase: 70, atkGrowth: 1.42, aspdTierGrowth: 0.015, minDpsStep: 1.30 }, // 공격력 = round(70 × 1.42^(t−1)) · 공속 = 패턴 × (1 + 0.015(t−1)) · 단계 DPS ≥ 직전 × 1.30
-      enhCost: { G: 1.81, base: 90, min: 80 }, // 강화비(t) = max(80, round(90 × G^(t−1)))
+      enhCost: { G: 1.81, base: 100, min: 80 }, // 강화비(t) = max(80, round(100 × G^(t−1))) · 90 → 100(지시서 65 §11 · 사용자 12-24)
       buy: { margin: 1.5, fixed: { 1: 100, 4: 2000, 58: 4.41e22, 59: 8.81e24, 60: 1.77e25, 61: 3.53e25, 62: 7.05e25, 63: 1.41e26, 64: 2.82e26, 65: 5.64e26, 66: 1.13e27, 67: 2.26e27, 68: 4.52e27, 69: 9.03e27, 70: 1.81e28, 71: 3.61e28, 72: 7.22e28, 73: 1.45e29, 74: 2.89e29, 75: 5.78e29, 76: 1.16e30, 77: 2.31e30, 78: 4.62e30 }, /* 12-13 보고 17 §2-2: 58 · 59강 = 관문 줄 0회 강화 기대비용 */ highTier: 40, floorMaxTier: 46, floorMult: 1.6, highRateBonus: 20 },
       playerExp: { maxLevel: 200000, base: 2500, growth: 1.28, expUntil: 60, lateKnee: 3000, latePow: 0.7, earlyA: 0.01685, earlyR: 1.4062, earlyLast: 10, needMult: 1.6, step10: [30000, 290000], stepShare: { from: 20, to: 59, v: 0.72 }, pointsPerLevel: 1 }, // 지시서 59 2-1(사용자 12-24): needMult = 레벨 10 이상 필요 경험치 합 ÷ .304
       mastery: { max: 500000, pointsPerLevel: 1, minSellTier: 15, curveTier: 21, expBase: 10, tierGrowth: 1.6,
@@ -3654,7 +3656,7 @@
     const BUY_PRICE_MARGIN = BT.buy.margin;
     const BUY_PRICE_FIXED = BT.buy.fixed;
 
-    // 21-A: 강화비(t) = max(80, 90 × G^(t−1)) — G = 성장 속도 손잡이(봇이 opts.G로 바꿔 본다)
+    // 21-A: 강화비(t) = max(80, 100 × G^(t−1)) — G = 성장 속도 손잡이(봇이 opts.G로 바꿔 본다)
     const ENH_COST_G = BT.enhCost.G; // 사용자 확정 2026-12-09: 1.87 → 1.80 → 1.81 (판정 = 구매 켬 1→40강 중앙 26~30h · 1.80 = 25.8h)
     let enhCostG = ENH_COST_G;
     function getEnhanceCostForTier(tier) {
@@ -6911,6 +6913,18 @@
       { kind: "high", w: 25, grade: 1, icon: "star", key: "supply.grade.rare", label: "고급", units: { n: 2, d: 5 }, boxes: { n: 3, high: 6 } },
       { kind: "gold", w: 5, grade: 2, icon: "trophy", key: "supply.grade.gold", label: "황금", units: { n: 3, d: 4 }, boxes: { n: 8, high: 13 } }
     ];
+    // 지시서 64 §1: 이벤트 결과에 함께 주는 펫 코어 · 맵 조각(피스 분량) — 게임 지급 · 봇(opts.evCore) · 결과 화면이 이 표 하나를 읽는다
+    //  돌림판 = 버프 시간(분) · 티켓 칸 · 최고 칸 / 구슬 찾기 = 보상 % · 크레딧 칸 / 보급 = 등급 / 갈림길 = 멈춘 단계 0~2 / 현상수배 = 나온 상자 수. 없는 자리 = 없음
+    //  「펫 코어 드랍 확률」 효과는 곱하지 않는다(사냥 · 파티 보스 드랍 전용)
+    const EV_BONUS = {
+      roulette: { 2: { core: 1 }, 3: { core: 2 }, 5: { core: 3 }, crTicket: { core: 1 }, jackpot: { core: 10 } },
+      shell: { 50: { core: 1 }, [SHELL_GOLD_REWARD]: { core: 3 }, cr1: { core: 2 }, cr2: { core: 2 } },
+      supply: { normal: { core: 1 }, high: { core: 2 }, gold: { core: 5, piece: 3 } },
+      choice: { 0: { core: 1 }, 1: { core: 3 }, 2: { core: 8, piece: 3 } },
+      bounty: { 3: { core: 1 } }
+    };
+    const evBonus = (ev, key) => EV_BONUS[ev][key] || {};
+    const rouletteBonusKey = (c) => (c.type === "jackpot" || c.type === "crTicket" ? c.type : c.min);
     const SUPPLY_BY_KIND = Object.fromEntries(SUPPLY_TABLE.map((r) => [r.kind, r]));
     const SUPPLY_ROWS = SUPPLY_TABLE.map((r) => [r.kind, r.w]);
     const BUFF_MULT = 3;
@@ -8072,6 +8086,23 @@
     function mapPieceCount() {
       return Math.max(0, Math.floor(Number(state.sca.mapPiece) || 0));
     }
+    // 피스 분량 n(퀘스트 · 이벤트 · 봇 공용) = 아직 못 맞춘 맵 중 표시 순서가 가장 앞인 맵의 피스당 조각 × n · 맵을 다 맞췄으면 펫 코어 n × MAP_DONE_CORE
+    const MAP_DONE_CORE = 3;
+    const mapAllDone = (sca = state.sca) => MAP_ORDER_LIST.every((n) => mapDone(n, sca));
+    function pieceReward(n, sca = state.sca) {
+      return mapAllDone(sca) ? { type: "petCore", amount: n * MAP_DONE_CORE } : { type: "mapPiece", amount: n * (MAP_PIECE_COST[qLowestOpenMap(sca)] || 1) };
+    }
+    // 이벤트 결과의 덤(EV_BONUS) → 보상 항목 [{ type: "petCore" | "mapPiece", amount }](0이면 뺀다 · 맵을 다 맞췄으면 코어로 합친다)
+    function evBonusItems(ev, key, sca = state.sca) {
+      const b = evBonus(ev, key), pc = b.piece ? pieceReward(b.piece, sca) : null, core = (b.core || 0) + (pc && pc.type === "petCore" ? pc.amount : 0);
+      return [...(core > 0 ? [{ type: "petCore", amount: core }] : []), ...(pc && pc.type === "mapPiece" ? [pc] : [])];
+    }
+    function evBonusGive(ev, key) {
+      const items = evBonusItems(ev, key);
+      for (const it of items) (it.type === "petCore" ? addPetCore : addMapPieces)(it.amount, ev);
+      return items;
+    }
+    const evBonusIcon = (type, s) => (type === "petCore" ? petCoreIconSvg(s) : mapPieceIconSvg(s));
     function mapPieceQty(stage) {
       const P = DT.piece, st = Math.max(1, stage | 0);
       return Math.round(Math.pow(MAP_TUNING.qtyBase, Math.min(st, P.qtyKnee) - 1) * Math.pow(P.lateQtyBase, Math.max(0, st - P.qtyKnee)));
@@ -10132,7 +10163,7 @@
       if (t !== k) return t;
       return `${q.cond} ${q.u === "+" ? "+" + m : q.u === "시간" ? m / 3600 + "시간" : q.u === "분" ? m / 60 + "분" : Number(m).toLocaleString() + q.u}`;
     }
-    const qRw = (tab, q) => (q.rwB ? q.rwB[questBand(tab)] || q.rwB[0] : q.rw); // 12-15 구간별 보상
+    const qRw = (tab, q) => qSeen(q.rwB ? q.rwB[questBand(tab)] || q.rwB[0] : q.rw); // 12-15 구간별 보상
     function questGoal(tab, q) {
       q = qRes(tab, q);
       const api = window.questApi;
@@ -10314,7 +10345,7 @@
     window.rewTipHide = rewTipHide;
     function questChestTip(i, el, pin) {
       const V = questView(questTab), st = V.gs[i];
-      rewTipShow(el, `[data-qchest="${i}"]`, QUEST_TABS[questTab].gauge[i], st === "done" || st === "prev" ? tk("quest.got") : "", pin);
+      rewTipShow(el, `[data-qchest="${i}"]`, qSeen(QUEST_TABS[questTab].gauge[i]), st === "done" || st === "prev" ? tk("quest.got") : "", pin);
     }
     window.questChestHover = function (i, el, on) {
       if (!window.matchMedia("(hover: hover)").matches) return;
@@ -10644,18 +10675,28 @@
       }
     }
     // ── 보상 확정(받는 순간 · 01b §0): 무작위 버프 굴림 · 상자 = 잡은 가장 높은 허수아비 단계 상자 표 굴림 후 계정 하향 · 맵 n피스 = 최저 번호 미완성 맵 피스당 조각 × n
-    function qLowestOpenMap() {
-      for (const n of MAP_ORDER_LIST) if (mapProg(n) < MAP_PIECES) return n; // 12-15 표시 순서 기준
+    function qLowestOpenMap(sca = state.sca) {
+      for (const n of MAP_ORDER_LIST) if (mapProg(n, sca) < MAP_PIECES) return n; // 12-15 표시 순서 기준
       return MAP_ORDER_LIST[MAP_ORDER_LIST.length - 1];
     }
     const Q_TYPE = { buffGold: "buffGold", buffMs: "buffMastery", buffDan: "buffDan", core: "petCore", tCard: "crt_card_low", tRune: "crt_rune_low", rCard: "crt_card_rand", rRune: "crt_rune_rand", credit: "credits" };
+    // 맵을 다 맞춘 유저: 보상 목록의 맵 조각을 펫 코어로 바꾼 목록(보이는 것 = 받는 것 · pieceReward와 같은 수)
+    function qSeen(rw) {
+      if (!rw || !rw.some((r) => r.k === "piece") || !mapAllDone()) return rw;
+      const out = [];
+      for (const r of rw) {
+        const x = r.k === "piece" ? QR("core", r.n * MAP_DONE_CORE) : r, same = x.k === "core" && out.findIndex((o) => o.k === "core");
+        if (x.k === "core" && same >= 0) out[same] = QR("core", out[same].n + x.n); else out.push(x);
+      }
+      return out;
+    }
     function qResolve(rw) {
       const out = {};
       const add = (type, a) => { if (a > 0) out[type] = (out[type] || 0) + a; };
-      for (const r of rw || []) {
+      for (const r of qSeen(rw) || []) {
         if (r.k === "buffRand") add(DAILY_BUFF_REWARD_TYPE[rollWeighted(DAILY_BUFF_TYPES.map((x) => [x, 1]))], r.n);
         else if (r.k === "box") for (let i = 0; i < r.n; i++) add(rollSpecBox(), 1);
-        else if (r.k === "piece") add("mapPiece", r.n * (MAP_PIECE_COST[qLowestOpenMap()] || 1));
+        else if (r.k === "piece") { const x = pieceReward(r.n); add(x.type, x.amount); }
         else if (Q_TYPE[r.k]) add(Q_TYPE[r.k], r.n);
       }
       return Object.entries(out).map(([type, amount]) => ({ type, amount }));
@@ -10896,9 +10937,9 @@
       for (const [d, w] of DT.box.spec) { const k = UNIT_BOXES[g - 1 + d] ? g - 1 + d : g - 1; by[k] = (by[k] || 0) + w; }
       return Object.entries(by).map(([k, w]) => [UNIT_BOXES[k].id, w]);
     }
-    // 봇 전용(밸런스 보고 51 지급표 · 크레딧 제외): daily = 매일 · free / all = 1~4일째에 더 받는 묶음(도중 상자 추가 · 클리어 칸)
-    const BOT_ROT_CELL = [{ box: 4 }, { tCard: 3, tRune: 3, core: 4 }, { box: 6 }, { box: 8, tCard: 3, tRune: 3, rCard: 1 }, { box: 10, core: 6 }, { box: 20, tCard: 5, tRune: 5, rRune: 1, buffMin: 10 }];
-    const BOT_ROT_EV = { daily: { box: 14, tCard: 1, tRune: 1, buffMin: 3, core: 2 }, free: [[BOT_ROT_CELL[0]], [BOT_ROT_CELL[1]], [BOT_ROT_CELL[2]], [BOT_ROT_CELL[3]]], all: [[{ box: 24 }, BOT_ROT_CELL[0], BOT_ROT_CELL[1], BOT_ROT_CELL[2]], [BOT_ROT_CELL[3]], [BOT_ROT_CELL[4]], [BOT_ROT_CELL[5]]] };
+    // 봇 전용(지시서 64 §4 지급표 · 크레딧 제외 · piece = 피스 분량): daily = 매일 · free / all = 1~4일째에 더 받는 묶음(도중 상자 추가 · 클리어 칸)
+    const BOT_ROT_CELL = [{ core: 5, box: 4 }, { core: 5, tCard: 3, tRune: 3 }, { core: 5, box: 6 }, { core: 10, box: 8, tCard: 3, tRune: 3, rCard: 1, piece: 5 }, { core: 20, box: 4 }, { core: 30, box: 6, tCard: 5, tRune: 5, rRune: 1, buffMin: 10, piece: 10 }];
+    const BOT_ROT_EV = { daily: { core: 23, box: 3, tCard: 1, tRune: 1, buffMin: 3 }, free: [[BOT_ROT_CELL[0]], [BOT_ROT_CELL[1]], [BOT_ROT_CELL[2]], [BOT_ROT_CELL[3]]], all: [[{ core: 36, box: 2 }, BOT_ROT_CELL[0], BOT_ROT_CELL[1], BOT_ROT_CELL[2]], [BOT_ROT_CELL[3]], [BOT_ROT_CELL[4]], [BOT_ROT_CELL[5]]] };
     const rollSpecBox = (best) => rollWeighted(specBoxRows(best));
     function boxGradeOfBest(best) { const i = UNIT_BOXES.findIndex((b) => DT.box.best.top[b.id] >= best); return i < 0 ? UNIT_BOXES.length : i + 1; }
     // 특별 결과 { pct: 합 %, rows: [[결과, 가중치], …] } — 새 방식: 특별(−1강 · 행운 효과 포함) + 드문 결과(같은 강)
@@ -11491,7 +11532,7 @@
         rows.map(([v, w]) => {
           const pct = (w / tot) * 100, top = shellIsTop(v), off = shellIsCr(v) && capped;
           return `<div class="px-2 py-1.5 ${top ? "rounded-lg bg-amber-500/10" : ""}">
-            <div class="flex items-center justify-between gap-2 text-xs font-bold ${top ? "text-amber-200" : "text-slate-100"}">${rewCell(v)}<span class="font-mono tabular-nums ${off ? "text-slate-500" : ""}">${fmtPct(pct)}</span></div>
+            <div class="flex items-center justify-between gap-2 text-xs font-bold ${top ? "text-amber-200" : "text-slate-100"}"><span class="inline-flex items-center gap-2">${rewCell(v)}${evBonusItems("shell", v).map((it) => `<span class="inline-flex items-center gap-0.5">${evBonusIcon(it.type, 16)}${it.amount}</span>`).join("")}</span><span class="font-mono tabular-nums ${off ? "text-slate-500" : ""}">${fmtPct(pct)}</span></div>
           </div>`;
         }).join("") +
         `</div><ul class="mt-2.5 space-y-1 text-[11px] text-slate-400 leading-snug list-disc pl-4"><li>${L("orbfind.odds_note1", "고른 컵의 보상을 위 확률로 정합니다.")}</li>${shellMaxed() ? "" : `<li>${L("orbfind.odds_note2", "경험치는 현재 레벨 필요 경험치 대비입니다.")}</li>`}<li>${L("orbfind.odds_note3", "크레딧은 하루 {cap}개까지 나오며, 다 받은 날은 0%입니다(한국 시각 자정에 초기화).", { cap: SHELL_CR_DAY_CAP })}</li></ul>`;
@@ -15567,6 +15608,31 @@
         const evMul = PL ? 1 / Math.max(0.05, PL.evRate) : 1; // 이벤트 참여율(1 = 쿨마다)
         let plOnline = 0, plDay = -1, plSessionOn = 0, plOffTot = 0, plQuestDays = 0, plPetUps = 0, plCores = 0;
         let mapPcs = 0; const mapAt = {};
+        const botAddPieces = (n) => { // 29 맵 퍼즐: 받자마자 아직 안 연 가장 낮은 번호 맵에(실제 mapPlace) · 사냥 드랍 · 이벤트 공용
+          sim.mapPiece += n; mapPcs += n;
+          for (const m of MAP_ORDER_LIST) { // 12-15 표시 순서대로
+            if (mapDone(m, sim)) continue;
+            const r = mapPlace(sim, m, MAP_PIECES);
+            acq.mapPl = (acq.mapPl || 0) + (r.placed || 0); // 12-15 퀘스트 재설계 측정: 맵 피스 맞춘 수
+            if (r.done) { mapAt[m] = +((PL ? plOnline : t) / 3600).toFixed(2); bf("mp" + m); invalidateDPSCache(); syncCache(); continue; }
+            break;
+          }
+        };
+        const botAddCores = (n) => { acq.cores += n; if (PL) { sim.petCore += n; plCores += n; } };
+        const botAddPieceN = (n) => { const x = pieceReward(n, sim); if (x.type === "petCore") botAddCores(x.amount); else botAddPieces(x.amount); }; // 피스 분량 n
+        // 기존 이벤트 추가분(지시서 64 §1 · opts.evCore일 때만): 게임과 같은 표(EV_BONUS) · p = 갈림길처럼 기대값으로 주는 곳의 확률(소수는 모아 1이 될 때 지급) · 난수를 쓰지 않는다
+        const botEvBonus = (ev, key, p = 1) => {
+          if (!opts.evCore) return;
+          const b = evBonus(ev, key), q = (acq.evCore = acq.evCore || { core: 0, piece: 0, by: {}, acc: {} });
+          for (const k of ["core", "piece"]) {
+            if (!b[k]) continue;
+            const id = `${ev}_${k}`, a = (q.acc[id] || 0) + b[k] * p, n = Math.floor(a + 1e-9);
+            q.acc[id] = a - n;
+            if (!(n > 0)) continue;
+            q[k] += n; q.by[id] = (q.by[id] || 0) + n;
+            if (k === "core") botAddCores(n); else botAddPieceN(n);
+          }
+        };
         const simAllocPts = () => { let n = 0; for (const pk of Object.keys(STAT_POOLS)) { const bag = sim[STAT_POOLS[pk].statsKey] || {}; for (const k in bag) n += Number(bag[k]) || 0; } return n; }; // 12-15 분배된 포인트 합
         const simLowMap = () => { for (const n of MAP_ORDER_LIST) if (!mapDone(n, sim)) return n; return 0; }; // 12-15 가장 낮은(표시 순서) 미해금 맵 // 29: 받은 조각 누계 · 맵 n 해금 시각(h)
         // 12-11 밸런스 보고 12 기준선: 획득 누적(받은 그대로 · 소비 전). 상자 · 코어 · 조각 · 크리스탈 = 실제 추첨 결과,
@@ -16235,16 +16301,7 @@
                   for (const g of [5, 6]) { const k = "pity" + g, n = Math.floor(tkCard / PITY_NEED[g]); if (n > (acq[k] || 0)) { acq[k] = n; const pool = CARD_LIST.filter((d) => d.grade === g), id = pool[(n - 1) % pool.length].id; sim.cards[id] = { n: 1, lb: Math.max(0, (sim.cards[id] && sim.cards[id].lb) || 0) }; crInvalidate(); invalidateDPSCache(); simStatVer++; } }
                 }
                 if (PL && got.cores) { sim.petCore += got.cores; plCores += got.cores; } // 23-5 펫 코어(표준 봇은 펫 없음)
-                if (got.pieces) { // 29 맵 퍼즐: 받자마자 아직 안 연 가장 낮은 번호 맵에(실제 mapPlace)
-                  sim.mapPiece += got.pieces; mapPcs += got.pieces;
-                  for (const n of MAP_ORDER_LIST) { // 12-15 표시 순서대로
-                    if (mapDone(n, sim)) continue;
-                    const r = mapPlace(sim, n, MAP_PIECES);
-                    acq.mapPl = (acq.mapPl || 0) + (r.placed || 0); // 12-15 퀘스트 재설계 측정: 맵 피스 맞춘 수
-                    if (r.done) { mapAt[n] = +((PL ? plOnline : t) / 3600).toFixed(2); bf("mp" + n); invalidateDPSCache(); syncCache(); continue; }
-                    break;
-                  }
-                }
+                if (got.pieces) botAddPieces(got.pieces); // 29 맵 퍼즐: 받자마자 맞춘다
               }
               if (pend.length) { dropIds.push(...pend); pend.length = 0; }
               if (dropIds.length) { for (let k = MAX_UNIT_TIER; k > simBest; k--) if (cnt[k] > 0) { simBest = k; break; } } // 28-4 상자 하향 기준(시뮬 역대 최고 강)
@@ -16307,13 +16364,14 @@
               // 로테이션 이벤트 지급(밸런스 보고 51 · 측정용 · 기본 꺼짐): opts.ev = { mode: "free" | "all" } — 4일 = 1회차, 경과 시간 0시마다 그날 몫을 한꺼번에(표 = BOT_ROT_EV)
               if (opts.ev) {
                 const Z = BOT_ROT_EV[opts.ev.mode]; if (!Z) throw new Error("opts.ev.mode 값이 잘못됨: " + opts.ev.mode);
-                const q = (acq.rotEv = acq.rotEv || { day: 0, sum: { box: 0, tCard: 0, tRune: 0, rCard: 0, rRune: 0, buffMin: 0, core: 0, rounds: 0 } });
+                const q = (acq.rotEv = acq.rotEv || { day: 0, sum: { box: 0, tCard: 0, tRune: 0, rCard: 0, rRune: 0, buffMin: 0, core: 0, piece: 0, rounds: 0 } });
                 for (const D = Math.floor(elapsedSec() / 86400) + 1; q.day < D; q.day++) {
                   for (const g of [BOT_ROT_EV.daily, ...Z[q.day % 4]]) {
                     for (const k in g) q.sum[k] += g[k];
                     for (let i = 0; i < (g.box || 0); i++) pend.push(rollSpecBox(simBest));
                     if (g.buffMin) sim.buffs.gold += g.buffMin * 60;
-                    if (g.core) { acq.cores += g.core; if (PL) { sim.petCore += g.core; plCores += g.core; } } // 티켓은 봇이 쓰지 않으므로 세기만(카드 효과 = opts.cards 고정)
+                    if (g.piece) botAddPieceN(g.piece);
+                    if (g.core) botAddCores(g.core); // 티켓은 봇이 쓰지 않으므로 세기만(카드 효과 = opts.cards 고정)
                   }
                   if (q.day % 4 === 3) q.sum.rounds++;
                 }
@@ -16322,6 +16380,7 @@
               if (ev.r >= ROULETTE_INTERVAL_SEC * evMul) {
                 ev.r = 0; L.roulette++; bf("u_roulette");
                 const c = ROULETTE_CELLS[pickRouletteCellIndex()];
+                botEvBonus("roulette", rouletteBonusKey(c));
                 if (c.type === "jackpot") { L.jackpot++; for (const k of ["gold", "mastery", "dan"]) sim.buffs[k] += (opts.b1 != null ? opts.b1 : ROULETTE_JACKPOT_MIN) * 60; }
                 else if (c.type !== "crTicket") sim.buffs[c.type] += c.min * 60;
               }
@@ -16331,6 +16390,7 @@
                   ev.s = 0; L.shell++; bf("u_shell");
                   const pct = rollShellReward(true); // 12-24: 크레딧 칸은 늘 뺀다 — 지금까지의 측정(서버 시각 없음)과 같은 값. 서버 시각 · 계정의 오늘 한도에 따라 결과가 달라지던 것
                   if (pct === SHELL_GOLD_REWARD) L.goldCup++;
+                  botEvBonus("shell", pct);
                   sim.exp += Math.round(getExpNeeded(sim.level) * pct / 100) * playerExpMult(true); // 12-16 T-12 = addExp(amount, true)(보고 10 배수만 제외)
                 }
               }
@@ -16355,6 +16415,7 @@
                 } else {
                   const kind = rollSupply();
                   L.supplyKinds[kind]++;
+                  botEvBonus("supply", kind);
                   sc = rollSupplyContents(kind, maxEnh); // 12-15 보급 재설계: 같은 표(SUPPLY_TABLE) · 계정 최고 강 기준
                   if (opts.supplyMult && !(maxEnh >= SUPPLY_HIGH_TIER)) { const m = opts.supplyMult[SUPPLY_TABLE.findIndex((r) => r.kind === kind)]; sc.units = sc.units.map(() => obtainFit(Math.max(1, Math.min(SUPPLY_UNIT_MAX, Math.floor(maxEnh * m))), obtainCap(maxEnh))); } // 비교용 비율 덮어쓰기 [일반, 고급, 황금]
                 }
@@ -16378,6 +16439,7 @@
                   C.bAcc += E.n * P; while (C.bAcc >= 1) { C.bAcc -= 1; C.b++; pend.push(rollSpecBox(simBest)); }
                   const bs = (E.buffMin * P * 60) / 3; for (const k of ["gold", "mastery", "dan"]) if (sim.buffs[k] != null) sim.buffs[k] += bs; C.bf += bs * 3;
                   C.tl += E.crt * P; C.cr += E.cr * P;
+                  botEvBonus("choice", CHOICE.stages.length - 1, P);
                 }
               }
               // 19-H 현상수배: 수령 10분 뒤 발주 → 초록(권장 DPS 이상) 최고 단계 · 바로 아래 단계 중 균등 1종을 1회 처치(전투 30초 이내는 무시) → 바로 수령
@@ -16397,6 +16459,7 @@
                   sim.exp += r.exp * (opts.expMult || 1) * playerExpMult(); // 12-16 T-12 = grantBounty → addExp
                   acq.boxBounty += r.boxes.length;
                   pend.push(...r.boxes);
+                  botEvBonus("bounty", r.boxes.length);
                   }
                 }
               }
@@ -16588,7 +16651,7 @@
             luck: LUCK ? L : "끔",
             boxes, boxUnits, masteryStats: { ...sim.masteryStats },
             dumFirst,
-            sold, soldExp: Math.round(soldExp), sellGold: formatNum(sellGold), sellShort, bossKills: kills, bestBoss, simHours: +(t / 3600).toFixed(2), ...(opts.ev ? { ev: acq.rotEv && acq.rotEv.sum } : {}), ...(opts.away ? { day: Object.fromEntries(Object.entries(topReach).map(([k, x]) => [k, +((x + awaySecAt(x)) / 86400).toFixed(2)])), away: acq.away && { n: acq.away.n, sec: acq.away.sec, gold: acq.away.gold, boxes: acq.away.boxes, err: acq.away.err } } : {}), endGold: formatNum(gold), totalTries: formatNum(allTries), units: cnt.reduce((x, y) => x + y, 0), dist: Object.fromEntries(cnt.map((c, k) => [k, c]).filter(([, c]) => c > 0))
+            sold, soldExp: Math.round(soldExp), sellGold: formatNum(sellGold), sellShort, bossKills: kills, bestBoss, simHours: +(t / 3600).toFixed(2), ...(opts.ev ? { ev: acq.rotEv && acq.rotEv.sum } : {}), ...(opts.evCore ? { evCore: acq.evCore && { core: acq.evCore.core, piece: acq.evCore.piece, by: acq.evCore.by } } : {}), ...(opts.away ? { day: Object.fromEntries(Object.entries(topReach).map(([k, x]) => [k, +((x + awaySecAt(x)) / 86400).toFixed(2)])), away: acq.away && { n: acq.away.n, sec: acq.away.sec, gold: acq.away.gold, boxes: acq.away.boxes, err: acq.away.err } } : {}), endGold: formatNum(gold), totalTries: formatNum(allTries), units: cnt.reduce((x, y) => x + y, 0), dist: Object.fromEntries(cnt.map((c, k) => [k, c]).filter(([, c]) => c > 0))
           }
         };
       },
@@ -22798,22 +22861,22 @@
       if (!b || !b.stage || !b.done) return;
       const now = serverNowMs();
       if (now == null) { if (!auto) showToast(tkOr("event.time_retry", "서버 시각을 확인하는 중이에요. 잠시 뒤 다시 해 주세요."), "warn"); return; }
-      const n = Math.max(1, Math.floor(Number(b.m) || 1)), r = { exp: 0, mult: 0, boxes: [] };
+      const n = Math.max(1, Math.floor(Number(b.m) || 1)), r = { exp: 0, mult: 0, boxes: [] }, extra = [];
       for (let i = 0; i < n; i++) { // .295 이전에 기다리던 의뢰만 n > 1: 배수만큼 각각 굴려 합한다(배율도 합 = 받은 경험치 ÷ 그 보스 경험치)
         const o = rollBountyReward(b.stage);
-        r.exp += expPaid(o.exp); r.mult += o.mult; r.boxes.push(...o.boxes);
+        r.exp += expPaid(o.exp); r.mult += o.mult; r.boxes.push(...o.boxes); extra.push(...evBonusGive("bounty", o.boxes.length)); // 지시서 64
       }
       r.exp = addExp(r.exp, false, true);
       const cnt = {};
       r.boxes.forEach((id) => { cnt[id] = (cnt[id] || 0) + 1; });
       for (const [id, k] of Object.entries(cnt)) addInventoryItem(id, k, "bounty");
       state.sca.bounty = { stage: 0, issuedAt: 0, done: false, nextAt: Math.round(now + bountyWaitMs()), seen: false };
-      bountyShow = { stage: b.stage, exp: r.exp, mult: r.mult, k: n, cnt }; // 41-3 포스터 「완료」 도장 · 결과 표시용(지급과 무관)
+      bountyShow = { stage: b.stage, exp: r.exp, mult: r.mult, k: n, cnt, extra: mergeRewardItems(extra) }; // 41-3 포스터 「완료」 도장 · 결과 표시용(지급과 무관)
       countQuest("bounty", n); // 22-1-b · 44 · 배수만큼(지시서 53)
       progCount("bounty", n); // 12-10 A
       // 12-14 통합 보상 팝업: 자동 지급(창 밖)도 같은 팝업 — 종전 자동 지급 토스트 대체
       rewardPopup(rt("reward.title.bounty", { mult: r.mult.toFixed(2) }),
-        [{ type: "exp", amount: r.exp }, ...Object.entries(cnt).map(([id, n]) => ({ type: id, amount: n }))]);
+        [{ type: "exp", amount: r.exp }, ...Object.entries(cnt).map(([id, n]) => ({ type: id, amount: n })), ...bountyShow.extra]);
       if (!auto && r.boxes.length) luckyFlash();
       saveCommanderRecord(null, true, true);
       syncBountyPane();
@@ -22858,7 +22921,7 @@
       if (showDone) {
         const cfg = PERSONAL_BOSSES[stage - 1];
         setHtmlIfChanged(info, `<div>${cfg.name}</div><div class="text-[11px] font-bold opacity-80">${tkOr("bounty.goal", "목표 {n}기 처치", { n: 1 })} · ${tkOr("bounty.done", "완료")}</div>`);
-        const boxes = Object.entries(bountyShow.cnt).map(([id, n]) => `<span class="inline-flex items-center gap-0.5">${INVENTORY_ITEMS[id] ? INVENTORY_ITEMS[id].icon(18) : ""}${n > 1 ? `${n}` : ""}</span>`).join(""); // 사용자 12-12: 아이콘 + 숫자만
+        const boxes = Object.entries(bountyShow.cnt).map(([id, n]) => `<span class="inline-flex items-center gap-0.5">${INVENTORY_ITEMS[id] ? INVENTORY_ITEMS[id].icon(18) : ""}${n > 1 ? `${n}` : ""}</span>`).join("") + bountyShow.extra.map((it) => `<span class="inline-flex items-center gap-0.5">${evBonusIcon(it.type, 18)}${it.amount}</span>`).join(""); // 사용자 12-12: 아이콘 + 숫자만
         setHtmlIfChanged(reward, `<span class="inline-flex items-center gap-1">${uiIcon("star", 16, "#b45309")}${tkOr("item.exp", "경험치")} +${formatNum(bountyShow.exp)} ${bountyShow.k > 1 ? `<b class="bp-mult">×${bountyShow.k}</b>` : `<span class="opacity-70">×${bountyShow.mult.toFixed(2)}</span>`}</span>${boxes}`);
         if (stamp && stamp.classList.contains("hidden")) { stamp.classList.remove("hidden"); stamp.style.animation = "none"; void stamp.offsetWidth; stamp.style.animation = ""; }
         setText(document.getElementById("bounty-status"), `${tkOr("bounty.paid", "보상 지급 완료")} · ${nextLine}`);
@@ -23049,23 +23112,24 @@
           rouletteSpinning = false;
           countQuest("roulette"); // 44
           progCount("roulette"); // 12-10 A
+          const extra = evBonusGive("roulette", rouletteBonusKey(cell)); // 지시서 64
           if (cell.type === "crTicket") {
             addInventoryItem(cell.item, 1, "roulette");
             const label = CR_TICKETS[cell.item].label;
             if (resultEl) setIconText(resultEl, "party", tk("reward.title.wheel_ticket", { label }));
-            popup = () => rewardPopup(rt("reward.title.wheel_ticket", { label }), [{ type: cell.item, amount: 1 }]);
+            popup = () => rewardPopup(rt("reward.title.wheel_ticket", { label }), [{ type: cell.item, amount: 1 }, ...extra]);
           } else if (cell.type === "jackpot") {
             // B1 잭팟: 3종 동시 ROULETTE_JACKPOT_MIN분
             for (const k of ["gold", "mastery", "dan"]) state.sca.buffs[k] = (state.sca.buffs[k] || 0) + buffGainSec(ROULETTE_JACKPOT_MIN * 60);
             if (resultEl) resultEl.textContent = tk("reward.title.wheel_top", { min: ROULETTE_JACKPOT_MIN });
             luckyFlash();
-            popup = () => rewardPopup(rt("reward.title.wheel_top", { min: ROULETTE_JACKPOT_MIN }), [{ type: "buffGold", amount: ROULETTE_JACKPOT_MIN }, { type: "buffMastery", amount: ROULETTE_JACKPOT_MIN }, { type: "buffDan", amount: ROULETTE_JACKPOT_MIN }]);
+            popup = () => rewardPopup(rt("reward.title.wheel_top", { min: ROULETTE_JACKPOT_MIN }), [{ type: "buffGold", amount: ROULETTE_JACKPOT_MIN }, { type: "buffMastery", amount: ROULETTE_JACKPOT_MIN }, { type: "buffDan", amount: ROULETTE_JACKPOT_MIN }, ...extra]);
           } else {
             state.sca.buffs[cell.type] = (state.sca.buffs[cell.type] || 0) + buffGainSec(cell.min * 60);
             const meta = BUFF_META[cell.type];
             if (resultEl) setIconText(resultEl, "party", tk("reward.title.wheel_buff", { label: meta.label, min: cell.min, time: formatDuration(state.sca.buffs[cell.type]) })); // 12-15 로컬_03 v0.29 키로(「({time} 남음)」)
             const rType = { gold: "buffGold", dan: "buffDan", mastery: "buffMastery" }[cell.type];
-            popup = () => rewardPopup(rt("reward.title.wheel_buff", { label: meta.label, min: cell.min, time: formatDuration(state.sca.buffs[cell.type]) }), [{ type: rType, amount: cell.min }]);
+            popup = () => rewardPopup(rt("reward.title.wheel_buff", { label: meta.label, min: cell.min, time: formatDuration(state.sca.buffs[cell.type]) }), [{ type: rType, amount: cell.min }, ...extra]);
           }
           invalidateDPSCache();
           scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
@@ -23164,6 +23228,7 @@
     function shellIsCr(v) { return typeof v === "string" && /^cr\d+$/.test(v); }
     function shellCrN(v) { return shellIsCr(v) ? Number(v.slice(2)) : 0; }
     function shellCrIcons(v, size) { return Array.from({ length: shellCrN(v) }, () => creditIconSvg(size)).join(""); }
+    const evBonusChips = (items) => items.map((it) => `<span class="sp-chip"><span class="sp-chip__ic">${evBonusIcon(it.type, 22)}</span>${formatNum(it.amount)}</span>`).join(""); // 아이콘 + 숫자
     function shellRewardHtml(v, size = 14) {
       return shellIsCr(v) ? `<span class="inline-flex items-center align-middle" aria-label="${tkOr("orbfind.odds_row_credit", "크레딧 {n}", { n: shellCrN(v) })}">${shellCrIcons(v, size)}</span>` : shellRewardText(v);
     }
@@ -23234,7 +23299,7 @@
       for (const id of res.items || []) byId[id] = (byId[id] || 0) + 1;
       for (const [t, n] of Object.entries(byTier)) out.push({ type: "unit", tier: +t, amount: n });
       for (const [id, n] of Object.entries(byId)) out.push({ type: id, amount: n });
-      return out;
+      return out.concat(res.bonus || []);
     }
     let pendingSupply = null; // 41: 팝업에서 열어 본 뒤 「받기」(닫기)를 누르면 맵 낙하 연출 { c, res, got }
     // 41-3 등급(보이는 강조만 — 굴림 · 지급 불변): 일반 · 좋음 · 대박
@@ -23667,7 +23732,7 @@
       for (let i = 0; i < buffs; i++) out.push({ type: `ticket_${CHOICE_BUFF_TYPES[Math.floor(rand01() * CHOICE_BUFF_TYPES.length)]}_${TICKET_MINUTES[0]}`, amount: 1 });
       for (let i = 0; i < crt; i++) out.push({ type: rand01() < 0.5 ? "crt_card_low" : "crt_rune_low", amount: 1 });
       if (cr > 0) out.push({ type: "credits", amount: cr });
-      return out;
+      return out.concat(evBonusItems("choice", k)); // 지시서 64
     }
     // 봇용 기대값(같은 표) — 단계 k에서 받을 때 1회 기대: { n: 상자, buffMin: 버프 이용권 분, crt: 카드 · 룬 티켓, cr: 크레딧 }
     function choiceRewardExpect(k, g) {
@@ -23861,10 +23926,11 @@
       for (const id of items) t.boxes[id] = (t.boxes[id] || 0) + 1;
       return t;
     }
-    function supplyChipsHtml(t) {
+    function supplyChipsHtml(t, bonus) {
       const ic = (svg) => `<span class="sp-chip__ic">${svg}</span>`, out = [];
       for (const tr of Object.keys(t.tiers).map(Number).sort((a, b) => b - a)) out.push(`<span class="sp-chip">${ic((REWARD_ITEM_DEFS.unit || {}).icon || "")}<b>${tierText(tr)}</b>×${t.tiers[tr]}</span>`);
       for (const id of UNIT_BOXES.map((b) => b.id).filter((id) => t.boxes[id])) out.push(`<span class="sp-chip">${ic((REWARD_ITEM_DEFS[id] || {}).icon || mysteryBoxIconSvg(UNIT_BOX_BY_ID[id].color, 18))}×${t.boxes[id]}</span>`);
+      for (const it of bonus || []) out.push(`<span class="sp-chip">${ic(evBonusIcon(it.type, 18))}×${formatNum(it.amount)}</span>`);
       return out.join("");
     }
     const supplyContentsTally = (c) => supplyTally(c.units, c.boxes);
@@ -23935,10 +24001,11 @@
       state.sca.supplyCharge = 0;
       const c = all[i];
       const res = grantSupplyContents(c);
+      res.bonus = evBonusGive("supply", c.kind); // 지시서 64
       progCount("supply"); // 12-10 A
       countQuest("supply"); // 44
       const got = supplyGotText(c, res);
-      lastSupplyReveal = { picked: i, kinds: all.map((x) => x.kind), descs: all.map((x) => supplyContentsText(x)), got, chips: all.map((x, k) => supplyChipsHtml(k === i ? supplyResTally(x, res) : supplyContentsTally(x))) }; // 12-15 chips = 아이콘 · 개수
+      lastSupplyReveal = { picked: i, kinds: all.map((x) => x.kind), descs: all.map((x) => supplyContentsText(x)), got, chips: all.map((x, k) => supplyChipsHtml(k === i ? supplyResTally(x, res) : supplyContentsTally(x), k === i ? res.bonus : evBonusItems("supply", x.kind))) }; // 12-15 chips = 아이콘 · 개수
       writeJournal();
       saveCommanderRecord(null, true, true);
       // 41-3: 팝업 안에서 고른 캡슐 열림 → 나머지 2개 공개 → 「받기」(닫기) = 맵 낙하. 지급 시점은 종전 그대로(고르는 순간)
@@ -24060,7 +24127,7 @@
         const from = worldToClient(fx.pt.x, fx.pt.y);
         const entries = fx.res.spawned.map((u) => ({ from, unit: u }));
         if (entries.length) launchBoxTrails(entries); // 유닛 낙하 트레일은 그대로
-        dropFxSupplyBurst(fx.res.items, fx.pt.x, fx.pt.y); // 36-10: 상자 · 이용권은 드랍 연출로(종전 인벤토리 트레일 중복 제거)
+        dropFxSupplyBurst([...fx.res.items, ...(fx.res.bonus || []).map((it) => it.type)], fx.pt.x, fx.pt.y); // 36-10: 상자 · 이용권은 드랍 연출로(종전 인벤토리 트레일 중복 제거)
         // 유닛은 트레일이 닿는 순간 나타난다
         setTimeout(() => { for (const u of fx.res.spawned) delete u.supplyHide; }, BOX_TRAIL_FLY * 1000);
       }
@@ -24289,7 +24356,8 @@
         logGain("credits", crN, "shell");
         progCount("shell_cr", crN); // 퍼널 c.shell_cr 누계
       }
-      pendingShellPopup = crN > 0 ? [{ type: "credits", amount: crN }] : amount > 0 ? [{ type: "exp", amount }] : null; // 12-14 받기(닫기) 때 통합 보상 팝업
+      const extra = evBonusGive("shell", pct); // 지시서 64
+      pendingShellPopup = crN > 0 ? [{ type: "credits", amount: crN }, ...extra] : amount > 0 ? [{ type: "exp", amount }, ...extra] : extra.length ? extra : null; // 12-14 받기(닫기) 때 통합 보상 팝업
       // 41-3 공개(보이는 것만): 고른 컵 → 0.6초 뒤 나머지 → 결과 · 받기
       shellRound.phase = "reveal";
       const reduced = hoverReduced();
@@ -24332,6 +24400,9 @@
         if (top && shellIsCr(pct)) pctEl.innerHTML = shellCrIcons(pct, 34);
         else setText(pctEl, top ? tk("orbfind.top", { r: shellRewardText(pct) }) : pct ? tk("orbfind.found", { r: shellRewardText(pct) }) : tk("orbfind.empty"));
         setText(document.getElementById("shell-result-exp"), shellIsCr(pct) ? tk("orbfind.got_cr", { n: shellCrN(pct) }) : pct ? tk("orbfind.got_exp", { n: formatNum(amount) }) : tk("orbfind.no_exp"));
+        const bonus = document.getElementById("shell-result-bonus");
+        bonus.innerHTML = evBonusChips(extra);
+        toggleHidden(bonus, !extra.length);
         toggleHidden(res, false);
         toggleHidden(document.getElementById("shell-claim-btn"), false);
         if (top) luckyFlash(); // 41 추가: 빛 연출은 최상위 1칸만(크레딧 공개 전 200% · 공개 뒤 2 CR). 보상 팝업은 겹쳐 띄우지 않는다
@@ -34266,7 +34337,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-24.315";
+    const BUILD_ID = "2026-12-24.316";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
