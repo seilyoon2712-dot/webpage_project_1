@@ -52,9 +52,34 @@ const R = (() => {
     const mv = []; if (d) for (const l of lanes(d)) { const cells = l.filter((i) => B[i] >= 0); let n = 0; for (const i of cells) if (B[i] > 0) { const to = cells[n++]; if (to !== i) { B[to] = B[i]; B[i] = 0; mv.push([i, to]); } } }
     return mv;
   }
-  function swap(B, at, rnd) { // at 칸들의 그림을 서로 바꾼다(제자리에 남는 것이 적게)
-    let q; for (let k = 0; k < 6; k++) { q = mix(at.slice(), rnd); if (q.filter((v, i) => v === at[i]).length < 2) break; }
-    const v = at.map((i) => B[i]); q.forEach((to, i) => { B[to] = v[i]; }); return at.map((i, j) => [i, q[j]]).filter((m) => m[0] !== m[1]);
+  // 같은 그림끼리의 가까움(지시서 65 §10): 바로 붙음 100 · 나머지는 밀리거나 몰리면 붙기 쉬운 만큼.
+  //  2~4일째는 늘 가로로 밀려 줄이 바뀌지 않는다 → 같은 줄과 바로 옆줄을 피하면 밀려도 붙지 않는다. 1일째는 바람개비만 있어 줄과 칸을 고르게 본다
+  const far = (z, row1, row0, col1, col0) => { const t = []; for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) t.push(r + c === 1 ? 100 : z * ((r ? (r === 1 ? row1 : 0) : row0 / c) + (c ? (c === 1 ? col1 : 0) : col0 / r))); t[0] = 0; return t; };
+  const FAR = { deal: [far(0.07, 3, 5, 3, 5), far(1, 9, 14, 1, 2), far(1, 9, 14, 1, 2), far(0.9, 9, 14, 1, 2)], mix: [far(0.05, 3, 5, 3, 5), far(0.4, 9, 14, 1, 2)] }; // 날마다 · 막혀서 섞을 때는 이을 짝이 나오게 느슨하게
+  const seed = (rnd) => { let x = Math.floor(rnd() * 4294967295) | 1; return () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return (x >>> 0) / 4294967296; }; };
+  function spread(B, at, day, rnd, steps, stay, mild) { // at 칸들의 그림을 서로 바꾸되 같은 그림이 멀어지게. stay = 제자리에 남는 것을 싫어하는 정도
+    const T = mild ? FAR.mix[day === 1 ? 0 : 1] : FAR.deal[day - 1], q = seed(rnd), n = at.length, src = mix(at.slice(), q), was = B.slice(), by = Array.from({ length: 32 }, () => []);
+    at.forEach((i, k) => { B[i] = was[src[k]]; }); B.forEach((v, i) => { if (v > 0) by[K(v)].push(i); });
+    const cost = (k, i, not) => { const l = by[k], r = (i / W) | 0, c = i % W; let s = 0; for (let j = 0; j < l.length; j++) { const o = l[j]; if (o !== not && o !== i) s += T[Math.abs(((o / W) | 0) - r) * W + Math.abs(o % W - c)]; } return s; };
+    if (n > 1) for (let m = 0, heat = 6; m < steps; m++, heat = 6 * (1 - m / steps)) {
+      const x = int(q, n), y = int(q, n), a = at[x], b = at[y], ka = K(B[a]), kb = K(B[b]); if (x === y) continue;
+      const d = (ka === kb ? 0 : cost(ka, b, a) + cost(kb, a, b) - cost(ka, a, a) - cost(kb, b, b)) + stay * ((src[y] === a) + (src[x] === b) - (src[x] === a) - (src[y] === b));
+      if (d > 0 && q() >= Math.exp(-d / (heat + 0.01))) continue;
+      const v = B[a]; B[a] = B[b]; B[b] = v; const s = src[x]; src[x] = src[y]; src[y] = s; if (ka !== kb) { by[ka][by[ka].indexOf(a)] = b; by[kb][by[kb].indexOf(b)] = a; }
+    }
+    return at.map((i, k) => [src[k], i]).filter((m) => m[0] !== m[1]);
+  }
+  const touch = (B) => { let n = 0; for (let i = 0; i < N; i++) if (B[i] > 0) n += (i % W < W - 1 && B[i + 1] > 0 && K(B[i]) === K(B[i + 1])) + (i < N - W && B[i + W] > 0 && K(B[i]) === K(B[i + W])); return n; };
+  function tryout(B0, day, q) { // 혼자 한 번 풀어 본다(깜짝 일 없이) → 막혀서 남는 그림 수 + 밀려서 붙는 짝 수. 작을수록 좋은 배치
+    const B = B0.map((v) => (v > 0 ? bare(v) : v)); let bad = 0, n = count(B), t = touch(B);
+    while (n > 2) { const m = moves(B); if (!m.length) return bad + 4 + n / 4; const p = m[int(q, m.length)]; B[p[0]] = B[p[1]] = 0; n -= 2; const a = touch(B); push(B, DAY[day - 1].pull); t = touch(B); if (t > a) bad += (t - a) * 2; }
+    return bad;
+  }
+  function sides(day, cells, rnd) { // 첫 수가 될 짝의 자리: 판의 왼쪽 · 오른쪽 끝(1일째는 위 · 아래도) 같은 변에 두 칸 이상 띄워
+    const o = [], used = {}, ok = (i) => cells.includes(i) && !used[i];
+    const edge = [[(k) => k * W, H, 3], [(k) => k * W + W - 1, H, 3]].concat(day === 1 ? [[(k) => k, W, 1], [(k) => N - W + k, W, 1]] : []);
+    edge.forEach(([f, n, m]) => { for (let k = 0; k < 60 && m; k++) { const a = int(rnd, n), b = int(rnd, n); if (Math.abs(a - b) > 1 && ok(f(a)) && ok(f(b))) { used[f(a)] = used[f(b)] = 1; o.push([f(a), f(b)]); m--; } } });
+    return o;
   }
   const count = (B) => B.reduce((n, v) => n + (v > 0), 0);
 
@@ -62,7 +87,13 @@ const R = (() => {
     const D = DAY[day - 1], cells = []; for (let i = 0; i < N; i++) if (!OUT[day - 1](Math.floor(i / W), i % W)) cells.push(i);
     const pairs = cells.length / 2, kinds = mix(Array.from({ length: PLAIN }, (_, i) => i + 1), rnd), l = [BOX, BOX, BOX, WHEEL, WHEEL, STAR];
     for (let i = 0; l.length < pairs; i++) l.push(kinds[Math.floor(i / 2) % PLAIN]); // 같은 그림은 2짝씩
-    const B = Array(N).fill(-1), t = l.concat(l); do { mix(t, rnd); cells.forEach((i, n) => { B[i] = t[n]; }); } while (moves(B).length < 5);
+    let B = null, top = 1e9; const q = seed(rnd);
+    for (let k = 0; k < 40 && (k < 5 || !B); k++) { // 끝줄에 첫 수가 될 짝을 먼저 놓고(그림은 서로 다르게) 나머지를 멀찍이 흩어 놓는다 → 풀어 보고 가장 나은 판
+      const b = Array(N).fill(-1), lock = {}, left = l.slice(), t = [], ends = sides(day, cells, q);
+      mix(kinds.filter((v) => l.includes(v)), q).slice(0, ends.length).forEach((v, n) => { const at = left.indexOf(v); if (at < 0) return; left.splice(at, 1); ends[n].forEach((i) => { b[i] = v; lock[i] = 1; }); });
+      left.forEach((v) => t.push(v, v)); const at = cells.filter((i) => !lock[i]); at.forEach((i, n) => { b[i] = t[n]; }); spread(b, at, day, q, 5000, 0);
+      if (moves(b).length < 5) continue; let z = 3 * touch(b); for (let j = 0; j < 3; j++) z += tryout(b, day, q); if (z < top) { top = z; B = b; }
+    }
     const S = { B, day, gone: 0, hand: 0, help: HELP, bag: mix(BAG.slice(), rnd), ev: 0, gold: {}, ng: 0, nb: 0, wind: 0, vt: 0, end: 0 };
     const cover = (n, c) => { const q = mix(cells.filter((i) => B[i] <= PLAIN && !C(B[i])), rnd); for (const i of q) { if (!n) break; const o = B[i]; B[i] = put(o, c); if (moves(B).length < 3) B[i] = o; else n--; } };
     cover(D.ice, ICE); cover(D.vine, VINE); return S;
@@ -78,7 +109,7 @@ const R = (() => {
     ev.push({ t: why, pairs: o }); if (o.length) { clearNear(S, [].concat(...o.map((p) => [p[0], p[1]])), ev); slide(S, ev); }
   }
   function slide(S, ev) { const mv = push(S.B, DAY[S.day - 1].pull); if (mv.length) ev.push({ t: "slide", mv }); }
-  function stir(S, rnd, ev, why) { const at = mix(S.B.map((v, i) => (v > 0 ? i : -1)).filter((i) => i >= 0), rnd).slice(0, 8); ev.push({ t: why, mv: at.length > 1 ? swap(S.B, at, rnd) : [] }); }
+  function stir(S, rnd, ev, why) { const at = mix(S.B.map((v, i) => (v > 0 ? i : -1)).filter((i) => i >= 0), rnd).slice(0, 8); ev.push({ t: why, mv: at.length > 1 ? spread(S.B, at, S.day, rnd, 400, 6) : [] }); }
   function happen(S, rnd, ev) { // 깜짝 일
     const e = S.bag[S.ev++];
     if (e === "gold") {
@@ -97,7 +128,11 @@ const R = (() => {
       const off = []; S.B.forEach((v, i) => { if (v > 0 && C(v)) { off.push([i, C(v)]); S.B[i] = bare(v); } }); if (off.length) ev.push({ t: "open", at: off });
       if (!moves(S.B, true).length) {
         const at = S.B.map((v, i) => (v > 0 ? i : -1)).filter((i) => i >= 0), cells = S.B.map((v, i) => (v >= 0 ? i : -1)).filter((i) => i >= 0), was = S.B.slice(); let mv = null;
-        for (let k = 0; k < 60 && at.length > 2; k++) { mv = swap(S.B, at, rnd); if (moves(S.B).length > (at.length > 8 ? 2 : 0)) break; S.B = was.slice(); mv = null; }
+        if (at.length > 2) { // 붙은 짝 없이 이을 수 있는 짝이 가장 많은 자리로
+          let top = 1e9, pick = null; const q = seed(rnd);
+          for (let k = 0; k < 40 && (k < (at.length > 20 ? 10 : 24) || !pick); k++) { S.B = was.slice(); const m = spread(S.B, at, S.day, q, 12 * at.length, 1, true), n = moves(S.B).length; if (n > (at.length > 8 && k < 20 ? 2 : 0)) { const z = tryout(S.B, S.day, q) + 3 * touch(S.B); if (z < top) { top = z; pick = [S.B, m]; } if (!z) break; } }
+          S.B = pick ? pick[0] : was.slice(); mv = pick && pick[1];
+        }
         if (!mv) { // 남은 그림을 붙여 놓는다
           const l = at.slice().sort((x, y) => bare(S.B[x]) - bare(S.B[y])), v = l.map((i) => S.B[i]), to = cells.filter((i) => cells.includes(i + 1) && i % W % 2 === 0).sort((p, q) => Math.abs(p % W - 3) + Math.abs(Math.floor(p / W) - 4.5) - Math.abs(q % W - 3) - Math.abs(Math.floor(q / W) - 4.5)).slice(0, l.length / 2); S.B = S.B.map((x) => (x > 0 ? 0 : x)); mv = []; to.forEach((i, j) => { [0, 1].forEach((q) => { S.B[i + q] = v[j * 2 + q]; mv.push([l[j * 2 + q], i + q]); }); });
         }

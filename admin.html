@@ -234,7 +234,7 @@
     <!-- 일괄 초기화 -->
     <!-- 글로벌 채팅(서버 Cli 12-23 · 지시서 57): 최근 50건 보기 · 한 줄 삭제 · 채팅 제한 · 해제 -->
     <section id="tab-chat" class="hidden panel p-4 space-y-3">
-      <div class="flex flex-wrap items-center gap-2"><span class="text-sm font-bold text-cyan-300">글로벌 채팅</span><button id="btn-gc-reload" class="btn bg-slate-700 text-slate-100">새로고침</button><span id="gc-count" class="text-xs text-slate-400"></span></div>
+      <div class="flex flex-wrap items-center gap-2"><span class="text-sm font-bold text-cyan-300">글로벌 채팅</span><button id="btn-gc-reload" class="btn bg-slate-700 text-slate-100">새로고침</button><span id="gc-count" class="text-xs text-slate-400"></span><button id="btn-gc-clear" class="btn bg-rose-800 text-white" style="margin-left:auto">채팅 모두 지우기</button></div>
       <div class="text-xs text-slate-400">최근 50건입니다(아래가 새 글). 삭제한 글은 모든 화면에서 바로 사라집니다. 제한된 계정은 글을 보낼 수 없고 읽기는 됩니다.</div>
       <div id="gc-msg" class="text-xs min-h-[1rem]"></div>
       <div class="overflow-x-auto">
@@ -354,6 +354,7 @@
           <div id="mail-items" class="space-y-1.5"></div>
           <button id="btn-mail-add-item" class="btn bg-slate-700 text-slate-200 mt-1.5">+ 아이템 추가</button>
         </div>
+        <div class="text-[11px] text-slate-400">받을 수 있는 기간 30일(보낸 시각부터). 지나면 유저 화면에서 사라지고 받을 수 없습니다.</div>
         <button id="btn-mail-send" class="btn bg-emerald-600 text-white py-2 px-5 text-sm">우편 보내기</button>
         <div id="mail-msg" class="text-xs min-h-[1rem]"></div>
       </section>
@@ -365,6 +366,7 @@
           <label class="flex items-center gap-1.5">수량 <input id="unit-amount" class="inp w-24" value="1" /></label>
           <span id="unit-range" class="text-slate-500"></span>
         </div>
+        <div class="text-[11px] text-slate-400">받을 수 있는 기간 30일(보낸 시각부터). 지나면 유저 화면에서 사라지고 받을 수 없습니다.</div>
         <button id="btn-unit-send" class="btn bg-emerald-600 text-white py-2 px-5 text-sm">우편 보내기</button>
         <div id="unit-msg" class="text-xs min-h-[1rem]"></div>
       </section>
@@ -379,6 +381,7 @@
         <div id="cra-cart" class="space-y-1 text-xs"></div>
         <input id="cra-title" class="inp w-full" maxlength="60" value="운영자 지급" placeholder="우편 제목" />
         <textarea id="cra-body" class="inp w-full h-16" maxlength="500" placeholder="우편 내용 (선택)"></textarea>
+        <div class="text-[11px] text-slate-400">받을 수 있는 기간 30일(보낸 시각부터). 지나면 유저 화면에서 사라지고 받을 수 없습니다.</div>
         <button id="btn-cra-send" class="btn bg-emerald-600 text-white py-2 px-5 text-sm">우편 보내기</button>
         <div id="cra-msg" class="text-xs min-h-[1rem]" style="white-space:normal;overflow-wrap:anywhere"></div>
       </section>
@@ -741,7 +744,9 @@
     const opsNorm = (d) => {
       const o = d && typeof d === "object" ? d : {}, m = o.maint && typeof o.maint === "object" ? o.maint : {};
       return { maint: { on: m.on === true, title: opsStr(m.title, 60), body: opsStr(m.body, 300) || opsStr(m.msg, 300), startText: opsStr(m.startText, 40), endText: opsStr(m.endText, 40), allowUids: (Array.isArray(m.allowUids) ? m.allowUids : []).filter((x) => typeof x === "string").slice(0, 50), startedAt: m.startedAt || null, by: typeof m.by === "string" ? m.by.slice(0, 40) : "" },
-        minBuild: Number.isInteger(o.minBuild) && o.minBuild > 0 ? o.minBuild : 0, minBuildAt: Number(o.minBuildAt) || 0, by: typeof o.by === "string" ? o.by.slice(0, 40) : "" };
+        minBuild: Number.isInteger(o.minBuild) && o.minBuild > 0 ? o.minBuild : 0, minBuildAt: Number(o.minBuildAt) || 0, by: typeof o.by === "string" ? o.by.slice(0, 40) : "",
+        // 통째로 다시 쓰므로 다른 화면이 쓰는 칸을 그대로 옮긴다: rot = 로테이션 시작일 · chatClearAt = 채팅을 비운 시각
+        ...(o.rot && typeof o.rot === "object" ? { rot: o.rot } : {}), ...(o.chatClearAt ? { chatClearAt: o.chatClearAt } : {}) };
     };
     async function opsFetchBuild(url) {
       try {
@@ -1279,6 +1284,18 @@
       async function removeLine(db, id) {
         await deleteDoc(doc(db, "globalChat", id));
       }
+      // 글 모두 지우기: untilMs 까지의 글을 400건씩 나눠 지운다(그 뒤에 올라온 글은 남긴다). 반환: 지운 글 수 · 채팅 제한은 건드리지 않는다
+      async function clearAll(db, untilMs) {
+        let n = 0;
+        for (;;) {
+          const snap = await getDocs(query(collection(db, "globalChat"), where("at", "<=", Timestamp.fromMillis(untilMs + 1)), orderBy("at", "desc"), limit(400)));
+          if (!snap.size) return n;
+          const batch = writeBatch(db);
+          snap.docs.forEach((d) => batch.delete(d.ref));
+          await batch.commit();
+          n += snap.size;
+        }
+      }
       // 채팅 제한: kind = "h1" | "d1" | "forever" · account = { uid, loginId, nickname } · 이미 있으면 덮어쓴다(기간을 새로 센다)
       async function mute(db, account, kind, reasonInput, nowMs) {
         if (!account || !account.uid) throw new Error("계정을 먼저 찾아 주세요");
@@ -1311,7 +1328,7 @@
         return Math.min(400, snap.size);
       }
 
-      return { send, listenQuery, recent, removeLine, mute, unmute, mutes, purgeUser };
+      return { send, listenQuery, recent, removeLine, clearAll, mute, unmute, mutes, purgeUser };
     }
     // === SERVER-API chat END ===
     const chatApi = makeChatApi({ Timestamp, collection, deleteDoc, doc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, where, writeBatch });
@@ -1331,6 +1348,23 @@
     }
     const openChat = () => loadChat().then(() => say("gc-msg", "", true)).catch((e) => say("gc-msg", `불러오지 못했습니다: ${e.message}`, false));
     $("btn-gc-reload").onclick = openChat;
+    // 모두 지우기: ① config/ops.chatClearAt = 서버 시각(접속 중인 화면이 그때까지의 글을 버린다) ② 그때까지의 글을 나눠 지운다. ①이 거부되면 지우지 않는다
+    let gcClearing = false;
+    $("btn-gc-clear").onclick = async () => {
+      if (gcClearing) return;
+      const cnt = await getCountFromServer(collection(db, "globalChat")).then((c) => c.data().count, () => null);
+      if (!(await dialog("채팅 모두 지우기", `글로벌 채팅의 글을 <b class="text-rose-300">모두${cnt == null ? "" : ` ${cnt}건`}</b> 지웁니다.<br>· 접속 중인 유저의 화면에서도 바로 사라집니다.<br>· 되돌릴 수 없습니다.<br>· 룸 채팅과 채팅 제한은 그대로입니다.`, "모두 지우기", "bg-rose-700"))) return;
+      if (!(await envGuard(2, "채팅 모두 지우기", "모든 유저의 글로벌 채팅에"))) return;
+      gcClearing = true; $("btn-gc-clear").disabled = true; say("gc-msg", "지우는 중입니다…", true);
+      try {
+        await writeOps((o) => { o.chatClearAt = serverTimestamp(); });
+        const at = (await getDoc(doc(db, "config", "ops"))).data().chatClearAt;
+        const n = await chatApi.clearAll(db, at.toMillis());
+        await loadChat();
+        say("gc-msg", `글 ${n}건을 모두 지웠습니다.`, true);
+      } catch (e) { say("gc-msg", `다 지우지 못했습니다: ${e.message} — 다시 누르면 남은 글을 이어서 지웁니다.`, false); }
+      finally { gcClearing = false; $("btn-gc-clear").disabled = false; }
+    };
     $("gc-tbody").addEventListener("click", async (e) => {
       const del = e.target.closest("[data-gc-del]"), mu = e.target.closest("[data-gc-mute]");
       const r = chatRows[Number((del && del.dataset.gcDel) || (mu && mu.dataset.gcMute))];
@@ -2017,11 +2051,13 @@
         ${eventsHtml(sca)}`;
     }
     // 우편 탭(A-4): 탭을 눌렀을 때만 · 최근 30통만 읽는다 · 읽기 전용
+    // 기한 = 보낸 시각 + 30일(게임 · firestore.rules mailOpen 과 같은 값) · 월정액 우편과 보낸 시각이 없는 우편은 기한 없음
+    const mailExpired = (m) => typeof m.createdAt === "number" && m.createdAt > 0 && !Object.values(SUB_PRODUCTS).some((p) => p.kind === m.kind) && Date.now() >= m.createdAt + 30 * 86400000;
     async function mailTabHtml(uid) {
       const snap = await getDocs(query(collection(db, "users", uid, "mail"), orderBy("createdAt", "desc"), limit(30))); // 최근 30통만 읽는다(보낸 시각은 전부 숫자 ms)
       const rows = snap.docs.map((x) => ({ id: x.id, ...x.data() }));
-      const body = rows.slice(0, 30).map((m) => `<tr class="border-t border-slate-800"><td class="py-0.5 pr-3 whitespace-nowrap text-slate-400" title="${esc(fmtTime(opsMs(m.createdAt)))}">${esc(crShortTime(opsMs(m.createdAt)))}</td><td class="pr-3" style="white-space:normal;overflow-wrap:anywhere">${esc(String(m.title || "-"))}</td><td class="pr-3" style="white-space:normal;overflow-wrap:anywhere">${esc(itemsText(Array.isArray(m.items) ? m.items : []) || "-")}</td><td class="whitespace-nowrap" title="${esc(fmtTime(opsMs(m.claimedAt)))}">${opsMs(m.claimedAt) ? esc(crShortTime(opsMs(m.claimedAt))) : `<span class="text-amber-300">안 받음</span>`}</td></tr>`).join("");
-      return `<div class="text-xs font-bold text-slate-200">우편 <span class="font-normal text-slate-500">(최근 ${rows.length}통 · 안 받음 ${rows.filter((m) => !opsMs(m.claimedAt)).length}통)</span></div>
+      const body = rows.slice(0, 30).map((m) => `<tr class="border-t border-slate-800"><td class="py-0.5 pr-3 whitespace-nowrap text-slate-400" title="${esc(fmtTime(opsMs(m.createdAt)))}">${esc(crShortTime(opsMs(m.createdAt)))}</td><td class="pr-3" style="white-space:normal;overflow-wrap:anywhere">${esc(String(m.title || "-"))}</td><td class="pr-3" style="white-space:normal;overflow-wrap:anywhere">${esc(itemsText(Array.isArray(m.items) ? m.items : []) || "-")}</td><td class="whitespace-nowrap" title="${esc(fmtTime(opsMs(m.claimedAt)))}">${opsMs(m.claimedAt) ? esc(crShortTime(opsMs(m.claimedAt))) : mailExpired(m) ? `<span class="text-slate-500">기한 지남</span>` : `<span class="text-amber-300">안 받음</span>`}</td></tr>`).join("");
+      return `<div class="text-xs font-bold text-slate-200">우편 <span class="font-normal text-slate-500">(최근 ${rows.length}통 · 안 받음 ${rows.filter((m) => !opsMs(m.claimedAt) && !mailExpired(m)).length}통 · 기한 지남 ${rows.filter((m) => !opsMs(m.claimedAt) && mailExpired(m)).length}통)</span></div>
         <div id="mail-log" class="border border-slate-800 rounded-lg p-1.5"><table class="text-[11px]" style="display:table;width:100%"><thead><tr class="text-left text-slate-500"><th class="pr-3">보낸 시각</th><th class="pr-3">제목</th><th class="pr-3">아이템</th><th>받은 시각</th></tr></thead><tbody>${body || `<tr><td colspan="4" class="py-2 text-center text-slate-500">우편 없음</td></tr>`}</tbody></table></div>`;
     }
     // 편집 저장 보호(A-3): 바꾼 칸만 뽑고(비교 기준 = 팝업을 열 때의 값), 저장 직전에 새로 읽은 저장본에 그 칸만 적용한다
@@ -2772,11 +2808,11 @@ function subProductMail(key, day, nowMs) {
     }
     // 일괄 작업(대상 2명 이상) 전 확인 — confirmWord 가 있는 환경(Live)에서만 낱말을 직접 치게 한다. Test 는 종전과 같다(바로 통과)
     //  strict · confirmWord 환경에서 이름표를 확인하지 못했으면 실행하지 않는다
-    async function envGuard(count, what) {
+    async function envGuard(count, what, body0) {
       if (!ENV) return false;
       if ((ENV.strict || ENV.confirmWord) && envState !== "ok") { alert("서버 이름표를 확인하지 못해 실행하지 않았습니다. 화면 위 환경 띠를 확인하세요."); return false; }
       if (!ENV.confirmWord || count < 2) return true;
-      const body = `<div><b class="text-rose-300">${esc(ENV.label)}</b> 환경(실제 유저)에서 <b class="text-rose-300">${count}개</b> 계정에 「${esc(what)}」을(를) 실행합니다.</div>
+      const body = `<div><b class="text-rose-300">${esc(ENV.label)}</b> 환경(실제 유저)에서 ${body0 || `<b class="text-rose-300">${count}개</b> 계정에`} 「${esc(what)}」을(를) 실행합니다.</div>
         <div class="text-xs">실행하려면 <b class="text-rose-300">${esc(ENV.confirmWord)}</b> 을(를) 직접 입력하세요.</div><input id="env-confirm-word" class="inp w-full" autocomplete="off" />`;
       if (!(await dialog(`${ENV.label} 환경 확인`, body, "실행", "bg-rose-700"))) return false;
       if ($("env-confirm-word").value.trim() !== ENV.confirmWord) { alert("입력이 환경 이름과 다릅니다. 실행하지 않았습니다."); return false; }
