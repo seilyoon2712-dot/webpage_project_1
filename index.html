@@ -424,15 +424,21 @@
     .gb-dots .gb-dot { pointer-events: auto; }
     .gb-dot { width: 6px; height: 6px; border-radius: 9999px; background: #475569; padding: 0; border: 0; }
     .gb-dot.is-on { background: #f0abfc; height: 14px; }
-    .cr-sil svg { filter: grayscale(1) brightness(.22); opacity: .55; }
+    .cr-sil svg, .cr-sil .cr-pic { filter: grayscale(1) brightness(.22); opacity: .55; }
+    .cr-pic { display: block; pointer-events: none; -webkit-touch-callout: none; user-select: none; }
     /* 사용자 12-11 크리티컬: 인벤토리 카드 · 룬 격자 이름 = 그림 안 이름판 없이 모든 칸 아래 HTML 이름(11px · 최대 2줄 · 단어 단위) · 칸 높이 통일(2줄 자리 고정) */
     .cr-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; width: 100%; height: 2.4em; font-size: 11px; line-height: 1.2; font-weight: 700; color: #e2e8f0; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
     .cr-name.is-dim { color: #64748b; }
     html[lang="en"] .cr-name:not(.adj-cname) { -webkit-line-clamp: 3; height: 3.6em; font-size: 10px; letter-spacing: -.02em; } /* 로컬 19: 영어 이름은 세 줄까지 */
-    .cr-icon.cr-g3 svg, .cr-icon.cr-g4 svg { animation: crPulse 2.8s ease-in-out infinite; }
-    .cr-icon.cr-g5 svg, .cr-icon.cr-g6 svg { animation: crPulseHi 2.2s ease-in-out infinite; }
-    @keyframes crPulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.22); } }
-    @keyframes crPulseHi { 0%, 100% { filter: brightness(1) saturate(1); } 50% { filter: brightness(1.35) saturate(1.3); } }
+    /* 등급 빛(T-45): 그림은 두고 위에 얹은 빛의 투명도만 바꾼다(filter 움직임 금지 · 칸마다 다시 그려져 끊긴다). 화면에 보이는 칸(is-in)만 움직인다 */
+    .cr-icon { position: relative; display: block; }
+    .cr-icon.cr-g3::after, .cr-icon.cr-g4::after, .cr-icon.cr-g5::after, .cr-icon.cr-g6::after { content: ""; position: absolute; inset: 0; border-radius: 4px; opacity: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 42%, var(--gl), transparent 78%); box-shadow: 0 0 var(--gs) var(--ge), inset 0 0 5px var(--ge); }
+    .cr-icon.is-rune::after { inset: 1px !important; border-radius: 50% !important; box-shadow: none !important; }
+    .cr-icon.cr-g3 { --gl: rgba(216,180,254,.24); --ge: rgba(192,132,252,.45); --gs: 3px; } .cr-icon.cr-g4 { --gl: rgba(253,186,116,.26); --ge: rgba(251,146,60,.5); --gs: 5px; }
+    .cr-icon.cr-g5 { --gl: rgba(253,230,138,.34); --ge: rgba(250,204,21,.7); --gs: 8px; } .cr-icon.cr-g6 { --gl: rgba(245,208,254,.34); --ge: rgba(244,180,255,.9); --gs: 11px; }
+    .cr-icon.is-in::after { animation: crGlow 2.8s ease-in-out infinite; }
+    .cr-icon.cr-g5.is-in::after, .cr-icon.cr-g6.is-in::after { animation-duration: 2.2s; }
+    @keyframes crGlow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
     .cr-tilt { transition: transform .12s ease-out; transform-style: preserve-3d; }
     .cr-slot { position: relative; perspective: 800px; background: none; border: 0; padding: 0; }
     /* 사용자 12-11: 작은 카드의 이름 = 카드 아래 HTML(11px · 단어 단위 2줄 · 압축 없음) — 뒤집힌 뒤에만 보임 */
@@ -3464,6 +3470,32 @@
       return d.kind === "card" ? cardArtSvg(d, opts) : runeArtSvg(d, opts);
     }
     const MYTH_RB = ["r", "y", "g", "c", "i", "p"].map((k) => getComputedStyle(document.documentElement).getPropertyValue(`--rb-${k}`).trim()); // 신화 테두리 색 순서 = :root --rb-*(이미지로 굽는 곳이 있어 값으로 넣는다)
+    // 목록 · 장착 칸 그림(T-45): (id · 크기)마다 한 번만 만들어 그림 한 장(<img>)으로 쓴다. 부를 때마다 새 번호가 붙는 getCardArt를 주기 갱신 화면에 그대로 넣으면 늘 「바뀜」이 된다. 미보유 = 같은 그림을 CSS로 어둡게
+    const crPics = new Map(); // "id:크기" → { html, im }
+    function crPic(id, w) {
+      const key = id + ":" + w, hit = crPics.get(key);
+      if (hit) return hit.html;
+      const d = CR_DEFS[id];
+      if (!d) return "";
+      let svg = getCardArt(id, { w, noName: true }), W = w, H = Math.round(w * 1.5), pad = 0;
+      if (d.kind === "rune") { pad = 3; W = H = w + pad * 2; const u = 8 + (pad * 116) / w; svg = svg.replace('viewBox="-8 -8 116 116"', `viewBox="${-u} ${-u} ${100 + u * 2} ${100 + u * 2}"`); } // 석판 밖으로 나가는 빛줄기가 잘리지 않게 둘레 3px
+      try {
+        const im = new Image();
+        im.src = URL.createObjectURL(new Blob([svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ').replace(/ width="\d+" height="\d+"/, ` width="${W}" height="${H}"`)], { type: "image/svg+xml" }));
+        const html = `<img class="cr-pic" src="${im.src}" width="${W}" height="${H}" alt="" draggable="false"${pad ? ` style="margin:-${pad}px;max-width:none"` : ""}>`;
+        crPics.set(key, { html, im }); // im = 들고 있어야 다시 열 때 바로 보인다
+        return html;
+      } catch (e) { crPics.set(key, { html: svg }); return svg; }
+    }
+    // 화면에 보이는 칸만 빛이 움직인다
+    const crGlowIO = typeof IntersectionObserver === "function" ? new IntersectionObserver((L) => { for (const e of L) { e.target.__in = e.isIntersecting; e.target.classList.toggle("is-in", e.isIntersecting); } }) : null;
+    function crGlowWatch(root) { // 목록을 다시 그린 뒤 부른다(다시 그리면 is-in이 지워지므로 되살린다)
+      for (const el of root.querySelectorAll(".cr-icon")) {
+        if (!crGlowIO) { el.classList.add("is-in"); continue; }
+        if (el.__in) el.classList.add("is-in");
+        if (!el.__io) { el.__io = true; crGlowIO.observe(el); }
+      }
+    }
     function cardArtSvg(d, { w = 96, anim = false, fxCap = 0, noName = false } = {}) {
       const u = `ca${++crArtSeq}`;
       const g = d.grade;
@@ -11474,7 +11506,7 @@
         const eq = kind === "rune" && (state.sca.runeSlots || []).includes(d.id);
         const canBreak = has && e.lb < CR_LB_MAX && e.n - 1 >= crBreakNeed(e.lb);
         return `<button type="button" onclick="openCrDetail('${d.id}')" class="relative flex flex-col items-center gap-0.5 rounded-lg p-1 bg-slate-900/70 border ${eq ? "border-emerald-400" : "border-slate-700"} hover:border-amber-300" title="${escapeHtml(d.name)}">
-          <span class="${has ? `cr-icon cr-g${d.grade}` : "cr-sil"}">${getCardArt(d.id, { w: kind === "card" ? 52 : 50, noName: true })}</span>
+          <span class="${has ? `cr-icon${kind === "rune" ? " is-rune" : ""} cr-g${d.grade}` : "cr-sil"}">${crPic(d.id, kind === "card" ? 52 : 50)}</span>
           <span class="cr-name${has ? "" : " is-dim"}">${escapeHtml(d.name)}</span>
           <span class="text-[9px] leading-none font-bold ${has ? "text-amber-300" : "text-slate-600"}" style="display:inline-flex;align-items:center;height:13px">${has ? (e.lb > 0 ? `${uiIcon("star", 9)}${e.lb}` : `${uiIcon("starOutline", 9)}0`) : tk("adj.not_owned")}${has && e.n > 1 ? ` <span class="text-slate-400">×${e.n}</span>` : ""}</span>
           ${eq ? `<span class="absolute top-0.5 left-0.5 text-[8px] font-black bg-emerald-500 text-white rounded px-0.5">${tk("adj.equipped")}</span>` : ""}
@@ -11518,7 +11550,7 @@
         const id = slots[i];
         const inner = !open
           ? `<span class="text-[9px] font-bold text-slate-500 leading-tight text-center">${uiIcon("lock", 12)}<br>Lv.${RUNE_SLOT_LEVELS[i - RUNE_SLOT_BASE].toLocaleString()}</span>`
-          : id ? `<span class="cr-icon cr-g${CR_DEFS[id].grade}">${getCardArt(id, { w: 34 })}</span>` : `<span class="${runeCanFill() ? "" : "text-slate-600 "}text-lg">+</span>`;
+          : id ? `<span class="cr-icon is-rune cr-g${CR_DEFS[id].grade}">${crPic(id, 34)}</span>` : `<span class="${runeCanFill() ? "" : "text-slate-600 "}text-lg">+</span>`;
         return `<button type="button" ${open && id ? `onclick="openCrDetail('${id}')"` : "disabled"} class="rune-slot absolute w-[42px] h-[42px] rounded-full flex items-center justify-center border-2 ${open ? (id ? "border-emerald-400 bg-slate-900" : `${runeCanFill() ? "slot-can" : "border-slate-500"} border-dashed bg-slate-900/60`) : "border-slate-800 bg-slate-950/80"}" style="left:${x}px;top:${y}px">${inner}</button>`;
       }).join("");
       return `<div class="relative mx-auto mb-2" style="width:${S}px;height:${S}px">${cells}<div class="absolute inset-0 flex items-center justify-center pointer-events-none"><div class="text-center"><div class="text-xs font-bold text-emerald-300">${tk("inv.rune_equip")}</div><div class="text-[10px] text-slate-400">${tk("inv.slots_n", { n: slots.length, max: n })}</div></div></div></div>`;
@@ -12990,6 +13022,10 @@
       a115: { f: "adj/adj_a115.png", w: 128, h: 128, idle: 4, fill: 0.977, foot: 0.984, cx: 0.465, cut: "adj/adj_a115_3_c.png", cutPad: 16 }, // 태초 · 12-19 컷씬 시트(이동 · 공격) 추가
       a116: { f: "adj/adj_a116.png", w: 128, h: 128, idle: 4, fill: 0.977, foot: 0.984, cx: 0.414, ux: 0.398, cut: "adj/adj_a116_c.png" } // 태초 · 첫밤의 여신(12-19)
     };
+    // 목록용 그림(T-45): 첫 칸만 모은 시트 — 칸 크기마다 한 장(tools/make_adj_sheets.py). 칸이 모두 같은 크기라 어떤 크기로 늘려도 자리가 정수로 떨어진다
+    const ADJ_SHEET_VER = 1, ADJ_SHEET = {}, ADJ_SHEET_N = {}; // id → 시트 안 순번 · 칸 크기 → 칸 수
+    for (const [id, sp] of Object.entries(ADJ_SPRITES)) { ADJ_SHEET[id] = ADJ_SHEET_N[sp.w] || 0; ADJ_SHEET_N[sp.w] = ADJ_SHEET[id] + 1; }
+    const adjSheetUrl = (w) => spriteUrl(`adj/list${ADJ_SHEET_VER}_${w}.png`);
     function adjUiArt(id, o = {}) {
       const d = ADJ_DEFS[id];
       if (!d) return "";
@@ -12997,6 +13033,10 @@
       if (sp) { // 그림이 있는 종: 대기 첫 프레임 · 실루엣 = 같은 그림을 검게
         // 12-22 가운데 맞춤: 보이는 그림의 가로 가운데(ux · 없으면 cx)를 칸 가운데로. 모든 창이 이 함수만 쓴다. 컷씬(o.raw)은 전용 시트와 자리가 같아야 해서 옮기지 않는다
         const s = Math.round((o.w || 60) * 1.2), dx = o.raw ? 0 : Math.round((0.5 - (sp.ux || sp.cx)) * s);
+        if (!o.raw) {
+          const k = ADJ_SHEET[id], x = -(k % 8) * s, y = -Math.floor(k / 8) * s;
+          return `<span class="adj-spr${o.sil ? " is-sil" : ""}" style="${dx ? `position:relative;left:${dx}px;` : ""}width:${s}px;height:${s}px;background-image:url('${adjSheetUrl(sp.w)}');background-size:${s * 8}px ${s * Math.ceil(ADJ_SHEET_N[sp.w] / 8)}px;background-position:${x}px ${y}px" aria-hidden="true"></span>`;
+        }
         return `<span class="adj-spr${o.sil ? " is-sil" : ""}" style="${dx ? `position:relative;left:${dx}px;` : ""}width:${s}px;height:${s}px;background-image:url('${spriteUrl(sp.f)}');background-size:${s * sp.idle}px ${s}px" aria-hidden="true"></span>`;
       }
       const w = Math.round(o.w || 60), h = Math.round((w * 4) / 3), g = d.grade, sil = !!o.sil;
@@ -13945,7 +13985,7 @@
     function equipDotQueue() { if (!equipDotT) equipDotT = setTimeout(() => { equipDotT = 0; equipDotSync(); }, 0); }
     let lastInvDotOn = null;
     // 레드닷 = 개봉할 상자가 남아 있음(창을 열어도 유지) 또는 아직 확인 안 한 새 아이템(창을 열면 꺼짐) — 07-A5 · 또는 채울 수 있는 빈 룬 · 부관 칸(채우거나 장착할 것이 없어지면 꺼짐) — .301
-    function syncInventoryUI() {
+    function syncInventoryUI(dotOnly) {
       const invOpen = activeModalType === "inv" && !document.getElementById("game-modal").classList.contains("hidden");
       if (invOpen) state.sca.invNew = false;
       const hasBox = UNIT_BOXES.some((b) => invCount(b.id) > 0);
@@ -13954,7 +13994,7 @@
         lastInvDotOn = on;
         toggleHidden(document.getElementById("btn-inv-dot"), !on);
       }
-      if (invOpen) renderInventoryBody(document.getElementById("modal-content"));
+      if (invOpen && dotOnly !== true) renderInventoryBody(document.getElementById("modal-content"));
     }
     function afterInventoryChange() {
       invalidateDPSCache();
@@ -15142,8 +15182,27 @@
     window.openAllUnitBoxes = function () {
       openBoxesOrPurify(UNIT_BOXES.map((b) => [b.id, invCount(b.id)]).filter((x) => x[1] > 0));
     };
+    // 카드 · 룬 · 부관 탭에 보이는 것을 정하는 값 전부(T-45). 여기에 없는 값을 화면에 더하면 반드시 이 줄에도 더한다 — 빠지면 바뀌어도 다시 그리지 않는다. 언어는 새로 고쳐야 바뀐다
+    function invGridSig() {
+      const s = state.sca, own = inventoryTab === "adj" ? adjBag() : inventoryTab === "card" ? s.cards : [s.runes, s.runeSlots, s.runePresetActive | 0];
+      return [inventoryTab, spectatingMemberKey || "", s.level || 1, runeCanFill(), adjCanFill(), adjReady, JSON.stringify(own)].join("|");
+    }
+    const invKeep = {}; // 탭 → { sig, html, stick, node }: 다른 탭으로 갈 때 목록 칸을 떼어 두었다가, 내용이 그대로면 그대로 다시 붙인다(다시 만들지 않는다)
     function renderInventoryBody(el) {
       if (!el) return;
+      const grid = inventoryTab === "card" || inventoryTab === "rune" || inventoryTab === "adj", sig = grid ? invGridSig() : "";
+      if (grid && el.__lastHtml && el.__invSig === sig && el.__invHtml === el.__lastHtml) return;
+      const was = el.__invTab, list = el.children[1];
+      if (was && was !== inventoryTab && invKeep[was] && el.__lastHtml && el.__lastHtml === invKeep[was].html && el.children.length === 2) { invKeep[was].node = list; el.replaceChild(document.createElement("div"), list); el.__lastHtml = ""; }
+      el.__invTab = grid ? inventoryTab : "";
+      const keep = grid && invKeep[inventoryTab];
+      if (keep && keep.sig === sig && keep.node) {
+        setHtmlIfChanged(el, keep.stick + "<div></div>");
+        el.replaceChild(keep.node, el.children[1]); keep.node = null;
+        el.__lastHtml = el.__invHtml = keep.html; el.__invSig = sig;
+        crGlowWatch(el);
+        return;
+      }
       const tabs = popTabsRow(INVENTORY_TABS.map((t) => ({ id: t.id, icon: t.id === "adj" ? adjUiTabIcon() : popTabIcon(t.id), label: t.label, on: inventoryTab === t.id, onclick: `selectInventoryTab('${t.id}')`, dot: (t.id === "rune" && runeCanFill()) || (t.id === "adj" && adjCanFill()) ? '<span class="icon-reddot"></span>' : "" }))); // ADJ-UI 훅: 부관 탭 아이콘
       let body, stickX = ""; // 12-17 사용자: 탭 아래 주요 버튼 줄(일괄 돌파 · 모두 열기 등)도 탭과 함께 고정
       if (inventoryTab === "adj") { // ADJ-UI 훅
@@ -15188,7 +15247,10 @@
           ? `<div class="space-y-1.5">${ids.map(row).join("")}</div>`
           : `<div class="text-center text-xs text-slate-500 py-10">${tk("inv.empty")}</div>`;
       }
-      setHtmlIfChanged(el, `<div class="pop-stick mb-2.5">${tabs}${stickX}</div><div class="${inventoryTab === "card" || inventoryTab === "rune" || inventoryTab === "adj" ? "" : "max-h-[60%] overflow-y-auto"}">${body}</div>`); // ADJ-UI 훅: 부관 탭 안쪽 스크롤 없음
+      const stick = `<div class="pop-stick mb-2.5">${tabs}${stickX}</div>`;
+      setHtmlIfChanged(el, `${stick}<div class="${inventoryTab === "card" || inventoryTab === "rune" || inventoryTab === "adj" ? "" : "max-h-[60%] overflow-y-auto"}">${body}</div>`); // ADJ-UI 훅: 부관 탭 안쪽 스크롤 없음
+      el.__invSig = sig; el.__invHtml = el.__lastHtml;
+      if (grid) { invKeep[inventoryTab] = { sig, html: el.__lastHtml, stick, node: null }; crGlowWatch(el); }
     }
 
     // =========================================================================
@@ -25680,15 +25742,22 @@
     const MAP_FLOOR_LOG = [];
     const mapFloorLog = (msg) => { MAP_FLOOR_LOG.push(`${(performance.now() / 1000).toFixed(1)}s ${msg}`); if (MAP_FLOOR_LOG.length > 40) MAP_FLOOR_LOG.shift(); };
     (DIAG_ON ? window : DIAG_SINK).ganghwaMapLog = () => { console.log(MAP_FLOOR_LOG.join("\n")); return MAP_FLOOR_LOG.slice(); };
+    const mapImgs = new Map(); // 받은 그림은 들고 있는다(압축된 채) — 다시 고를 때 새로 받지 않게. 못 받으면 지워 두고 다음에 다시 받는다
     function mapFloorLoadImg(src) {
-      return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error(src)); im.src = src; });
+      if (!mapImgs.has(src)) mapImgs.set(src, new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => { mapImgs.delete(src); rej(new Error(src)); }; im.src = src; }));
+      return mapImgs.get(src);
     }
+    const mapSceneSrc = (n, side) => `assets/maps/scene/m${String(mapArtNo(n)).padStart(2, "0")}_${side}.png`;
+    function mapFloorKeep(key, cv) { // 풀어 둔 그림은 최근 6장만(지금 깔린 맵은 남긴다)
+      mapFloorCache.delete(key); mapFloorCache.set(key, cv);
+      for (const k of mapFloorCache.keys()) { if (mapFloorCache.size <= 6) break; if (k !== mapFloorNo() + mapSide() && k !== key) mapFloorCache.delete(k); }
+    }
+    const MAP_LIN = Float64Array.from({ length: 256 }, (_, v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
     // 바닥만 밝기 낮춤: 위 3할(하늘 · 풍경)은 그대로 두고, 바닥 휘도 95번째 값이 lim 이하가 되게 곱한다(하한 0.7배 — 색이 죽지 않게)
     function mapFloorContrast(cv) {
-      const g = cv.getContext("2d"), w = cv.width, h = cv.height, y0 = Math.round(h * 0.34), d = g.getImageData(0, y0, w, h - y0).data, L = [];
-      const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-      for (let i = 0; i < d.length; i += 4 * 7) L.push(0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2]));
-      L.sort((a, b) => a - b);
+      const g = cv.getContext("2d"), w = cv.width, h = cv.height, y0 = Math.round(h * 0.34), d = g.getImageData(0, y0, w, h - y0).data, L = new Float64Array(Math.ceil(d.length / 28));
+      for (let i = 0, j = 0; i < d.length; i += 4 * 7) L[j++] = 0.2126 * MAP_LIN[d[i]] + 0.7152 * MAP_LIN[d[i + 1]] + 0.0722 * MAP_LIN[d[i + 2]];
+      L.sort();
       const p95 = L[Math.floor(L.length * 0.95)] || 0, lim = 0.3;
       if (p95 <= lim) return 1;
       const k = Math.max(0.7, Math.pow(lim / p95, 1 / 2.2)), c = Math.round(255 * k), gr = g.createLinearGradient(0, h * 0.2, 0, h * 0.36);
@@ -25700,7 +25769,7 @@
     const mapSide = () => (isPortrait ? "p" : "l");
     // 그림 1장 준비 — 전장 배경은 지금 방향, 퍼즐 · 미리보기는 늘 가로 그림
     function mapFloorMake(n, side = "l") {
-      return mapFloorLoadImg(`assets/maps/scene/m${String(mapArtNo(n)).padStart(2, "0")}_${side}.png`).then((im) => {
+      return mapFloorLoadImg(mapSceneSrc(n, side)).then((im) => {
         const cv = document.createElement("canvas");
         cv.width = im.naturalWidth; cv.height = im.naturalHeight;
         cv.getContext("2d").drawImage(im, 0, 0);
@@ -25713,8 +25782,7 @@
       if (mapFloorPending[key]) return mapFloorPending[key];
       mapFloorLog(`build ${key} 시작`);
       const p = mapFloorMake(n, side).then((cv) => {
-        mapFloorCache.set(key, cv);
-        while (mapFloorCache.size > 6) mapFloorCache.delete(mapFloorCache.keys().next().value);
+        mapFloorKeep(key, cv);
         return cv;
       });
       mapFloorPending[key] = p;
@@ -25916,7 +25984,7 @@
         if (n === mapSel && !mapPuzzleWait[n]) {
           mapPuzzleWait[n] = 1;
           mapFloorMake(n).then((cv) => {
-            mapFloorCache.set(n + "l", cv); delete mapPuzzleWait[n];
+            mapFloorKeep(n + "l", cv); delete mapPuzzleWait[n];
             if (mapSel === n && activeModalType === "map" && !document.getElementById("game-modal").classList.contains("hidden")) { mapPopRender(true); mapCardDraw(n); }
           }, () => { setTimeout(() => { delete mapPuzzleWait[n]; if (mapSel === n && activeModalType === "map") mapPopRender(true); }, 5000); });
         }
@@ -33157,7 +33225,7 @@
       if (type === "inv") {
         setText(titleEl, tkL("inv.title", "인벤토리").join(" "));
         state.sca.invNew = false;
-        syncInventoryUI();
+        syncInventoryUI(true); // 점만 — 목록은 바로 아래에서 한 번
         renderInventoryBody(contentEl);
         return;
       }
@@ -33389,15 +33457,45 @@
       const g = cv.getContext("2d"); g.clearRect(0, 0, MAP_BOARD_PX, MAP_BOARD_PX);
       mapDrawNext(g, n, cnt);
     }
+    // 판(T-45): 누른 순간 = 맞춘 조각을 한 덩어리로 오려 한 번에 그린다 → 뒤에서 조각마다 테두리를 두른 판을 한 프레임 4ms씩 만들어 바꿔 놓고, 그 판은 그림과 함께 들고 있는다(최근 4장)
+    const mapPiecePaths = [];
+    function mapPiecesPath(cnt) {
+      const P = new Path2D();
+      for (let i = 0; i < cnt; i++) { if (!mapPiecePaths[i]) { const q = new Path2D(); q.beginPath = () => {}; mapPiecePath(q, MAP_ORDER[i][0], MAP_ORDER[i][1], MAP_BOARD_PX / 16); mapPiecePaths[i] = q; } P.addPath(mapPiecePaths[i]); }
+      return P;
+    }
+    let mapBoardRaf = 0;
+    function mapBoardFine(n, cnt, A) {
+      const c = document.createElement("canvas"); c.width = c.height = MAP_BOARD_PX;
+      const g = c.getContext("2d"); let i = -1;
+      const step = () => {
+        mapBoardRaf = 0;
+        const cv = document.getElementById("map-board");
+        if (!cv || mapAnim || mapSel !== n || mapShown[n] !== cnt || cv.dataset.map !== String(n)) return;
+        const t = performance.now();
+        if (i < 0) { mapDrawBase(g, A, cnt); i = 0; }
+        while (i < cnt && performance.now() - t < 4) mapDrawPiece(g, A, i++);
+        if (i < cnt) { mapBoardRaf = requestAnimationFrame(step); return; }
+        A.__board = { cnt, c };
+        const b = cv.getContext("2d"); b.clearRect(0, 0, MAP_BOARD_PX, MAP_BOARD_PX); b.drawImage(c, 0, 0);
+      };
+      mapBoardRaf = requestAnimationFrame(step);
+    }
     function mapDrawBoard(n, cnt) {
+      cancelAnimationFrame(mapBoardRaf); mapBoardRaf = 0;
       const cv = document.getElementById("map-board"); if (!cv) return;
       const g = cv.getContext("2d"), A = mapArt(n);
       if (!mapAnim) mapFxIdle(n, cnt);
       cv.dataset.map = A ? String(n) : ""; // 확인용: 지금 판에 그린 맵(빈 판 = "")
-      if (!A) { g.clearRect(0, 0, MAP_BOARD_PX, MAP_BOARD_PX); return; } // 준비되면 mapFloorBuild → mapPopRender(true)
+      if (!A) { g.clearRect(0, 0, MAP_BOARD_PX, MAP_BOARD_PX); if (mapValidId(n)) { g.save(); g.globalAlpha = 0.35; const t = mapFloorStandIn(n); g.drawImage(t, (t.width - t.height) / 2, 0, t.height, t.height, 0, 0, MAP_BOARD_PX, MAP_BOARD_PX); g.restore(); } return; } // 작은 그림도 아직이면 그 맵의 두 색만 흐리게(빈 판 없음) · 준비되면 mapPopRender(true)
       if (n === 0 || mapIsPaid(n)) { g.clearRect(0, 0, MAP_BOARD_PX, MAP_BOARD_PX); g.drawImage(A, 0, 0); return; } // 기본 · 유료 맵 = 그림만(퍼즐 줄 없음)
+      if (A.__board && A.__board.cnt === cnt) { g.clearRect(0, 0, MAP_BOARD_PX, MAP_BOARD_PX); g.drawImage(A.__board.c, 0, 0); return; }
       mapDrawBase(g, A, cnt);
-      for (let i = 0; i < cnt; i++) mapDrawPiece(g, A, i);
+      if (!cnt) return;
+      const P = mapPiecesPath(cnt);
+      g.save(); g.clip(P); g.drawImage(A, 0, 0); g.restore();
+      g.strokeStyle = "rgba(2,6,23,0.55)"; g.lineWidth = 1.4; g.stroke(P);
+      if (mapPuzzleCache.get(n) === A && !mapAnim) mapBoardFine(n, cnt, A); // 큰 그림이 왔을 때만
     }
     let mapAnim = null; // 연출 중 상태(mapAnimLock)
     // 끼움 연출: 아래에서 0.32초 떠올라 제자리 → 테두리 빛 + 불티 6개(입자 12개 이하 · 흔들림 없음). 일괄은 45ms 간격 · 화면에 날아오는 건 최대 24개
@@ -33511,6 +33609,7 @@
       return pick;
     }
     function renderMapBody(el) {
+      warmMaps();
       if (mapSel == null) { // 첫 열기(불러온 뒤): 장착 맵이 유료면 유료 탭 · 아니면 퍼즐 맵 규칙
         const cur = getEquippedMapNo();
         if (mapIsPaid(cur)) { mapTab = "paid"; mapSel = cur; } else { mapTab = "puzzle"; mapSel = mapPuzzlePick(); }
@@ -33545,6 +33644,50 @@
       const bd = document.getElementById("map-board");
       mapPopRender(!!bd && bd.dataset.map !== String(mapSel)); // 재진입 · 맵 전환: 판에 그린 맵 ≠ 고른 맵이면 다시(빈 판 포함)
     }
+    // 미리 받기(T-45): 게임에 들어와 5초 뒤부터 브라우저가 한가할 때 하나씩. 첫 화면 · 전투를 늦추지 않게 앞의 것이 끝나야 다음 것을 하고, 못 받으면 넘어간다(열 때 지금처럼 다시 받는다)
+    //  목록 그림 → 장착 · 진행 중인 맵의 큰 그림 → 부관 목록 그림 → 카드 · 룬 그림 굽기(한 번에 3ms까지)
+    const warmIdle = (fn) => (typeof requestIdleCallback === "function" ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 250));
+    const warmKeep = []; // 받은 그림을 들고 있는다
+    const warmImg = (src) => new Promise((r) => { const im = new Image(); im.onload = () => { warmKeep.push(im); r(); }; im.onerror = r; im.src = src; });
+    let warmMapsOn = false;
+    function warmMaps() { // 맵 창을 열면 나머지 큰 그림도 한 장씩
+      if (warmMapsOn) return;
+      warmMapsOn = true;
+      const L = [0, ...MAP_ORDER_LIST, ...MAP_PAID.map((d) => d.id)].map((n) => mapSceneSrc(n, "l")).filter((x) => !mapImgs.has(x));
+      const next = () => {
+        if (!L.length || activeModalType !== "map" || document.getElementById("game-modal").classList.contains("hidden")) { warmMapsOn = false; return; } // 닫으면 멈추고, 다시 열면 남은 것부터
+        mapFloorLoadImg(L.shift()).catch(() => {}).then(() => warmIdle(next));
+      };
+      setTimeout(next, 600); // 고른 맵이 먼저
+    }
+    // 꾸미기 도구(Tailwind)는 처음 보는 클래스가 나오면 그 자리에서 스타일을 새로 만들어 화면 전체에 다시 적용한다(탭을 처음 열 때 멈칫한 원인) → 세 탭이 쓰는 클래스를 보이지 않는 칸 하나에 미리 적어 둔다
+    const warmClasses = () => {
+      const T = new Set(), hs = [crGridHtml("card"), crGridHtml("rune"), adjUiInvHtml()];
+      for (const h of hs) for (const m of (h.head + h.body).matchAll(/class="([^"]*)"/g)) for (const c of m[1].split(/\s+/)) if (c) T.add(c);
+      const el = document.createElement("i");
+      el.className = [...T].join(" "); el.setAttribute("aria-hidden", "true"); el.style.setProperty("display", "none", "important");
+      document.body.appendChild(el);
+    };
+    const warmJobs = [
+      () => { window.mapThumb(0); return mapThumbLoad; },
+      () => mapFloorLoadImg(mapSceneSrc(getEquippedMapNo(), "l")),
+      () => mapFloorLoadImg(mapSceneSrc(mapPuzzlePick(), "l")),
+      ...Object.keys(ADJ_SHEET_N).map((w) => () => warmImg(adjSheetUrl(w))),
+      () => new Promise((done) => {
+        const L = [...CARD_LIST.map((d) => [d.id, 52]), ...RUNE_LIST.map((d) => [d.id, 50]), ...(state.sca.runeSlots || []).map((id) => [id, 34])];
+        const go = () => { const t = performance.now(); while (L.length && performance.now() - t < 3) { const [id, w] = L.pop(); crPic(id, w); const p = crPics.get(id + ":" + w); if (p && p.im) P.push(p.im); } if (L.length) warmIdle(go); else draw(); };
+        // 처음 보일 때 한꺼번에 준비하느라 멈추지 않게 작은 캔버스에 한 번씩 그려 둔다
+        const P = [], g = document.createElement("canvas").getContext("2d");
+        const draw = () => { const im = P.pop(); if (!im) { done(); return; } im.decode().then(() => g.drawImage(im, 0, 0)).catch(() => {}).then(() => warmIdle(draw)); };
+        go();
+      }),
+      warmClasses
+    ];
+    (function warmWait() { // 로그인 · 로비를 지나 게임 화면이 보일 때까지 기다린다
+      if (!state.roomCode || !document.getElementById("lobby-modal").classList.contains("hidden") || !document.getElementById("auth-screen").classList.contains("hidden")) { setTimeout(warmWait, 1500); return; }
+      const next = () => { const j = warmJobs.shift(); if (j) Promise.resolve().then(j).catch(() => {}).then(() => warmIdle(next)); };
+      setTimeout(() => warmIdle(next), 5000);
+    })();
     // 미리보기 카드 = 퍼즐 그림과 같은 그림(mapThumb). 준비 전 = 빈 카드, 준비되면 그 카드만 그린다
     function mapCardDraw(n) {
       const cv = document.querySelector(`#map-list .map-card[data-map="${n}"] canvas`);
@@ -35022,7 +35165,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-25.323";
+    const BUILD_ID = "2026-12-25.324";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
