@@ -5,7 +5,7 @@
 // ── 규칙
 var R = (function () {
   // 며칠째: 종류 수 · 통마다 가려진 수(아래부터) · 언 통. 통은 종류 수 + 빈 통 2, 한 통에 4개
-  var DAY = [null, { k: 4, h: 0, ice: 0 }, { k: 5, h: 1, ice: 0 }, { k: 5, h: 0, ice: 1 }, { k: 6, h: 2, ice: 0 }], CAP = 4, PRANK = [6, 14], WAIT = 4000, MOVES = [0, 22, 22, 26, 28]; // MOVES = 한 판에 옮길 수 있는 횟수(며칠째)
+  var DAY = [null, { k: 4, h: 0, ice: 0 }, { k: 5, h: 1, ice: 0 }, { k: 5, h: 0, ice: 1 }, { k: 6, h: 2, ice: 0 }], CAP = 4, PRANK = [6, 14], WAIT = 4000, MOVES = [0, 24, 24, 28, 29], OLD = [0, 22, 22, 26, 28]; // MOVES = 한 판에 옮길 수 있는 횟수(며칠째) · OLD = .328까지 시작한 판(lim이 없음)의 횟수
   function mix(a, rnd) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function run(t) { var n = 1, l = t.length; if (!l) return 0; while (n < l && t[l - 1 - n] === t[l - 1]) n++; return n; }
   function full(t) { return t.length === CAP && run(t) === CAP; }
@@ -21,7 +21,8 @@ var R = (function () {
     return go(T, ice) ? path : over ? null : false;
   }
   // S = { day, p: 몇째 판(0 · 1), T: 통, T0: 처음 배치, H: 통마다 아직 가려진 수, ice, ice0, gold: 빛나는 종류, tr: 숨은 보물 [통, 아래에서 몇째] · 0 찾음, done: 완성한 차례(종류), mv: 옮긴 수, lf: 이 판의 남은 횟수(되돌려도 돌아오지 않는다), pk: 장난꾼이 온 수, met: 요정을 만남, ask, ex: 더 받은 빈 통, free: 막혀서 받음, paid: 빛나는 종류를 받음(몇째로), hist: 되돌리기, why: 진 이유(문구 이름), end }
-  function fresh(day, rnd) { var S = { day: day, p: -1, end: "" }; deal(S, rnd); return S; }
+  function lim(S) { return S.lim || OLD[S.day]; } // 그 판을 시작할 때의 횟수로 끝까지
+  function fresh(day, rnd) { var S = { day: day, p: -1, end: "", lim: MOVES[day] }; deal(S, rnd); return S; }
   // n번 안에 풀리는지. H = 통마다 가려진 수(가려진 것은 드러난 뒤에 따로 옮겨야 하므로 그만큼 더 센다)
   function easy(T, ice, n, H) {
     var p = solve(T, ice), c = 0; if (!p) return false; T = T.slice(); H = H.slice();
@@ -29,8 +30,8 @@ var R = (function () {
   }
   function deal(S, rnd) {
     var d = DAY[S.day], G = "", T, i, ice, n = 0; for (i = 0; i < d.k; i++) G += (i + "").repeat(CAP);
-    do { var a = mix(G.split(""), rnd); T = []; for (i = 0; i < d.k; i++) T.push(a.slice(i * CAP, i * CAP + CAP).join("")); T.push("", ""); ice = d.ice ? Math.floor(rnd() * d.k) : -1; } while (n++ < 400 && (T.some(full) || !easy(T, ice, MOVES[S.day], T.map(function (t) { return t ? d.h : 0; })))); // 정해진 횟수 안에 풀리는 판만
-    S.p++; S.T = T; S.T0 = T.slice(); S.H = T.map(function (t) { return t ? d.h : 0; }); S.ice = S.ice0 = ice; S.gold = Math.floor(rnd() * d.k); S.tr = [Math.floor(rnd() * d.k), d.h ? Math.floor(rnd() * d.h) : 0]; S.done = ""; S.mv = S.pk = S.ex = S.paid = 0; S.lf = MOVES[S.day]; S.met = S.ask = S.free = false; S.hist = [];
+    do { var a = mix(G.split(""), rnd); T = []; for (i = 0; i < d.k; i++) T.push(a.slice(i * CAP, i * CAP + CAP).join("")); T.push("", ""); ice = d.ice ? Math.floor(rnd() * d.k) : -1; } while (n++ < 400 && (T.some(full) || !easy(T, ice, lim(S), T.map(function (t) { return t ? d.h : 0; })))); // 정해진 횟수 안에 풀리는 판만
+    S.p++; S.T = T; S.T0 = T.slice(); S.H = T.map(function (t) { return t ? d.h : 0; }); S.ice = S.ice0 = ice; S.gold = Math.floor(rnd() * d.k); S.tr = [Math.floor(rnd() * d.k), d.h ? Math.floor(rnd() * d.h) : 0]; S.done = ""; S.mv = S.pk = S.ex = S.paid = 0; S.lf = lim(S); S.met = S.ask = S.free = false; S.hist = [];
   }
   function snap(S) { return [S.T.join("|"), S.ice, S.done, S.mv]; }
   function back(S, h) { S.T = h[0].split("|"); while (S.T.length < S.T0.length + S.ex) S.T.push(""); S.ice = h[1]; S.done = h[2]; S.mv = h[3]; }

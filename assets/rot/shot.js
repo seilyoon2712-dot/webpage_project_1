@@ -16,7 +16,7 @@ var R = (function () {
       T = L.map(function (p, i) { var q = pos(p[0], p[1]); return { k: "dddddbbr"[i], x: Math.round(q[0] + (rnd() - 0.5) * 10), y: Math.round(q[1] + (rnd() - 0.5) * 10), h: [2, 2, 1, 1, 1, 1, 1, 2][i] }; });
     } while (z++ < 80 && (L.length < 8 || [5, 6].some(function (b) { return !T.some(function (t, j) { return j !== b && near(T[b], t); }); }))); // 폭탄통 옆에는 늘 무언가 있다
     rock.forEach(function (p) { var q = pos(p[0], p[1]); T.push({ k: "o", x: Math.round(q[0]), y: Math.round(q[1]), h: 3 }); }); T.forEach(function (t) { t.m = t.h; });
-    return { day: day, n: 0, max: 8, T: T, sp: 0, ask: false, tg: false, a: 0, end: "" };
+    return { day: day, n: 0, max: day === 3 ? 9 : 8, T: T, sp: 0, ask: false, tg: false, a: 0, end: "" };
   }
   function near(a, b) { var x = a.x - b.x, y = a.y - b.y; return x * x + y * y < NEAR * NEAR; }
   function left(S) { return S.max - S.n; }
