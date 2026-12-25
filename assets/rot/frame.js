@@ -12,7 +12,8 @@
     { id: "mine", name: { ko: "잠든 보스", en: "Sleeping Boss", "zh-Hans": "沉睡的首领", "zh-Hant": "沉睡的首領", ja: "眠れるボス" } },
     { id: "stack", name: { ko: "상자 쌓기", en: "Box Stacking", "zh-Hans": "叠宝箱", "zh-Hant": "疊寶箱", ja: "箱つみ" } },
     { id: "spot", name: { ko: "다른 곳 찾기", en: "Spot the Changes", "zh-Hans": "寻找不同之处", "zh-Hant": "尋找不同之處", ja: "ちがう所さがし" } },
-    { id: "sort", name: { ko: "크리스탈 정리", en: "Crystal Tidy-Up", "zh-Hans": "水晶整理", "zh-Hant": "水晶整理", ja: "クリスタル整理" } }
+    { id: "sort", name: { ko: "크리스탈 정리", en: "Crystal Tidy-Up", "zh-Hans": "水晶整理", "zh-Hant": "水晶整理", ja: "クリスタル整理" } },
+    { id: "shot", name: { ko: "튕겨 쏘기", en: "Bouncing Shots", "zh-Hans": "弹射打靶", "zh-Hant": "彈射打靶", ja: "はね返しショット" } }
   ];
   // 도중 보상 종류 → 실제로 주는 것(지시서 64 · 65). 바깥(게임 · 관리자)이 gift()로 읽는다 — 미니게임은 종류 이름만 안다
   //  per = 알린 n마다 하나(max까지) · one = 2배가 붙지 않음
