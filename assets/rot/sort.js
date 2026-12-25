@@ -1,11 +1,11 @@
-// 로테이션 이벤트 미니게임 「크리스탈 정리」(콘텐츠 03 §3-6). 맨 위 크리스탈을 옮겨 통마다 한 종류만 모은다. 2판 · 실패 없음
+// 로테이션 이벤트 미니게임 「크리스탈 정리」(콘텐츠 03 §3-6). 맨 위 크리스탈을 옮겨 통마다 한 종류만 모은다. 2판 · 판마다 정해진 횟수 안에
 //  R = 규칙(화면 없음 · 자동 판 시험용) · create = 화면. 저장은 난수를 쓴 직후 · 보여 주기 전에 한다
 (() => {
 "use strict";
 // ── 규칙
 var R = (function () {
   // 며칠째: 종류 수 · 통마다 가려진 수(아래부터) · 언 통. 통은 종류 수 + 빈 통 2, 한 통에 4개
-  var DAY = [null, { k: 4, h: 0, ice: 0 }, { k: 5, h: 1, ice: 0 }, { k: 5, h: 0, ice: 1 }, { k: 6, h: 2, ice: 0 }], CAP = 4, PRANK = [6, 14], WAIT = 4000;
+  var DAY = [null, { k: 4, h: 0, ice: 0 }, { k: 5, h: 1, ice: 0 }, { k: 5, h: 0, ice: 1 }, { k: 6, h: 2, ice: 0 }], CAP = 4, PRANK = [6, 14], WAIT = 4000, MOVES = [0, 22, 22, 26, 28]; // MOVES = 한 판에 옮길 수 있는 횟수(며칠째)
   function mix(a, rnd) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function run(t) { var n = 1, l = t.length; if (!l) return 0; while (n < l && t[l - 1 - n] === t[l - 1]) n++; return n; }
   function full(t) { return t.length === CAP && run(t) === CAP; }
@@ -20,12 +20,17 @@ var R = (function () {
     }
     return go(T, ice) ? path : over ? null : false;
   }
-  // S = { day, p: 몇째 판(0 · 1), T: 통, T0: 처음 배치, H: 통마다 아직 가려진 수, ice, ice0, gold: 빛나는 종류, tr: 숨은 보물 [통, 아래에서 몇째] · 0 찾음, done: 완성한 차례(종류), mv: 옮긴 수, pk: 장난꾼이 온 수, met: 요정을 만남, ask, ex: 더 받은 빈 통, free: 막혀서 받음, paid: 빛나는 종류를 받음(몇째로), hist: 되돌리기, end }
+  // S = { day, p: 몇째 판(0 · 1), T: 통, T0: 처음 배치, H: 통마다 아직 가려진 수, ice, ice0, gold: 빛나는 종류, tr: 숨은 보물 [통, 아래에서 몇째] · 0 찾음, done: 완성한 차례(종류), mv: 옮긴 수, lf: 이 판의 남은 횟수(되돌려도 돌아오지 않는다), pk: 장난꾼이 온 수, met: 요정을 만남, ask, ex: 더 받은 빈 통, free: 막혀서 받음, paid: 빛나는 종류를 받음(몇째로), hist: 되돌리기, why: 진 이유(문구 이름), end }
   function fresh(day, rnd) { var S = { day: day, p: -1, end: "" }; deal(S, rnd); return S; }
+  // n번 안에 풀리는지. H = 통마다 가려진 수(가려진 것은 드러난 뒤에 따로 옮겨야 하므로 그만큼 더 센다)
+  function easy(T, ice, n, H) {
+    var p = solve(T, ice), c = 0; if (!p) return false; T = T.slice(); H = H.slice();
+    p.forEach(function (m) { var a = m[0], b = m[1], w = m[2], k; while (w > 0) { k = Math.min(w, T[a].length - H[a]); T[b] += T[a].slice(-k); T[a] = T[a].slice(0, -k); if (H[a] && H[a] >= T[a].length) H[a] = Math.max(0, T[a].length - 1); w -= k; c++; } }); return c <= n;
+  }
   function deal(S, rnd) {
     var d = DAY[S.day], G = "", T, i, ice, n = 0; for (i = 0; i < d.k; i++) G += (i + "").repeat(CAP);
-    do { var a = mix(G.split(""), rnd); T = []; for (i = 0; i < d.k; i++) T.push(a.slice(i * CAP, i * CAP + CAP).join("")); T.push("", ""); ice = d.ice ? Math.floor(rnd() * d.k) : -1; } while (n++ < 60 && (T.some(full) || !solve(T, ice)));
-    S.p++; S.T = T; S.T0 = T.slice(); S.H = T.map(function (t) { return t ? d.h : 0; }); S.ice = S.ice0 = ice; S.gold = Math.floor(rnd() * d.k); S.tr = [Math.floor(rnd() * d.k), d.h ? Math.floor(rnd() * d.h) : 0]; S.done = ""; S.mv = S.pk = S.ex = S.paid = 0; S.met = S.ask = S.free = false; S.hist = [];
+    do { var a = mix(G.split(""), rnd); T = []; for (i = 0; i < d.k; i++) T.push(a.slice(i * CAP, i * CAP + CAP).join("")); T.push("", ""); ice = d.ice ? Math.floor(rnd() * d.k) : -1; } while (n++ < 400 && (T.some(full) || !easy(T, ice, MOVES[S.day], T.map(function (t) { return t ? d.h : 0; })))); // 정해진 횟수 안에 풀리는 판만
+    S.p++; S.T = T; S.T0 = T.slice(); S.H = T.map(function (t) { return t ? d.h : 0; }); S.ice = S.ice0 = ice; S.gold = Math.floor(rnd() * d.k); S.tr = [Math.floor(rnd() * d.k), d.h ? Math.floor(rnd() * d.h) : 0]; S.done = ""; S.mv = S.pk = S.ex = S.paid = 0; S.lf = MOVES[S.day]; S.met = S.ask = S.free = false; S.hist = [];
   }
   function snap(S) { return [S.T.join("|"), S.ice, S.done, S.mv]; }
   function back(S, h) { S.T = h[0].split("|"); while (S.T.length < S.T0.length + S.ex) S.T.push(""); S.ice = h[1]; S.done = h[2]; S.mv = h[3]; }
@@ -36,11 +41,12 @@ var R = (function () {
   // 옮기기: 맨 위와 이어진 같은 종류를 들어가는 만큼 함께. 일어난 일 목록
   function move(S, a, b, rnd) {
     if (!lift(S, a) || S.T[b] == null || !fits(S, a, b)) return null; var n = Math.min(many(S, a), CAP - S.T[b].length), g = S.T[a].slice(-1), ev = [{ t: "move", a: a, b: b, n: n }]; S.hist.push(snap(S)); if (S.hist.length > 80) S.hist.shift();
-    S.T[b] += S.T[a].slice(-n); S.T[a] = S.T[a].slice(0, -n); S.mv++;
+    S.T[b] += S.T[a].slice(-n); S.T[a] = S.T[a].slice(0, -n); S.mv++; S.lf--;
     if (S.H[a] && S.H[a] >= S.T[a].length) { S.H[a] = S.T[a].length - 1; ev.push({ t: "show", a: a }); }
     if (full(S.T[b])) { if (S.H[b]) { S.H[b] = 0; ev.push({ t: "show", a: b }); } S.done += g; ev.push({ t: "done", a: b, g: +g }); if (+g === S.gold && !S.paid) { S.paid = S.done.length; ev.push({ t: "gold", a: b, name: "g" + S.p, kind: S.paid === 1 ? "core4" : S.paid === 2 ? "core2" : "core1" }); } if (S.ice >= 0) { ev.push({ t: "thaw", a: S.ice }); S.ice = -1; } }
     [a, b].forEach(function (t) { if (S.tr && S.tr[0] === t && (full(S.T[t]) || S.T[t].length <= S.tr[1] + 1)) { var q = rnd(); ev.push({ t: "treasure", a: t, i: S.tr[1], name: "t" + S.p, kind: q < 0.7 ? "core1" : q < 0.9 ? "core2" : "core6" }); S.tr = 0; } });
     if (S.done.length === DAY[S.day].k) { if (S.p) { S.end = "win"; ev.push({ t: "end" }); } else { var o = { t: "board", T: S.T, done: S.done }; deal(S, rnd); ev.push(o); } return ev; }
+    if (S.lf <= 0) return lost(S, "why", ev);
     if (S.done.length && !S.met) { S.met = S.ask = true; ev.push({ t: "ask" }); return ev; }
     if (S.pk < PRANK.length && S.mv >= PRANK[S.pk]) prank(S, rnd, ev); return stuck(S, ev);
   }
@@ -48,16 +54,17 @@ var R = (function () {
   // 장난꾼: 두 통의 맨 위를 바꾼다. 바꿔도 풀리는 자리만 · 되돌리기는 여기서 끊긴다
   function prank(S, rnd, ev) {
     var P = [], a, b; for (a = 0; a < S.T.length; a++) for (b = a + 1; b < S.T.length; b++) if (lift(S, a) && lift(S, b) && S.T[a].slice(-1) !== S.T[b].slice(-1)) P.push([a, b]); P = mix(P, rnd);
-    for (var i = 0; i < P.length && i < 8; i++) { var U = swap(S.T, P[i][0], P[i][1]); if (full(U[P[i][0]]) || full(U[P[i][1]]) || !solve(U, S.ice)) continue; S.T = U; S.pk++; S.hist = []; ev.push({ t: "prank", a: P[i][0], b: P[i][1] }); return; }
+    for (var i = 0; i < P.length && i < 8; i++) { var U = swap(S.T, P[i][0], P[i][1]); if (full(U[P[i][0]]) || full(U[P[i][1]]) || !easy(U, S.ice, S.lf, S.H)) continue; S.T = U; S.pk++; S.hist = []; ev.push({ t: "prank", a: P[i][0], b: P[i][1] }); return; }
   }
-  // 막힘: 무엇을 해도 통을 더 완성할 수 없다. 판마다 한 번 빈 통을 그냥 준다
+  function lost(S, why, ev) { S.end = "lose"; S.why = why; ev.push({ t: "lose" }); return ev; }
+  // 막힘: 무엇을 해도 통을 더 완성할 수 없다. 판마다 한 번 빈 통을 그냥 주고, 그것까지 쓰고 또 막히면 실패
   function jam(S) { return !S.ask && !S.end && solve(S.T, S.ice, 1) === false; }
-  function stuck(S, ev) { if (!S.free && jam(S)) { S.free = true; more(S); ev.push({ t: "free" }); } return ev; }
+  function stuck(S, ev) { if (jam(S)) { if (S.free) return lost(S, "why2", ev); S.free = true; more(S); ev.push({ t: "free" }); } return ev; }
   function more(S) { S.ex++; S.T.push(""); S.H.push(0); }
   function choose(S, tube, rnd) { if (!S.ask) return null; S.ask = false; var ev = []; if (tube) { more(S); ev.push({ t: "tube" }); } else ev.push({ t: "coin", name: "f" + S.p, kind: "core1" }); return stuck(S, ev); }
   function undo(S) { if (S.ask || S.end || !S.hist.length) return false; back(S, S.hist.pop()); return true; }
   function reset(S) { if (S.ask || S.end || !S.mv) return false; S.hist.push(snap(S)); back(S, [S.T0.join("|"), S.ice0, "", 0]); return true; } // 처음부터도 되돌릴 수 있다. 받은 빈 통 · 본 물음표는 그대로
-  return { DAY: DAY, CAP: CAP, full: full, run: run, many: many, solve: solve, fresh: fresh, lift: lift, fits: fits, targets: targets, move: move, choose: choose, undo: undo, reset: reset, jam: jam };
+  return { MOVES: MOVES, DAY: DAY, CAP: CAP, full: full, run: run, many: many, solve: solve, fresh: fresh, lift: lift, fits: fits, targets: targets, move: move, choose: choose, undo: undo, reset: reset, jam: jam, easy: easy };
 })();
 
 RotFrame.define({
@@ -107,7 +114,6 @@ RotFrame.define({
 .b>.lz{height:36px;margin-right:9px}.b>em{margin-left:9px;font-style:normal;font-size:21px;color:#ffe08a}.b:disabled>em,.b:disabled>.lz{opacity:.55}
 .hp div>img{flex:none;width:46px;height:46px;image-rendering:pixelated}.hp s{flex:none;width:46px;height:46px;display:flex;align-items:center;justify-content:center}.hp s svg{width:36px;height:36px}.hp .ft{margin:10px 0 0;padding-top:10px;border-top:1px solid rgba(124,156,240,.25)}
 @media (max-width:350px){.gf>button{width:132px;height:176px}.gf canvas{height:146px}}
-.b.is-hint{animation:p-hint 1.1s ease-in-out infinite}@keyframes p-hint{50%{filter:brightness(1.45)}}
 .is-wide .gf{padding-top:46px}.is-wide .gf>button{width:150px;height:calc(100% - 10px);max-height:180px;flex-direction:row}.is-wide .gf canvas{height:88%}.is-wide .gf i,.is-wide .gf svg{width:56px;height:56px}`,
   text: {
     start: { ko: "시작", en: "Start", "zh-Hans": "开始", "zh-Hant": "開始", ja: "スタート" },
@@ -117,11 +123,16 @@ RotFrame.define({
     g_tube: { ko: "빈 통 1개", en: "1 empty tube", "zh-Hans": "空瓶1个", "zh-Hant": "空瓶1個", ja: "空のびん1本" },
     g_core: { ko: "펫 코어 1개", en: "1 Pet Core", "zh-Hans": "宠物核心1个", "zh-Hant": "寵物核心1個", ja: "ペットコア1個" },
     take: { ko: "받기", en: "Claim", "zh-Hans": "领取", "zh-Hant": "領取", ja: "受け取る" },
-    again: { ko: "다시 하기", en: "Try again", "zh-Hans": "再来一次", "zh-Hant": "再來一次", ja: "もう一度" },
+    lose: { ko: "실패", en: "Failed", "zh-Hans": "失败", "zh-Hant": "失敗", ja: "失敗" },
+    ok: { ko: "확인", en: "OK", "zh-Hans": "确定", "zh-Hant": "確定", ja: "OK" },
+    why: { ko: "옮길 수 있는 횟수를 다 썼어요", en: "You're out of moves", "zh-Hans": "移动次数用完了", "zh-Hant": "移動次數用完了", ja: "動かせる回数を使い切りました" },
+    why2: { ko: "더 정리할 수 없어요", en: "Nothing more can be sorted", "zh-Hans": "已无法继续整理", "zh-Hant": "已無法繼續整理", ja: "これ以上整理できません" },
+    h_undo: { ko: "되돌려도 쓴 횟수는 돌아오지 않아요.", en: "Undo doesn't give back the moves you used.", "zh-Hans": "撤销后，已用的次数不会恢复。", "zh-Hant": "復原後，已用的次數不會恢復。", ja: "元に戻しても、使った回数は戻りません。" },
+    moves: { ko: "남은 횟수", en: "Moves Left", "zh-Hans": "剩余次数", "zh-Hant": "剩餘次數", ja: "残り回数" },
     clear: { ko: "클리어", en: "Clear", "zh-Hans": "通关", "zh-Hant": "通關", ja: "クリア" },
     help: { ko: "도움말", en: "Help", "zh-Hans": "帮助", "zh-Hant": "說明", ja: "ヘルプ" },
     close: { ko: "닫기", en: "Close", "zh-Hans": "关闭", "zh-Hant": "關閉", ja: "閉じる" },
-    h_top: { ko: "맨 위 크리스탈은 빈 통이나 같은 종류 위로만 옮길 수 있어요. 통마다 한 종류 4개씩 모아요. 2판을 정리하면 클리어. 실패는 없어요.", en: "Move the top crystal onto an empty tube or a matching one. Fill each tube with 4 of a kind. Tidy 2 boards to clear. You can't fail.", "zh-Hans": "最上面的水晶只能移到空瓶或同类水晶上。每瓶集齐4个同类。整理完2局即可通关，不会失败。", "zh-Hant": "最上面的水晶只能移到空瓶或同類水晶上。每瓶集齊4個同類。整理完2局即可通關，不會失敗。", ja: "一番上のクリスタルは、空のびんか同じ種類の上にだけ移せます。びんごとに同じ種類を4個。2面を整理するとクリア。失敗はありません。" },
+    h_top: { ko: "맨 위 크리스탈은 빈 통이나 같은 종류 위로만 옮길 수 있어요. 통마다 한 종류 4개씩 모아요. 정해진 횟수 안에 2판을 정리하면 클리어. 횟수를 다 쓰면 실패.", en: "Move the top crystal onto an empty tube or a matching one. Fill each tube with 4 of a kind. Tidy 2 boards within the set number of moves to clear. If you run out of moves, you fail.", "zh-Hans": "最上面的水晶只能移到空瓶或同类水晶上。每瓶集齐4个同类。在规定次数内整理完2局即可通关，次数用完则失败。", "zh-Hant": "最上面的水晶只能移到空瓶或同類水晶上。每瓶集齊4個同類。在規定次數內整理完2局即可通關，次數用完則失敗。", ja: "一番上のクリスタルは、空のびんか同じ種類の上にだけ移せます。びんごとに同じ種類を4個。決められた回数以内に2面を整理するとクリア。回数を使い切ると失敗。" },
     n_clear: { ko: "클리어 보상", en: "Clear Reward", "zh-Hans": "通关奖励", "zh-Hant": "通關獎勵", ja: "クリア報酬" }, d_clear: { ko: "아래 중 하나를 받아요. 카드 · 룬 티켓 1~3장(50%) · 유닛 상자 2~5개(40%) · 크레딧 1(10%)", en: "You get one of these: 1–3 Card · Rune Tickets (50%), 2–5 Unit Boxes (40%), or 1 Credit (10%).", "zh-Hans": "获得以下其中一种：卡牌 · 符文券1~3张(50%) · 单位宝箱2~5个(40%) · 信用点1(10%)", "zh-Hant": "獲得以下其中一種：卡牌 · 符文券1~3張(50%) · 單位寶箱2~5個(40%) · 信用點1(10%)", ja: "次のどれか1つをもらえます。カード・ルーンチケット1〜3枚(50%)・兵力の箱2〜5個(40%)・クレジット1(10%)" },
     n_gold: { ko: "빛나는 종류", en: "Glowing Crystal", "zh-Hans": "发光的水晶", "zh-Hant": "發光的水晶", ja: "光る種類" }, d_gold: { ko: "빛나는 종류를 먼저 완성할수록 펫 코어를 많이 받아요. 첫 번째 4개 · 두 번째 2개 · 그 뒤 1개", en: "Finish this kind before the others to get more Pet Cores. 1st: 4, 2nd: 2, later: 1", "zh-Hans": "越先完成这一种，获得的宠物核心越多。第1个完成4个 · 第2个2个 · 之后1个", "zh-Hant": "越先完成這一種，獲得的寵物核心越多。第1個完成4個 · 第2個2個 · 之後1個", ja: "光る種類を先に完成するほど、ペットコアを多くもらえます。1番目4個・2番目2個・その後1個" },
     n_fay: { ko: "요정", en: "Fairy", "zh-Hans": "精灵", "zh-Hant": "精靈", ja: "妖精" }, d_fay: { ko: "판마다 첫 통을 완성하면 나와요. 빈 통 1개와 펫 코어 1개 중 하나를 골라요.", en: "Appears when you finish the first tube on each board. Pick 1 empty tube or 1 Pet Core.", "zh-Hans": "每局完成第一瓶时出现。从空瓶1个和宠物核心1个中选择一个。", "zh-Hant": "每局完成第一瓶時出現。從空瓶1個和寵物核心1個中選擇一個。", ja: "面ごとに最初のびんを完成すると出ます。空のびん1本かペットコア1個のどちらかを選びます。" },
@@ -130,7 +141,7 @@ RotFrame.define({
     n_bat: { ko: "장난꾼", en: "Prankster", "zh-Hans": "捣蛋鬼", "zh-Hant": "搗蛋鬼", ja: "いたずら者" }, d_bat: { ko: "가끔 나타나 두 통의 맨 위를 바꿔요. 그때까지 옮긴 것은 되돌릴 수 없어요.", en: "Sometimes swaps the top crystals of two tubes. You can't undo it or any move before it.", "zh-Hans": "有时会出现，交换两瓶最上面的水晶。这次交换和之前的移动都无法撤销。", "zh-Hant": "有時會出現，交換兩瓶最上面的水晶。這次交換和之前的移動都無法復原。", ja: "ときどき現れて、2本のびんの一番上を入れかえます。それまでの移動も元に戻せません。" },
     n_qm: { ko: "물음표", en: "Question Mark", "zh-Hans": "问号", "zh-Hant": "問號", ja: "はてな" }, d_qm: { ko: "종류가 가려진 크리스탈이에요. 맨 위로 오면 종류가 보여요. 2일째와 4일째에 나와요.", en: "A crystal whose kind is hidden. You can see it once it reaches the top. Appears on days 2 and 4.", "zh-Hans": "看不到种类的水晶。到最上面时就会显示种类。第2天和第4天出现。", "zh-Hant": "看不到種類的水晶。到最上面時就會顯示種類。第2天和第4天出現。", ja: "種類がかくれたクリスタルです。一番上に来ると種類が見えます。2日目と4日目に出ます。" },
     n_ice: { ko: "언 통", en: "Frozen Tube", "zh-Hans": "冰冻的瓶子", "zh-Hant": "冰凍的瓶子", ja: "こおったびん" }, d_ice: { ko: "얼어 있는 통은 쓸 수 없어요. 다른 통을 완성하면 녹아요. 3일째에 판마다 하나 나와요.", en: "You can't use a frozen tube. Finish another tube to thaw it. On day 3, one appears on each board.", "zh-Hans": "冰冻的瓶子无法使用。完成另一瓶就会解冻。第3天每局出现一个。", "zh-Hant": "冰凍的瓶子無法使用。完成另一瓶就會解凍。第3天每局出現一個。", ja: "こおったびんは使えません。別のびんを完成するととけます。3日目は面ごとに1本出ます。" },
-    h_free: { ko: "더 완성할 수 없으면 빈 통 1개를 줘요(판마다 한 번).", en: "If you can't finish any more tubes, you get 1 empty tube (once per board).", "zh-Hans": "无法再完成任何瓶子时，获得空瓶1个（每局1次）。", "zh-Hant": "無法再完成任何瓶子時，獲得空瓶1個（每局1次）。", ja: "これ以上完成できないときは、空のびんを1本もらえます(面ごとに1回)。" }
+    h_free: { ko: "더 완성할 수 없으면 빈 통 1개를 줘요(판마다 한 번). 그래도 안 되면 실패.", en: "If you can't finish any more tubes, you get 1 empty tube (once per board). If you still can't, you fail.", "zh-Hans": "无法再完成任何瓶子时，获得空瓶1个（每局1次）。仍然无法完成则失败。", "zh-Hant": "無法再完成任何瓶子時，獲得空瓶1個（每局1次）。仍然無法完成則失敗。", ja: "これ以上完成できないときは、空のびんを1本もらえます(面ごとに1回)。それでもできなければ失敗。" }
   },
   create(ctx) {
   var day = ctx.day, clk = 0, TL = [], CAP = R.CAP;
@@ -281,6 +292,7 @@ RotFrame.define({
       else if (e.t === "prank") { lock(1); at(t + 80, 1, null, function () { prank(e); }); }
       else if (e.t === "ask") { lock(1); at(t + 380, 1, null, picks); }
       else if (e.t === "free") { lock(1); at(t + (ev.some(function (v) { return v.t === "prank"; }) ? 1500 : 200), 1, null, gift); }
+      else if (e.t === "lose") { lock(1); at(t + 300, 1, null, lose); }
       else if (e.t === "board") { lock(1); at(t + 300, 1, null, cheer); at(t + 900, 1, null, next); }
       else if (e.t === "end") { lock(1); at(t + 300, 1, null, cheer); at(t + 850, 1, null, finish); }
     });
@@ -308,19 +320,20 @@ RotFrame.define({
     [].forEach.call(gf.children, function (b, i) { b.onclick = function () { pickOne(b, i); }; });
   }
   function pickOne(b, i) { if (busy || !S.ask || gf.classList.contains("is-off")) return; lock(1); gf.classList.add("is-off"); b.classList.add("on"); var ev = keep(R.choose(S, i === 0, ctx.rand)), f = L.fay, r = b.getBoundingClientRect(), a = st.getBoundingClientRect(), x = ((r.left + r.width / 2 - a.left) / SW) * VW, y = ((r.top + r.height / 2 - a.top) / SW) * VW; if (ev[0].r) at(200, 1, null, function () { fly(ev[0].r, x, y); });
-    at(260, 260, function (q) { L.dim = 0.62 * (1 - q); if (f) f.a = 1 - q; }, function () { gf.classList.add("hidden"); L.dim = 0; L.fay = null; set("play"); if (i === 0) { grow(); at(420, 1, null, function () { lock(0); }); } else if (ev[1]) gift(); else lock(0); }); }
+    at(260, 260, function (q) { L.dim = 0.62 * (1 - q); if (f) f.a = 1 - q; }, function () { gf.classList.add("hidden"); L.dim = 0; L.fay = null; set("play"); if (i === 0) { grow(); at(420, 1, null, function () { if (S.end) lose(); else lock(0); }); } else if (S.end) lose(); else if (ev[1]) gift(); else lock(0); }); }
 
   function prize(r, x, y, big) { if (!r || !r.length) return; pz.className = "pz is-" + big; pz.style.left = (Math.min(VW - 56, Math.max(56, x)) / VW) * 100 + "%"; pz.style.top = (Math.max(34, y) / VH) * 100 + "%"; pz.innerHTML = r.map(function (q) { return "<span>" + q.icon + "<b>" + (q.amount || 1).toLocaleString() + "</b></span>"; }).join(""); }
 
   // ── 정해진 것을 먼저 저장하고, 받을 보상을 알린 뒤에 보여 준다. 수량은 돌려받은 것만 쓴다
   function where(x, y) { return { x: st.offsetLeft + (x / VW) * SW, y: st.offsetTop + (y / VW) * SW }; }
-  function keep(ev) { ctx.save(S); ev.forEach(function (e) { if (e.kind) e.r = ctx.give(e.name, e.kind, { at: where(e.a == null ? VW / 2 : L.P[e.a].x, e.a == null ? VH / 2 : top(e.a)) }) || []; }); return ev; }
+  function keep(ev) { ctx.save(S); ev.forEach(function (e) { if (e.kind) e.r = ctx.give(e.name, e.kind, { at: where(e.a == null ? VW / 2 : L.P[e.a].x, e.a == null ? VH / 2 : top(e.a)) }) || []; }); if (S.end === "lose") ctx.fail(); return ev; }
 
   // ── 버튼
   function set(m) {
-    mode = m; var play = m === "play", h = m === "start" ? "<span>" + ctx.t("start") + '</span><i><img src="' + ctx.url("key") + '" alt="">1</i>' : play ? "<span>" + ctx.t("undo") + "</span>" : m === "off" && end === "win" ? '<img src="' + ctx.url("ic_ok") + '" alt="' + ctx.t("clear") + '">' : "<span>" + ctx.t(m === "off" ? "again" : m) + "</span>";
-    btn.classList.toggle("is-gold", m === "take"); btn.disabled = m === "off" || m === "pick" || (play && (!S.hist.length || !!S.end)); b2.classList.toggle("hidden", !play); b2.disabled = !S.mv || !!S.end; btn.classList.toggle("is-hint", play && !btn.disabled && !busy && S.free && R.jam(S)); if (btn.__h !== h) btn.innerHTML = btn.__h = h;
+    mode = m; var play = m === "play", h = m === "start" ? "<span>" + ctx.t("start") + '</span><i><img src="' + ctx.url("key") + '" alt="">1</i>' : play ? "<span>" + ctx.t("undo") + "</span>" : m === "off" && end === "win" ? '<img src="' + ctx.url("ic_ok") + '" alt="' + ctx.t("clear") + '">' : "<span>" + ctx.t(m === "off" ? "ok" : m) + "</span>";
+    btn.classList.toggle("is-gold", m === "take"); btn.disabled = m === "off" || m === "pick" || (play && (!S.hist.length || !!S.end)); b2.classList.toggle("hidden", !play); b2.disabled = !S.mv || !!S.end; count(); if (btn.__h !== h) btn.innerHTML = btn.__h = h;
   }
+  function count() { var n = Math.max(0, S.lf); tm.classList.toggle("hidden", mode === "start"); tm.classList.toggle("is-low", n <= 5); var h = "<span>" + ctx.t("moves") + "</span><b>" + n + "</b>"; if (tm.__h !== h) tm.innerHTML = tm.__h = h; } // 판 위의 남은 횟수
   function rewind(f) { if (busy) return; if (mode !== "play" || !f(S)) return; TL = []; pz.classList.add("hidden"); L.bits = []; L.flip = {}; L.fall = L.thaw = L.chest = L.nope = null; L.hot = 0; ctx.save(S); Z = clone(S); L.P = lay(Z.T.length); morph(f === R.reset ? 16 : 40, 260); corks(); set("play"); draw(); }
   var sum = {}, off = null;
   function chip(w, ic) { var e = tray.querySelector('[data-w="' + w + '"]'); if (!e) { e = document.createElement("span"); e.dataset.w = w; e.className = "wait"; e.innerHTML = (w === "credit" ? ic : BAGIC) + "<b>0</b>"; tray.appendChild(e); sum[w] = 0; } return e; }
@@ -361,28 +374,29 @@ RotFrame.define({
   function title(more) { ov.innerHTML = '<div class="ttl">' + ctx.t("clear") + "</div>" + more; ov.classList.remove("hidden"); }
   function shown() { calm(); L.bd = 2; L.dim = 0.6; L.rays = 1; L.rx = VW / 2; L.big = { goal: 14, x: VW / 2, y: VH * (tr ? 0.78 : 0.66) }; L.ry = L.big.y - 60; } // 이미 끝난 판을 다시 열었을 때
   function take() { var a = st.getBoundingClientRect(), p = [].map.call(ov.querySelectorAll(".rew>span"), function (e) { var b = e.getBoundingClientRect(); return [((b.left - a.left + 16) / SW) * VW, ((b.top - a.top + b.height / 2) / SW) * VW]; }); ov.classList.add("hidden"); rew.forEach(function (r, i) { fly([r], p[i][0], p[i][1]); }); set("off"); ctx.done(); }
-  function lose() { lock(1); ctx.fail(); end = "lose"; L.dim = 0.4; set(ctx.tries ? "off" : "again"); }
+  function lose() { lock(1); ctx.fail(); end = "lose"; L.dim = 0.4; set("ok"); ctx.lost(ov, S.why, btn); }
 
   // ── 시작
-  function begin() { TL = []; calm(); L.bd = S.p; L.logo = 0; L.dim = 0; set("play"); if (S.end) return finish(); if (S.ask) return picks(); lock(0); }
+  function begin() { TL = []; calm(); L.bd = S.p; L.logo = 0; L.dim = 0; set("play"); if (S.end === "lose") return lose(); if (S.end) return finish(); if (S.ask) return picks(); lock(0); }
   function start() { if (!ctx.start()) return; ctx.save(S); lock(1); L.dim = 0; L.logo = 0; deal(); }
 
   // ── 도움말
   function help(on) {
     hp.classList.toggle("hidden", !on); if (!on) return; var P = s; s = 2; var I = function (k, f) { var key = k + ",42", c = f ? f() : cut(k), d = document.createElement("canvas"); d.width = d.height = 92; var q = d.getContext("2d"), z = Math.min(84 / c.width, 84 / c.height); q.imageSmoothingEnabled = !!f; q.drawImage(c, 46 - (c.width * z) / 2, 46 - (c.height * z) / 2, c.width * z, c.height * z); return '<img src="' + d.toDataURL() + '" alt="">'; }, row = function (k, i) { return "<div>" + i + "<span><b>" + ctx.t("n_" + k) + "</b>" + ctx.t("d_" + k) + "</span></div>"; }, keepPre = pre; pre = {};
-    hp.innerHTML = "<header>" + ctx.t("help") + '<button type="button" aria-label="' + ctx.t("close") + '"></button></header><p>' + ctx.t("h_top") + "</p>" + "<div><img src='" + ctx.url("goal") + "' alt=''><span><b>" + ctx.t("n_clear") + "</b>" + ctx.t("d_clear") + "</span></div>" + row("gold", I("star")) + row("fay", I("fay")) + "<h4>" + ctx.t("h_ev") + "</h4>" + row("trs", I("chest")) + row("bat", I("bat")) + row("qm", I("", function () { return qm(40); })) + row("ice", I("ice")) + "<p class='ft'>" + ctx.t("h_free") + "</p>"; pre = keepPre; s = P; hp.scrollTop = 0; [].forEach.call(hp.querySelectorAll("p,div>span"), function (e) { var n = e.lastChild, i; if (!n || n.nodeType !== 3 || n.data.length < 9) return; i = document.createElement("span"); i.style.whiteSpace = "nowrap"; i.textContent = n.data.slice(-4); n.data = n.data.slice(0, -4); e.appendChild(i); }); /* 마지막 줄에 한 글자만 남지 않게 끝 네 글자는 붙여 둔다 */ hp.querySelector("button").onclick = function () { help(false); };
+    hp.innerHTML = "<header>" + ctx.t("help") + '<button type="button" aria-label="' + ctx.t("close") + '"></button></header><p>' + ctx.t("h_top") + "</p>" + "<div><img src='" + ctx.url("goal") + "' alt=''><span><b>" + ctx.t("n_clear") + "</b>" + ctx.t("d_clear") + "</span></div>" + row("gold", I("star")) + row("fay", I("fay")) + "<h4>" + ctx.t("h_ev") + "</h4>" + row("trs", I("chest")) + row("bat", I("bat")) + row("qm", I("", function () { return qm(40); })) + row("ice", I("ice")) + "<p class='ft'>" + ctx.t("h_free") + "</p><p>" + ctx.t("h_undo") + "</p>"; pre = keepPre; s = P; hp.scrollTop = 0; [].forEach.call(hp.querySelectorAll("p,div>span"), function (e) { var n = e.lastChild, i; if (!n || n.nodeType !== 3 || n.data.length < 9) return; i = document.createElement("span"); i.style.whiteSpace = "nowrap"; i.textContent = n.data.slice(-4); n.data = n.data.slice(0, -4); e.appendChild(i); }); /* 마지막 줄에 한 글자만 남지 않게 끝 네 글자는 붙여 둔다 */ hp.querySelector("button").onclick = function () { help(false); };
   }
   ctx.on(qb, "click", function () { help(hp.classList.contains("hidden")); });
   ctx.on(c2, "pointerdown", function (e) { if (e.button > 0) return; if (mode === "play") e.preventDefault(); press(e); });
-  ctx.on(btn, "click", function () { if (mode === "play") rewind(R.undo); else if (mode === "start") start(); else if (mode === "take") take(); else if (mode === "again") ctx.retry(); });
+  ctx.on(btn, "click", function () { if (mode === "play") rewind(R.undo); else if (mode === "start") start(); else if (mode === "take") take(); else if (mode === "ok") ctx.next(); });
   ctx.on(b2, "click", function () { rewind(R.reset); });
 
+  var tm = document.createElement("div"); tm.className = "rot-chip hidden"; st.appendChild(tm);
   ctx.onSize(function (w, h) {
     var wa = Math.min(w, (h - 58) * 0.8), hb = Math.min(h - 58, w / 2.9), ka = wa / 375, kb = (hb * 2.9) / 725, bw, bh; tr = kb > ka * 1.05; bw = Math.floor(tr ? hb * 2.9 : wa); bh = Math.floor(tr ? hb : wa / 0.8);
-    if (!tr) bw = Math.floor(Math.max(bw, Math.min(w, bh * 1.25))); VW = tr ? 725 : (469 * bw) / bh; VH = tr ? 250 : 469; SW = bw; st.style.width = bw + "px"; st.style.height = bh + "px"; act.style.width = Math.min(Math.max(bw, Math.min(w, 300)), 460) + "px"; box.classList.toggle("is-wide", tr);
+    tm.style.top = tr ? "5%" : "9.6%"; if (!tr) bw = Math.floor(Math.max(bw, Math.min(w, bh * 1.25))); VW = tr ? 725 : (469 * bw) / bh; VH = tr ? 250 : 469; SW = bw; st.style.width = bw + "px"; st.style.height = bh + "px"; act.style.width = Math.min(Math.max(bw, Math.min(w, 300)), 460) + "px"; box.classList.toggle("is-wide", tr);
     var d = Math.min(3, Math.max(1, window.devicePixelRatio || 1)); s = (bw * d) / VW; pre = {}; [c1, c2].forEach(function (c) { c.width = Math.round(bw * d); c.height = Math.round(bh * d); }); if (Z) { L.P = lay(L.logo ? R.DAY[day].k + 2 : Z.T.length); if (L.fay && S.ask) { L.fay.y = tr ? 30 : 82; L.fay.z = tr ? 52 : 84; L.fay.x = VW / 2; } if (L.big) { L.big.x = L.rx = VW / 2; L.big.y = VH * (tr ? 0.78 : 0.66); L.ry = L.big.y - 60; } } L.dirty = 1; draw();
   });
-  if (end) { if (end === "win") { shown(); title(""); } else { calm(); L.bd = S.p; L.dim = 0.4; } set(end === "win" || ctx.tries ? "off" : "again"); }
+  if (end) { if (end === "win") { shown(); title(""); } else { calm(); L.bd = S.p; L.dim = 0.4; } if (end === "win") set("off"); else { set("ok"); ctx.lost(ov, S.why, btn); } }
   else if (!ctx.started) { calm(); L.logo = 1; V = Z.T.map(function () { return []; }); Z.ice = -1; L.cork = {}; set("start"); } else { if (!old) ctx.save(S); begin(); }
   ctx.frame(tick); ctx.after(900, function () { st.classList.remove("is-in"); btn.classList.remove("is-in"); }); draw();
   var forced = false; return { force: function (k) { if (end || forced) return; forced = true; TL = []; L.fx = []; L.big = L.fay = L.bat = null; L.rays = L.dim = 0; [gf, pz].forEach(function (e) { e.classList.add("hidden"); }); calm(); L.logo = 0; if (k === "clear") { S.ask = false; S.end = "win"; finish(); } else lose(); } };

@@ -5,10 +5,10 @@ var R = (function () {
   var STAR = -1, CHEST = -2, ROCK = -3, EVERY = [0, 12, 11, 10, 9], WHIRL = 40, TOP = 7;
   function mix(a, rnd) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function free(B) { var o = []; B.forEach(function (v, i) { if (!v) o.push(i); }); return o; }
-  // S = { day, n: 민 수, B: 판, bag: 다음에 섞여 나올 것, hp: 남은 펫 도움, hm: 처음 도움, top: 가장 높이 만든 단계, ask: 고르는 중(4 · 6), c4 · c6: 코어를 이미 받음, tn: 연 보물 수, end }
-  function fresh(day, rnd, kept) {
-    var B = [], i, k = kept || {}; for (i = 0; i < 16; i++) B.push(0); var P = mix(B.map(function (v, i) { return i; }), rnd), put = [[1, 1], [ROCK, ROCK, 1, 1], [2, 3, 1], [ROCK, ROCK, ROCK, 1, 1]][day - 1];
-    put.forEach(function (v, j) { B[P[j]] = v; }); return { day: day, n: 0, B: B, bag: [], hp: kept ? 3 : 2, hm: kept ? 3 : 2, top: day === 3 ? 3 : 1, ask: 0, c4: !!k.c4, c6: !!k.c6, tn: k.tn || 0, t0: k.tn || 0, end: "" };
+  // S = { day, n: 민 수, B: 판, bag: 다음에 섞여 나올 것, hp: 남은 펫 도움, hm: 처음 도움, top: 가장 높이 만든 단계, ask: 고르는 중(4 · 6), tn: 연 보물 수, end }
+  function fresh(day, rnd) {
+    var B = [], i; for (i = 0; i < 16; i++) B.push(0); var P = mix(B.map(function (v, i) { return i; }), rnd), put = [[1, 1], [ROCK, ROCK, 1, 1], [2, 3, 1], [ROCK, ROCK, ROCK, 1, 1]][day - 1];
+    put.forEach(function (v, j) { B[P[j]] = v; }); return { day: day, n: 0, B: B, bag: [], hp: 2, hm: 2, top: day === 3 ? 3 : 1, ask: 0, tn: 0, end: "" };
   }
   function lines(d) { var o = [], a, b; for (a = 0; a < 4; a++) { var l = []; for (b = 0; b < 4; b++) l.push(d === 0 ? a * 4 + b : d === 2 ? a * 4 + 3 - b : d === 1 ? b * 4 + a : (3 - b) * 4 + a); o.push(l); } return o; }
   // 밀기만(섞여 나오는 것 없이): { B: 민 뒤, M: [값, 어디서, 어디로, 합쳐짐], up: [자리, 새 단계, 별] } · 움직인 것이 없으면 null
@@ -25,12 +25,12 @@ var R = (function () {
   function near(i) { var o = [], c = i % 4, r = i >> 2; if (c) o.push(i - 1); if (c < 3) o.push(i + 1); if (r) o.push(i - 4); if (r < 3) o.push(i + 4); return o; }
   function stuck(B) { for (var d = 0; d < 4; d++) if (slide(B, d)) return false; return true; }
   function low(B, n) { return B.map(function (v, i) { return [v, i]; }).filter(function (a) { return a[0] > 0 && a[0] < 6; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).slice(0, n).map(function (a) { return a[1]; }); }
-  function next(S, rnd) { if (!S.bag.length) { var c = S.t0; S.bag = mix([STAR, STAR, ROCK, ROCK, CHEST, CHEST].map(function (v) { return v === CHEST && c-- > 0 ? STAR : v; }), rnd); S.t0 = Math.max(0, S.t0 - 2); } return S.bag.shift(); } // 다시 하기에서는 이미 연 보물만큼 별이 대신 나온다
+  function next(S, rnd) { if (!S.bag.length) S.bag = mix([STAR, STAR, ROCK, ROCK, CHEST, CHEST], rnd); return S.bag.shift(); }
   function kind(x) { return x < 0.6 ? "core1" : x < 0.85 ? "box1" : x < 0.95 ? "core2" : "core5"; }
   // 한 번 밀기: 일어난 일. m 밀림 · rock 돌 부서짐 · gold 보물 열림 · born 새로 나옴 · whirl 뒤섞임 · help 펫 도움 · ask 고르기 · end · lose
   function move(S, d, rnd) {
     if (S.ask || S.end) return null; var q = slide(S.B, d), ev, f, i, B; if (!q) return null; S.n++; B = S.B = q.B; ev = [{ t: "m", d: d, M: q.M, up: q.up }];
-    var hit = {}; q.up.forEach(function (u) { near(u[0]).forEach(function (j) { hit[j] = 1; }); if (u[1] > S.top) { S.top = u[1]; } if (u[1] === 4 && !S.c4 && !S.d4) { S.d4 = true; S.ask = 4; } if (u[1] === 6 && !S.c6 && !S.d6) { S.d6 = true; S.ask = 6; } if (u[1] === TOP) S.end = "win"; });
+    var hit = {}; q.up.forEach(function (u) { near(u[0]).forEach(function (j) { hit[j] = 1; }); if (u[1] > S.top) { S.top = u[1]; } if (u[1] === 4 && !S.d4) { S.d4 = true; S.ask = 4; } if (u[1] === 6 && !S.d6) { S.d6 = true; S.ask = 6; } if (u[1] === TOP) S.end = "win"; });
     Object.keys(hit).forEach(function (j) { j = +j; if (B[j] === ROCK) { B[j] = 0; ev.push({ t: "rock", i: j }); } if (B[j] === CHEST) { B[j] = 0; S.tn++; ev.push({ t: "gold", i: j, name: "t" + S.tn, kind: kind(rnd()) }); } });
     if (S.end) { S.ask = 0; ev.push({ t: "end" }); return ev; }
     f = free(B); i = f[Math.floor(rnd() * f.length)]; B[i] = 1; ev.push({ t: "born", i: i, v: 1 }); // 새 유닛은 늘 1단계
@@ -42,10 +42,9 @@ var R = (function () {
     if (!stuck(S.B)) return ev; if (!S.hp) { S.end = "lose"; ev.push({ t: "lose" }); return ev; } S.hp--; var L = low(S.B, 4); ev.push({ t: "help", L: L, v: L.map(function (i) { return S.B[i]; }) }); L.forEach(function (i) { S.B[i] = 0; }); return ev;
   }
   function choose(S, k) { // 1 길 트기 · 2 코어
-    if (!S.ask) return null; var a = S.ask, ev = []; S.ask = 0; if (k === 2) { S["c" + a] = true; ev.push({ t: "core", name: "p" + a, kind: "core1" }); } else { var L = low(S.B, 2); ev.push({ t: "clr", L: L, v: L.map(function (i) { return S.B[i]; }) }); L.forEach(function (i) { S.B[i] = 0; }); } return save(S, ev);
+    if (!S.ask) return null; var a = S.ask, ev = []; S.ask = 0; if (k === 2) { ev.push({ t: "core", name: "p" + a, kind: "core1" }); } else { var L = low(S.B, 2); ev.push({ t: "clr", L: L, v: L.map(function (i) { return S.B[i]; }) }); L.forEach(function (i) { S.B[i] = 0; }); } return save(S, ev);
   }
-  function memo(S) { return { c4: S.c4, c6: S.c6, tn: S.tn }; }
-  return { STAR: STAR, CHEST: CHEST, ROCK: ROCK, WHIRL: WHIRL, TOP: TOP, fresh: fresh, slide: slide, stuck: stuck, low: low, move: move, choose: choose, memo: memo };
+  return { STAR: STAR, CHEST: CHEST, ROCK: ROCK, WHIRL: WHIRL, TOP: TOP, fresh: fresh, slide: slide, stuck: stuck, low: low, move: move, choose: choose };
 })();
 
 RotFrame.define({
@@ -102,7 +101,9 @@ RotFrame.define({
     start: { ko: "시작", en: "Start", "zh-Hans": "开始", "zh-Hant": "開始", ja: "スタート" },
     pick: { ko: "하나를 골라요", en: "Pick one", "zh-Hans": "选择一个", "zh-Hant": "選擇一個", ja: "1つ選ぼう" },
     take: { ko: "받기", en: "Claim", "zh-Hans": "领取", "zh-Hant": "領取", ja: "受け取る" },
-    again: { ko: "다시 하기", en: "Try again", "zh-Hans": "再来一次", "zh-Hant": "再來一次", ja: "もう一度" },
+    lose: { ko: "실패", en: "Failed", "zh-Hans": "失败", "zh-Hant": "失敗", ja: "失敗" },
+    ok: { ko: "확인", en: "OK", "zh-Hans": "确定", "zh-Hant": "確定", ja: "OK" },
+    why: { ko: "더 밀 수 없어요", en: "You can't move anymore", "zh-Hans": "无法再移动了", "zh-Hant": "無法再移動了", ja: "もう動かせません" },
     clear: { ko: "클리어", en: "Clear", "zh-Hans": "通关", "zh-Hant": "通關", ja: "クリア" },
     help: { ko: "도움말", en: "Help", "zh-Hans": "帮助", "zh-Hant": "說明", ja: "ヘルプ" },
     close: { ko: "닫기", en: "Close", "zh-Hans": "关闭", "zh-Hant": "關閉", ja: "閉じる" },
@@ -118,13 +119,13 @@ RotFrame.define({
     h_pick: { ko: "4단계 · 6단계를 처음 만들면 하나 고르기", en: "Pick One When You First Make Stage 4 and Stage 6", "zh-Hans": "首次合成4阶 · 6阶时各选择一项", "zh-Hant": "首次合成4階 · 6階時各選擇一項", ja: "4段階・6段階を初めて作ると1つ選ぶ" },
     n_path: { ko: "자리 비우기", en: "Make Room", "zh-Hans": "腾出空位", "zh-Hant": "騰出空位", ja: "場所をあける" }, d_path: { ko: "단계가 가장 낮은 유닛 2기를 없애요.", en: "Removes the 2 lowest-stage units.", "zh-Hans": "清除2个阶数最低的单位。", "zh-Hant": "清除2個階數最低的單位。", ja: "段階がいちばん低い兵力2体を消します。" },
     n_core: { ko: "펫 코어", en: "Pet Core", "zh-Hans": "宠物核心", "zh-Hant": "寵物核心", ja: "ペットコア" }, d_core: { ko: "펫 코어 1개를 바로 받아요.", en: "Get 1 Pet Core right away.", "zh-Hans": "立即获得1个宠物核心。", "zh-Hant": "立即獲得1個寵物核心。", ja: "ペットコア1個をすぐにもらえます。" },
-    n_pet: { ko: "펫 도움", en: "Pet Help", "zh-Hans": "宠物帮助", "zh-Hant": "寵物幫助", ja: "ペットの助け" }, d_pet: { ko: "어느 쪽으로도 밀 수 없으면 펫이 단계가 낮은 유닛 4기를 없애 줘요. 처음에는 2번, 다시 하기에서는 3번 도와줘요.", en: "When you can't move in any direction, a pet removes the 4 lowest-stage units. It helps 2 times on your first try, and 3 times when you try again.", "zh-Hans": "无法朝任何方向移动时，宠物会清除4个阶数最低的单位。第一次可帮助2次，再来一次时可帮助3次。", "zh-Hant": "無法朝任何方向移動時，寵物會清除4個階數最低的單位。第一次可幫助2次，再來一次時可幫助3次。", ja: "どの方向にも動かせなくなると、ペットが段階の低い兵力4体を消します。最初は2回、もう一度のときは3回助けます。" },
-    h_again: { ko: "펫 도움을 다 쓴 뒤 또 막히면 실패. 처음 배치에서 1번 더 할 수 있어요.", en: "If you get stuck with no pet help left, you fail. You can try 1 more time from the starting layout.", "zh-Hans": "用完宠物帮助后再次卡住则失败。可从最初的布局再来1次。", "zh-Hant": "用完寵物幫助後再次卡住則失敗。可從最初的配置再來1次。", ja: "ペットの助けを使い切ってまた動けなくなると失敗。最初の配置からあと1回できます。" }
+    n_pet: { ko: "펫 도움", en: "Pet Help", "zh-Hans": "宠物帮助", "zh-Hant": "寵物幫助", ja: "ペットの助け" }, d_pet: { ko: "어느 쪽으로도 밀 수 없으면 펫이 단계가 낮은 유닛 4기를 없애 줘요. 2번 도와줘요.", en: "When you can't move in any direction, a pet removes the 4 lowest-stage units. It helps 2 times.", "zh-Hans": "无法朝任何方向移动时，宠物会清除4个阶数最低的单位。可帮助2次。", "zh-Hant": "無法朝任何方向移動時，寵物會清除4個階數最低的單位。可幫助2次。", ja: "どの方向にも動かせなくなると、ペットが段階の低い兵力4体を消します。2回助けます。" },
+    h_again: { ko: "펫 도움을 다 쓴 뒤 또 막히면 실패.", en: "If you get stuck with no pet help left, you fail.", "zh-Hans": "用完宠物帮助后再次卡住则失败。", "zh-Hant": "用完寵物幫助後再次卡住則失敗。", ja: "ペットの助けを使い切ってまた動けなくなると失敗。" }
   },
   create(ctx) {
   var day = ctx.day, clk = 0, rate = 1, TL = [];
   var BAGIC = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M18.5 12.5 V8 Q18.5 3.5 24 3.5 Q29.5 3.5 29.5 8 V12.5" fill="none" stroke="#bbf7d0" stroke-width="2.8" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V41 Q39 45 35 45 H13 Q9 45 9 41 Z" fill="#15803d" stroke="#bbf7d0" stroke-width="2.4" stroke-linejoin="round"/><rect x="13.5" y="30.5" width="21" height="11" rx="2.6" fill="#166534" stroke="#bbf7d0" stroke-width="2.1"/><path d="M17 34.5 H31" stroke="#bbf7d0" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V24 Q24 31 9 24 Z" fill="#22c55e" stroke="#bbf7d0" stroke-width="2.2" stroke-linejoin="round"/><rect x="22" y="23" width="4" height="7" fill="#713f12"/><rect x="19.6" y="25" width="8.8" height="7.2" rx="1.3" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/><rect x="22.5" y="27.3" width="3" height="2.6" fill="#78350f"/></svg>', CORE = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M24 4 L41 14 V34 L24 44 L7 34 V14 Z" fill="#312e81" stroke="#c7d2fe" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 L34 18 V30 L24 36 L14 30 V18 Z" fill="#6366f1" stroke="#e0e7ff" stroke-width="1.6"/><circle cx="24" cy="24" r="4.5" fill="#fef3c7"/></svg>';
-  var old = ctx.state && ctx.state.r === 1 ? ctx.state : null, S = old || Object.assign(R.fresh(day, ctx.board("field"), ctx.kept), { r: 1 }), Z = null;
+  var old = ctx.state && ctx.state.r === 1 ? ctx.state : null, S = old || Object.assign(R.fresh(day, ctx.board("field")), { r: 1 }), Z = null;
   var end = ctx.ended === "clear" ? "win" : ctx.ended ? "lose" : "";
   var clamp = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; }, out = function (q) { return 1 - Math.pow(1 - q, 3); }, io = function (q) { return q * q * (3 - 2 * q); }, back = function (q) { q -= 1; return 1 + 2.7 * q * q * q + 1.7 * q * q; };
 
@@ -262,13 +263,13 @@ RotFrame.define({
 
   // ── 정해진 것을 먼저 저장하고, 받을 보상을 알린 뒤에 보여 준다. 수량은 돌려받은 것만 쓴다
   function where(x, y) { return { x: st.offsetLeft + (x / VW) * SW, y: st.offsetTop + (y / VW) * SW }; }
-  function keep(ev) { ctx.save(S); ctx.keep(R.memo(S)); (ev || []).forEach(function (e) { if (e.kind) { var p = e.i != null ? cell(e.i) : [VW / 2, VH / 2]; e.r = ctx.give(e.name, e.kind, { at: where(p[0], p[1]) }) || []; } }); return ev; }
+  function keep(ev) { ctx.save(S); (ev || []).forEach(function (e) { if (e.kind) { var p = e.i != null ? cell(e.i) : [VW / 2, VH / 2]; e.r = ctx.give(e.name, e.kind, { at: where(p[0], p[1]) }) || []; } }); if (S.end === "lose") ctx.fail(); return ev; }
 
   // ── 버튼 · 남은 펫 도움
   function pets(n, m) { var h = "", i; for (i = 0; i < m; i++) h += '<i class="p' + i + (i >= m - n ? "" : " off") + '" style="background-image:url(' + ctx.url(PETS[i]) + ')"></i>'; return h; }
   function rack() { var h = pets(Z.hp, Z.hm); rk.setAttribute("aria-label", ctx.t("n_pet") + " " + Z.hp); if (rk.__h !== h) rk.innerHTML = rk.__h = h; }
   function set(m) {
-    mode = m; var play = m === "play", h = m === "start" ? "<span>" + ctx.t("start") + '</span><i><img src="' + ctx.url("key") + '" alt="">1</i>' : m === "again" ? "<span>" + ctx.t("again") + '</span><i class="pt">' + pets(3, 3) + "</i>" : m === "off" && end === "win" ? '<img src="' + ctx.url("ic_ok") + '" alt="' + ctx.t("clear") + '">' : "<span>" + ctx.t(m === "off" || play ? "again" : m) + "</span>";
+    mode = m; var play = m === "play", h = m === "start" ? "<span>" + ctx.t("start") + '</span><i><img src="' + ctx.url("key") + '" alt="">1</i>' : m === "pick" ? "<span>" + ctx.t("pick") + '</span><i class="pt">' + pets(S.hp, S.hm) + "</i>" : m === "off" && end === "win" ? '<img src="' + ctx.url("ic_ok") + '" alt="' + ctx.t("clear") + '">' : "<span>" + ctx.t(m === "off" || play ? "ok" : m) + "</span>";
     btn.classList.toggle("is-gold", m === "take"); btn.disabled = m === "off" || m === "pick"; btn.classList.toggle("hidden", play); rk.classList.toggle("hidden", !play); if (play) rack(); if (btn.__h !== h) btn.innerHTML = btn.__h = h;
   }
   var sum = {}, off = null;
@@ -312,7 +313,7 @@ RotFrame.define({
   function title(more) { ov.innerHTML = '<div class="ttl">' + ctx.t("clear") + "</div>" + more; ov.classList.remove("hidden"); }
   function shown() { calm(); Z.B = Z.B.map(function () { return 0; }); L.dim = 0.6; L.rays = 1; var p = bigAt(); L.rx = p[0]; L.big = { goal: 14, x: p[0], y: p[1] }; L.ry = p[1] - 60; } // 이미 끝난 판을 다시 열었을 때
   function take() { var a = st.getBoundingClientRect(), p = [].map.call(ov.querySelectorAll(".rew>span"), function (e) { var b = e.getBoundingClientRect(); return [((b.left - a.left + 16) / SW) * VW, ((b.top - a.top + b.height / 2) / SW) * VW]; }); ov.classList.add("hidden"); rew.forEach(function (r, i) { fly([r], p[i][0], p[i][1]); }); set("off"); ctx.done(); }
-  function lose() { lock(1); ctx.fail(); end = "lose"; at(0, 260, function (q) { L.dim = 0.5 * q; }); set(ctx.tries ? "off" : "again"); }
+  function lose() { lock(1); ctx.fail(); end = "lose"; at(0, 260, function (q) { L.dim = 0.5 * q; }); set("ok"); ctx.lost(ov, "why", btn); }
 
   // ── 시작
   function begin() { TL = []; calm(); L.logo = 0; L.dim = 0; set("play"); if (S.end === "win") { Z.B = Z.B.map(function () { return 0; }); return finish(); } if (S.end) return lose(); if (S.ask) return picks(); lock(0); }
@@ -328,7 +329,7 @@ RotFrame.define({
   ctx.on(box, "pointerdown", down); ctx.on(box, "pointermove", move); ctx.on(box, "pointerup", up); ctx.on(box, "pointercancel", up); ctx.on(document, "keydown", key);
   ctx.on(box, "touchmove", function (e) { if (mode === "play" && !hp.contains(e.target) && e.cancelable) e.preventDefault(); }, { passive: false }); // 미는 동안 이벤트 창이 함께 스크롤되지 않게
   ctx.on(box, "click", function (e) { if (swiped && e.timeStamp - swiped < 350) { e.stopPropagation(); e.preventDefault(); } swiped = 0; }, true); // 버튼 위에서 밀기 시작했으면 누름으로 치지 않는다
-  ctx.on(btn, "click", function () { if (mode === "start") start(); else if (mode === "take") take(); else if (mode === "again") ctx.retry(); });
+  ctx.on(btn, "click", function () { if (mode === "start") start(); else if (mode === "take") take(); else if (mode === "ok") ctx.next(); });
 
   ctx.onSize(function (w, h) {
     var wa = Math.min(w, (h - 58) * 0.8), hb = Math.min(h - 58, w / 2.9), ka = wa / 375, kb = (hb * 2.9) / 725, bw, bh; tr = kb > ka * 1.05; bw = Math.floor(tr ? hb * 2.9 : wa); bh = Math.floor(tr ? hb : wa / 0.8);
@@ -336,7 +337,7 @@ RotFrame.define({
     var d = Math.min(3, Math.max(1, window.devicePixelRatio || 1)); s = (bw * d) / VW; pre = {}; [c1, c2].forEach(function (c) { c.width = Math.round(bw * d); c.height = Math.round(bh * d); });
     if (L.big) { var p = bigAt(); L.big.x = L.rx = p[0]; L.big.y = p[1]; L.ry = p[1] - 60; } L.dirty = 1; draw();
   });
-  if (end) { if (end === "win") { shown(); title(""); } else { calm(); L.dim = 0.5; } set(end === "win" || ctx.tries ? "off" : "again"); }
+  if (end) { if (end === "win") { shown(); title(""); } else { calm(); L.dim = 0.5; } if (end === "win") set("off"); else { set("ok"); ctx.lost(ov, "why", btn); } }
   else if (!ctx.started) { calm(); L.logo = 1; set("start"); } else { if (!old) ctx.save(S); begin(); }
   ctx.frame(tick); ctx.after(900, function () { st.classList.remove("is-in"); btn.classList.remove("is-in"); }); draw();
   var forced = false; return { force: function (k) { if (end || forced) return; forced = true; TL = []; WAIT = []; L.fx = []; L.big = null; L.rays = L.dim = 0; [gf, pz].forEach(function (e) { e.classList.add("hidden"); }); calm(); L.logo = 0; if (k === "clear") { S.ask = 0; S.end = "win"; Z.B = Z.B.map(function () { return 0; }); finish(); } else lose(); } };

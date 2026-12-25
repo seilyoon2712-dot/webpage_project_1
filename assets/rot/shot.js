@@ -8,7 +8,7 @@ var R = (function () {
   function pos(c, r) { return [44 + 47.8 * c, 104 + 49 * r]; }
   // 놓인 것: k = d 보통 · b 폭탄통 · r 수리 로봇 · o 바위 · g 보물, h = 남은 버팀, m = 처음 버팀
   // S = { day, n: 쏜 수, max: 쏠 수 있는 수, T: 놓인 것, sp: 다음 탄(0 보통 · 1 꿰뚫기 · 2 세 갈래), ask: 고르는 중, tg: 보물을 받음, a: 마지막으로 겨눈 쪽, end }
-  function fresh(day, rnd, kept) {
+  function fresh(day, rnd) {
     var K = ROCK[day], rock = K[Math.floor(rnd() * K.length)], L, T, i, z = 0;
     do {
       var C = [], U = rock.map(function (p) { return p; }), c, r; for (c = 0; c < 7; c++) for (r = 0; r < 5; r++) C.push([c, r]); C = mix(C, rnd); L = [];
@@ -16,7 +16,7 @@ var R = (function () {
       T = L.map(function (p, i) { var q = pos(p[0], p[1]); return { k: "dddddbbr"[i], x: Math.round(q[0] + (rnd() - 0.5) * 10), y: Math.round(q[1] + (rnd() - 0.5) * 10), h: [2, 2, 1, 1, 1, 1, 1, 2][i] }; });
     } while (z++ < 80 && (L.length < 8 || [5, 6].some(function (b) { return !T.some(function (t, j) { return j !== b && near(T[b], t); }); }))); // 폭탄통 옆에는 늘 무언가 있다
     rock.forEach(function (p) { var q = pos(p[0], p[1]); T.push({ k: "o", x: Math.round(q[0]), y: Math.round(q[1]), h: 3 }); }); T.forEach(function (t) { t.m = t.h; });
-    return { day: day, n: 0, max: kept ? 18 : 12, T: T, sp: 0, ask: false, tg: !!(kept && kept.tg), a: 0, end: "" };
+    return { day: day, n: 0, max: 12, T: T, sp: 0, ask: false, tg: false, a: 0, end: "" };
   }
   function near(a, b) { var x = a.x - b.x, y = a.y - b.y; return x * x + y * y < NEAR * NEAR; }
   function left(S) { return S.max - S.n; }
@@ -54,8 +54,7 @@ var R = (function () {
   function fixes(S) { var b = bot(S), m = 1e9, j = -1; if (b < 0) return null; S.T.forEach(function (t, i) { if (i === b || t.k !== "d" || t.h <= 0 || t.h >= t.m) return; var d = Math.hypot(t.x - S.T[b].x, t.y - S.T[b].y); if (d < m) { m = d; j = i; } }); return j < 0 ? null : [b, j]; }
   function spot(S, g, rnd) { var L = [], c, r; for (c = 0; c < 7; c++) for (r = 0; r < 4; r++) { var p = pos(c, r); if (S.T.every(function (t) { return t === g || t.h <= 0 || Math.hypot(t.x - p[0], t.y - p[1]) > 56; }) && (!g || Math.hypot(g.x - p[0], g.y - p[1]) > 80)) L.push(p); } return L.length ? L[Math.floor(rnd() * L.length)].map(Math.round) : null; }
   function choose(S, sp) { if (!S.ask) return null; S.ask = false; S.sp = sp === 2 ? 2 : 1; return [{ t: "pick", sp: S.sp }]; }
-  function memo(S) { return { tg: S.tg }; }
-  return { X0: X0, X1: X1, Y0: Y0, GX: GX, GY: GY, RD: RD, NEAR: NEAR, MAXA: MAXA, LEN: LEN, SPD: SPD, fresh: fresh, left: left, foes: foes, lim: lim, aim: aim, fire: fire, bot: bot, wait: wait, fixes: fixes, choose: choose, memo: memo };
+  return { X0: X0, X1: X1, Y0: Y0, GX: GX, GY: GY, RD: RD, NEAR: NEAR, MAXA: MAXA, LEN: LEN, SPD: SPD, fresh: fresh, left: left, foes: foes, lim: lim, aim: aim, fire: fire, bot: bot, wait: wait, fixes: fixes, choose: choose };
 })();
 
 RotFrame.define({
@@ -106,14 +105,16 @@ RotFrame.define({
 @media (max-width:350px){.gf>button{width:132px;height:180px}.gf canvas{height:154px}}
 .is-wide .gf>button{width:150px;height:calc(100% - 10px);max-height:190px}.is-wide .gf canvas{height:90%}
 .rk{flex:1;min-width:0;height:52px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:4px;border:0 solid transparent;border-image:var(--cell) 6 fill/12px;image-rendering:pixelated}.rk>i{width:18px;height:18px;border-radius:50%;background:#1b2350;box-shadow:0 0 0 2px #04060f}.rk>i.on{background:radial-gradient(circle at 35% 32%,#fff 0 18%,#78dcff 22% 60%,#2f7fc4 64%)}.rk>i.s1{background:radial-gradient(circle at 35% 32%,#fff 0 18%,#ff92e6 22% 60%,#a8329a 64%)}.rk>i.s2{background:radial-gradient(circle at 35% 32%,#fff 0 18%,#ffbe5a 22% 60%,#b4681a 64%)}.rk>i.s1,.rk>i.s2{box-shadow:0 0 0 2px #04060f,0 0 0 4px #fff3c4}
-.rk.is-two{display:grid;grid-template-columns:repeat(9,17px);gap:5px 8px;align-content:center}.rk.is-two>i{width:16px;height:16px}
+.rk.is-low>i.on:not(.s1):not(.s2){background:radial-gradient(circle at 35% 32%,#fff 0 18%,#ff7a7a 22% 60%,#a82a34 64%)}.b>i.is-low{color:#ff6b6b}
 .cv+.cv{touch-action:none;cursor:crosshair}.gf>button{overflow:hidden}
-@media (max-width:350px){.rk{gap:3px}.rk>i{width:14px;height:14px}.rk.is-two{grid-template-columns:repeat(9,14px);gap:5px 8px}.rk.is-two>i{width:14px;height:14px}}`,
+@media (max-width:350px){.rk{gap:3px}.rk>i{width:14px;height:14px}}`,
   text: {
     start: { ko: "시작", en: "Start", "zh-Hans": "开始", "zh-Hant": "開始", ja: "スタート" },
     pick: { ko: "하나를 골라요", en: "Pick one", "zh-Hans": "选择一个", "zh-Hant": "選擇一個", ja: "1つ選ぼう" },
     take: { ko: "받기", en: "Claim", "zh-Hans": "领取", "zh-Hant": "領取", ja: "受け取る" },
-    again: { ko: "다시 하기", en: "Try again", "zh-Hans": "再来一次", "zh-Hant": "再來一次", ja: "もう一度" },
+    lose: { ko: "실패", en: "Failed", "zh-Hans": "失败", "zh-Hant": "失敗", ja: "失敗" },
+    ok: { ko: "확인", en: "OK", "zh-Hans": "确定", "zh-Hant": "確定", ja: "OK" },
+    why: { ko: "탄을 다 썼어요", en: "You're out of shots", "zh-Hans": "子弹用完了", "zh-Hant": "子彈用完了", ja: "弾を使い切りました" },
     clear: { ko: "클리어", en: "Clear", "zh-Hans": "通关", "zh-Hant": "通關", ja: "クリア" },
     help: { ko: "도움말", en: "Help", "zh-Hans": "帮助", "zh-Hant": "說明", ja: "ヘルプ" },
     close: { ko: "닫기", en: "Close", "zh-Hans": "关闭", "zh-Hant": "關閉", ja: "閉じる" },
@@ -130,12 +131,12 @@ RotFrame.define({
     h_sp: { ko: "3발마다 특별한 탄 1발 고르기", en: "Pick 1 Special Shot Every 3 Shots", "zh-Hans": "每3发选择1发特殊子弹", "zh-Hant": "每3發選擇1發特殊子彈", ja: "3発ごとに特別な弾を1発選ぶ" },
     n_thru: { ko: "꿰뚫기", en: "Pierce", "zh-Hans": "穿透", "zh-Hant": "穿透", ja: "貫通" }, d_thru: { ko: "허수아비를 지나가며 모두 맞혀요. 바위에는 튕겨요.", en: "Passes through dummies and hits them all. Bounces off rocks.", "zh-Hans": "穿过木桩并全部击中。碰到岩石会反弹。", "zh-Hant": "穿過木樁並全部擊中。碰到岩石會反彈。", ja: "木人を通り抜けて全部に当たります。岩にははね返ります。" },
     n_three: { ko: "세 갈래", en: "Three-Way", "zh-Hans": "三向弹", "zh-Hant": "三向彈", ja: "3方向" }, d_three: { ko: "한 번에 세 방향으로 쏴요.", en: "Shoots in three directions at once.", "zh-Hans": "一次向三个方向发射。", "zh-Hant": "一次向三個方向發射。", ja: "一度に3つの方向へ撃ちます。" },
-    h_again: { ko: "탄을 다 쓰면 실패. 같은 배치에서 18발로 1번 더 할 수 있어요.", en: "If you use up all your shots, you fail. You can try the same layout 1 more time with 18 shots.", "zh-Hans": "子弹用完则失败。可在相同布局下用18发再挑战1次。", "zh-Hant": "子彈用完則失敗。可在相同配置下用18發再挑戰1次。", ja: "弾を使い切ると失敗。同じ配置で18発であと1回挑戦できます。" }
+    h_again: { ko: "12발을 다 쓰면 실패.", en: "If you use up all 12 shots, you fail.", "zh-Hans": "12发全部用完则失败。", "zh-Hant": "12發全部用完則失敗。", ja: "12発を使い切ると失敗。" }
   },
   create(ctx) {
   var day = ctx.day, clk = 0, TL = [];
   var BAGIC = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M18.5 12.5 V8 Q18.5 3.5 24 3.5 Q29.5 3.5 29.5 8 V12.5" fill="none" stroke="#bbf7d0" stroke-width="2.8" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V41 Q39 45 35 45 H13 Q9 45 9 41 Z" fill="#15803d" stroke="#bbf7d0" stroke-width="2.4" stroke-linejoin="round"/><rect x="13.5" y="30.5" width="21" height="11" rx="2.6" fill="#166534" stroke="#bbf7d0" stroke-width="2.1"/><path d="M17 34.5 H31" stroke="#bbf7d0" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V24 Q24 31 9 24 Z" fill="#22c55e" stroke="#bbf7d0" stroke-width="2.2" stroke-linejoin="round"/><rect x="22" y="23" width="4" height="7" fill="#713f12"/><rect x="19.6" y="25" width="8.8" height="7.2" rx="1.3" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/><rect x="22.5" y="27.3" width="3" height="2.6" fill="#78350f"/></svg>', CORE = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M24 4 L41 14 V34 L24 44 L7 34 V14 Z" fill="#312e81" stroke="#c7d2fe" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 L34 18 V30 L24 36 L14 30 V18 Z" fill="#6366f1" stroke="#e0e7ff" stroke-width="1.6"/><circle cx="24" cy="24" r="4.5" fill="#fef3c7"/></svg>';
-  var old = ctx.state && ctx.state.r === 1 ? ctx.state : null, S = old || Object.assign(R.fresh(day, ctx.board("field"), ctx.kept), { r: 1, max: ctx.tries ? 18 : 12 }), Z = null;
+  var old = ctx.state && ctx.state.r === 1 ? ctx.state : null, S = old || Object.assign(R.fresh(day, ctx.board("field")), { r: 1 }), Z = null;
   var end = ctx.ended === "clear" ? "win" : ctx.ended ? "lose" : "";
   var clamp = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; }, out = function (q) { return 1 - Math.pow(1 - q, 3); }, io = function (q) { return q * q * (3 - 2 * q); }, back = function (q) { q -= 1; return 1 + 2.7 * q * q * q + 1.7 * q * q; };
 
@@ -274,12 +275,12 @@ RotFrame.define({
 
   // ── 정해진 것을 먼저 저장하고, 받을 보상을 알린 뒤에 보여 준다. 수량은 돌려받은 것만 쓴다
   function where(x, y) { return { x: st.offsetLeft + (x / VW) * SW, y: st.offsetTop + (y / VW) * SW }; }
-  function keep(ev) { ctx.save(S); if (S.tg) ctx.keep(R.memo(S)); (ev || []).forEach(function (e) { if (e.kind) { var p = pt(Z.T[e.i].x, Z.T[e.i].y); e.r = ctx.give(e.name, e.kind, { at: where(p[0], p[1]) }) || []; } }); return ev; }
+  function keep(ev) { ctx.save(S); (ev || []).forEach(function (e) { if (e.kind) { var p = pt(Z.T[e.i].x, Z.T[e.i].y); e.r = ctx.give(e.name, e.kind, { at: where(p[0], p[1]) }) || []; } }); if (S.end === "lose") ctx.fail(); return ev; }
 
   // ── 버튼 · 남은 탄
-  function rack() { var n = R.left(Z), h = "", i; for (i = 0; i < Z.max; i++) h += '<i class="' + (i < n ? "on" : "") + (i === n - 1 && Z.sp ? " s" + Z.sp : "") + '"></i>'; rk.classList.toggle("is-two", Z.max > 12); rk.setAttribute("aria-label", ctx.t("shots", { n: n })); if (rk.__h !== h) rk.innerHTML = rk.__h = h; }
+  function rack() { var n = R.left(Z), h = "", i; for (i = 0; i < Z.max; i++) h += '<i class="' + (i < n ? "on" : "") + (i === n - 1 && Z.sp ? " s" + Z.sp : "") + '"></i>'; rk.classList.toggle("is-low", n <= 5); rk.setAttribute("aria-label", ctx.t("shots", { n: n })); if (rk.__h !== h) rk.innerHTML = rk.__h = h; }
   function set(m) {
-    mode = m; var play = m === "play", h = m === "start" ? "<span>" + ctx.t("start") + '</span><i><img src="' + ctx.url("key") + '" alt="">1</i>' : m === "again" ? "<span>" + ctx.t("again") + "</span><i>" + ctx.t("shots", { n: 18 }) + "</i>" : m === "off" && end === "win" ? '<img src="' + ctx.url("ic_ok") + '" alt="' + ctx.t("clear") + '">' : "<span>" + ctx.t(m === "off" || play ? "again" : m) + "</span>";
+    mode = m; var play = m === "play", h = m === "start" ? "<span>" + ctx.t("start") + '</span><i><img src="' + ctx.url("key") + '" alt="">1</i>' : m === "pick" ? "<span>" + ctx.t("pick") + "</span><i" + (R.left(S) <= 5 ? ' class="is-low"' : "") + ">" + ctx.t("shots", { n: R.left(S) }) + "</i>" : m === "off" && end === "win" ? '<img src="' + ctx.url("ic_ok") + '" alt="' + ctx.t("clear") + '">' : "<span>" + ctx.t(m === "off" || play ? "ok" : m) + "</span>";
     btn.classList.toggle("is-gold", m === "take"); btn.disabled = m === "off" || m === "pick"; btn.classList.toggle("hidden", play); rk.classList.toggle("hidden", !play); if (play) rack(); if (btn.__h !== h) btn.innerHTML = btn.__h = h;
   }
   var sum = {}, off = null;
@@ -322,7 +323,7 @@ RotFrame.define({
   function title(more) { ov.innerHTML = '<div class="ttl">' + ctx.t("clear") + "</div>" + more; ov.classList.remove("hidden"); }
   function shown() { calm(); Z.T = []; L.dim = 0.6; L.rays = 1; var p = bigAt(); L.rx = p[0]; L.big = { goal: 14, x: p[0], y: p[1] }; L.ry = p[1] - 60; } // 이미 끝난 판을 다시 열었을 때
   function take() { var a = st.getBoundingClientRect(), p = [].map.call(ov.querySelectorAll(".rew>span"), function (e) { var b = e.getBoundingClientRect(); return [((b.left - a.left + 16) / SW) * VW, ((b.top - a.top + b.height / 2) / SW) * VW]; }); ov.classList.add("hidden"); rew.forEach(function (r, i) { fly([r], p[i][0], p[i][1]); }); set("off"); ctx.done(); }
-  function lose() { lock(1); ctx.fail(); end = "lose"; at(0, 260, function (q) { L.dim = 0.42 * q; }); set(ctx.tries ? "off" : "again"); }
+  function lose() { lock(1); ctx.fail(); end = "lose"; at(0, 260, function (q) { L.dim = 0.42 * q; }); set("ok"); ctx.lost(ov, "why", btn); }
 
   // ── 시작
   function begin() { TL = []; calm(); L.logo = 0; L.dim = 0; set("play"); if (S.end === "win") return finish(); if (S.end) return lose(); if (S.ask) return picks(); lock(0); }
@@ -336,7 +337,7 @@ RotFrame.define({
   }
   ctx.on(qb, "click", function () { help(hp.classList.contains("hidden")); });
   ctx.on(c2, "pointerdown", down); ctx.on(c2, "pointermove", move); ctx.on(c2, "pointerup", up); ctx.on(c2, "pointercancel", up);
-  ctx.on(btn, "click", function () { if (mode === "start") start(); else if (mode === "take") take(); else if (mode === "again") ctx.retry(); });
+  ctx.on(btn, "click", function () { if (mode === "start") start(); else if (mode === "take") take(); else if (mode === "ok") ctx.next(); });
 
   ctx.onSize(function (w, h) {
     var wa = Math.min(w, (h - 58) * 0.8), hb = Math.min(h - 58, w / 2.9), ka = wa / 375, kb = (hb * 2.9) / 725, bw, bh; tr = kb > ka * 1.05; bw = Math.floor(tr ? hb * 2.9 : wa); bh = Math.floor(tr ? hb : wa / 0.8);
@@ -344,7 +345,7 @@ RotFrame.define({
     var d = Math.min(3, Math.max(1, window.devicePixelRatio || 1)); s = (bw * d) / VW; pre = {}; [c1, c2].forEach(function (c) { c.width = Math.round(bw * d); c.height = Math.round(bh * d); });
     K = tr ? 0.68 : 1; if (L.aim) { L.a = L.aim.a; L.aim = null; } if (L.big) { var p = bigAt(); L.big.x = L.rx = p[0]; L.big.y = p[1]; L.ry = p[1] - 60; } L.dirty = 1; draw();
   });
-  if (end) { if (end === "win") { shown(); title(""); } else { calm(); L.dim = 0.42; } set(end === "win" || ctx.tries ? "off" : "again"); }
+  if (end) { if (end === "win") { shown(); title(""); } else { calm(); L.dim = 0.42; } if (end === "win") set("off"); else { set("ok"); ctx.lost(ov, "why", btn); } }
   else if (!ctx.started) { calm(); L.logo = 1; L.a = 0; set("start"); } else { if (!old) ctx.save(S); begin(); }
   ctx.frame(tick); ctx.after(900, function () { st.classList.remove("is-in"); btn.classList.remove("is-in"); }); draw();
   var forced = false; return { force: function (k) { if (end || forced) return; forced = true; TL = []; L.fx = []; L.big = null; L.rays = L.dim = 0; [gf, pz].forEach(function (e) { e.classList.add("hidden"); }); calm(); L.logo = 0; if (k === "clear") { S.ask = false; S.end = "win"; Z.T = []; finish(); } else lose(); } };

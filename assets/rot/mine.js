@@ -39,13 +39,13 @@ var R = (function () {
     return out;
   }
   function pick(L, rnd) { return L.splice(Math.floor(rnd() * L.length), 1)[0]; }
-  function deal(S, at, rnd, fix) { // 처음 누른 칸과 둘레는 비우고, 찍지 않고 풀리는 판이 나올 때까지. fix = 자리가 정해진 보스(다시 하기)
+  function deal(S, at, rnd) { // 처음 누른 칸과 둘레는 비우고, 찍지 않고 풀리는 판이 나올 때까지
     var free = [], i, t = 0; S.at = at; for (i = 0; i < N; i++) if (i !== at && !has(NB[at], i) && !rock(S.day, i)) free.push(i);
     for (;;) {
-      t++; var L = free.filter(function (x) { return !fix || !has(fix, x); }), T = { day: S.day, B: (fix || []).slice(), O: [], F: [], hit: S.hit, C: fix ? S.C : [], X: {} }; if (fix) L = L.filter(function (x) { return !has(S.C, x); });
+      t++; var L = free.slice(), T = { day: S.day, B: [], O: [], F: [], hit: S.hit, C: [], X: {} };
       while (T.B.length < COUNT[S.day - 1]) T.B.push(pick(L, rnd)); var o = []; flood(T, at, o); if (o.length > 34) continue; var A = L.filter(function (x) { return !has(T.O, x); });
-      if (!fix) { while (T.C.length < 3) { var c = pick(A, rnd); if (!T.C.some(function (y) { return has(NB[c], y); }) || A.length < 8) T.C.push(c); } }
-      if (!solve(T).ok) continue; S.B = T.B; S.C = T.C; if (fix) return t;
+      while (T.C.length < 3) { var c = pick(A, rnd); if (!T.C.some(function (y) { return has(NB[c], y); }) || A.length < 8) T.C.push(c); }
+      if (!solve(T).ok) continue; S.B = T.B; S.C = T.C;
       ["box1", "box2", "fairy1", "fairy2", "bat", "trap"].forEach(function (k) { S.X[pick(A, rnd)] = k; }); return t;
     }
   }
@@ -94,12 +94,7 @@ var R = (function () {
     A.forEach(function (j) { if (has(S.B, j)) { if (!has(S.F, j)) S.F.push(j); F.push(j); } }); A.forEach(function (j) { var f = S.F.indexOf(j); if (!has(S.B, j)) { if (f >= 0) S.F.splice(f, 1); if (!has(S.O, j)) flood(S, j, L); } });
     ev.push({ t: "light", at: i, F: F, L: L }); found(S, L, rnd, ev); return after(S, L, rnd, ev);
   }
-  // 다시 하기로 넘기는 값: 보스 자리 · 처음 연 칸 · 누른 보스 · 이미 나온 것
-  function memo(S) { return { B: S.B, at: S.at, hit: S.hit, used: S.used, C: S.C, X: S.X, O: S.C.filter(function (c) { return has(S.O, c); }), tr: S.trapAt || [] }; }
-  function again(day, K, rnd) {
-    var S = fresh(day); if (!K || K.at < 0) return S; S.at = K.at; S.hit = K.hit.slice(); S.used = K.used.slice(); S.C = K.C.slice(); S.X = Object.assign({}, K.X); S.B = K.B.slice(); S.O = K.O.slice(); S.trapAt = K.tr.slice(); var o = []; flood(S, S.at, o); if (!solve(S).ok) { S.O = K.O.slice(); deal(S, K.at, rnd, K.hit); flood(S, S.at, []); var A = [], X = {}, i; for (i = 0; i < N; i++) if (!rock(day, i) && !has(S.B, i) && !has(S.O, i) && !has(S.C, i)) A.push(i); Object.keys(S.X).forEach(function (k) { var f = A.indexOf(+k); if (!has(S.used, S.X[k])) X[f >= 0 ? A.splice(f, 1)[0] : -1 - Object.keys(X).length] = S.X[k]; }); S.X = {}; Object.keys(X).forEach(function (k) { S.X[+k < 0 ? pick(A, rnd) : k] = X[k]; }); } S.back = 1; return S;
-  }
-  return { W: W, H: H, N: N, NB: NB, COUNT: COUNT, rock: rock, fresh: fresh, num: num, left: left, solve: solve, open: open, flag: flag, gifts: gifts, choose: choose, area: area, light: light, memo: memo, again: again, has: has };
+  return { W: W, H: H, N: N, NB: NB, COUNT: COUNT, rock: rock, fresh: fresh, num: num, left: left, solve: solve, open: open, flag: flag, gifts: gifts, choose: choose, area: area, light: light, has: has };
 })();
 
 RotFrame.define({
@@ -165,11 +160,13 @@ RotFrame.define({
     g_core2: { ko: "펫 코어 2개", en: "2 Pet Cores", "zh-Hans": "宠物核心2个", "zh-Hant": "寵物核心2個", ja: "ペットコア2個" },
     g_box3: { ko: "유닛 상자 3개", en: "3 Unit Boxes", "zh-Hans": "单位宝箱3个", "zh-Hant": "單位寶箱3個", ja: "兵力の箱3個" },
     take: { ko: "받기", en: "Claim", "zh-Hans": "领取", "zh-Hant": "領取", ja: "受け取る" },
-    again: { ko: "다시 하기", en: "Try again", "zh-Hans": "再来一次", "zh-Hant": "再來一次", ja: "もう一度" },
+    lose: { ko: "실패", en: "Failed", "zh-Hans": "失败", "zh-Hant": "失敗", ja: "失敗" },
+    ok: { ko: "확인", en: "OK", "zh-Hans": "确定", "zh-Hant": "確定", ja: "OK" },
+    why: { ko: "보스가 깨어났어요", en: "You woke a boss", "zh-Hans": "首领醒来了", "zh-Hant": "首領醒來了", ja: "ボスが目を覚ましました" },
     clear: { ko: "클리어", en: "Clear", "zh-Hans": "通关", "zh-Hant": "通關", ja: "クリア" },
     help: { ko: "도움말", en: "Help", "zh-Hans": "帮助", "zh-Hant": "說明", ja: "ヘルプ" },
     close: { ko: "닫기", en: "Close", "zh-Hans": "关闭", "zh-Hant": "關閉", ja: "閉じる" },
-    h_top: { ko: "숫자 = 둘레 8칸에 있는 보스의 수. 보스가 없는 칸을 모두 열면 클리어.", en: "Number = bosses in the 8 tiles around it. Open every tile without a boss to clear.", "zh-Hans": "数字 = 周围8格中的首领数量。打开所有没有首领的格子即可通关。", "zh-Hant": "數字 = 周圍8格中的首領數量。打開所有沒有首領的格子即可通關。", ja: "数字 = まわり8マスにいるボスの数。ボスのいないマスをすべて開けるとクリア。" },
+    h_top: { ko: "숫자 = 둘레 8칸에 있는 보스의 수. 보스가 없는 칸을 모두 열면 클리어. 방패가 없을 때 보스를 누르면 실패.", en: "Number = bosses in the 8 tiles around it. Open every tile without a boss to clear. Tap a boss with no shields and you fail.", "zh-Hans": "数字 = 周围8格中的首领数量。打开所有没有首领的格子即可通关。没有护盾时点到首领则失败。", "zh-Hant": "數字 = 周圍8格中的首領數量。打開所有沒有首領的格子即可通關。沒有護盾時點到首領則失敗。", ja: "数字 = まわり8マスにいるボスの数。ボスのいないマスをすべて開けるとクリア。盾がないときにボスを押すと失敗。" },
     n_clear: { ko: "클리어 보상", en: "Clear Reward", "zh-Hans": "通关奖励", "zh-Hant": "通關獎勵", ja: "クリア報酬" }, d_clear: { ko: "아래 중 하나를 받아요. 카드 · 룬 티켓 1~3장(50%) · 유닛 상자 2~5개(40%) · 크레딧 1(10%)", en: "You get one of these: 1–3 Card · Rune Tickets (50%), 2–5 Unit Boxes (40%), or 1 Credit (10%).", "zh-Hans": "获得以下其中一种：卡牌 · 符文券1~3张(50%) · 单位宝箱2~5个(40%) · 信用点1(10%)", "zh-Hant": "獲得以下其中一種：卡牌 · 符文券1~3張(50%) · 單位寶箱2~5個(40%) · 信用點1(10%)", ja: "次のどれか1つをもらえます。カード・ルーンチケット1〜3枚(50%)・兵力の箱2〜5個(40%)・クレジット1(10%)" }, d_clear_core: { ko: "펫 코어 1개도 함께 받아요.", en: "You also get Pet Cores ×1.", "zh-Hans": "另外还会获得宠物核心1个。", "zh-Hant": "另外還會獲得寵物核心1個。", ja: "さらにペットコア1個ももらえます。" },
     h_crack: { ko: "금 간 칸은 열지 않아도 클리어할 수 있어요. 열면 보물이나 덫이 나와요. 보스는 없어요.", en: "You can clear without opening cracked tiles. Open one to find treasure or a trap. There is never a boss.", "zh-Hans": "裂开的格子不打开也能通关。打开会出现宝物或陷阱，没有首领。", "zh-Hant": "裂開的格子不打開也能通關。打開會出現寶物或陷阱，沒有首領。", ja: "ひび割れたマスは開けなくてもクリアできます。開けると宝かわなが出ます。ボスはいません。" },
     n_flag: { ko: "깃발", en: "Flag", "zh-Hans": "旗子", "zh-Hant": "旗子", ja: "旗" }, d_flag: { ko: "보스가 있을 칸에 꽂아요. 길게 누르거나 마우스 오른쪽 버튼으로도 꽂혀요.", en: "Marks a tile where a boss sleeps. You can also press and hold, or right-click.", "zh-Hans": "插在有首领的格子上。长按或点击鼠标右键也可以。", "zh-Hant": "插在有首領的格子上。長按或點擊滑鼠右鍵也可以。", ja: "ボスがいるマスに立てます。長押しや右クリックでも立てられます。" },
@@ -184,7 +181,7 @@ RotFrame.define({
   create(ctx) {
   var day = ctx.day, T0 = 42, clk = 0, TL = [], hot = 0, W8 = R.W, H10 = R.H, N = R.N, has = R.has;
   var BAGIC = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M18.5 12.5 V8 Q18.5 3.5 24 3.5 Q29.5 3.5 29.5 8 V12.5" fill="none" stroke="#bbf7d0" stroke-width="2.8" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V41 Q39 45 35 45 H13 Q9 45 9 41 Z" fill="#15803d" stroke="#bbf7d0" stroke-width="2.4" stroke-linejoin="round"/><rect x="13.5" y="30.5" width="21" height="11" rx="2.6" fill="#166534" stroke="#bbf7d0" stroke-width="2.1"/><path d="M17 34.5 H31" stroke="#bbf7d0" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V24 Q24 31 9 24 Z" fill="#22c55e" stroke="#bbf7d0" stroke-width="2.2" stroke-linejoin="round"/><rect x="22" y="23" width="4" height="7" fill="#713f12"/><rect x="19.6" y="25" width="8.8" height="7.2" rx="1.3" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/><rect x="22.5" y="27.3" width="3" height="2.6" fill="#78350f"/></svg>', CORE = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M24 4 L41 14 V34 L24 44 L7 34 V14 Z" fill="#312e81" stroke="#c7d2fe" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 L34 18 V30 L24 36 L14 30 V18 Z" fill="#6366f1" stroke="#e0e7ff" stroke-width="1.6"/><circle cx="24" cy="24" r="4.5" fill="#fef3c7"/></svg>', UBOX = '<svg viewBox="' + (devicePixelRatio > 1 ? "6 12 72 72" : "420 0 26 26") + '" width="26" height="26" aria-hidden="true" style="overflow:hidden"><image href="' + ctx.url(devicePixelRatio > 1 ? "ubox2" : "ubox") + '" width="' + (devicePixelRatio > 1 ? 84 : 448) + '" height="' + (devicePixelRatio > 1 ? 84 : 26) + '"/></svg>';
-  var old = ctx.state && ctx.state.r === 1 ? ctx.state : null, S = old || Object.assign(ctx.tries ? R.again(day, ctx.kept, ctx.rand) : R.fresh(day), { r: 1, sl: 2 });
+  var old = ctx.state && ctx.state.r === 1 ? ctx.state : null, S = old || Object.assign(R.fresh(day), { r: 1, sl: 2 });
   var end = ctx.ended === "clear" ? "win" : ctx.ended ? "lose" : "", COL9 = ["", "#7fd0ff", "#7ee787", "#ff8f7a", "#c9a2ff", "#ffcf5c", "#5eead4", "#f9a8d4", "#ffffff"];
   var clamp = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; }, out = function (q) { return 1 - Math.pow(1 - q, 3); }, io = function (q) { return q * q * (3 - 2 * q); }, back = function (q) { q -= 1; return 1 + 2.7 * q * q * q + 1.7 * q * q; };
 
@@ -371,7 +368,7 @@ RotFrame.define({
 
   // ── 정해진 것을 먼저 저장하고, 받을 보상을 알린 뒤에 보여 준다. 수량은 돌려받은 것만 쓴다
   function where(x, y) { return { x: st.offsetLeft + (x / VW) * SW, y: st.offsetTop + (y / VW) * SW }; }
-  function keep(ev) { ctx.save(S); if (S.at >= 0) ctx.keep(R.memo(S)); ev.forEach(function (e) { if (e.kind) e.r = ctx.give(e.name, e.kind, { at: where(VW / 2, VH / 2) }) || []; }); return ev; }
+  function keep(ev) { ctx.save(S); ev.forEach(function (e) { if (e.kind) e.r = ctx.give(e.name, e.kind, { at: where(VW / 2, VH / 2) }) || []; }); if (S.end === "lose") ctx.fail(); return ev; }
 
   // ── 버튼 · 방패 · 도구 · 보상 비행
   function pet(j, on) { return '<u style="background-position:' + -44 * (on ? IC.shield : IC.broken) + 'px 0"></u>' + (on ? '<u class="p" style="background-position:' + -44 * IC["pet" + (j % 3)] + 'px 0"></u>' : ""); }
@@ -381,7 +378,7 @@ RotFrame.define({
   [].forEach.call(sg.children, function (b) { ctx.on(b, "click", function () { tool = b.dataset.m; seg(); hot = 120; }); });
   function set(m) {
     var play = m === "play"; mode = m; hud.classList.toggle("hidden", !play && m !== "gift" && m !== "where"); sg.classList.toggle("hidden", !play); btn.classList.toggle("hidden", play); act.classList.toggle("is-play", play); if (!hud.classList.contains("hidden")) hearts(); if (play) return seg();
-    var h = m === "start" ? "<span>" + ctx.t("start") + '</span><i><img src="' + ctx.url("key") + '" alt="">1</i>' : m === "off" && end === "win" ? '<img src="' + ctx.url("ic_ok") + '" alt="' + ctx.t("clear") + '">' : "<span>" + ctx.t(m === "off" ? "again" : m) + "</span>";
+    var h = m === "start" ? "<span>" + ctx.t("start") + '</span><i><img src="' + ctx.url("key") + '" alt="">1</i>' : m === "off" && end === "win" ? '<img src="' + ctx.url("ic_ok") + '" alt="' + ctx.t("clear") + '">' : "<span>" + ctx.t(m === "off" ? "ok" : m) + "</span>";
     btn.classList.toggle("is-gold", m === "take"); btn.disabled = m === "off" || m === "gift" || m === "where"; if (btn.__h !== h) btn.innerHTML = btn.__h = h;
   }
   var sum = {}, off = null;
@@ -424,7 +421,7 @@ RotFrame.define({
   function title(more) { ov.innerHTML = '<div class="ttl">' + ctx.t("clear") + "</div>" + more; ov.classList.remove("hidden"); }
   function shown() { look(); S.B.forEach(function (b) { if (!V[b].h) { V[b].z = 1; V[b].f = 0; } }); L.dim = 0.62; L.rays = 1; L.rx = VW / 2; L.ry = VH * 0.6; L.big = { goal: 14, x: VW / 2, y: VH * 0.6 + 60 }; } // 이미 끝난 판을 다시 열었을 때
   function take() { var a = st.getBoundingClientRect(), p = [].map.call(ov.querySelectorAll(".rew>span"), function (e) { var b = e.getBoundingClientRect(); return [((b.left - a.left + 16) / SW) * VW, ((b.top - a.top + b.height / 2) / SW) * VW]; }); ov.classList.add("hidden"); rew.forEach(function (r, i) { fly([r], p[i][0], p[i][1]); }); set("off"); ctx.done(); }
-  function lose() { lock(1); ctx.fail(); end = "lose"; L.dim = 0.4; set(ctx.tries ? "off" : "again"); }
+  function lose() { lock(1); ctx.fail(); end = "lose"; L.dim = 0.4; set("ok"); ctx.lost(ov, "why", btn); }
 
   // ── 시작: 돌이 줄마다 내려앉는다
   function begin(first) {
@@ -439,10 +436,10 @@ RotFrame.define({
     hp.innerHTML = "<header>" + ctx.t("help") + '<button type="button" aria-label="' + ctx.t("close") + '"></button></header><p>' + ctx.t("h_top") + "</p>" + "<div><img src='" + ctx.url("goal") + "' alt=''><span><b>" + ctx.t("n_clear") + "</b>" + ctx.t("d_clear") + "<br>" + ctx.t("d_clear_core") + "</span></div>" + '<section><div class="ck">' + I("crack") + "<em>?</em>" + I("chest") + "<em>60%</em>" + I("trap") + "<em>40%</em></div><p>" + ctx.t("h_crack") + "</p></section>" + row("flag", I("flag")) + row("shield", '<i class="sh">' + pet(0, 1) + "</i>") + "<h4>" + ctx.t("h_ev") + "</h4>" + row("chest", I("chest")) + row("fairy", I("fairy")) + row("bat", I("bat")) + row("trap", I("trap")) + row("turn", '<u class="bs"></u>'); hp.style.setProperty("--bs", u("boss")); hp.scrollTop = 0; [].forEach.call(hp.querySelectorAll("p,div>span"), function (e) { var n = e.lastChild, i; if (!n || n.nodeType !== 3 || n.data.length < 9) return; i = document.createElement("span"); i.style.whiteSpace = "nowrap"; i.textContent = n.data.slice(-4); n.data = n.data.slice(0, -4); e.appendChild(i); }); /* 마지막 줄에 한 글자만 남지 않게 끝 네 글자는 붙여 둔다 */ hp.querySelector("button").onclick = function () { help(false); };
   }
   ctx.on(qb, "click", function () { help(hp.classList.contains("hidden")); });
-  ctx.on(btn, "click", function () { if (mode === "start") start(); else if (mode === "take") take(); else if (mode === "again") ctx.retry(); });
+  ctx.on(btn, "click", function () { if (mode === "start") start(); else if (mode === "take") take(); else if (mode === "ok") ctx.next(); });
 
-  if (end) { if (end === "win") { shown(); title(""); } else { look(); L.dim = 0.4; } set(end === "win" || ctx.tries ? "off" : "again"); }
-  else if (!ctx.started) { look(); L.logo = 1; back0(); set("start"); } else { if (!old) { ctx.save(S); if (S.at >= 0) ctx.keep(R.memo(S)); } begin(!old); }
+  if (end) { if (end === "win") { shown(); title(""); } else { look(); L.dim = 0.4; } if (end === "win") set("off"); else { set("ok"); ctx.lost(ov, "why", btn); } }
+  else if (!ctx.started) { look(); L.logo = 1; back0(); set("start"); } else { if (!old) ctx.save(S); begin(!old); }
   ctx.frame(tick); ctx.after(900, function () { st.classList.remove("is-in"); btn.classList.remove("is-in"); }); draw();
   var forced = false; return { force: function (k) { if (end || forced) return; forced = true; TL = []; L.fx = []; L.fly = []; L.big = null; L.red = L.rays = L.dim = 0; L.wave = null; [gf, pz].forEach(function (e) { e.classList.add("hidden"); }); if (L.logo) { L.logo = 0; back0(); } if (k === "clear") { S.end = "win"; finish(); } else { lose(); } } };
   }

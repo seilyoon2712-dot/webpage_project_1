@@ -760,6 +760,7 @@
         clears: () => ({ v: rotClears, per: 3, big: Math.ceil(rotClears / 3) % 6 === 0 && rotClears > 0 }),
         onClear: () => { rotClears++; rotLog("클리어"); return []; }, // 게임과 같음: 보상은 "clear" 종류로만 온다
         onFail: () => { rotLog("실패"); return []; },
+        onNext: () => rotOpen(true),
         onDone: () => rotLog("받기")
       });
     }

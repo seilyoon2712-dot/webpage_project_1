@@ -8,12 +8,11 @@ var R = (function () {
   var N = 20, TOP = 150, MIN = 50, FIT = 7, GROW = 6, GOLD = 0.5, SLIDE = 16, WIND = 1.35, BIRD = 0.2, SPEED = [130, 145, 140, 155], PICK = [5, 10, 15], WHEN = [3, 8, 13, 17], KINDS = ["glue", "base", "ice", "wind", "bird"], A = 142;
   function has(a, v) { return a.indexOf(v) >= 0; }
   // S = { day, fl: 쌓은 층, T: 층마다 [가운데 x, 폭, 종류], x · w: 탑 꼭대기, miss, max: 봐주는 빗나감 수, E: 깜짝 일 차례, ev: 일어난 수, glue: 안 잘리는 남은 수, ask: 상자를 고르는 중, c: 매달린 상자 { k, w, m: 움직임, side, v, ice }, got: 이미 받은 금 상자 층, n: 매단 수, end }
-  function fresh(day, rnd, kept) {
+  function fresh(day, rnd) {
     var E = KINDS.slice(), i, j, t; for (i = E.length - 1; i > 0; i--) { j = Math.floor(rnd() * (i + 1)); t = E[i]; E[i] = E[j]; E[j] = t; }
     E = E.slice(0, 4); if (E[0] === "base") { E[0] = E[1]; E[1] = "base"; } // 3층에서는 아직 좁아지지 않아 새 받침이 뜻이 없다
-    var S = { day: day, fl: 0, T: [], x: 0, w: TOP, miss: 0, max: kept ? 6 : 3, E: E, ev: 0, glue: 0, ask: false, c: null, got: kept ? kept.got.slice() : [], n: 0, end: "" }; hang(S, "wood", S.w); return S;
+    var S = { day: day, fl: 0, T: [], x: 0, w: TOP, miss: 0, max: 3, E: E, ev: 0, glue: 0, ask: false, c: null, got: [], n: 0, end: "" }; hang(S, "wood", S.w); return S;
   }
-  function memo(S) { return { got: S.got.slice() }; }
   // 움직임: 0 = 좌우로 · 1 = 한쪽 끝에서 나와 반대쪽으로 사라지고 다시 반대쪽에서 · 2 = 가운데서 느려짐. 4일째는 5층마다 바뀐다
   function moveOf(S) { return S.day < 4 ? S.day - 1 : [0, 1, 2, 1][Math.min(3, Math.floor(S.fl / 5))]; }
   function hang(S, k, w, o) { var m = moveOf(S); S.n++; S.c = Object.assign({ k: k === "wood" && S.fl % 2 ? "red" : k, w: w, m: m, side: S.n % 2 ? -1 : 1, v: SPEED[S.day - 1], ice: 0 }, o || {}); }
@@ -40,7 +39,7 @@ var R = (function () {
   }
   function goldW(S) { return Math.max(MIN * 0.84, Math.round(S.w * GOLD)); }
   function choose(S, gold) { if (!S.ask) return null; S.ask = false; hang(S, gold ? "gold" : "wood", gold ? goldW(S) : S.w); return [{ t: "hang" }]; }
-  return { N: N, TOP: TOP, MIN: MIN, PICK: PICK, WHEN: WHEN, SPEED: SPEED, fresh: fresh, memo: memo, pos: pos, drop: drop, choose: choose, goldW: goldW, has: has };
+  return { N: N, TOP: TOP, MIN: MIN, PICK: PICK, WHEN: WHEN, SPEED: SPEED, fresh: fresh, pos: pos, drop: drop, choose: choose, goldW: goldW, has: has };
 })();
 
 RotFrame.define({
@@ -85,7 +84,7 @@ RotFrame.define({
 @keyframes p-pz{from{transform:translateY(80px) scale(.2);opacity:0}to{transform:none;opacity:1}}
 .act.is-play{align-items:stretch;gap:5px}.act.is-play>.q{flex-basis:44px}.hidden{display:none!important}
 .hud{flex:none;order:-1;display:flex;align-items:center;justify-content:center;height:52px;padding:0 4px;border:0 solid transparent;border-image:var(--cell) 6 fill/12px;image-rendering:pixelated}.hud>span{position:relative;flex:none;width:32px;height:46px}.hud u,.hp u{flex:none;display:block;width:46px;height:46px;background:var(--ic) no-repeat;image-rendering:pixelated}.hud u{position:absolute;left:-7px;top:0}.hud .is-br{opacity:.55}
-.hud.is-six{flex-wrap:wrap;width:92px;align-content:center;padding:3px 6px}.hud.is-six>span{width:26px;height:22px}.hud.is-six u{left:-10px;top:-12px;transform:scale(.68)}.is-row .hud{width:100%}
+.is-row .hud{width:100%}
 .b{touch-action:none}.cv+.cv{touch-action:none}
 .gf{position:absolute;z-index:3;left:0;right:22px;top:22%;display:flex;justify-content:center;gap:12px}.gf>button{position:relative;width:158px;height:250px;margin:0;padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;border:0 solid transparent;border-image:var(--cell) 6 fill/12px;background:none;image-rendering:pixelated;font:inherit;color:#fff;cursor:pointer;touch-action:manipulation;animation:p-gf .34s cubic-bezier(.2,1.5,.4,1) both;transition:transform .16s,opacity .16s}.gf>button.gold{animation-delay:.09s}.gf>button.gold::before{content:"";position:absolute;inset:5px;background:radial-gradient(circle at 50% 14%,rgba(255,207,92,.42),rgba(255,207,92,0) 62%)}@keyframes p-gf{from{opacity:0;transform:translateY(-70px) scale(.3)}to{opacity:1;transform:none}}
 .gf canvas{position:relative;width:140px;height:176px}.gf .v{position:relative;flex:1;display:flex;align-items:center;gap:6px}.gf .v svg{width:42px;height:42px}.gf .v s{width:112px;height:40px;background:var(--bx) 0 0/112px auto no-repeat;height:26px;image-rendering:pixelated}.gf .v b{font-size:30px;font-weight:900;line-height:1;text-shadow:0 3px 0 #3b1d6e,0 -2px 0 #04060f,2px 0 0 #04060f,-2px 0 0 #04060f}
@@ -100,11 +99,13 @@ RotFrame.define({
     g_wood: { ko: "넓은 나무 상자: 탑 폭 그대로", en: "Wide wooden crate: the tower keeps its width", "zh-Hans": "宽木箱：塔的宽度不变", "zh-Hant": "寬木箱：塔的寬度不變", ja: "広い木箱：タワーの幅はそのまま" },
     g_gold: { ko: "좁은 금 상자: 펫 코어 1~5, 탑이 좁아짐", en: "Narrow golden crate: 1-5 Pet Cores, but the tower gets narrower", "zh-Hans": "窄金箱：宠物核心1~5个，塔会变窄", "zh-Hant": "窄金箱：寵物核心1~5個，塔會變窄", ja: "せまい金の箱：ペットコア1~5個、タワーがせまくなる" },
     take: { ko: "받기", en: "Claim", "zh-Hans": "领取", "zh-Hant": "領取", ja: "受け取る" },
-    again: { ko: "다시 하기", en: "Try again", "zh-Hans": "再来一次", "zh-Hant": "再來一次", ja: "もう一度" },
+    lose: { ko: "실패", en: "Failed", "zh-Hans": "失败", "zh-Hant": "失敗", ja: "失敗" },
+    ok: { ko: "확인", en: "OK", "zh-Hans": "确定", "zh-Hant": "確定", ja: "OK" },
+    why: { ko: "여분 상자를 다 썼어요", en: "You're out of spare crates", "zh-Hans": "备用箱子用完了", "zh-Hant": "備用箱子用完了", ja: "予備の箱を使い切りました" },
     clear: { ko: "클리어", en: "Clear", "zh-Hans": "通关", "zh-Hant": "通關", ja: "クリア" },
     help: { ko: "도움말", en: "Help", "zh-Hans": "帮助", "zh-Hant": "說明", ja: "ヘルプ" },
     close: { ko: "닫기", en: "Close", "zh-Hans": "关闭", "zh-Hant": "關閉", ja: "閉じる" },
-    h_top: { ko: "화면을 누르면 움직이는 상자가 떨어져요. 20층까지 쌓으면 클리어. 아래 상자 밖으로 나간 부분은 잘려서 탑이 좁아져요.", en: "Tap the screen to drop the moving crate. Stack 20 floors to clear. Any part past the crate below is cut off, so the tower gets narrower.", "zh-Hans": "点击屏幕，移动的箱子就会落下。叠到20层即可通关。超出下方箱子的部分会被切掉，塔会变窄。", "zh-Hant": "點擊螢幕，移動的箱子就會落下。疊到20層即可通關。超出下方箱子的部分會被切掉，塔會變窄。", ja: "画面を押すと動く箱が落ちます。20階まで積むとクリア。下の箱からはみ出した分は切れて、タワーがせまくなります。" },
+    h_top: { ko: "화면을 누르면 움직이는 상자가 떨어져요. 20층까지 쌓으면 클리어. 아래 상자 밖으로 나간 부분은 잘려서 탑이 좁아져요. 여분 상자가 없을 때 완전히 빗나가면 실패.", en: "Tap the screen to drop the moving crate. Stack 20 floors to clear. Any part past the crate below is cut off, so the tower gets narrower. If you miss completely with no spare crates, you fail.", "zh-Hans": "点击屏幕，移动的箱子就会落下。叠到20层即可通关。超出下方箱子的部分会被切掉，塔会变窄。没有备用箱子时完全落空则失败。", "zh-Hant": "點擊螢幕，移動的箱子就會落下。疊到20層即可通關。超出下方箱子的部分會被切掉，塔會變窄。沒有備用箱子時完全落空則失敗。", ja: "画面を押すと動く箱が落ちます。20階まで積むとクリア。下の箱からはみ出した分は切れて、タワーがせまくなります。予備の箱がないときに完全に外すと失敗。" },
     n_clear: { ko: "클리어 보상", en: "Clear Reward", "zh-Hans": "通关奖励", "zh-Hant": "通關獎勵", ja: "クリア報酬" }, d_clear: { ko: "아래 중 하나를 받아요. 카드 · 룬 티켓 1~3장(50%) · 유닛 상자 2~5개(40%) · 크레딧 1(10%)", en: "You get one of these: 1–3 Card · Rune Tickets (50%), 2–5 Unit Boxes (40%), or 1 Credit (10%).", "zh-Hans": "获得以下其中一种：卡牌 · 符文券1~3张(50%) · 单位宝箱2~5个(40%) · 信用点1(10%)", "zh-Hant": "獲得以下其中一種：卡牌 · 符文券1~3張(50%) · 單位寶箱2~5個(40%) · 信用點1(10%)", ja: "次のどれか1つをもらえます。カード・ルーンチケット1〜3枚(50%)・兵力の箱2〜5個(40%)・クレジット1(10%)" }, d_clear_core: { ko: "펫 코어 1개도 함께 받아요.", en: "You also get Pet Cores ×1.", "zh-Hans": "另外还会获得宠物核心1个。", "zh-Hant": "另外還會獲得寵物核心1個。", ja: "さらにペットコア1個ももらえます。" },
     h_pick: { ko: "5 · 10 · 15층을 쌓으면 다음 상자를 골라요. 금 상자를 쌓으면 펫 코어 1개(92%) · 2개(5%) · 5개(3%)를 받지만 탑이 좁아져요.", en: "After floors 5, 10 and 15, pick the next crate. Stack a golden crate to get 1 (92%), 2 (5%) or 5 (3%) Pet Cores, but the tower gets narrower.", "zh-Hans": "叠完第5 · 10 · 15层后选择下一个箱子。叠上金箱可获得宠物核心1个(92%) · 2个(5%) · 5个(3%)，但塔会变窄。", "zh-Hant": "疊完第5 · 10 · 15層後選擇下一個箱子。疊上金箱可獲得寵物核心1個(92%) · 2個(5%) · 5個(3%)，但塔會變窄。", ja: "5・10・15階を積むと次の箱を選べます。金の箱を積むとペットコア1個(92%)・2個(5%)・5個(3%)をもらえますが、タワーがせまくなります。" },
     n_fit: { ko: "딱 맞게", en: "Perfect Fit", "zh-Hans": "完美对齐", "zh-Hant": "完美對齊", ja: "ぴったり" }, d_fit: { ko: "거의 어긋나지 않으면 잘리지 않고 탑이 조금 넓어져요.", en: "Land it almost exactly and nothing is cut. The tower even gets a little wider.", "zh-Hans": "几乎没有偏差时不会被切，塔还会变宽一点。", "zh-Hant": "幾乎沒有偏差時不會被切，塔還會變寬一點。", ja: "ほとんどずれなければ切れず、タワーが少し広がります。" },
@@ -119,7 +120,7 @@ RotFrame.define({
   create(ctx) {
   var day = ctx.day, clk = 0, TL = [], H = 38, KN = { wood: 0, red: 1, gold: 2, ice: 3, stone: 4 }, KH = { wood: 20, red: 18, gold: 19, ice: 21, stone: 23 }, KE = { wood: 10, red: 18, gold: 10, ice: 17, stone: 17 };
   var BAGIC = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M18.5 12.5 V8 Q18.5 3.5 24 3.5 Q29.5 3.5 29.5 8 V12.5" fill="none" stroke="#bbf7d0" stroke-width="2.8" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V41 Q39 45 35 45 H13 Q9 45 9 41 Z" fill="#15803d" stroke="#bbf7d0" stroke-width="2.4" stroke-linejoin="round"/><rect x="13.5" y="30.5" width="21" height="11" rx="2.6" fill="#166534" stroke="#bbf7d0" stroke-width="2.1"/><path d="M17 34.5 H31" stroke="#bbf7d0" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V24 Q24 31 9 24 Z" fill="#22c55e" stroke="#bbf7d0" stroke-width="2.2" stroke-linejoin="round"/><rect x="22" y="23" width="4" height="7" fill="#713f12"/><rect x="19.6" y="25" width="8.8" height="7.2" rx="1.3" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/><rect x="22.5" y="27.3" width="3" height="2.6" fill="#78350f"/></svg>', CORE = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M24 4 L41 14 V34 L24 44 L7 34 V14 Z" fill="#312e81" stroke="#c7d2fe" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 L34 18 V30 L24 36 L14 30 V18 Z" fill="#6366f1" stroke="#e0e7ff" stroke-width="1.6"/><circle cx="24" cy="24" r="4.5" fill="#fef3c7"/></svg>';
-  var old = ctx.state && ctx.state.r === 1 ? ctx.state : null, S = old || Object.assign(R.fresh(day, ctx.rand, ctx.tries ? ctx.kept || { got: [] } : null), { r: 1 });
+  var old = ctx.state && ctx.state.r === 1 ? ctx.state : null, S = old || Object.assign(R.fresh(day, ctx.rand), { r: 1 });
   var end = ctx.ended === "clear" ? "win" : ctx.ended ? "lose" : "";
   var clamp = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; }, out = function (q) { return 1 - Math.pow(1 - q, 3); }, io = function (q) { return q * q * (3 - 2 * q); }, back = function (q) { q -= 1; return 1 + 2.7 * q * q * q + 1.7 * q * q; };
 
@@ -285,13 +286,13 @@ RotFrame.define({
 
   // ── 정해진 것을 먼저 저장하고, 받을 보상을 알린 뒤에 보여 준다. 수량은 돌려받은 것만 쓴다
   function where(x, y) { return { x: st.offsetLeft + (x / VW) * SW, y: st.offsetTop + (y / VW) * SW }; }
-  function keep(ev) { ctx.save(S); if (S.got.length) ctx.keep(R.memo(S)); ev.forEach(function (e) { if (e.t === "gold") e.r = ctx.give(e.name, e.kind, { at: where(VW / 2, VH / 2) }) || []; }); return ev; }
+  function keep(ev) { ctx.save(S); ev.forEach(function (e) { if (e.t === "gold") e.r = ctx.give(e.name, e.kind, { at: where(VW / 2, VH / 2) }) || []; }); if (S.end === "lose") ctx.fail(); return ev; }
 
   // ── 버튼 · 여분 상자
-  function crates(broke) { var h = "", n = S.max - S.miss; for (var j = 0; j < S.max; j++) h += '<span class="' + (j < n ? "" : "is-br") + '"><u style="background-position:' + -46 * (j < n ? IC.crate : IC.broken) + 'px 0"></u></span>'; if (hud.__h !== h) hud.innerHTML = hud.__h = h; hud.classList.toggle("is-six", S.max > 3); hud.setAttribute("aria-label", ctx.t("n_spare") + " " + Math.max(0, n)); var e = broke && hud.children[Math.max(0, n)]; if (e) e.animate([{ transform: "scale(1.5)", filter: "brightness(2.2)" }, { transform: "scale(.8)" }, { transform: "scale(1)", filter: "none" }], 420); }
+  function crates(broke) { var h = "", n = S.max - S.miss; for (var j = 0; j < S.max; j++) h += '<span class="' + (j < n ? "" : "is-br") + '"><u style="background-position:' + -46 * (j < n ? IC.crate : IC.broken) + 'px 0"></u></span>'; if (hud.__h !== h) hud.innerHTML = hud.__h = h; hud.setAttribute("aria-label", ctx.t("n_spare") + " " + Math.max(0, n)); var e = broke && hud.children[Math.max(0, n)]; if (e) e.animate([{ transform: "scale(1.5)", filter: "brightness(2.2)" }, { transform: "scale(.8)" }, { transform: "scale(1)", filter: "none" }], 420); }
   function set(m) {
     var play = m === "play"; mode = m; hud.classList.toggle("hidden", !play && m !== "pick"); act.classList.toggle("is-play", play || m === "pick"); if (!hud.classList.contains("hidden")) crates();
-    var h = m === "start" ? "<span>" + ctx.t("start") + '</span><i><img src="' + ctx.url("key") + '" alt="">1</i>' : m === "off" && end === "win" ? '<img src="' + ctx.url("ic_ok") + '" alt="' + ctx.t("clear") + '">' : "<span>" + ctx.t(m === "off" ? "again" : play ? "drop" : m) + "</span>";
+    var h = m === "start" ? "<span>" + ctx.t("start") + '</span><i><img src="' + ctx.url("key") + '" alt="">1</i>' : m === "off" && end === "win" ? '<img src="' + ctx.url("ic_ok") + '" alt="' + ctx.t("clear") + '">' : "<span>" + ctx.t(m === "off" ? "ok" : play ? "drop" : m) + "</span>";
     btn.classList.toggle("is-gold", m === "take"); btn.disabled = m === "off" || m === "pick"; if (btn.__h !== h) btn.innerHTML = btn.__h = h;
   }
   var sum = {}, off = null;
@@ -333,7 +334,7 @@ RotFrame.define({
   function title(more) { ov.innerHTML = '<div class="ttl">' + ctx.t("clear") + "</div>" + more; ov.classList.remove("hidden"); }
   function shown() { look(); L.cam = camTo(); L.px = L.tx = S.x; L.dim = 0.35; L.rays = 1; L.rx = CX; L.ry = Y(V.length) - 54; L.big = { goal: 14, x: CX, y: Y(V.length) + 6 }; } // 이미 끝난 판을 다시 열었을 때
   function take() { var a = st.getBoundingClientRect(), p = [].map.call(ov.querySelectorAll(".rew>span"), function (e) { var b = e.getBoundingClientRect(); return [((b.left - a.left + 16) / SW) * VW, ((b.top - a.top + b.height / 2) / SW) * VW]; }); ov.classList.add("hidden"); rew.forEach(function (r, i) { fly([r], p[i][0], p[i][1]); }); set("off"); ctx.done(); }
-  function lose() { lock(1); ctx.fail(); end = "lose"; L.hang = false; L.dim = 0.4; set(ctx.tries ? "off" : "again"); }
+  function lose() { lock(1); ctx.fail(); end = "lose"; L.hang = false; L.dim = 0.4; set("ok"); ctx.lost(ov, "why", btn); }
 
   // ── 시작
   function begin() { TL = []; look(); L.logo = 0; L.cam = camTo(); L.px = L.tx = S.x; set("play"); if (S.end === "lose") return lose(); if (S.end) return finish(); if (S.ask) return picks(); hang(); lock(0); }
@@ -347,9 +348,9 @@ RotFrame.define({
   ctx.on(qb, "click", function () { help(hp.classList.contains("hidden")); });
   ctx.on(c2, "pointerdown", function (e) { if (e.button > 0) return; if (mode === "play") e.preventDefault(); press(e); });
   ctx.on(btn, "pointerdown", function (e) { if (e.button > 0) return; L.tapped = mode === "play"; if (L.tapped) press(e); });
-  ctx.on(btn, "click", function (e) { if (L.tapped && e.detail) return; if (mode === "play") { if (!e.detail) press(null); } else if (mode === "start") start(); else if (mode === "take") take(); else if (mode === "again") ctx.retry(); });
+  ctx.on(btn, "click", function (e) { if (L.tapped && e.detail) return; if (mode === "play") { if (!e.detail) press(null); } else if (mode === "start") start(); else if (mode === "take") take(); else if (mode === "ok") ctx.next(); });
 
-  if (end) { if (end === "win") { shown(); title(""); } else { look(); L.cam = camTo(); L.px = L.tx = S.x; L.dim = 0.4; } set(end === "win" || ctx.tries ? "off" : "again"); }
+  if (end) { if (end === "win") { shown(); title(""); } else { look(); L.cam = camTo(); L.px = L.tx = S.x; L.dim = 0.4; } if (end === "win") set("off"); else { set("ok"); ctx.lost(ov, "why", btn); } }
   else if (!ctx.started) { V = [[0, 150], [3, 147], [-1, 143], [2, 140]].map(function (a, i) { return { x: a[0], w: a[1], k: i % 2 ? "red" : "wood" }; }); L.logo = 1; L.hang = true; set("start"); at(0, 1e9, function () { L.x = Math.sin(clk / 1100) * 92; }); } else { if (!old) ctx.save(S); begin(); }
   ctx.frame(tick); ctx.after(900, function () { st.classList.remove("is-in"); btn.classList.remove("is-in"); }); draw();
   var forced = false; return { force: function (k) { if (end || forced) return; forced = true; TL = []; L.fx = []; L.fly = []; L.big = L.bird = L.line = null; L.red = L.rays = L.dim = 0; if (L.off) L.off(); [gf, pz].forEach(function (e) { e.classList.add("hidden"); }); if (L.logo) { L.logo = 0; look(); } if (k === "clear") { while (S.T.length < R.N) { S.T.push([S.x, S.w, S.T.length % 2 ? "red" : "wood"]); } S.fl = R.N; S.end = "win"; look(); finish(); } else lose(); } };

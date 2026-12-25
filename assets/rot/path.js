@@ -1,5 +1,5 @@
 // 로테이션 이벤트 1회차 「말판 — 보물 발판」. 버튼을 눌러 나온 수(1~6)만큼 나아가 13번 안에 성(30번)에 도착한다(지시서 65)
-//  틀: docs/rot_frame.md. 저장 · 지급 · 횟수는 틀 바깥이 맡는다. 받는 보상은 ctx.give로 종류만 알리고, 돌려받은 수량을 그린다. 연 상자 · 쓴 카드 칸은 ctx.keep으로 다시 하기에 이어진다
+//  틀: docs/rot_frame.md. 저장 · 지급 · 횟수는 틀 바깥이 맡는다. 받는 보상은 ctx.give로 종류만 알리고, 돌려받은 수량을 그린다. 13번 안에 도착하지 못하면 실패
 //  칸 배치는 회차 며칠째(1~4)로 정해진다(모두에게 같다). 나오는 수 · 회오리 · 카드 3장은 ctx.rand()로 정하고, 보여 주기 전에 저장한다
 (() => {
 const R = (() => {
@@ -13,7 +13,7 @@ const R = (() => {
   const DECK = ["big", "tre", "tre", "box", "dbl", "tail", "rest", "pick", "pick", "head", "head", "tired"];
   const GIVE = { big: "core8", tre: "core3", box: "box4" }, LEFT = 13, END = 30, CHAIN = 2;
   const day = (d) => { const [a, b, c, v, w] = MAP[d - 1], o = {}; a.forEach((i) => { o[i] = ["chest"]; }); b.forEach((i) => { o[i] = ["card"]; }); c.forEach((i) => { o[i] = ["wing"]; }); w.forEach((i) => { o[i] = ["whirl"]; }); for (const i in v) o[i] = ["vine", v[i]]; return o; };
-  const fresh = (got) => ({ r: 2, pos: 0, left: LEFT, got: got.slice(), dbl: 0, want: 0, card: null, mv: 0 });
+  const fresh = () => ({ r: 2, pos: 0, left: LEFT, got: [], dbl: 0, want: 0, card: null, mv: 0 });
   const cap = (p) => Math.max(0, Math.min(END, p));
   const gain = (S, ev, at, name, kind, more) => { const x2 = !!S.dbl; S.dbl = 0; ev.push({ t: "gain", at, name: name + at, kind, x2, ...more }); }; // 이름 = 칸 번호로 고정(두 번 주지 않게)
   function settle(S, M, rnd, ev) { // 멈춘 칸의 효과를 끝까지(카드를 고르는 자리에서 멈춘다)
@@ -66,7 +66,7 @@ RotFrame.define({
 .b.is-gold{border-image-source:var(--win);color:#ffe29a}.b.is-gold:active{border-image-source:var(--win-on)}
 .b:disabled{border-image-source:var(--off);color:#cbd5e1;cursor:default}.b:disabled>*{transform:none}
 .b:focus-visible{outline:2px solid #ffe08a;outline-offset:-4px}
-.b>img{height:28px;image-rendering:pixelated}.b>i{position:absolute;right:16px;font-style:normal;display:inline-flex;align-items:center;font-size:20px;color:#ffe08a}.b>i>img{width:26px;margin:0 1px 0 -4px;image-rendering:pixelated}.b>i::before{content:"";width:2px;height:24px;margin-right:10px;background:rgba(228,230,255,.28)}
+.b>img{height:28px;image-rendering:pixelated}.b>i{position:absolute;right:16px;font-style:normal;display:inline-flex;align-items:center;font-size:20px;color:#ffe08a}.b>i>img{width:26px;margin:0 1px 0 -4px;image-rendering:pixelated}.b>i.is-low{color:#ff6b6b}.b>i::before{content:"";width:2px;height:24px;margin-right:10px;background:rgba(228,230,255,.28)}
 .b.is-in{animation:p-b .28s cubic-bezier(.2,1.4,.4,1) .5s both}@keyframes p-b{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 .hidden{display:none!important}
 .rp{position:absolute;inset:0;overflow:hidden;transform-origin:100% 0;will-change:transform;container-type:inline-size}
@@ -117,12 +117,14 @@ RotFrame.define({
     start: { ko: "시작", en: "Start", "zh-Hans": "开始", "zh-Hant": "開始", ja: "スタート" },
     go: { ko: "나아가기", en: "Go", "zh-Hans": "前进", "zh-Hant": "前進", ja: "進む" },
     choose: { ko: "카드 한 장을 골라요", en: "Pick a card", "zh-Hans": "选择一张卡牌", "zh-Hant": "選擇一張卡牌", ja: "カードを1枚選ぼう" },
-    again: { ko: "다시 하기", en: "Try again", "zh-Hans": "再来一次", "zh-Hant": "再來一次", ja: "もう一度" },
+    lose: { ko: "실패", en: "Failed", "zh-Hans": "失败", "zh-Hant": "失敗", ja: "失敗" },
+    ok: { ko: "확인", en: "OK", "zh-Hans": "确定", "zh-Hant": "確定", ja: "OK" },
+    why: { ko: "13번 안에 도착하지 못했어요", en: "You didn't arrive within 13 moves", "zh-Hans": "未能在13次以内到达", "zh-Hant": "未能在13次以內到達", ja: "13回以内に到着できませんでした" },
     take: { ko: "받기", en: "Claim", "zh-Hans": "领取", "zh-Hant": "領取", ja: "受け取る" },
     clear: { ko: "클리어", en: "Clear", "zh-Hans": "通关", "zh-Hant": "通關", ja: "クリア" },
     help: { ko: "도움말", en: "Help", "zh-Hans": "帮助", "zh-Hant": "說明", ja: "ヘルプ" },
     close: { ko: "닫기", en: "Close", "zh-Hans": "关闭", "zh-Hant": "關閉", ja: "閉じる" },
-    h_top: { ko: "13번 안에 성에 도착하면 클리어.", en: "Reach the castle within 13 moves to clear.", "zh-Hans": "13次以内到达城堡即可通关。", "zh-Hant": "13次以內到達城堡即可通關。", ja: "13回以内にお城に着くとクリア。" },
+    h_top: { ko: "13번 안에 성에 도착하면 클리어. 도착하지 못하면 실패.", en: "Reach the castle within 13 moves to clear. If you don't, you fail.", "zh-Hans": "13次以内到达城堡即可通关，未能到达则失败。", "zh-Hant": "13次以內到達城堡即可通關，未能到達則失敗。", ja: "13回以内にお城に着くとクリア。着けなければ失敗。" },
     n_clear: { ko: "클리어 보상", en: "Clear Reward", "zh-Hans": "通关奖励", "zh-Hant": "通關獎勵", ja: "クリア報酬" }, d_clear: { ko: "아래 중 하나를 받아요. 카드 · 룬 티켓 1~3장(50%) · 유닛 상자 2~5개(40%) · 크레딧 1(10%)", en: "You get one of these: 1–3 Card · Rune Tickets (50%), 2–5 Unit Boxes (40%), or 1 Credit (10%).", "zh-Hans": "获得以下其中一种：卡牌 · 符文券1~3张(50%) · 单位宝箱2~5个(40%) · 信用点1(10%)", "zh-Hant": "獲得以下其中一種：卡牌 · 符文券1~3張(50%) · 單位寶箱2~5個(40%) · 信用點1(10%)", ja: "次のどれか1つをもらえます。カード・ルーンチケット1〜3枚(50%)・兵力の箱2〜5個(40%)・クレジット1(10%)" },
     h_chain: { ko: "한 번 나아갈 때 날개 · 덩굴 · 회오리로 더 움직이는 것은 2번까지예요.", en: "Each time you go, wings, vines and whirlwinds can move you up to 2 more times.", "zh-Hans": "每次前进后，风之翼 · 藤蔓 · 旋风最多再让你移动2次。", "zh-Hant": "每次前進後，風之翼 · 藤蔓 · 旋風最多再讓你移動2次。", ja: "1回進むごとに、つばさ・ツタ・つむじ風でさらに動くのは2回までです。" },
     n_chest: { ko: "상자", en: "Chest", "zh-Hans": "宝箱", "zh-Hant": "寶箱", ja: "宝箱" },
@@ -157,8 +159,7 @@ RotFrame.define({
   var BACK = ROAD.map(function (p, i) { return i; }).slice(1, 30).sort(function (a, b) { return ROAD[a][1] - ROAD[b][1]; });
   // S = 저장하는 값(누른 순간 끝까지 정해진다) · V = 화면에 보이는 값(움직임이 뒤따라간다)
   var old = ctx.state && ctx.state.r === 2 ? ctx.state : null;
-  var S = old || R.fresh(ctx.kept || []), V = { pos: S.pos, left: S.left, dbl: S.dbl, got: S.got.slice(), end: ctx.ended === "clear" ? "win" : ctx.ended ? "lose" : null };
-  if (!old && ctx.tries) ctx.save(S); // 다시 하기: 이어받은 칸과 함께 바로 저장
+  var S = old || R.fresh(), V = { pos: S.pos, left: S.left, dbl: S.dbl, got: S.got.slice(), end: ctx.ended === "clear" ? "win" : ctx.ended ? "lose" : null };
   "bg gate goal chest wing pad_empty pad_reward pad_jump lit_0 lit_1 lit_2 lit_3 lit_4 fall_l fall_r fall_b fx_chest fx_wing fx_gather fx_boom fx_step fx_fade fx_pillar fx_goal pad_card pad_whirl pad_vine whirl gcard fx_vine fx_whirl".split(" ").forEach(function (n) { var i = ctx.img(n), c = document.createElement("canvas"); c.width = i.width; c.height = i.height; c.getContext("2d").drawImage(i, 0, 0); IM[n] = c; });
   var GATE = [186, 80], BIG = [128, 196];
   // FX 그림: 한 장 폭 · 높이 · 장수 · 기준점(x, y) · 한 장 시간(ms)
@@ -380,8 +381,10 @@ RotFrame.define({
   box.innerHTML = '<div class="st is-in"><div class="bd"></div><div class="ov hidden"></div><div class="tray" aria-hidden="true"></div><div class="cd hidden"></div><button type="button" class="q" aria-label="' + ctx.t("help") + '">?</button><div class="hp hidden"></div></div><div class="act"><button type="button" class="b is-in"></button><div class="pk hidden"></div></div>';
   ctx.root.append(box);
   var st = box.firstChild, act = box.lastChild, btn = act.firstChild, pk = act.lastChild, ov = st.children[1], tray = st.children[2], cd = st.children[3], qb = st.children[4], hp = st.children[5], mode = "", rew = [], SW = 0;
-  function set(m) { // 버튼: start(시작 · 열쇠 1) · go(나아가기) · card(한 장 고르기) · pick(1~6 고르기) · again(다시 하기) · take(받기) · off
-    var h = m === "start" ? "<span>" + ctx.t("start") + '</span><i><img src="' + ctx.url("key") + '" alt="">1</i>' : m === "again" ? "<span>" + ctx.t("again") + "</span>" : m === "take" ? "<span>" + ctx.t("take") + "</span>" : m === "card" ? "<span>" + ctx.t("choose") + "</span>" : m === "off" && V.end === "win" ? '<img src="' + ctx.url("ic_ok") + '" alt="' + ctx.t("clear") + '">' : "<span>" + ctx.t("go") + "</span><i>" + V.left + "</i>";
+  var tm = document.createElement("div"); tm.className = "rot-chip hidden"; st.appendChild(tm); tm.style.top = "4px"; tm.innerHTML = '<svg viewBox="0 0 14 15" aria-hidden="true"><path d="M2 1h3l1 2v4H1V3zM1 8h5v2l-1 1H2l-1-1zM9 4h3l1 2v4H8V6zM8 11h5v2l-1 1H9l-1-1z" fill="#ffe08a"/></svg><b></b>'; // 판 위의 남은 횟수
+  function set(m) { // 버튼: start(시작 · 열쇠 1) · go(나아가기) · card(한 장 고르기) · pick(1~6 고르기) · ok(실패 화면의 확인) · take(받기) · off
+    var h = m === "start" ? "<span>" + ctx.t("start") + '</span><i><img src="' + ctx.url("key") + '" alt="">1</i>' : m === "ok" ? "<span>" + ctx.t("ok") + "</span>" : m === "take" ? "<span>" + ctx.t("take") + "</span>" : m === "card" ? "<span>" + ctx.t("choose") + "</span>" : m === "off" && V.end === "win" ? '<img src="' + ctx.url("ic_ok") + '" alt="' + ctx.t("clear") + '">' : "<span>" + ctx.t("go") + "</span><i" + (V.left <= 5 ? ' class="is-low"' : "") + ">" + V.left + "</i>";
+    tm.classList.toggle("hidden", m === "start"); tm.classList.toggle("is-low", V.left <= 5); tm.setAttribute("aria-label", ctx.t("go") + " " + V.left); if (tm.lastChild.textContent !== String(V.left)) tm.lastChild.textContent = V.left;
     mode = m; btn.classList.toggle("is-gold", m === "take"); btn.classList.toggle("hidden", m === "pick"); pk.classList.toggle("hidden", m !== "pick"); btn.disabled = m === "off" || m === "card"; if (btn.__h !== h) btn.innerHTML = btn.__h = h;
   }
   ctx.onSize(function (w, h) {
@@ -405,9 +408,9 @@ RotFrame.define({
     });
   }
 
-  // ── 정해진 것을 먼저 저장하고(다시 하기로 이어질 칸 → 자리), 받을 보상을 알린 뒤에 보여 준다. 수량은 돌려받은 것만 쓴다
+  // ── 정해진 것을 먼저 저장하고, 받을 보상을 알린 뒤에 보여 준다. 수량은 돌려받은 것만 쓴다
   function where(i) { var p = i === 30 ? GATE : ROAD[i]; return { x: st.offsetLeft + (p[0] / W) * SW, y: st.offsetTop + (p[1] / H) * SW * 1.25 }; }
-  function keep(ev) { ctx.keep(S.got); ctx.save(S); ev.forEach(function (e) { if (e.kind) e.r = ctx.give(e.name, e.kind, { x2: e.x2, at: where(e.at) }) || []; }); return ev; }
+  function keep(ev) { ctx.save(S); ev.forEach(function (e) { if (e.kind) e.r = ctx.give(e.name, e.kind, { x2: e.x2, at: where(e.at) }) || []; }); if (S.left <= 0 && S.pos < 30 && !S.card) ctx.fail(); return ev; } // 진 순간 바로 판이 끝난다(연출은 그 뒤)
 
   // ── 한 번 나아가기
   function press(n) {
@@ -489,15 +492,15 @@ RotFrame.define({
     if (rew.length) set("take"); else { set("off"); ctx.after(1800, function () { ctx.done(); }); } return top;
   }
   function title(more) { ov.innerHTML = '<div class="ttl">' + ctx.t("clear") + "</div>" + more; ov.classList.remove("hidden"); }
-  function lose() { btn.disabled = true; P.lose(function () { var r = ctx.fail() || []; V.end = "lose"; if (r.length) fly(r, P.x, P.y - 20); set(ctx.tries ? "off" : "again"); }); }
+  function lose() { btn.disabled = true; P.lose(function () { ctx.fail(); V.end = "lose"; set("ok"); ctx.lost(ov, "why", btn); }); }
   function take() { // 받기: 보이는 자리에서 가방으로
     if (P.run) return; var a = st.getBoundingClientRect(), at0 = [].map.call(ov.querySelectorAll(".rew>span"), function (e) { var b = e.getBoundingClientRect(); return [((b.left - a.left + 16) / SW) * W, ((b.top - a.top + b.height / 2) / SW) * W]; });
     ov.classList.add("hidden"); rew.forEach(function (r, i) { fly([r], at0[i][0], at0[i][1]); }); set("off"); ctx.done();
   }
-  ctx.on(btn, "click", function () { if (mode === "start") { if (ctx.start()) begun(); } else if (mode === "go") press(); else if (mode === "again") ctx.retry(); else if (mode === "take") take(); });
+  ctx.on(btn, "click", function () { if (mode === "start") { if (ctx.start()) begun(); } else if (mode === "go") press(); else if (mode === "ok") ctx.next(); else if (mode === "take") take(); });
 
   P.mount(st.firstChild); ctx.frame(tick); ctx.after(900, function () { st.classList.remove("is-in"); btn.classList.remove("is-in"); });
-  if (V.end) { set(V.end === "win" || ctx.tries ? "off" : "again"); if (V.end === "win") title(""); }
+  if (V.end) { if (V.end === "win") { set("off"); title(""); } else { P.L.dim = 0.34; set("ok"); ctx.lost(ov, "why", btn); } }
   else if (!ctx.started) set("start");
   else { set("go"); if (S.pos >= 30 || S.left <= 0 || S.card || S.want) { btn.disabled = true; ctx.after(900, after); } } // 마지막 수를 저장한 뒤 닫았다면 여기서 끝을 맺는다
   var forced = false;

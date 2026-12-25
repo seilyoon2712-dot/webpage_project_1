@@ -83,6 +83,7 @@ const R = (() => {
   }
   const count = (B) => B.reduce((n, v) => n + (v > 0), 0);
 
+  var LIMIT = 4; // 제한 시간(분)
   function fresh(day, rnd) {
     const D = DAY[day - 1], cells = []; for (let i = 0; i < N; i++) if (!OUT[day - 1](Math.floor(i / W), i % W)) cells.push(i);
     const pairs = cells.length / 2, kinds = mix(Array.from({ length: PLAIN }, (_, i) => i + 1), rnd), l = [BOX, BOX, BOX, WHEEL, WHEEL, STAR];
@@ -155,7 +156,7 @@ const R = (() => {
   }
   function blow(S, d, rnd) { if (!S.wind) return null; S.wind = 0; const ev = [{ t: "blow", d, mv: push(S.B, d) }]; return rest(S, rnd, ev); }
   const look = (S, d) => { const B = S.B.slice(), mv = push(B, d); return { B, mv }; }; // 옮겨질 모습 미리보기
-  return { W, H, N, PLAIN, BOX, WHEEL, STAR, ICE, VINE, CLOUD, HELP, DAY, K, C, G, bare, free, same, link, moves, fresh, press, blow, look, count };
+  return { LIMIT: LIMIT, W, H, N, PLAIN, BOX, WHEEL, STAR, ICE, VINE, CLOUD, HELP, DAY, K, C, G, bare, free, same, link, moves, fresh, press, blow, look, count };
 })();
 
 RotFrame.define({
@@ -207,11 +208,13 @@ RotFrame.define({
     dir: { ko: "방향을 골라요", en: "Pick a direction", "zh-Hans": "选择方向", "zh-Hant": "選擇方向", ja: "方向を選ぼう" },
     U: { ko: "위로", en: "Up", "zh-Hans": "向上", "zh-Hant": "向上", ja: "上へ" }, D: { ko: "아래로", en: "Down", "zh-Hans": "向下", "zh-Hant": "向下", ja: "下へ" }, L: { ko: "왼쪽으로", en: "Left", "zh-Hans": "向左", "zh-Hant": "向左", ja: "左へ" }, R: { ko: "오른쪽으로", en: "Right", "zh-Hans": "向右", "zh-Hant": "向右", ja: "右へ" },
     take: { ko: "받기", en: "Claim", "zh-Hans": "领取", "zh-Hant": "領取", ja: "受け取る" },
-    again: { ko: "다시 하기", en: "Try again", "zh-Hans": "再来一次", "zh-Hant": "再來一次", ja: "もう一度" },
+    lose: { ko: "실패", en: "Failed", "zh-Hans": "失败", "zh-Hant": "失敗", ja: "失敗" },
+    ok: { ko: "확인", en: "OK", "zh-Hans": "确定", "zh-Hant": "確定", ja: "OK" },
+    why: { ko: "시간이 다 됐어요", en: "Time's up", "zh-Hans": "时间到了", "zh-Hant": "時間到了", ja: "時間切れです" },
     clear: { ko: "클리어", en: "Clear", "zh-Hans": "通关", "zh-Hant": "通關", ja: "クリア" },
     help: { ko: "도움말", en: "Help", "zh-Hans": "帮助", "zh-Hant": "說明", ja: "ヘルプ" },
     close: { ko: "닫기", en: "Close", "zh-Hans": "关闭", "zh-Hant": "關閉", ja: "閉じる" },
-    h_top: { ko: "같은 그림 두 개를 이으면 사라져요. 모두 없애면 클리어. 잇는 선은 2번까지 꺾을 수 있어요.", en: "Link two matching pictures to remove them. Remove them all to clear. The line can turn up to 2 times.", "zh-Hans": "连接两个相同的图案即可消除，全部消除即可通关。连线最多可以拐2次弯。", "zh-Hant": "連接兩個相同的圖案即可消除，全部消除即可通關。連線最多可以轉2次彎。", ja: "同じ絵を2つつなぐと消えます。すべて消すとクリア。つなぐ線は2回まで曲がれます。" },
+    h_top: { ko: "같은 그림 두 개를 이으면 사라져요. {n}분 안에 모두 없애면 클리어. 시간이 다 되면 실패. 잇는 선은 2번까지 꺾을 수 있어요.", en: "Link two matching pictures to remove them. Remove them all within {n} minutes to clear. If time runs out, you fail. The line can turn up to 2 times.", "zh-Hans": "连接两个相同的图案即可消除。{n}分钟内全部消除即可通关，时间用完则失败。连线最多可以拐2次弯。", "zh-Hant": "連接兩個相同的圖案即可消除。{n}分鐘內全部消除即可通關，時間用完則失敗。連線最多可以轉2次彎。", ja: "同じ絵を2つつなぐと消えます。{n}分以内にすべて消すとクリア。時間切れになると失敗。つなぐ線は2回まで曲がれます。" },
     n_clear: { ko: "클리어 보상", en: "Clear Reward", "zh-Hans": "通关奖励", "zh-Hant": "通關獎勵", ja: "クリア報酬" }, d_clear: { ko: "아래 중 하나를 받아요. 카드 · 룬 티켓 1~3장(50%) · 유닛 상자 2~5개(40%) · 크레딧 1(10%)", en: "You get one of these: 1–3 Card · Rune Tickets (50%), 2–5 Unit Boxes (40%), or 1 Credit (10%).", "zh-Hans": "获得以下其中一种：卡牌 · 符文券1~3张(50%) · 单位宝箱2~5个(40%) · 信用点1(10%)", "zh-Hant": "獲得以下其中一種：卡牌 · 符文券1~3張(50%) · 單位寶箱2~5個(40%) · 信用點1(10%)", ja: "次のどれか1つをもらえます。カード・ルーンチケット1〜3枚(50%)・兵力の箱2〜5個(40%)・クレジット1(10%)" }, d_clear_core: { ko: "펫 코어 5개도 함께 받아요.", en: "You also get Pet Cores ×5.", "zh-Hans": "另外还会获得宠物核心5个。", "zh-Hant": "另外還會獲得寵物核心5個。", ja: "さらにペットコア5個ももらえます。" },
     h_aid: { ko: "도움을 쓰면 이을 수 있는 짝 하나를 보여 줘요. 3번 쓸 수 있어요.", en: "Hint shows you one pair you can link. You can use it 3 times.", "zh-Hans": "使用提示会显示一对可以连接的图案，共可使用3次。", "zh-Hant": "使用提示會顯示一對可以連接的圖案，共可使用3次。", ja: "ヒントを使うと、つなげる組を1つ表示します。3回まで使えます。" },
     h_sp: { ko: "특별한 짝", en: "Special Pairs", "zh-Hans": "特殊图案", "zh-Hant": "特殊圖案", ja: "特別な絵" },
@@ -252,6 +255,7 @@ RotFrame.define({
   function white() { var c = pre.white; if (!c) { c = pre.white = document.createElement("canvas"); var t = cut("tiles", 0, 0, T0, T0), q; c.width = t.width; c.height = t.height; q = c.getContext("2d"); q.drawImage(t, 0, 0); q.globalCompositeOperation = "source-atop"; q.fillStyle = "#fffbe6"; q.fillRect(0, 0, c.width, c.height); } return c; }
   function XY(i) { var r = Math.floor(i / W8), c = i % W8; return rc(r, c); }
   function rc(r, c) { return tr ? [(VW - H10 * T0) / 2 + r * T0 + 21, (VH - W8 * T0) / 2 + c * T0 + 21] : [(VW - W8 * T0) / 2 + c * T0 + 21, (VH - H10 * T0) / 2 + r * T0 + 21]; }
+  var tm = document.createElement("div"); tm.className = "rot-chip hidden"; st.appendChild(tm); tm.style.top = "1px";
   ctx.onSize(function (w, h) {
     // 세운 판 + 아래 버튼 · 눕힌 판 + 옆 버튼 · 눕힌 판 + 아래 버튼 가운데 그림이 가장 커지는 것(넉넉하면 세운 판)
     var wa = Math.min(w, (h - 58) * 0.8), wb = Math.min(h * 1.25, w - 78), wc = Math.min(w, (h - 58) * 1.25), k = wa / 375, lie = Math.max(wb, wc) / 469 > k * 1.08 && h < 430, row = lie && wb >= wc, bw = Math.floor(!lie ? wa : row ? wb : wc), bh = Math.floor(bw / (lie ? 1.25 : 0.8)); tr = lie;
@@ -266,6 +270,8 @@ RotFrame.define({
     hot -= dt; if (TL.length || L.fx.length || L.bits.length || L.wind) hot = 120; if (!n && hot < 0 && (tick.w = (tick.w || 0) + dt) < 60) return; tick.w = 0; draw();
     if (!busy && !end && ctx.started && !S.wind && !L.hint && clk - lastLink > 30000) hint(); // 30초 넘게 못 찾으면 이을 수 있는 짝 하나가 은은하게 반짝인다
   }
+  // 제한 시간: 누를 수 있을 때만 흐른다(연출 · 도움말 · 멈춤에서는 멈춘다). 바람 방향 고르기는 판을 보며 고르므로 흐른다
+  function over4() { S.end = "lose"; keep([]); lose(); }
   function hint() { var m = R.moves(S.B); if (m.length) { m = m[Math.floor(m.length / 2)]; L.hint = [at0[m[0]], at0[m[1]]]; } }
 
   // ── 그리기
@@ -434,11 +440,12 @@ RotFrame.define({
 
   // ── 정해진 것을 먼저 저장하고, 받을 보상을 알린 뒤에 보여 준다. 수량은 돌려받은 것만 쓴다
   function where(x, y) { return { x: st.offsetLeft + (x / VW) * SW, y: st.offsetTop + (y / VW) * SW }; }
-  function keep(ev) { S.aid = null; ctx.save(S); ev.forEach(function (e) { if (e.kind) e.r = ctx.give(e.name, e.kind, { n: e.n, at: where(VW / 2, VH / 2) }) || []; }); return ev; }
+  function keep(ev) { S.aid = null; ctx.save(S); ev.forEach(function (e) { if (e.kind) e.r = ctx.give(e.name, e.kind, { n: e.n, at: where(VW / 2, VH / 2) }) || []; }); if (S.end === "lose") ctx.fail(); return ev; }
 
   // ── 버튼 · 보상 비행(말판과 같은 것)
   function set(m) {
-    var h = m === "start" ? "<span>" + ctx.t("start") + '</span><i><img src="' + ctx.url("key") + '" alt="">1</i>' : m === "take" ? "<span>" + ctx.t("take") + "</span>" : m === "again" ? "<span>" + ctx.t("again") + "</span>" : m === "dir" ? "<span>" + ctx.t("dir") + "</span>" : m === "off" && end === "win" ? '<img src="' + ctx.url("ic_ok") + '" alt="' + ctx.t("clear") + '">' : "<span>" + ctx.t("aid") + "</span><i>" + S.help + "</i>";
+    tm.classList.toggle("hidden", m === "start");
+    var h = m === "start" ? "<span>" + ctx.t("start") + '</span><i><img src="' + ctx.url("key") + '" alt="">1</i>' : m === "take" ? "<span>" + ctx.t("take") + "</span>" : m === "ok" ? "<span>" + ctx.t("ok") + "</span>" : m === "dir" ? "<span>" + ctx.t("dir") + "</span>" : m === "off" && end === "win" ? '<img src="' + ctx.url("ic_ok") + '" alt="' + ctx.t("clear") + '">' : "<span>" + ctx.t("aid") + "</span><i>" + S.help + "</i>";
     mode = m; btn.classList.toggle("is-gold", m === "take"); btn.disabled = m === "off" || m === "dir" || (m === "aid" && S.help < 1); if (btn.__h !== h) btn.innerHTML = btn.__h = h;
   }
   var sum = {}, off = null;
@@ -482,11 +489,11 @@ RotFrame.define({
   function title(more) { ov.innerHTML = '<div class="ttl">' + ctx.t("clear") + "</div>" + more; ov.classList.remove("hidden"); }
   function shown() { L.moon = 1; L.dim = 0.45; L.rays = 1; L.rx = VW / 2; L.ry = VH * 0.66; L.big = { goal: 14, x: VW / 2, y: VH * 0.66 + 60 }; tiles = []; } // 이미 끝난 판을 다시 열었을 때
   function take() { var a = st.getBoundingClientRect(), p = [].map.call(ov.querySelectorAll(".rew>span"), function (e) { var b = e.getBoundingClientRect(); return [((b.left - a.left + 16) / SW) * VW, ((b.top - a.top + b.height / 2) / SW) * VW]; }); ov.classList.add("hidden"); rew.forEach(function (r, i) { fly([r], p[i][0], p[i][1]); }); set("off"); ctx.done(); }
-  function lose() { lock(1); ctx.fail(); end = "lose"; L.dim = 0.5; set(ctx.tries ? "off" : "again"); }
+  function lose() { lock(1); ctx.fail(); end = "lose"; L.dim = 0.5; set("ok"); ctx.lost(ov, "why", btn); }
 
   // ── 시작: 그림이 줄마다 내려앉는다
   function begin(first) {
-    lay(); L.logo = 0; lastLink = clk; set("aid"); if (S.end) return finish(); if (S.wind) { return wheel(); } if (S.aid && at0[S.aid[0]] && at0[S.aid[1]]) lit(S.aid); 
+    lay(); L.logo = 0; lastLink = clk; set("aid"); if (S.end === "lose") return lose(); if (S.end) return finish(); if (S.wind) { return wheel(); } if (S.aid && at0[S.aid[0]] && at0[S.aid[1]]) lit(S.aid); 
     lock(1); tiles.forEach(function (o) { var d = first ? Math.floor(o.i / W8) * 55 + (o.i % W8) * 18 : 0; o.a = 0; at(d, 280, function (q) { o.a = Math.min(1, q * 3); o.dy = -46 * (1 - back(q)); o.k = 1; }, function () { o.dy = 0; }); }); at(first ? 900 : 300, 1, null, function () { lock(0); lastLink = clk; }); if (first) { L.moon = 1; at(0, 600, function (q) { L.moon = Math.round((1 - q) * 24) / 24; }); }
   }
   function start() { if (!ctx.start()) return; ctx.save(S); begin(true); }
@@ -494,13 +501,14 @@ RotFrame.define({
   // ── 도움말
   function help(on) {
     hp.classList.toggle("hidden", !on); if (!on) return; var row = function (k, i) { return '<div><u style="background-position:-' + i * 48 + 'px 0"></u><span><b>' + ctx.t("n_" + k) + "</b>" + ctx.t("d_" + k) + "</span></div>"; }, D = R.DAY[day - 1];
-    hp.innerHTML = "<header>" + ctx.t("help") + '<button type="button" aria-label="' + ctx.t("close") + '"></button></header><p>' + ctx.t("h_top") + "</p><p>" + ctx.t("h_aid") + "</p>" + "<div><img src='" + ctx.url("goal") + "' alt=''><span><b>" + ctx.t("n_clear") + "</b>" + ctx.t("d_clear") + "<br>" + ctx.t("d_clear_core") + "</span></div>" + (D.ice ? row("ice", 7) : "") + (D.vine ? row("vine", 8) : "") + "<h4>" + ctx.t("h_sp") + "</h4>" + row("box", 0) + row("wheel", 1) + row("star", 2) + "<h4>" + ctx.t("h_ev") + "</h4>" + row("gold", 6) + row("rain", 5) + row("cloud", 3) + row("wind", 4) + '<p style="margin-top:8px">' + ctx.t("h_stuck") + "</p>"; hp.scrollTop = 0; [].forEach.call(hp.querySelectorAll("p,div>span"), function (e) { var n = e.lastChild, i; if (!n || n.nodeType !== 3 || n.data.length < 9) return; i = document.createElement("span"); i.style.whiteSpace = "nowrap"; i.textContent = n.data.slice(-4); n.data = n.data.slice(0, -4); e.appendChild(i); }); /* 마지막 줄에 한 글자만 남지 않게 끝 네 글자는 붙여 둔다 */ hp.querySelector("button").onclick = function () { help(false); };
+    hp.innerHTML = "<header>" + ctx.t("help") + '<button type="button" aria-label="' + ctx.t("close") + '"></button></header><p>' + ctx.t("h_top", { n: R.LIMIT }) + "</p><p>" + ctx.t("h_aid") + "</p>" + "<div><img src='" + ctx.url("goal") + "' alt=''><span><b>" + ctx.t("n_clear") + "</b>" + ctx.t("d_clear") + "<br>" + ctx.t("d_clear_core") + "</span></div>" + (D.ice ? row("ice", 7) : "") + (D.vine ? row("vine", 8) : "") + "<h4>" + ctx.t("h_sp") + "</h4>" + row("box", 0) + row("wheel", 1) + row("star", 2) + "<h4>" + ctx.t("h_ev") + "</h4>" + row("gold", 6) + row("rain", 5) + row("cloud", 3) + row("wind", 4) + '<p style="margin-top:8px">' + ctx.t("h_stuck") + "</p>"; hp.scrollTop = 0; [].forEach.call(hp.querySelectorAll("p,div>span"), function (e) { var n = e.lastChild, i; if (!n || n.nodeType !== 3 || n.data.length < 9) return; i = document.createElement("span"); i.style.whiteSpace = "nowrap"; i.textContent = n.data.slice(-4); n.data = n.data.slice(0, -4); e.appendChild(i); }); /* 마지막 줄에 한 글자만 남지 않게 끝 네 글자는 붙여 둔다 */ hp.querySelector("button").onclick = function () { help(false); };
   }
   ctx.on(qb, "click", function () { help(hp.classList.contains("hidden")); });
-  ctx.on(btn, "click", function () { if (mode === "start") start(); else if (mode === "aid") aid(); else if (mode === "take") take(); else if (mode === "again") ctx.retry(); });
+  ctx.on(btn, "click", function () { if (mode === "start") start(); else if (mode === "aid") aid(); else if (mode === "take") take(); else if (mode === "ok") ctx.next(); });
 
-  if (end) { if (end === "win") { shown(); title(""); } else { lay(); L.dim = 0.5; } set(end === "win" || ctx.tries ? "off" : "again"); }
+  if (end) { if (end === "win") { shown(); title(""); } else { lay(); L.dim = 0.5; } if (end === "win") set("off"); else { set("ok"); ctx.lost(ov, "why", btn); } }
   else if (!ctx.started) { L.logo = 1; L.moon = 1; set("start"); } else { if (!old) ctx.save(S); begin(!old); }
+  ctx.limit(S, { ms: R.LIMIT * 60000, el: tm, up: over4, live: function () { return !busy && !end && !S.end && (mode === "aid" || mode === "dir") && hp.classList.contains("hidden"); } }); // 연출 · 고르는 창 · 도움말 · 멈춤에서는 흐르지 않는다
   ctx.frame(tick); ctx.after(900, function () { st.classList.remove("is-in"); btn.classList.remove("is-in"); }); draw();
   var forced = false; return { force: function (k) { if (end || forced) return; forced = true; TL = []; L.fx = []; L.stars = []; L.swirl = L.gust = L.prev = L.sel = null; wh.classList.add("hidden"); pz.classList.add("hidden"); if (k === "clear") { finish(); } else lose(); } };
   }

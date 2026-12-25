@@ -2584,7 +2584,7 @@
   </div>
 
   <!-- ==================== 이벤트 MODAL (17-C: 탭 = EVENT_TABS 배열) ==================== -->
-  <!-- 지시서 63 로테이션 이벤트: 8종이 함께 쓰는 틀. 판과 버튼(시작 · 도움말 · 받기 · 다시 하기)은 게임이 #rot-board 안에, 나머지는 renderRot이 그린다 -->
+  <!-- 지시서 63 로테이션 이벤트: 8종이 함께 쓰는 틀. 판과 버튼(시작 · 도움말 · 받기 · 확인)은 게임이 #rot-board 안에, 나머지는 renderRot이 그린다 -->
   <div id="help-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="help-title">
     <div id="help-panel" class="px-frame">
       <button type="button" onclick="closeHelp()" class="px-close" aria-label="닫기" data-tk-aria="common.close" data-ui-close></button>
@@ -23438,7 +23438,7 @@
     //    clear: { v, marks: [{ at, rew: [QR], s: "lock" | "ready" | "done", big }] },
     //    missions: [{ id, name, ic("attend" | "rot" | QACT 키), v, m, rew: [QR], s: "prog" | "ready" | "done" }], packs: [{ id, n, core(함께 주는 펫 코어 · 0이면 안 보임), cr, left, max }] }  코어는 살 때 바로 준다
     //  rotApi.mount(el) = 판 그리기(창을 열 때 · 회차가 바뀔 때 1번) · claimClear(i) · claimMission(id) · buy(id)
-    //  시작 · 도움말 · 다시 하기 · 받기는 무대 안 버튼이 한다. 횟수가 0이면 onStart에서 setRotTab("pack")을 부르고 false를 돌려준다
+    //  시작 · 도움말 · 확인 · 받기는 무대 안 버튼이 한다. 횟수가 0이면 onStart에서 setRotTab("pack")을 부르고 false를 돌려준다
     // 지휘관 한 장 그리기 — 게임 파일이 쓴다(t = 초)
     window.rotMan = function (cv, t) {
       const g = cv.getContext("2d"), look = getCommanderLook(), spec = cmdSpecOf(look), W = cv.width, r = (W / (2 * SPRITE_K)) * 0.95, e = r * SPRITE_K;
@@ -23505,6 +23505,7 @@
         ["play", tk("event.title"), v.plays > 0 || v.phase !== "idle"], ["pack", tkOr("rot.tab_pack", "패키지"), false], ["mission", tkOr("rot.tab_mission", "미션"), rotMissionDot(v)]
       ].map(([id, label, d]) => `<button type="button" onclick="setRotTab('${id}')" data-poptab="${id}" aria-pressed="${rotTab === id}" class="px-tab">${im("tab_" + id)}<span>${label}</span>${d ? dot : ""}</button>`).join("")}</div>`);
       $("rot-panel").classList.toggle("is-list", !play);
+      if (rotH) rotH[getComputedStyle($("rot-stage")).visibility === "hidden" ? "pause" : "resume"](); // 좁은 화면의 미션 · 패키지 탭 = 판이 안 보임 → 멈춤
       toggleHidden($("rot-pack"), rotTab !== "pack");
       toggleHidden($("rot-mission"), rotTab !== "mission");
       $("rot-panel").style.setProperty("--rot-ar", v.ar || 1); // 판을 만들기 전에(칸 크기 = 판 크기)
@@ -23610,7 +23611,7 @@
       if (!ROT_GAMES[r.g]) return r;
       const n = (k) => Math.max(0, Math.floor(Number(r[k]) || 0)), o = { u: r.u, s: r.s, e: n("e"), g: r.g, pb: String(r.pb || "").replace(/[^124]/g, "").slice(0, 4), k: Number.isInteger(r.k) ? r.k : -1, pe: ROT_MISSIONS.map((q, i) => Math.max(0, Math.floor(Number(Array.isArray(r.pe) && r.pe[i]) || 0))) };
       for (const k of ["f", "fd", "fu", "pu", "v", "c", "n", "e0", "b0", "p", "a", "m"]) o[k] = n(k);
-      if (r.r && typeof r.r === "object" && r.r.seed) o.r = r.r;
+      if (r.r && typeof r.r === "object" && r.r.seed) { if (r.r.end === "fail") o.n++; else o.r = r.r; } // 「다시 하기」를 기다리던 옛 저장(.326까지) = 패배로 끝난 판
       return o;
     }
     const rotRec = () => { const r = state.sca && state.sca.rot; return r && r.u === getCurrentSessionOwnerUid() && ROT_GAMES[r.g] ? r : null; };
@@ -23707,7 +23708,8 @@
           return [{ type: g.type, icon: QREW[g.type].ic(32), amount: g.amount }];
         },
         onClear: () => { const x = mine(); if (x) { x.v++; x.n++; delete x.r; rotSave(); later(); } return []; },
-        onFail: (p) => { const x = mine(); if (x) { if (p.tries >= 1) { x.n++; delete x.r; rotNext(2200); } rotSave(); later(); } return []; }, // 첫 실패는 「다시 하기」가 남아 있다
+        onFail: () => { const x = mine(); if (x) { x.n++; delete x.r; rotSave(); later(); } return []; }, // 지면 그 자리에서 판이 끝난다(화면의 「확인」을 기다리지 않고 저장)
+        onNext: () => { const x = rotRec(); rotRun(); if (x && !(rotLeft(x) > 0)) window.setRotTab("pack"); }, // 「확인」 → 다음 판의 시작 화면. 열쇠가 없으면 패키지 탭
         onDone: () => rotNext(1200)
       });
     }
@@ -35050,7 +35052,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-25.326";
+    const BUILD_ID = "2026-12-25.327";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
