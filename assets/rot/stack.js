@@ -1,21 +1,22 @@
-// 로테이션 이벤트 미니게임 「상자 쌓기」(콘텐츠 03 §3-4 · 지시서 65 §7). 움직이는 상자를 눌러 떨어뜨려 20층까지 쌓는다
+// 로테이션 이벤트 미니게임 「하늘탑 쌓기」(콘텐츠 03 §3-4 · 지시서 65 §7). 움직이는 상자를 눌러 떨어뜨려 20층까지 쌓는다
 //  R = 규칙(화면 없음 · 자동 판 시험용) · create = 화면. 저장은 난수를 쓴 직후 · 보여 주기 전에 한다
 (() => {
 "use strict";
 // ── 규칙
 var R = (function () {
   // 폭은 화면 단위(가로 375). TOP = 처음 폭 · MIN = 가장 좁은 탑 · FIT = 이만큼 안이면 「딱 맞음」 · GROW = 딱 맞을 때 넓어지는 폭
-  var N = 20, TOP = 150, MIN = 50, FIT = 7, GROW = 6, GOLD = 0.5, SLIDE = 16, WIND = 1.35, BIRD = 0.2, SPEED = [130, 145, 140, 155], PICK = [5, 10, 15], WHEN = [3, 8, 13, 17], KINDS = ["glue", "base", "ice", "wind", "bird"], A = 142;
+  var N = 20, TOP = 150, MIN = 36, FIT = 7, GROW = 6, GOLD = 0.5, SLIDE = 16, WIND = 1.35, BIRD = 0.2, SPEED = [195, 217.5, 210, 232.5], OLD = { v: [130, 145, 140, 155], w: 50 }, PICK = [5, 10, 15], WHEN = [3, 8, 13, 17], KINDS = ["glue", "base", "ice", "wind", "bird"], A = 142;
+  function spd(S) { return (S.r2 ? SPEED : OLD.v)[S.day - 1]; } function min(S) { return S.r2 ? MIN : OLD.w; } // r2가 없는 판 = .327까지의 속도 · 폭으로 시작한 판
   function has(a, v) { return a.indexOf(v) >= 0; }
   // S = { day, fl: 쌓은 층, T: 층마다 [가운데 x, 폭, 종류], x · w: 탑 꼭대기, miss, max: 봐주는 빗나감 수, E: 깜짝 일 차례, ev: 일어난 수, glue: 안 잘리는 남은 수, ask: 상자를 고르는 중, c: 매달린 상자 { k, w, m: 움직임, side, v, ice }, got: 이미 받은 금 상자 층, n: 매단 수, end }
   function fresh(day, rnd) {
     var E = KINDS.slice(), i, j, t; for (i = E.length - 1; i > 0; i--) { j = Math.floor(rnd() * (i + 1)); t = E[i]; E[i] = E[j]; E[j] = t; }
     E = E.slice(0, 4); if (E[0] === "base") { E[0] = E[1]; E[1] = "base"; } // 3층에서는 아직 좁아지지 않아 새 받침이 뜻이 없다
-    var S = { day: day, fl: 0, T: [], x: 0, w: TOP, miss: 0, max: 3, E: E, ev: 0, glue: 0, ask: false, c: null, got: [], n: 0, end: "" }; hang(S, "wood", S.w); return S;
+    var S = { day: day, fl: 0, T: [], x: 0, w: TOP, miss: 0, max: 1, r2: 1, E: E, ev: 0, glue: 0, ask: false, c: null, got: [], n: 0, end: "" }; hang(S, "wood", S.w); return S;
   }
   // 움직임: 0 = 좌우로 · 1 = 한쪽 끝에서 나와 반대쪽으로 사라지고 다시 반대쪽에서 · 2 = 가운데서 느려짐. 4일째는 5층마다 바뀐다
   function moveOf(S) { return S.day < 4 ? S.day - 1 : [0, 1, 2, 1][Math.min(3, Math.floor(S.fl / 5))]; }
-  function hang(S, k, w, o) { var m = moveOf(S); S.n++; S.c = Object.assign({ k: k === "wood" && S.fl % 2 ? "red" : k, w: w, m: m, side: S.n % 2 ? -1 : 1, v: SPEED[S.day - 1], ice: 0 }, o || {}); }
+  function hang(S, k, w, o) { var m = moveOf(S); S.n++; S.c = Object.assign({ k: k === "wood" && S.fl % 2 ? "red" : k, w: w, m: m, side: S.n % 2 ? -1 : 1, v: spd(S), ice: 0 }, o || {}); }
   // t초 뒤 상자의 가운데(탑 꼭대기에서 얼마나 떨어졌는지)
   function pos(c, t) {
     var a = c.m === 1 ? A + 90 : A, q = (c.v * t) / a, u = q % 4, z = u < 2 ? u - 1 : 3 - u; if (c.m === 2) z = (z * (0.88 + 0.4 * z * z)) / 1.1; return -c.side * -z * a;
@@ -29,15 +30,15 @@ var R = (function () {
       hang(S, c.k === "red" ? "wood" : c.k, c.w, { ice: c.ice }); ev.push({ t: "hang" }); return ev;
     }
     var nx, nw, how; if (a <= FIT) { how = "fit"; nx = x0; nw = gold ? c.w : Math.min(TOP, c.w + GROW); } else if (S.glue > 0) { how = "glue"; nx = x0 + d; nw = c.w; } else if (a <= in2) { how = "in"; nx = x0 + d; nw = c.w; }
-    else { how = "cut"; var l = Math.max(x0 - w0 / 2, x0 + d - c.w / 2), r = Math.min(x0 + w0 / 2, x0 + d + c.w / 2); nx = (l + r) / 2; nw = r - l; if (nw < MIN) { nw = Math.min(MIN, c.w); nx = d > 0 ? r - nw / 2 : l + nw / 2; } }
+    else { how = "cut"; var l = Math.max(x0 - w0 / 2, x0 + d - c.w / 2), r = Math.min(x0 + w0 / 2, x0 + d + c.w / 2); nx = (l + r) / 2; nw = r - l; if (nw < min(S)) { nw = Math.min(min(S), c.w); nx = d > 0 ? r - nw / 2 : l + nw / 2; } }
     if (S.glue > 0) S.glue--; S.fl++; S.x = nx; S.w = nw; S.T.push([nx, nw, c.k]); ev.push({ t: "land", how: how, d: d, land: land, c: c, x0: x0, x: nx, w: nw, fl: S.fl });
     if (gold) { S.got.push(S.fl); var q = rnd(); ev.push({ t: "gold", name: "gold" + S.fl, kind: q < 0.03 ? "core5" : q < 0.08 ? "core2" : "core1" }); }
     if (S.fl >= N) { S.end = "win"; ev.push({ t: "end", win: true }); return ev; }
-    var o = null; if (has(WHEN, S.fl)) { var k = S.E[S.ev++]; ev.push({ t: k, side: S.x, w0: S.w }); var z = ev[ev.length - 1]; if (k === "glue") S.glue = 2; else if (k === "base") S.w = TOP; else if (k === "bird") { z.dir = rnd() < 0.5 ? -1 : 1; var cut = Math.min(S.w * BIRD, S.w - MIN); if (cut > 0) { S.w -= cut; S.x -= (z.dir * cut) / 2; } z.cut = Math.max(0, cut); } else o = k === "ice" ? { k: "ice", ice: rnd() < 0.5 ? -1 : 1 } : { v: SPEED[S.day - 1] * WIND, wind: 1 }; z.x = S.x; z.w = S.w; if (k === "base" || k === "bird") { var top = S.T[S.T.length - 1]; top[0] = S.x; top[1] = S.w; } }
+    var o = null; if (has(WHEN, S.fl)) { var k = S.E[S.ev++]; ev.push({ t: k, side: S.x, w0: S.w }); var z = ev[ev.length - 1]; if (k === "glue") S.glue = 2; else if (k === "base") S.w = TOP; else if (k === "bird") { z.dir = rnd() < 0.5 ? -1 : 1; var cut = Math.min(S.w * BIRD, S.w - min(S)); if (cut > 0) { S.w -= cut; S.x -= (z.dir * cut) / 2; } z.cut = Math.max(0, cut); } else o = k === "ice" ? { k: "ice", ice: rnd() < 0.5 ? -1 : 1 } : { v: spd(S) * WIND, wind: 1 }; z.x = S.x; z.w = S.w; if (k === "base" || k === "bird") { var top = S.T[S.T.length - 1]; top[0] = S.x; top[1] = S.w; } }
     if (has(PICK, S.fl) && !has(S.got, S.fl + 1)) { S.ask = true; ev.push({ t: "ask" }); return ev; }
     hang(S, "wood", S.w, o); ev.push({ t: "hang" }); return ev;
   }
-  function goldW(S) { return Math.max(MIN * 0.84, Math.round(S.w * GOLD)); }
+  function goldW(S) { return Math.max(min(S) * 0.84, Math.round(S.w * GOLD)); }
   function choose(S, gold) { if (!S.ask) return null; S.ask = false; hang(S, gold ? "gold" : "wood", gold ? goldW(S) : S.w); return [{ t: "hang" }]; }
   return { N: N, TOP: TOP, MIN: MIN, PICK: PICK, WHEN: WHEN, SPEED: SPEED, fresh: fresh, pos: pos, drop: drop, choose: choose, goldW: goldW, has: has };
 })();
@@ -119,7 +120,7 @@ RotFrame.define({
   },
   create(ctx) {
   var day = ctx.day, clk = 0, TL = [], H = 38, KN = { wood: 0, red: 1, gold: 2, ice: 3, stone: 4 }, KH = { wood: 20, red: 18, gold: 19, ice: 21, stone: 23 }, KE = { wood: 10, red: 18, gold: 10, ice: 17, stone: 17 };
-  var BAGIC = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M18.5 12.5 V8 Q18.5 3.5 24 3.5 Q29.5 3.5 29.5 8 V12.5" fill="none" stroke="#bbf7d0" stroke-width="2.8" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V41 Q39 45 35 45 H13 Q9 45 9 41 Z" fill="#15803d" stroke="#bbf7d0" stroke-width="2.4" stroke-linejoin="round"/><rect x="13.5" y="30.5" width="21" height="11" rx="2.6" fill="#166534" stroke="#bbf7d0" stroke-width="2.1"/><path d="M17 34.5 H31" stroke="#bbf7d0" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V24 Q24 31 9 24 Z" fill="#22c55e" stroke="#bbf7d0" stroke-width="2.2" stroke-linejoin="round"/><rect x="22" y="23" width="4" height="7" fill="#713f12"/><rect x="19.6" y="25" width="8.8" height="7.2" rx="1.3" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/><rect x="22.5" y="27.3" width="3" height="2.6" fill="#78350f"/></svg>', CORE = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M24 4 L41 14 V34 L24 44 L7 34 V14 Z" fill="#312e81" stroke="#c7d2fe" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 L34 18 V30 L24 36 L14 30 V18 Z" fill="#6366f1" stroke="#e0e7ff" stroke-width="1.6"/><circle cx="24" cy="24" r="4.5" fill="#fef3c7"/></svg>';
+  var BAGIC = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M18.5 12.5 V8 Q18.5 3.5 24 3.5 Q29.5 3.5 29.5 8 V12.5" fill="none" stroke="#bbf7d0" stroke-width="2.8" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V41 Q39 45 35 45 H13 Q9 45 9 41 Z" fill="#15803d" stroke="#bbf7d0" stroke-width="2.4" stroke-linejoin="round"/><rect x="13.5" y="30.5" width="21" height="11" rx="2.6" fill="#166534" stroke="#bbf7d0" stroke-width="2.1"/><path d="M17 34.5 H31" stroke="#bbf7d0" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V24 Q24 31 9 24 Z" fill="#22c55e" stroke="#bbf7d0" stroke-width="2.2" stroke-linejoin="round"/><rect x="22" y="23" width="4" height="7" fill="#713f12"/><rect x="19.6" y="25" width="8.8" height="7.2" rx="1.3" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/><rect x="22.5" y="27.3" width="3" height="2.6" fill="#78350f"/></svg>', CORE = '<svg viewBox="0 0 84 84" width="26" height="26" aria-hidden="true"><image href="assets/box/drop/' + (devicePixelRatio < 1.5 ? "core36" : "petCore") + '.png" width="84" height="84"/></svg>';
   var old = ctx.state && ctx.state.r === 1 ? ctx.state : null, S = old || Object.assign(R.fresh(day, ctx.rand), { r: 1 });
   var end = ctx.ended === "clear" ? "win" : ctx.ended ? "lose" : "";
   var clamp = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; }, out = function (q) { return 1 - Math.pow(1 - q, 3); }, io = function (q) { return q * q * (3 - 2 * q); }, back = function (q) { q -= 1; return 1 + 2.7 * q * q * q + 1.7 * q * q; };

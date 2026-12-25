@@ -699,8 +699,14 @@
     // ---------------------------------------------------------------- 로테이션 이벤트 해보기
     // 미니게임 · 틀은 게임과 같은 파일이다. 여기서는 판 번호를 뽑아 넘기고 보상 그림만 돌려준다(지급 · 저장 · 서버 호출 없음)
     // === ROT-ICON BEGIN === 게임 index.html 의 보상 아이콘과 글자까지 같다(tools/check_admin_api.py 가 대조)
+    const ITEM_ART = ["coin", "credits", "petCore", "mapPiece", "crystal_g1", "crystal_g2", "crystal_g3", "crystal_g4", "crystal_g5", "ticket_gold_1", "ticket_gold_5", "ticket_gold_10", "ticket_mastery_1", "ticket_mastery_5", "ticket_mastery_10", "ticket_dan_1", "ticket_dan_5", "ticket_dan_10", "crt_card_low", "crt_rune_low", "crt_card_rand", "crt_rune_rand", "crt_adj_rand"];
+    const ITEM_PX = [9, 11, 12, 13, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40, 44, 48, 52, 54, 60, 66], itemPx = (size) => ITEM_PX.find((n) => n >= Math.round(size * devicePixelRatio)) || 0;
+    function itemArtSvg(k, size = 22, attr = "") {
+      const i = Math.max(0, ITEM_ART.indexOf(k)), n = itemPx(size), z = n || 84;
+      return `<svg ${attr}viewBox="${n ? i * (n + 2) : 0} 0 ${z} ${z}" width="${size}" height="${size}" aria-hidden="true" style="overflow:hidden"><image href="assets/box/drop/${n ? `s${n}` : ITEM_ART[i]}.png" width="${n ? (n + 2) * ITEM_ART.length : 84}" height="${z}"${size * devicePixelRatio > 126 ? ' style="image-rendering:pixelated"' : ""}/></svg>`;
+    }
     function creditIconSvg(size = 14) {
-      return `<svg class="cr-gem" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path d="M7 3.5 H17 L21.5 9.5 L12 21 L2.5 9.5 Z" fill="#047857"/><path d="M7 3.5 H17 L21.5 9.5 H2.5 Z" fill="#10b981"/><path d="M9.6 3.5 L8 9.5 L12 21 L16 9.5 L14.4 3.5 M8 9.5 L12 3.5 L16 9.5" fill="none" stroke="#a7f3d0" stroke-width="1" stroke-linejoin="round"/><path d="M2.5 9.5 H21.5" stroke="#fde68a" stroke-width="1"/><path d="M7 3.5 H17 L21.5 9.5 L12 21 L2.5 9.5 Z" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.6 5 H10.4 L9.4 8 Z" fill="#ecfdf5"/></svg>`;
+      return itemArtSvg("credits", size, 'class="cr-gem" ');
     }
     const BOX_ART = ["wood", "iron", "copper", "silver", "mithril", "gold", "platinum", "ruby", "sapphire", "emerald", "topaz", "diamond", "nebula", "quasar", "singularity", "mystery"];
     const BOX_PX = [14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40, 42, 44, 48, 52, 54], boxPx = (size) => BOX_PX.find((n) => n >= Math.round(size * devicePixelRatio)) || 0, boxCrop = (k) => (/nebula|quasar|singularity/.test(k) ? [0, 0, 84, 84] : [6, 12, 72, 72]);
@@ -709,20 +715,13 @@
       return `<svg viewBox="${v.join(" ")}" width="${size}" height="${size}" aria-hidden="true" style="overflow:hidden"><image href="assets/box/${n ? `p${n}` : BOX_ART[i]}.png" width="${n ? (n + 2) * 16 : 84}" height="${n || 84}"/></svg>`;
     }
     function ticketIconSvg(color, minutes, size = 22) {
-      return `<svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true"><path d="M5 13 H43 V20 Q39 20 39 24 Q39 28 43 28 V35 H5 V28 Q9 28 9 24 Q9 20 5 20 Z" fill="${color}" stroke="#0b1020" stroke-width="2.2" stroke-linejoin="round"/><path d="M15 15 V33" stroke="#0b1020" stroke-width="1.6" stroke-dasharray="2.5 2.5"/><text x="29" y="${minutes >= 10 ? 28.5 : 29.5}" text-anchor="middle" font-size="${minutes >= 10 ? 11.5 : 14}" font-weight="900" font-family="system-ui,sans-serif" fill="#0b1020">${minutes}</text></svg>`;
+      return itemArtSvg(`ticket_${{ "#fbbf24": "gold", "#a78bfa": "mastery" }[color] || "dan"}_${minutes}`, size);
     }
     function petCoreIconSvg(size = 22) {
-      return `<svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true"><path d="M24 4 L41 14 V34 L24 44 L7 34 V14 Z" fill="#312e81" stroke="#c7d2fe" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 L34 18 V30 L24 36 L14 30 V18 Z" fill="#6366f1" stroke="#e0e7ff" stroke-width="1.6"/><circle cx="24" cy="24" r="4.5" fill="#fef3c7"/></svg>`;
+      return itemArtSvg("petCore", size);
     }
     function crTicketIconSvg(t, size = 22) {
-      const card = t.kind === "card";
-      const glyph = t.kind === "adj"
-        ? `<circle cx="22" cy="18.6" r="4.6" fill="#fff" stroke="#0b1020" stroke-width="1.6"/><path d="M13.5 33 Q13.5 24 22 24 Q30.5 24 30.5 33 Z" fill="#fff" stroke="#0b1020" stroke-width="1.6" stroke-linejoin="round"/><path d="M31 14.2 L32.4 17.4 L35.8 17.7 L33.2 20 L34 23.4 L31 21.6 L28 23.4 L28.8 20 L26.2 17.7 L29.6 17.4 Z" fill="#fde047" stroke="#0b1020" stroke-width="1.2" stroke-linejoin="round"/>`
-        : card
-        ? `<rect x="19" y="15" width="11" height="17" rx="2" fill="#0b1020" stroke="#fff" stroke-width="1.6"/><path d="M24.5 19 L26.5 23.5 L24.5 28 L22.5 23.5 Z" fill="#fff"/>`
-        : `<path d="M24.5 14 L31 19 V28 L24.5 33 L18 28 V19 Z" fill="#0b1020" stroke="#fff" stroke-width="1.6"/><path d="M24.5 18 V29 M21 22 L24.5 25 L28 22" stroke="#fff" stroke-width="1.4" fill="none"/>`;
-      const rand = t.rows === GACHA_GRADE_ROWS;
-      return `<svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true"><path d="M5 13 H43 V20 Q39 20 39 24 Q39 28 43 28 V35 H5 V28 Q9 28 9 24 Q9 20 5 20 Z" fill="${t.color}" stroke="#0b1020" stroke-width="2.2" stroke-linejoin="round"/>${rand ? `<path d="M5 13 H43 V20 Q39 20 39 24 Q39 28 43 28 V35 H5 Z" fill="#fff" opacity=".18"/>` : ""}${glyph}<path d="M${t.kind === "adj" ? 38.2 : 36} 15 V33" stroke="#0b1020" stroke-width="1.4" stroke-dasharray="2.5 2.5"/></svg>`;
+      return itemArtSvg(`crt_${t.kind}_${t.kind === "adj" || t.rows === GACHA_GRADE_ROWS ? "rand" : "low"}`, size);
     }
     const GACHA_GRADE_ROWS = null; // 위 그림이 뽑기 티켓과 견주는 표(여기서는 1~3등급 티켓만 그린다)
     // === ROT-ICON END ===

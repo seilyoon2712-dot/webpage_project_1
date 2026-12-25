@@ -7,14 +7,14 @@
   const SELF = document.currentScript ? document.currentScript.src : "", BASE = SELF.replace(/[^/]*$/, ""), VER = (SELF.split("?")[1] || "").replace(/^v=/, "");
   // 완성된 게임만 적는다(순서 = 회차 순서). 비어 있으면 관리자 탭도 숨는다. { id, name: { ko, en, "zh-Hans", "zh-Hant", ja } }
   const LIST = [
-    { id: "path", name: { ko: "보물 발판", en: "Treasure Steps", "zh-Hans": "寻宝踏石", "zh-Hant": "尋寶踏石", ja: "宝の飛び石" } },
-    { id: "sach", name: { ko: "짝 잇기", en: "Linked Pairs", "zh-Hans": "图案连线", "zh-Hant": "圖案連線", ja: "ペアつなぎ" } },
-    { id: "mine", name: { ko: "잠든 보스", en: "Sleeping Boss", "zh-Hans": "沉睡的首领", "zh-Hant": "沉睡的首領", ja: "眠れるボス" } },
-    { id: "stack", name: { ko: "상자 쌓기", en: "Box Stacking", "zh-Hans": "叠宝箱", "zh-Hant": "疊寶箱", ja: "箱つみ" } },
-    { id: "spot", name: { ko: "다른 곳 찾기", en: "Spot the Changes", "zh-Hans": "寻找不同之处", "zh-Hant": "尋找不同之處", ja: "ちがう所さがし" } },
-    { id: "sort", name: { ko: "크리스탈 정리", en: "Crystal Tidy-Up", "zh-Hans": "水晶整理", "zh-Hant": "水晶整理", ja: "クリスタル整理" } },
-    { id: "shot", name: { ko: "튕겨 쏘기", en: "Bouncing Shots", "zh-Hans": "弹射打靶", "zh-Hant": "彈射打靶", ja: "はね返しショット" } },
-    { id: "merge", name: { ko: "유닛 합치기", en: "Unit Merge", "zh-Hans": "单位合成", "zh-Hant": "單位合成", ja: "兵力合体" } }
+    { id: "path", name: { ko: "별빛성 모험", en: "Road to Starlight Castle", "zh-Hans": "星光城大冒险", "zh-Hant": "星光城大冒險", ja: "星あかりの城へ" } },
+    { id: "sach", name: { ko: "달빛 사천성", en: "Moonlit Tile Pairs", "zh-Hans": "月光连连看", "zh-Hant": "月光連連看", ja: "月夜の四川省" } },
+    { id: "mine", name: { ko: "던전 지뢰찾기", en: "Boss Lair Minesweeper", "zh-Hans": "沉睡地牢扫雷", "zh-Hant": "沉睡地城踩地雷", ja: "迷宮マインスイーパー" } },
+    { id: "stack", name: { ko: "하늘탑 쌓기", en: "Stack Above the Clouds", "zh-Hans": "天空塔叠叠乐", "zh-Hant": "天空塔疊疊樂", ja: "積みあげ天空の塔" } },
+    { id: "spot", name: { ko: "마법 틀린그림", en: "Enchanted Differences", "zh-Hans": "魔法找不同", "zh-Hant": "魔法找不同", ja: "魔法のまちがいさがし" } },
+    { id: "sort", name: { ko: "보석 연금술", en: "Gem Tube Alchemy", "zh-Hans": "炼金师的宝石瓶", "zh-Hant": "煉金師的寶石瓶", ja: "錬金工房の宝石わけ" } },
+    { id: "shot", name: { ko: "마탄 튕기기", en: "Magic Ricochet", "zh-Hans": "跳弹魔法", "zh-Hant": "跳彈魔法", ja: "跳ねる魔弾" } },
+    { id: "merge", name: { ko: "합체 소환진", en: "Merge Summoning Circle", "zh-Hans": "合体召唤阵", "zh-Hant": "合體召喚陣", ja: "合体召喚陣" } }
   ];
   // 도중 보상 종류 → 실제로 주는 것(지시서 64 · 65). 바깥(게임 · 관리자)이 gift()로 읽는다 — 미니게임은 종류 이름만 안다
   //  per = 알린 n마다 하나(max까지) · one = 2배가 붙지 않음
@@ -140,6 +140,7 @@
         // 넘겨받는 값
         root: stage, seed, day, lang, ended: P.end, state: P.g ? JSON.parse(P.g) : null,
         get w() { return W; }, get h() { return H; },
+        resumed: !!keep, // 저장된 진행 상황으로 이어서 연 판
         get started() { return P.on; }, // false = 아직 횟수를 쓰지 않은 판
         get given() { return P.mid.length + P.got.length; }, // 이 판에서 이미 준 도중 보상 수
         get clears() { const c = typeof o.clears === "function" ? tell("clears") : o.clears; return c && c.per > 0 ? { v: c.v, per: c.per, big: !!c.big } : null; }, // 회차 누적 클리어 · 한 칸당 몇 번 · 지금 칸이 마지막(큰) 칸인지. clear() 뒤에 읽으면 이번 것까지
@@ -165,7 +166,7 @@
         done: () => { if (!me.on || P.end !== "clear" || taken) return; taken = true; tell("onDone", snap()); }, // 클리어 보상 「받기」까지 끝남(지급은 onClear에서 이미 했다)
         next: () => { if (!me.on || P.end !== "fail" || taken) return; taken = true; tell("onNext", snap()); }, // 실패 화면의 「확인」 → 바깥이 다음 판을 연다. 저절로 넘어가지 않는다
         // 실패 화면: 덮개(ov)에 크게 「실패」와 이유 한 줄. 버튼은 다 보이고 0.6초 뒤부터 눌린다
-        lost: (ov, why, btn) => { ov.innerHTML = `<div class="rot-lost" role="status"><b>${ctx.t("lose")}</b><p>${ctx.t(why || "why")}</p></div>`; ov.classList.remove("hidden"); ov.parentNode.classList.add("rot-end"); btn.disabled = true; ctx.after(900, () => { btn.disabled = false; }); },
+        lost: (ov, why, btn, v) => { ov.innerHTML = `<div class="rot-lost" role="status"><b>${ctx.t("lose")}</b><p>${ctx.t(why || "why", v)}</p></div>`; ov.classList.remove("hidden"); ov.parentNode.classList.add("rot-end"); btn.disabled = true; ctx.after(900, () => { btn.disabled = false; }); },
         // 제한 시간: S.T = 남은 시간(ms · 1초 단위로 깎아 저장 → 다시 열어도 늘지 않는다). ms = 처음 시간 · live() = 지금 흐르는지 · up() = 다 됨 · el = 표시 칸
         limit: (S, q) => {
           let r = 0, shown = -1; timed = true; if (!(S.T >= 0)) S.T = q.ms; // 시간이 없던 옛 저장은 가득

@@ -1,5 +1,5 @@
-// 로테이션 이벤트 1회차 「말판 — 보물 발판」. 버튼을 눌러 나온 수(1~6)만큼 나아가 13번 안에 성(30번)에 도착한다(지시서 65)
-//  틀: docs/rot_frame.md. 저장 · 지급 · 횟수는 틀 바깥이 맡는다. 받는 보상은 ctx.give로 종류만 알리고, 돌려받은 수량을 그린다. 13번 안에 도착하지 못하면 실패
+// 로테이션 이벤트 1회차 「말판 — 별빛성 모험」. 버튼을 눌러 나온 수(1~6)만큼 나아가 12번 안에 성(30번)에 도착한다(지시서 65)
+//  틀: docs/rot_frame.md. 저장 · 지급 · 횟수는 틀 바깥이 맡는다. 받는 보상은 ctx.give로 종류만 알리고, 돌려받은 수량을 그린다. 정해진 횟수 안에 도착하지 못하면 실패
 //  칸 배치는 회차 며칠째(1~4)로 정해진다(모두에게 같다). 나오는 수 · 회오리 · 카드 3장은 ctx.rand()로 정하고, 보여 주기 전에 저장한다
 (() => {
 const R = (() => {
@@ -11,9 +11,9 @@ const R = (() => {
     [[4, 10, 13, 17, 21, 25, 27], [2, 9, 16, 22], [5, 14, 24], { 6: 2, 11: 3, 18: 4, 26: 3, 29: 5 }, [8, 20]]
   ];
   const DECK = ["big", "tre", "tre", "box", "dbl", "tail", "rest", "pick", "pick", "head", "head", "tired"];
-  const GIVE = { big: "core8", tre: "core3", box: "box4" }, LEFT = 13, END = 30, CHAIN = 2;
+  const GIVE = { big: "core8", tre: "core3", box: "box4" }, LEFT = 12, END = 30, CHAIN = 2;
   const day = (d) => { const [a, b, c, v, w] = MAP[d - 1], o = {}; a.forEach((i) => { o[i] = ["chest"]; }); b.forEach((i) => { o[i] = ["card"]; }); c.forEach((i) => { o[i] = ["wing"]; }); w.forEach((i) => { o[i] = ["whirl"]; }); for (const i in v) o[i] = ["vine", v[i]]; return o; };
-  const fresh = () => ({ r: 2, pos: 0, left: LEFT, got: [], dbl: 0, want: 0, card: null, mv: 0 });
+  const fresh = () => ({ r: 2, pos: 0, left: LEFT, lim: LEFT, got: [], dbl: 0, want: 0, card: null, mv: 0 });
   const cap = (p) => Math.max(0, Math.min(END, p));
   const gain = (S, ev, at, name, kind, more) => { const x2 = !!S.dbl; S.dbl = 0; ev.push({ t: "gain", at, name: name + at, kind, x2, ...more }); }; // 이름 = 칸 번호로 고정(두 번 주지 않게)
   function settle(S, M, rnd, ev) { // 멈춘 칸의 효과를 끝까지(카드를 고르는 자리에서 멈춘다)
@@ -119,12 +119,12 @@ RotFrame.define({
     choose: { ko: "카드 한 장을 골라요", en: "Pick a card", "zh-Hans": "选择一张卡牌", "zh-Hant": "選擇一張卡牌", ja: "カードを1枚選ぼう" },
     lose: { ko: "실패", en: "Failed", "zh-Hans": "失败", "zh-Hant": "失敗", ja: "失敗" },
     ok: { ko: "확인", en: "OK", "zh-Hans": "确定", "zh-Hant": "確定", ja: "OK" },
-    why: { ko: "13번 안에 도착하지 못했어요", en: "You didn't arrive within 13 moves", "zh-Hans": "未能在13次以内到达", "zh-Hant": "未能在13次以內到達", ja: "13回以内に到着できませんでした" },
+    why: { ko: "{n}번 안에 도착하지 못했어요", en: "You ran out of moves (limit: {n})", "zh-Hans": "未能在{n}次以内到达", "zh-Hant": "未能在{n}次以內到達", ja: "{n}回以内に到着できませんでした" },
     take: { ko: "받기", en: "Claim", "zh-Hans": "领取", "zh-Hant": "領取", ja: "受け取る" },
     clear: { ko: "클리어", en: "Clear", "zh-Hans": "通关", "zh-Hant": "通關", ja: "クリア" },
     help: { ko: "도움말", en: "Help", "zh-Hans": "帮助", "zh-Hant": "說明", ja: "ヘルプ" },
     close: { ko: "닫기", en: "Close", "zh-Hans": "关闭", "zh-Hant": "關閉", ja: "閉じる" },
-    h_top: { ko: "13번 안에 성에 도착하면 클리어. 도착하지 못하면 실패.", en: "Reach the castle within 13 moves to clear. If you don't, you fail.", "zh-Hans": "13次以内到达城堡即可通关，未能到达则失败。", "zh-Hant": "13次以內到達城堡即可通關，未能到達則失敗。", ja: "13回以内にお城に着くとクリア。着けなければ失敗。" },
+    h_top: { ko: "{n}번 안에 성에 도착하면 클리어. 도착하지 못하면 실패.", en: "Reach the castle in {n} or fewer moves to clear. If you don't, you fail.", "zh-Hans": "{n}次以内到达城堡即可通关，未能到达则失败。", "zh-Hant": "{n}次以內到達城堡即可通關，未能到達則失敗。", ja: "{n}回以内にお城に着くとクリア。着けなければ失敗。" },
     n_clear: { ko: "클리어 보상", en: "Clear Reward", "zh-Hans": "通关奖励", "zh-Hant": "通關獎勵", ja: "クリア報酬" }, d_clear: { ko: "아래 중 하나를 받아요. 카드 · 룬 티켓 1~3장(50%) · 유닛 상자 2~5개(40%) · 크레딧 1(10%)", en: "You get one of these: 1–3 Card · Rune Tickets (50%), 2–5 Unit Boxes (40%), or 1 Credit (10%).", "zh-Hans": "获得以下其中一种：卡牌 · 符文券1~3张(50%) · 单位宝箱2~5个(40%) · 信用点1(10%)", "zh-Hant": "獲得以下其中一種：卡牌 · 符文券1~3張(50%) · 單位寶箱2~5個(40%) · 信用點1(10%)", ja: "次のどれか1つをもらえます。カード・ルーンチケット1〜3枚(50%)・兵力の箱2〜5個(40%)・クレジット1(10%)" },
     h_chain: { ko: "한 번 나아갈 때 날개 · 덩굴 · 회오리로 더 움직이는 것은 2번까지예요.", en: "Each time you go, wings, vines and whirlwinds can move you up to 2 more times.", "zh-Hans": "每次前进后，风之翼 · 藤蔓 · 旋风最多再让你移动2次。", "zh-Hant": "每次前進後，風之翼 · 藤蔓 · 旋風最多再讓你移動2次。", ja: "1回進むごとに、つばさ・ツタ・つむじ風でさらに動くのは2回までです。" },
     n_chest: { ko: "상자", en: "Chest", "zh-Hans": "宝箱", "zh-Hant": "寶箱", ja: "宝箱" },
@@ -153,13 +153,14 @@ RotFrame.define({
   create(ctx) {
   var W = 256, H = 320, clk = 0, IM = {}, P = {}, T = { list: [], fx: [] }, BAG = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M18.5 12.5 V8 Q18.5 3.5 24 3.5 Q29.5 3.5 29.5 8 V12.5" fill="none" stroke="#bbf7d0" stroke-width="2.8" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V41 Q39 45 35 45 H13 Q9 45 9 41 Z" fill="#15803d" stroke="#bbf7d0" stroke-width="2.4" stroke-linejoin="round"/><rect x="13.5" y="30.5" width="21" height="11" rx="2.6" fill="#166534" stroke="#bbf7d0" stroke-width="2.1"/><path d="M17 34.5 H31" stroke="#bbf7d0" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V24 Q24 31 9 24 Z" fill="#22c55e" stroke="#bbf7d0" stroke-width="2.2" stroke-linejoin="round"/><rect x="22" y="23" width="4" height="7" fill="#713f12"/><rect x="19.6" y="25" width="8.8" height="7.2" rx="1.3" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/><rect x="22.5" y="27.3" width="3" height="2.6" fill="#78350f"/></svg>';
   var DAY = R.day(ctx.day), kind = function (i) { return DAY[i] ? DAY[i][0] : "empty"; };
-  var CORE = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M24 4 L41 14 V34 L24 44 L7 34 V14 Z" fill="#312e81" stroke="#c7d2fe" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 L34 18 V30 L24 36 L14 30 V18 Z" fill="#6366f1" stroke="#e0e7ff" stroke-width="1.6"/><circle cx="24" cy="24" r="4.5" fill="#fef3c7"/></svg>', BOX = '<svg viewBox="' + (devicePixelRatio > 1 ? "6 12 72 72" : "420 0 26 26") + '" width="26" height="26" aria-hidden="true" style="overflow:hidden"><image href="' + ctx.url(devicePixelRatio > 1 ? "ubox2" : "ubox") + '" width="' + (devicePixelRatio > 1 ? 84 : 448) + '" height="' + (devicePixelRatio > 1 ? 84 : 26) + '"/></svg>';
+  var CORE = '<svg viewBox="0 0 84 84" width="26" height="26" aria-hidden="true"><image href="assets/box/drop/' + (devicePixelRatio < 1.5 ? "core36" : "petCore") + '.png" width="84" height="84"/></svg>', BOX = '<svg viewBox="' + (devicePixelRatio > 1 ? "6 12 72 72" : "420 0 26 26") + '" width="26" height="26" aria-hidden="true" style="overflow:hidden"><image href="' + ctx.url(devicePixelRatio > 1 ? "ubox2" : "ubox") + '" width="' + (devicePixelRatio > 1 ? 84 : 448) + '" height="' + (devicePixelRatio > 1 ? 84 : 26) + '"/></svg>';
   var PAD = { empty: "pad_empty", chest: "pad_reward", card: "pad_card", wing: "pad_jump", whirl: "pad_whirl", vine: "pad_vine" };
   var ROAD = [[16,278],[35,263],[62,251],[91,247],[120,244],[150,241],[179,238],[199,221],[180,208],[151,206],[121,207],[92,209],[63,205],[52,185],[70,171],[99,169],[129,171],[158,173],[187,170],[199,154],[176,140],[146,138],[117,136],[87,135],[60,129],[56,108],[85,103],[114,105],[143,103],[169,89],[193,71]]; // 0 = 시작 자리(판 밖) · 1~30 = 칸
   var BACK = ROAD.map(function (p, i) { return i; }).slice(1, 30).sort(function (a, b) { return ROAD[a][1] - ROAD[b][1]; });
   // S = 저장하는 값(누른 순간 끝까지 정해진다) · V = 화면에 보이는 값(움직임이 뒤따라간다)
   var old = ctx.state && ctx.state.r === 2 ? ctx.state : null;
-  var S = old || R.fresh(), V = { pos: S.pos, left: S.left, dbl: S.dbl, got: S.got.slice(), end: ctx.ended === "clear" ? "win" : ctx.ended ? "lose" : null };
+  var S = old || R.fresh(); if (!old && ctx.resumed && ctx.started && !ctx.ended) S.left = S.lim = 13; // 시작만 하고 저장이 없는 판 = .327까지(그때는 13번 · 지금은 시작할 때 저장한다)
+  var V = { pos: S.pos, left: S.left, dbl: S.dbl, got: S.got.slice(), end: ctx.ended === "clear" ? "win" : ctx.ended ? "lose" : null };
   "bg gate goal chest wing pad_empty pad_reward pad_jump lit_0 lit_1 lit_2 lit_3 lit_4 fall_l fall_r fall_b fx_chest fx_wing fx_gather fx_boom fx_step fx_fade fx_pillar fx_goal pad_card pad_whirl pad_vine whirl gcard fx_vine fx_whirl".split(" ").forEach(function (n) { var i = ctx.img(n), c = document.createElement("canvas"); c.width = i.width; c.height = i.height; c.getContext("2d").drawImage(i, 0, 0); IM[n] = c; });
   var GATE = [186, 80], BIG = [128, 196];
   // FX 그림: 한 장 폭 · 높이 · 장수 · 기준점(x, y) · 한 장 시간(ms)
@@ -466,7 +467,7 @@ RotFrame.define({
   function help(on) {
     hp.classList.toggle("hidden", !on); if (!on) return;
     var row = function (k) { return '<div><canvas width="34" height="34" data-k="' + k + '"></canvas><span><b>' + ctx.t("n_" + k) + "</b>" + ctx.t("d_" + k) + "</span></div>"; };
-    hp.innerHTML = '<header>' + ctx.t("help") + '<button type="button" aria-label="' + ctx.t("close") + '"></button></header><p>' + ctx.t("h_top") + "</p>" + "<div><img src='" + ctx.url("goal") + "' alt=''><span><b>" + ctx.t("n_clear") + "</b>" + ctx.t("d_clear") + "</span></div>" + ["chest", "card", "wing", "vine", "whirl"].map(row).join("") + "<p style=\"margin-top:8px\">" + ctx.t("h_chain") + "</p><h4>" + ctx.t("h_deck") + "</h4>" + FACE.map(function (c) { return '<div><span class="pic" style="background-position:-' + ((FACE.indexOf(c) + 1) * 100 + 18) + 'px -33px"></span><span><b>' + ctx.t("c_" + c) + "</b>" + ctx.t("e_" + c, { n: num(c) }) + "</span><em>" + ctx.t("n", { n: R.DECK.filter(function (d) { return d === c; }).length }) + "</em></div>"; }).join("");
+    hp.innerHTML = '<header>' + ctx.t("help") + '<button type="button" aria-label="' + ctx.t("close") + '"></button></header><p>' + ctx.t("h_top", { n: S.lim || 13 }) + "</p>" + "<div><img src='" + ctx.url("goal") + "' alt=''><span><b>" + ctx.t("n_clear") + "</b>" + ctx.t("d_clear") + "</span></div>" + ["chest", "card", "wing", "vine", "whirl"].map(row).join("") + "<p style=\"margin-top:8px\">" + ctx.t("h_chain") + "</p><h4>" + ctx.t("h_deck") + "</h4>" + FACE.map(function (c) { return '<div><span class="pic" style="background-position:-' + ((FACE.indexOf(c) + 1) * 100 + 18) + 'px -33px"></span><span><b>' + ctx.t("c_" + c) + "</b>" + ctx.t("e_" + c, { n: num(c) }) + "</span><em>" + ctx.t("n", { n: R.DECK.filter(function (d) { return d === c; }).length }) + "</em></div>"; }).join("");
     [].forEach.call(hp.querySelectorAll("canvas"), function (v) { var g = v.getContext("2d"), k = v.dataset.k, w = k === "vine" ? 30 : 0; cel(g, PAD[k], w, 0, 17, 33); if (k === "chest") pic(g, "chest", 17, 26); if (k === "wing") pic(g, "wing", 17, 23); if (k === "whirl") cel(g, "whirl", 22, 0, 17, 29); if (k === "card") pic(g, "gcard", 17, 23); });
     hp.scrollTop = 0; [].forEach.call(hp.querySelectorAll("p,div>span"), function (e) { var n = e.lastChild, i; if (!n || n.nodeType !== 3 || n.data.length < 9) return; i = document.createElement("span"); i.style.whiteSpace = "nowrap"; i.textContent = n.data.slice(-4); n.data = n.data.slice(0, -4); e.appendChild(i); }); /* 마지막 줄에 한 글자만 남지 않게 끝 네 글자는 붙여 둔다 */ hp.querySelector("button").onclick = function () { help(false); };
   }
@@ -492,15 +493,15 @@ RotFrame.define({
     if (rew.length) set("take"); else { set("off"); ctx.after(1800, function () { ctx.done(); }); } return top;
   }
   function title(more) { ov.innerHTML = '<div class="ttl">' + ctx.t("clear") + "</div>" + more; ov.classList.remove("hidden"); }
-  function lose() { btn.disabled = true; P.lose(function () { ctx.fail(); V.end = "lose"; set("ok"); ctx.lost(ov, "why", btn); }); }
+  function lose() { btn.disabled = true; P.lose(function () { ctx.fail(); V.end = "lose"; set("ok"); ctx.lost(ov, "why", btn, { n: S.lim || 13 }); }); }
   function take() { // 받기: 보이는 자리에서 가방으로
     if (P.run) return; var a = st.getBoundingClientRect(), at0 = [].map.call(ov.querySelectorAll(".rew>span"), function (e) { var b = e.getBoundingClientRect(); return [((b.left - a.left + 16) / SW) * W, ((b.top - a.top + b.height / 2) / SW) * W]; });
     ov.classList.add("hidden"); rew.forEach(function (r, i) { fly([r], at0[i][0], at0[i][1]); }); set("off"); ctx.done();
   }
-  ctx.on(btn, "click", function () { if (mode === "start") { if (ctx.start()) begun(); } else if (mode === "go") press(); else if (mode === "ok") ctx.next(); else if (mode === "take") take(); });
+  ctx.on(btn, "click", function () { if (mode === "start") { if (ctx.start()) { ctx.save(S); begun(); } } else if (mode === "go") press(); else if (mode === "ok") ctx.next(); else if (mode === "take") take(); });
 
   P.mount(st.firstChild); ctx.frame(tick); ctx.after(900, function () { st.classList.remove("is-in"); btn.classList.remove("is-in"); });
-  if (V.end) { if (V.end === "win") { set("off"); title(""); } else { P.L.dim = 0.34; set("ok"); ctx.lost(ov, "why", btn); } }
+  if (V.end) { if (V.end === "win") { set("off"); title(""); } else { P.L.dim = 0.34; set("ok"); ctx.lost(ov, "why", btn, { n: S.lim || 13 }); } }
   else if (!ctx.started) set("start");
   else { set("go"); if (S.pos >= 30 || S.left <= 0 || S.card || S.want) { btn.disabled = true; ctx.after(900, after); } } // 마지막 수를 저장한 뒤 닫았다면 여기서 끝을 맺는다
   var forced = false;

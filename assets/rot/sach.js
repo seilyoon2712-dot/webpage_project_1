@@ -83,7 +83,7 @@ const R = (() => {
   }
   const count = (B) => B.reduce((n, v) => n + (v > 0), 0);
 
-  var LIMIT = 4; // 제한 시간(분)
+  var LIMIT = 5; // 제한 시간(분)
   function fresh(day, rnd) {
     const D = DAY[day - 1], cells = []; for (let i = 0; i < N; i++) if (!OUT[day - 1](Math.floor(i / W), i % W)) cells.push(i);
     const pairs = cells.length / 2, kinds = mix(Array.from({ length: PLAIN }, (_, i) => i + 1), rnd), l = [BOX, BOX, BOX, WHEEL, WHEEL, STAR];
