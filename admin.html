@@ -73,7 +73,7 @@
           <button id="btn-rot-add" class="btn bg-slate-700 text-slate-100">순서 끝에 추가</button>
           <button id="btn-rot-save" class="btn bg-emerald-700 text-white">순서 · 일수 저장</button>
         </div>
-        <div id="ops-rot-warn" class="hidden text-amber-300">무료 횟수가 달라져 마지막 칸까지 닿기 쉬워지거나 어려워집니다</div>
+        <div id="ops-rot-warn" class="hidden text-amber-300">무료 열쇠 수가 달라져 마지막 칸까지 닿기 쉬워지거나 어려워집니다</div>
         <div class="flex flex-wrap items-center gap-2">
           <label id="ops-rot-start" class="flex items-center gap-1.5">시작일 <input id="ops-rot-day" type="date" class="inp w-40" /></label>
           <button id="btn-rot-start" class="btn bg-cyan-600 text-white">시작</button>
@@ -955,7 +955,7 @@
       if (!(e > a.e) || e > a.d + 14) return say("ops-rot-out", `끝나는 날은 ${rotDayText(a.e).slice(5)}부터 ${rotDayText(a.d + 13).slice(5)}까지 고를 수 있습니다(한 회차 최대 14일).`, false);
       return rotSave("끝나는 날 늘리기", rotKeep((x) => (e > x.e && e <= x.d + 14 ? { ...x, e } : x)), "지금 회차가 길어지고 다음 회차는 그만큼 뒤로 갑니다.", "늘리기");
     };
-    $("btn-rot-tonight").onclick = () => rotSave("오늘 밤 12시까지로", rotKeep((x, day) => ({ ...x, e: day + 1 })), "오늘 밤 12시에 지금 회차가 끝납니다. 받지 않은 보상과 쓰지 않은 횟수의 크레딧은 우편으로 갑니다.", "앞당기기");
+    $("btn-rot-tonight").onclick = () => rotSave("오늘 밤 12시까지로", rotKeep((x, day) => ({ ...x, e: day + 1 })), "오늘 밤 12시에 지금 회차가 끝납니다. 받지 않은 보상은 우편으로 가고, 쓰지 않은 열쇠는 사라집니다.", "앞당기기");
     $("btn-build-refresh").onclick = () => opsLoadBuild();
     $("btn-minbuild-set").onclick = async () => {
       const raw = $("ops-minbuild").value.trim(), n = Number(raw);
