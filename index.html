@@ -1787,7 +1787,9 @@
     #off-modal .of-gold { position: relative; display: flex; align-items: center; gap: 8px; font-family: 'Rajdhani', 'Noto Sans KR', sans-serif; font-weight: 800; font-size: 30px; line-height: 1; color: #fde047; text-shadow: 0 0 10px rgba(250, 204, 21, 0.45), 0 2px 2px #000; }
     #off-modal .of-g { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 35% 30%, #fef08a, #ca8a04 70%); color: #713f12; font-size: 16px; font-weight: 900; box-shadow: 0 0 8px rgba(250, 204, 21, 0.5); text-shadow: none; }
     #off-modal .of-boxes { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-    #off-modal .of-boxes.hidden { display: none; }
+    #off-modal .of-boxes.hidden, #off-modal .of-gold.hidden { display: none; }
+    #off-modal .of-gold.is-dan { color: #fda4af; text-shadow: 0 2px 2px #000; }
+    #off-modal .is-dan svg { width: 28px; height: 28px; }
     #off-modal .of-box { display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 10px 0 6px; border-radius: 10px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(148, 163, 184, 0.35); font-family: 'Rajdhani', 'Noto Sans KR', sans-serif; font-weight: 800; font-size: 16px; color: #f1f5f9; }
     #off-modal .of-box svg { width: 28px; height: 28px; }
     #off-modal .of-btn { width: 100%; height: 52px; border-radius: 14px; font-size: 17px; font-weight: 900; color: #fff; }
@@ -15271,8 +15273,12 @@
       }
       return out;
     }
+    // 이 허수아비에서 지금 벌 수 있는지 — 접속 중(상자)과 비운 시간 정산(골드 · 상자 · 단수 경험치)이 같이 쓰는 조건 한 곳(.329 · 접속 중에 못 받는 것은 비운 동안에도 주지 않는다)
+    //  사냥터에 유닛이 있고 · 합산 DPS(그 허수아비의 치명 저항 기준 — 개인 보스와 싸우던 중이어도)가 방어를 넘을 때
+    function huntCanEarn(d, hunters = huntFighters().length, dps = d ? getArmyDPS(dummyCritResist(d)) : 0) { return !!d && hunters > 0 && dps > dummyDefense(d); }
+    const huntDropsBox = (d) => !!d && !d.isDan; // 단수 허수아비 = 상자 없음
     function tickHuntDrop(dt, hunters, huntDPS, dummy) {
-      if (state.personalBoss || !dummy || dummy.isDan || hunters <= 0 || !(huntDPS > dummyDefense(dummy))) return;
+      if (state.personalBoss || !huntDropsBox(dummy) || !huntCanEarn(dummy, hunters, huntDPS)) return;
       if (!state.sca.huntDrop) state.sca.huntDrop = { acc: 0, recent: [] };
       const got = huntDropStep(state.sca.huntDrop, dt, hunters, state.sca.playTimeSec, dummy.stage, dropBoostActive() ? DROP_BOOST_CHANCE : null, HUNT_DROP_LOG);
       if (got.cores) addPetCore(got.cores, `hunt:${dummy.stage}`); // 23-5
@@ -17134,7 +17140,7 @@
       return amount;
     }
 
-    function addDanExp(amount, noBuff = false, raw = false) { // raw = 우편 · 쿠폰 · 퀘스트 보상: 적힌 만큼 그대로(지시서 49) · 단수 상한과 무관(지시서 58). 실제로 넣은 양을 돌려준다
+    function addDanExp(amount, noBuff = false, raw = false, cap = DAN_MAX) { // raw = 우편 · 쿠폰 · 퀘스트 보상: 적힌 만큼 그대로(지시서 49) · 단수 상한과 무관(지시서 58). 실제로 넣은 양을 돌려준다
       if (!(amount > 0)) return 0;
       const sca = state.sca;
       if (sca.danLevel >= DAN_MAX) {
@@ -17143,7 +17149,7 @@
         return 0;
       }
       const v = raw ? amount : amount * (!noBuff && isBuffActive("dan") ? BUFF_MULT : 1) * danExpMult();
-      const { got, ups: gained } = creditDanExp(sca, v, raw ? DAN_MAX : danLevelCap());
+      const { got, ups: gained } = creditDanExp(sca, v, raw ? cap : danLevelCap()); // cap = 배수가 이미 곱해진 오프라인 보상만 접속 중과 같은 상한
       if (gained > 0) {
         showToast(tk("toast.dan", { n: sca.danLevel.toLocaleString(), p: gained }), "celebrate", "belt");
         beltOnDanUp(sca.danLevel); // 12-14 띠 단계가 바뀌면 「○○띠 n줄 승급!」
@@ -31671,8 +31677,9 @@
     // 사냥 수익의 초당 기대값(오프라인 정산용): 골드/초, 단수 경험치/초(버프 제외)
     function getExpectedHuntRates() {
       const d = DUMMIES[state.activeDummyIdx] || DUMMIES[0];
-      const excess = Math.max(0, getArmyDPS() - dummyDefense(d));
-      if (d.isDan) return { gold: 0, dan: excess > 0 ? danExpPerSec() : 0 }; // 보고 16 2항
+      if (!huntCanEarn(d)) return { gold: 0, dan: 0 };
+      if (d.isDan) return { gold: 0, dan: (state.sca.danLevel || 0) < danLevelCap() ? danExpPerSec() : 0 }; // 보고 16 2항 · 상한이면 접속 중에도 0
+      const excess = getArmyDPS(dummyCritResist(d)) - dummyDefense(d);
       return { gold: excess * d.goldPerDmg * getGoldMult(false), dan: 0 };
     }
 
@@ -31682,13 +31689,13 @@
     //  비운 시간 판정은 handleAway 한 곳: 재접속 = 서버 시각 − 마지막 저장 시각(savedAt · 서버 시각으로 찍힌 저장만 = savedSv) / 앱 복귀 · 탭 숨김 = 단조 시계(performance.now) · 서버 시각 어긋남
     //   → 기기 시계는 쓰지 않는다(시계 조작으로 늘지 않음 · 속도 핵 판정과 같은 기준)
     //  20분 미만 = 종전처럼 즉시 정산(applyOfflineProgress · 30초 이상이면 토스트) / 20분 이상 = 시계 진행(버프 · 이벤트 충전 · 접속 시간)만 하고
-    //   수익은 「받을 보상」(sca.offPending = { sec, gold, boxes: { id: n }, at }) 으로 보관 → 즉시 저장 → 오프라인 보상 팝업 → 「보상 받기」 = 지급 → 보상 시트 → 끝
+    //   수익은 「받을 보상」(sca.offPending = { sec, gold, dan, boxes: { id: n }, at }) 으로 보관 → 즉시 저장 → 오프라인 보상 팝업 → 「보상 받기」 = 지급 → 보상 시트 → 끝
     //   받기 전에 새로고침해도 저장된 받을 보상을 그대로 띄운다(중복 지급 없음 · 받을 때 지우고 즉시 저장) · 밀린 보상이 있는데 또 비우면 상한(capSec)까지 합친다
     //  자동 강화 · 구매 · 정화 · 개인 보스 정산은 하지 않는다(종전 원칙 · 개인 보스는 종전대로 끝냄)
     //  강제 팝업 원칙의 예외 = 출석 + 오프라인 보상(사용자 지시 12-16) · 순서 = 오프라인 보상 먼저 → 출석 · 튜토리얼 진행 중 계정은 팝업 없이 종전 즉시 정산
     // 12-16 값 확정(밸런스 보고 25 · 사용자 결정): g ≥ 20분 → 인정 시간 T = 20분 + (min(g, 3시간 + offCap분) − 20분) × c
     //  c = 5% + (오프라인 효율 합 ÷ 10)% · 상한 25% · 효율 합 = 카드 · 룬 · 단수 줄 · BM(offMult와 같은 원천)
-    //  골드 = 지금 사냥 골드/초(버프 제외) × T · 상자 = 지금 단계 사냥 상자 시간당 개수 × T(내림 · 최소 1) · 종류 = 사냥 상자표 굴림 + 계정 하향 · 단수 경험치 없음
+    //  골드 = 지금 사냥 골드/초(버프 제외) × T · 상자 = 지금 단계 사냥 상자 시간당 개수 × T(내림 · 최소 1) — 둘 다 huntCanEarn일 때만 · 종류 = 사냥 상자표 굴림 + 계정 하향 · 단수 경험치 = 골드와 같은 방식(.329 · offRewardFor)
     //  g < 20분 = 접속 중과 같은 수익(오프라인 효율 곱 없음 · 버프는 접속 중처럼 적용)
     const OFF_REWARD = { on: true, minSec: 20 * 60, baseCapSec: 3 * 3600, cBase: 5, cDiv: 10, cMax: 25 };
     let loginSavedAt = null; // 재접속: 서버 시각으로 찍힌 마지막 저장 시각(ms) — 서버 시각을 처음 받을 때 한 번 판정
@@ -31706,11 +31713,14 @@
     }
     const offBoxRoll = () => capBoxForAccount(rollHuntDropBox(currentDummyStage())); // 비운 동안의 상자 1개(봇도 같은 함수)
     function offPendingAdd(gapSec, q) {
+      if (!(q.gold > 0 || q.boxes > 0 || q.dan > 0)) return; // 받을 것이 없으면 만들지 않고 창도 띄우지 않는다(이미 쌓인 것은 그대로)
       const sca = state.sca;
-      const p = offPendingGet() || { sec: 0, gold: 0, boxes: {}, away: 0 };
+      const p = offPendingGet() || { sec: 0, gold: 0, dan: 0, boxes: {}, away: 0 };
       p.away = Math.round(p.away + gapSec);
       p.sec += q.T;
       p.gold += q.gold;
+      if (q.dan > 0) p.dan += q.dan * danExpMult(); // 획득 배수는 비운 때 여기서 한 번만
+      if (!(p.dan > 0)) delete p.dan; // 없으면 칸도 없음
       for (let k = 0; k < q.boxes; k++) { const id = offBoxRoll(); p.boxes[id] = (p.boxes[id] || 0) + 1; }
       const sv = serverNowMs();
       p.at = Math.round(sv != null ? sv : Date.now());
@@ -31724,6 +31734,8 @@
     }
     // 지금 단계 사냥 상자 기대 시간당 개수(사냥 중 유닛 수 · 드랍 효과 · 10분 상한 반영 · 추첨 표와 같은 값)
     function huntBoxesPerHour() {
+      const d = DUMMIES[state.activeDummyIdx] || DUMMIES[0];
+      if (!huntDropsBox(d) || !huntCanEarn(d)) return 0;
       const stage = currentDummyStage(), cfg = HUNT_DROP_STAGE[stage] || HUNT_DROP_STAGE[1];
       const hunters = huntFighters().length;
       const perDraw = (cfg.p / 100) * cfg.per * Math.min(hunters, HUNT_DROP_FULL_UNITS) / HUNT_DROP_FULL_UNITS * huntDropBonusMult(); // 기대 상자 수 / 추첨
@@ -31737,11 +31749,13 @@
       const head = OFF_REWARD.minSec, tail = Math.max(0, gEff - head);
       const offMult = (1 + (crPoolEff("offEff") + poolLineTotal("dan", "오프라인 정산 효율") + bmEff("offEff")) / 100); /* 12-19 BM %p 합 */
       const goldBuff = Math.min(head, (state.sca.buffs && state.sca.buffs.gold) || 0);
-      const rate = getExpectedHuntRates().gold, bph = huntBoxesPerHour();
+      const rates = getExpectedHuntRates(), rate = rates.gold, bph = huntBoxesPerHour();
       const hot = goldHotAwaySec(g) + goldHotBonusSec(g, goldBuff) * (BUFF_MULT - 1); // 지시서 60: 비운 시간 전체 중 핫타임과 겹친 초(최대 20분) + 버프가 켜져 있던 동안 겹친 초만 버프와 곱
       const gold = rate * (head + goldBuff * (BUFF_MULT - 1) + hot) * offMult + rate * tail * c;
+      const danBuff = Math.min(head, (state.sca.buffs && state.sca.buffs.dan) || 0), danRate = rates.dan; // 단수 허수아비: 앞 20분 = applyOfflineProgress와 같은 식 · 넘은 몫 × c(버프 · 효율 제외)
+      const dan = danRate * (head + danBuff * (BUFF_MULT - 1)) * offMult * adjOffDanMult() + danRate * tail * c; // 획득 배수(danExpMult) 전
       const T = head + tail * c; // 인정 시간(표시 · 저장 sec)
-      return { c, T, gold, boxes: Math.max(1, Math.floor(bph * (head + tail * c) / 3600)) };
+      return { c, T, gold, dan, boxes: bph > 0 ? Math.max(1, Math.floor(bph * (head + tail * c) / 3600)) : 0 }; // 최소 1개 = 접속 중에 상자를 받을 수 있을 때만
     }
     function offPendingGet() {
       const p = state.sca && state.sca.offPending;
@@ -31749,9 +31763,10 @@
       const num = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
       const boxes = {};
       if (p.boxes && typeof p.boxes === "object") for (const [id, n] of Object.entries(p.boxes)) if (UNIT_BOX_BY_ID[id] && num(n)) boxes[id] = Math.floor(n);
-      return { sec: num(p.sec), gold: num(p.gold), boxes, away: num(p.away), at: num(p.at) };
+      return { sec: num(p.sec), gold: num(p.gold), dan: num(p.dan), boxes, away: num(p.away), at: num(p.at) };
     }
-    window.getOfflinePending = offPendingGet; // UI/UX 팝업용: { sec(보상 기준 시간 · 상한 capSec), away(실제 비운 시간), gold, boxes }
+    const offDanGot = (p) => creditDanExp({ danLevel: state.sca.danLevel || 0, danExp: state.sca.danExp || 0, danPoints: 0 }, p.dan, danLevelCap()).got; // 지금 받으면 실제로 오를 양(단수 상한에서 멈춤) = 창에 보이는 양
+    window.getOfflinePending = offPendingGet; // UI/UX 팝업용: { sec(보상 기준 시간 · 상한 capSec), away(실제 비운 시간), gold, dan, boxes }
     window.claimOfflinePending = function () {
       const p = offPendingGet();
       if (!p || spectatingMemberKey) return false;
@@ -31759,6 +31774,8 @@
       state.gold += p.gold;
       const items = [];
       if (p.gold > 0) items.push({ type: "gold", amount: p.gold });
+      const dan = addDanExp(p.dan, true, true, danLevelCap());
+      if (dan > 0) items.push({ type: "danExp", amount: dan });
       for (const [id, n] of Object.entries(p.boxes)) { addInventoryItem(id, n, "offline"); items.push({ type: id, amount: n }); }
       markJournalDirty();
       saveCommanderRecord(null, true, true);
@@ -31773,6 +31790,7 @@
     function offPopupShow() {
       const p = offPendingGet();
       if (!p || offTutOn()) return;
+      if (!(p.gold > 0) && !(offDanGot(p) > 0) && !Object.keys(p.boxes).length) return; // 보일 것이 없으면 띄우지 않는다
       if (popupDefer("offline", offPopupShow)) return; // 로비 · 대기열: 출석보다 먼저(outGameFlush 우선순위)
       const t = (key, ko, v) => tkL(key, ko, v).join(" ");
       let m = document.getElementById("off-modal");
@@ -31785,7 +31803,7 @@
           <div class="of-ic"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 6 A18 18 0 1 0 42 33 A14 14 0 0 1 30 6 Z" fill="#facc15" stroke="#78350f" stroke-width="2" stroke-linejoin="round"/><circle cx="14" cy="12" r="2" fill="#fde68a"/><circle cx="38" cy="10" r="1.5" fill="#fde68a"/><circle cx="41" cy="20" r="1.2" fill="#fde68a"/></svg></div>
           <div class="of-t" id="off-title"></div>
           <span class="of-time" id="off-time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span></span></span>
-          <div class="of-rw">${sp}<div class="of-gold"><span class="of-g">G</span><span id="off-gold"></span></div><div class="of-boxes" id="off-boxes"></div></div>
+          <div class="of-rw">${sp}<div class="of-gold"><span class="of-g">G</span><span id="off-gold"></span></div><div class="of-gold is-dan">${REWARD_ITEM_DEFS.danExp.icon}<span id="off-dan"></span></div><div class="of-boxes" id="off-boxes"></div></div>
           <button type="button" onclick="claimOfflinePending()" id="off-claim" class="of-btn sc-btn sc-btn-emerald"></button>
         </div>`;
         document.body.appendChild(m);
@@ -31795,7 +31813,9 @@
       const tm = document.getElementById("off-time"), h = Math.floor(away / 3600), mi = Math.floor((away % 3600) / 60);
       tm.classList.toggle("is-max", over);
       setText(tm.lastElementChild, over ? t("offline.max", "최대 {n}시간", { n: Math.round(capS / 3600) }) : h > 0 ? t("time.hm", "{h}시간 {m}분", { h, m: mi }) : t("time.m", "{m}분", { m: Math.max(1, mi) }));
-      setText(document.getElementById("off-gold"), "+" + formatNum(p.gold));
+      const dan = offDanGot(p), dn = document.getElementById("off-dan"), gd = document.getElementById("off-gold");
+      setText(gd, "+" + formatNum(p.gold)); toggleHidden(gd.parentNode, !(p.gold > 0));
+      setText(dn, "+" + formatNum(dan)); toggleHidden(dn.parentNode, !(dan > 0)); dn.parentNode.title = REWARD_ITEM_DEFS.danExp.label;
       const bx = document.getElementById("off-boxes"), ents = Object.entries(p.boxes);
       bx.innerHTML = ents.map(([id, n]) => `<span class="of-box" title="${escapeHtml(INVENTORY_ITEMS[id] ? INVENTORY_ITEMS[id].label : id)}">${INVENTORY_ITEMS[id] ? INVENTORY_ITEMS[id].icon(28) : ""}${escapeHtml(t("common.count_x", "×{n}", { n }))}</span>`).join("");
       toggleHidden(bx, !ents.length);
@@ -34990,7 +35010,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-25.328";
+    const BUILD_ID = "2026-12-26.329";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
