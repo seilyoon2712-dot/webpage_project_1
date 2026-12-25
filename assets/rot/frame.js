@@ -46,7 +46,6 @@
 .rot-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font:700 14px 'Noto Sans KR',system-ui,sans-serif;color:#e2e8f0}
 .rot-msg button{min-width:120px;min-height:44px;padding:0 18px;border:1px solid #22d3ee;border-radius:12px;background:#0e7490;color:#fff;font:inherit;cursor:pointer}
 .rot-spin{width:28px;height:28px;border:3px solid #334155;border-top-color:#22d3ee;border-radius:50%;opacity:0;animation:rot-spin .9s linear infinite,rot-in .01s .25s forwards}
-.rot-still .rot-spin{animation:rot-in .01s .25s forwards}
 @keyframes rot-spin{to{transform:rotate(1turn)}}@keyframes rot-in{to{opacity:1}}`;
   const entry = (id) => LIST.find((g) => g.id === id);
   const url = (u) => (VER ? `${u}${u.includes("?") ? "&" : "?"}v=${encodeURIComponent(VER)}` : u);
@@ -79,9 +78,9 @@
   // 지휘관 기본 외형(4장 · 0.2초마다). 바깥이 지금 외형을 그려 주지 않을 때 쓴다
   function baseHero(im, cv, sec) { const w = im.height, g = cv.getContext("2d"); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false; g.drawImage(im, (Math.floor(sec * 5) % 4) * w, 0, w, w, 0, 0, cv.width, cv.height); }
 
-  // 열기: open(칸, { game, seed, day, lang, progress, reduced, hero, clears, onStart, onProgress, onMid, onGive, onClear, onFail, onDone }) → { close, pause, resume, retry, force, progress }
+  // 열기: open(칸, { game, seed, day, lang, progress, hero, clears, onStart, onProgress, onMid, onGive, onClear, onFail, onDone }) → { close, pause, resume, retry, force, progress }
   function open(el, o) {
-    const id = String(o.game), seed = String(o.seed), day = Math.min(4, Math.max(1, Math.floor(Number(o.day)) || 1)), lang = LANGS.includes(o.lang) ? o.lang : "ko", reduced = !!o.reduced;
+    const id = String(o.game), seed = String(o.seed), day = Math.min(4, Math.max(1, Math.floor(Number(o.day)) || 1)), lang = LANGS.includes(o.lang) ? o.lang : "ko";
     if (el.__rot) el.__rot.close();
     const old = o.progress, keep = old && old.v === 1 && old.game === id && old.seed === seed && old.day === day; // 다른 판의 진행 상황은 쓰지 않는다
     // 진행 상황 = 한 겹짜리 값(그대로 저장할 수 있게 게임 상태는 글자로) · n = 이 판에서 쓴 난수 수 · mid = 이미 알린 도중 보상 번호 · got = 이미 알린 도중 보상 이름 · k = 다시 하기로 이어지는 값(글자) · tries = 몇 번째 도전(0 · 1) · w = 정해진 클리어 보상 [[종류, 수량]](끝 연출 중에 닫았다 열어도 같은 것을 보이려고) · on = 시작했는지(바깥이 onStart를 주지 않으면 처음부터 시작한 판)
@@ -89,13 +88,13 @@
       : { v: 1, game: id, seed, day, tries: 0, n: 0, mid: [], got: [], k: "", end: "", g: "", on: typeof o.onStart !== "function" };
     const host = document.createElement("div"); host.style.cssText = "position:absolute;inset:0"; el.appendChild(host);
     const root = host.attachShadow({ mode: "open" }), style = document.createElement("style"), stage = document.createElement("div"); // 바깥 화면(게임 · 관리자)의 꾸밈이 섞이지 않게
-    style.textContent = CSS; root.append(style); stage.className = "rot-stage"; if (reduced) stage.classList.add("rot-still"); root.append(stage);
+    style.textContent = CSS; root.append(style); stage.className = "rot-stage"; root.append(stage);
     let closed = false, held = false, seen = true, run = null, token = 0, W = el.clientWidth, H = el.clientHeight;
     const snap = () => ({ ...P, mid: [...P.mid], got: [...P.got] });
     const tell = (name, ...a) => { try { return typeof o[name] === "function" ? o[name](...a) : undefined; } catch (e) { console.error("[로테이션] 바깥 처리 오류", name, e); } };
     const active = () => !closed && !held && seen && !document.hidden;
 
-    function message(html) { stop(); stage.className = "rot-stage" + (reduced ? " rot-still" : ""); stage.innerHTML = `<div class="rot-msg">${html}</div>`; }
+    function message(html) { stop(); stage.className = "rot-stage"; stage.innerHTML = `<div class="rot-msg">${html}</div>`; }
     function broke(e) { if (closed) return; console.warn("[로테이션]", id, e); token++; message(`<div>${TXT.fail[lang]}</div><button type="button">${TXT.retry[lang]}</button>`); stage.querySelector("button").onclick = start; }
     function stop() { if (!run) return; const r = run; run = null; r.end(); }
 
@@ -104,7 +103,7 @@
       try { const def = await loadDef(id), im = await loadImgs(def); if (closed || t !== token) return; play(def, im); } catch (e) { if (t === token) broke(e); }
     }
     function play(def, im) {
-      stop(); stage.innerHTML = ""; stage.className = `rot-stage rot-${id}${reduced ? " rot-still" : ""}`;
+      stop(); stage.innerHTML = ""; stage.className = `rot-stage rot-${id}`;
       const me = { on: true }, frames = new Set(), timers = new Set(), sizes = new Set(), offs = []; let raf = 0, last = 0, clock = 0, inst = null, anims = [], heroBad = !o.hero, taken = false;
       const guard = (f) => (...a) => { if (!me.on) return; try { return f(...a); } catch (e) { broke(e); } };
       const need = () => { if (!raf && me.on && active() && (frames.size || timers.size)) { last = 0; raf = requestAnimationFrame(tick); } };
@@ -127,7 +126,7 @@
       };
       const ctx = {
         // 넘겨받는 값
-        root: stage, seed, day, lang, reduced, tries: P.tries, ended: P.end, state: P.g ? JSON.parse(P.g) : null,
+        root: stage, seed, day, lang, tries: P.tries, ended: P.end, state: P.g ? JSON.parse(P.g) : null,
         get w() { return W; }, get h() { return H; },
         get started() { return P.on; }, // false = 아직 횟수를 쓰지 않은 판
         get given() { return P.mid.length + P.got.length; }, // 이 판에서 이미 준 도중 보상 수(다시 하기에서도 이어서 센다)

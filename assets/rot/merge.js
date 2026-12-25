@@ -97,8 +97,7 @@ RotFrame.define({
 .is-wide .gf>button{width:150px;height:calc(100% - 10px);max-height:190px}.is-wide .gf canvas{height:90%}
 .rk{flex:1;min-width:0;height:52px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:16px;border:0 solid transparent;border-image:var(--cell) 6 fill/12px;image-rendering:pixelated}.rk>i,.pt>i{width:36px;height:36px;background-size:400% 100%;image-rendering:pixelated;animation:m-pet .8s steps(4) infinite}.rk>i.off{opacity:.25;filter:grayscale(1);animation:none}.pt>i{width:28px;height:28px}.b>i.pt{right:12px;gap:2px}@keyframes m-pet{to{background-position:133.33% 0}}
 .w,.w .b,.cv,.cv+.cv{touch-action:none}.cv+.cv{cursor:grab}
-@media (max-width:350px){.pt>i{width:22px;height:22px}}
-.rot-still *{animation:none!important;transition:none!important}`,
+@media (max-width:350px){.pt>i{width:22px;height:22px}}`,
   text: {
     start: { ko: "시작", en: "Start", "zh-Hans": "开始", "zh-Hant": "開始", ja: "スタート" },
     pick: { ko: "하나를 골라요", en: "Pick one", "zh-Hans": "选择一个", "zh-Hant": "選擇一個", ja: "1つ選ぼう" },
@@ -123,7 +122,7 @@ RotFrame.define({
     h_again: { ko: "펫 도움을 다 쓴 뒤 또 막히면 실패. 처음 배치에서 1번 더 할 수 있어요.", en: "If you get stuck with no pet help left, you fail. You can try 1 more time from the starting layout.", "zh-Hans": "用完宠物帮助后再次卡住则失败。可从最初的布局再来1次。", "zh-Hant": "用完寵物幫助後再次卡住則失敗。可從最初的配置再來1次。", ja: "ペットの助けを使い切ってまた動けなくなると失敗。最初の配置からあと1回できます。" }
   },
   create(ctx) {
-  var still = ctx.reduced, day = ctx.day, clk = 0, rate = 1, TL = [];
+  var day = ctx.day, clk = 0, rate = 1, TL = [];
   var BAGIC = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M18.5 12.5 V8 Q18.5 3.5 24 3.5 Q29.5 3.5 29.5 8 V12.5" fill="none" stroke="#bbf7d0" stroke-width="2.8" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V41 Q39 45 35 45 H13 Q9 45 9 41 Z" fill="#15803d" stroke="#bbf7d0" stroke-width="2.4" stroke-linejoin="round"/><rect x="13.5" y="30.5" width="21" height="11" rx="2.6" fill="#166534" stroke="#bbf7d0" stroke-width="2.1"/><path d="M17 34.5 H31" stroke="#bbf7d0" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V24 Q24 31 9 24 Z" fill="#22c55e" stroke="#bbf7d0" stroke-width="2.2" stroke-linejoin="round"/><rect x="22" y="23" width="4" height="7" fill="#713f12"/><rect x="19.6" y="25" width="8.8" height="7.2" rx="1.3" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/><rect x="22.5" y="27.3" width="3" height="2.6" fill="#78350f"/></svg>', CORE = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M24 4 L41 14 V34 L24 44 L7 34 V14 Z" fill="#312e81" stroke="#c7d2fe" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 L34 18 V30 L24 36 L14 30 V18 Z" fill="#6366f1" stroke="#e0e7ff" stroke-width="1.6"/><circle cx="24" cy="24" r="4.5" fill="#fef3c7"/></svg>';
   var old = ctx.state && ctx.state.r === 1 ? ctx.state : null, S = old || Object.assign(R.fresh(day, ctx.board("field"), ctx.kept), { r: 1 }), Z = null;
   var end = ctx.ended === "clear" ? "win" : ctx.ended ? "lose" : "";
@@ -136,10 +135,10 @@ RotFrame.define({
   ctx.root.append(box);
   var st = box.firstChild, act = box.lastChild, btn = act.children[0], rk = act.children[1], qb = act.lastChild, c1 = st.children[0], c2 = st.children[1], gf = st.children[2], pz = st.children[3], ov = st.children[4], tray = st.children[5], hp = st.children[6], g1 = c1.getContext("2d"), g = c2.getContext("2d");
   var tr = false, VW = 375, VH = 469, SW = 375, s = 1, mode = "", pre = {}, busy = 0, rew = [], WAIT = [], TC = {}, swiped = 0, L = { dim: 0, rays: 0, fx: [], bits: [], big: null, va: 1, logo: 0, dirty: 1, mv: null, pop: {}, born: {}, open: null, wh: null, pet: null, hero: null, nud: null };
-  var SL = still ? 1 : 110, POP = 90, PETS = ["fire", "water", "bolt"], SH = [0, [[0, 25, 30, 4], [104, 31, 31, 4], [232, 33, 44, 4], [368, 57, 55, 4], [600, 46, 52, 4], [788, 47, 59, 4], [980, 124, 124, 4]], [[0, 28, 32, 4], [116, 29, 30, 4], [236, 45, 43, 4], [420, 51, 47, 4], [628, 60, 51, 4], [872, 50, 59, 4], [1076, 83, 95, 4]], [[0, 27, 29, 4], [112, 39, 32, 4], [272, 35, 39, 4], [416, 51, 54, 4], [624, 50, 50, 4], [828, 54, 59, 4], [1048, 126, 126, 4]], [[0, 27, 28, 4], [112, 24, 27, 4], [212, 34, 42, 4], [352, 39, 42, 4], [512, 49, 52, 4], [712, 55, 51, 4], [936, 95, 94, 4]]][day], HT = [44, 52, 57, 62, 66, 71, 76], PAD = ["#8a96b8", "#4fae62", "#3f86d8", "#8a5be0", "#d4579c", "#f0953a", "#ffd35c"];
+  var SL = 110, POP = 90, PETS = ["fire", "water", "bolt"], SH = [0, [[0, 25, 30, 4], [104, 31, 31, 4], [232, 33, 44, 4], [368, 57, 55, 4], [600, 46, 52, 4], [788, 47, 59, 4], [980, 124, 124, 4]], [[0, 28, 32, 4], [116, 29, 30, 4], [236, 45, 43, 4], [420, 51, 47, 4], [628, 60, 51, 4], [872, 50, 59, 4], [1076, 83, 95, 4]], [[0, 27, 29, 4], [112, 39, 32, 4], [272, 35, 39, 4], [416, 51, 54, 4], [624, 50, 50, 4], [828, 54, 59, 4], [1048, 126, 126, 4]], [[0, 27, 28, 4], [112, 24, 27, 4], [212, 34, 42, 4], [352, 39, 42, 4], [512, 49, 52, 4], [712, 55, 51, 4], [936, 95, 94, 4]]][day], HT = [44, 52, 57, 62, 66, 71, 76], PAD = ["#8a96b8", "#4fae62", "#3f86d8", "#8a5be0", "#d4579c", "#f0953a", "#ffd35c"];
 
-  function at(ms, d, f, done) { TL.push({ t0: clk + ms, d: still ? 1 : Math.max(1, d), f: f, end: done }); }
-  function tick(dt) { clk += dt * rate; if (L.mv && clk >= L.mv.t0 + SL) land(); TL.slice().forEach(function (a) { if (clk < a.t0) return; var q = still ? 1 : clamp((clk - a.t0) / a.d); if (a.f) a.f(q); if (q >= 1) { TL.splice(TL.indexOf(a), 1); if (a.end) a.end(); } }); rate = WAIT.length ? 2 : 1; if (!busy && !L.mv && WAIT.length) go(WAIT.shift()); draw(); }
+  function at(ms, d, f, done) { TL.push({ t0: clk + ms, d: Math.max(1, d), f: f, end: done }); }
+  function tick(dt) { clk += dt * rate; if (L.mv && clk >= L.mv.t0 + SL) land(); TL.slice().forEach(function (a) { if (clk < a.t0) return; var q = clamp((clk - a.t0) / a.d); if (a.f) a.f(q); if (q >= 1) { TL.splice(TL.indexOf(a), 1); if (a.end) a.end(); } }); rate = WAIT.length ? 2 : 1; if (!busy && !L.mv && WAIT.length) go(WAIT.shift()); draw(); }
 
   // ── 자리: 세운 화면은 위에 키운 유닛 줄 · 아래 판, 눕힌 화면은 왼쪽에 유닛 줄 · 오른쪽에 판
   function C() { return tr ? 56 : 84; }
@@ -155,13 +154,13 @@ RotFrame.define({
 
   // ── 그리기
   var FX = { gather: [79, 74, 10, 40, 37, 30], boom: [83, 81, 8, 41, 39, 50], fade: [77, 59, 12, 38, 42, 46], pillar: [73, 154, 14, 34, 144, 48], goal: [104, 104, 15, 52, 104, 45] };
-  function fx(n, x, y, k) { if (still) return; if (L.fx.length > 6) L.fx.shift(); L.fx.push({ n: n, x: x, y: y, k: k || 1, t0: clk }); }
+  function fx(n, x, y, k) { if (L.fx.length > 6) L.fx.shift(); L.fx.push({ n: n, x: x, y: y, k: k || 1, t0: clk }); }
   function spr(n, i, x, y, k) { var a = FX[n], q = s * k * 1.35; g.imageSmoothingEnabled = false; g.drawImage(ctx.img("fx_" + n), i * a[0], 0, a[0], a[1], Math.round(x * s - a[3] * q), Math.round(y * s - a[4] * q), Math.round(a[0] * q), Math.round(a[1] * q)); g.imageSmoothingEnabled = true; }
   function pic(c, x, y, k, rot, al) { // 가운데 자리에
     if (al != null) g.globalAlpha = al; if (rot || (k && k !== 1)) { g.save(); g.translate(x * s, y * s); if (rot) g.rotate(rot); if (k && k !== 1) g.scale(k, k); g.drawImage(c, -c.width / 2, -c.height / 2); g.restore(); } else g.drawImage(c, Math.round(x * s - c.width / 2), Math.round(y * s - c.height / 2)); if (al != null) g.globalAlpha = 1;
   }
   function glow(x, y, r, col, a) { var G = g.createRadialGradient(x * s, y * s, 2 * s, x * s, y * s, r * s); G.addColorStop(0, "rgba(" + col + "," + a + ")"); G.addColorStop(1, "rgba(" + col + ",0)"); g.fillStyle = G; g.fillRect((x - r) * s, (y - r) * s, r * 2 * s, r * 2 * s); }
-  function rays(x, y, a, col) { g.save(); g.translate(x * s, y * s); g.rotate(still ? 0 : clk / 4200); for (var j = 0; j < 12; j++) { var t = (j * Math.PI) / 6, w = j % 2 ? 0.09 : 0.16, r = (j % 2 ? 190 : 250) * s, G = g.createRadialGradient(0, 0, 10 * s, 0, 0, r); G.addColorStop(0, "rgba(" + (col || "255,226,140") + "," + 0.62 * a + ")"); G.addColorStop(1, "rgba(" + (col || "255,190,80") + ",0)"); g.fillStyle = G; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(t - w) * r, Math.sin(t - w) * r); g.lineTo(Math.cos(t + w) * r, Math.sin(t + w) * r); g.fill(); } g.restore(); }
+  function rays(x, y, a, col) { g.save(); g.translate(x * s, y * s); g.rotate(clk / 4200); for (var j = 0; j < 12; j++) { var t = (j * Math.PI) / 6, w = j % 2 ? 0.09 : 0.16, r = (j % 2 ? 190 : 250) * s, G = g.createRadialGradient(0, 0, 10 * s, 0, 0, r); G.addColorStop(0, "rgba(" + (col || "255,226,140") + "," + 0.62 * a + ")"); G.addColorStop(1, "rgba(" + (col || "255,190,80") + ",0)"); g.fillStyle = G; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(t - w) * r, Math.sin(t - w) * r); g.lineTo(Math.cos(t + w) * r, Math.sin(t + w) * r); g.fill(); } g.restore(); }
   var MAPS = {}; function map() { var n = "m" + ["", "10", "08", "13", "21"][day] + (tr ? "_l" : "_p"), i = MAPS[n]; if (!i) { i = MAPS[n] = new Image(); i.onload = function () { i.ok = 1; L.dirty = 1; draw(); }; i.src = ctx.url("m").replace(/m10_p\.png/, n + ".png"); } return i.ok ? i : day === 1 && !tr ? ctx.img("m") : null; }
   function put(G, x, y, w, h, c) { G.fillStyle = c; G.fillRect(Math.round(x * s), Math.round(y * s), Math.round(w * s), Math.round(h * s)); }
   function pad(G, x, y, l, k) { // 발판: 단계마다 색과 점 수가 다르다
@@ -182,21 +181,21 @@ RotFrame.define({
     var S0 = g; g = g1; pic(n, x, y + H / 2 - 11 - h / 2); g = S0; if (on) pad(g1, x, y + H / 2 - 5, l, 0.6); else for (j = 0; j < l; j++) put(g1, x + (j - (l - 1) / 2) * 4.6 - 1.5, y + H / 2 - 7, 3, 3, "#4a568e");
   }
   function tile(v, x, y, k, i, a) { // 놓인 것 하나. k = 크기 배수
-    var c = C() / 84, b = y + (C() / 2 - 9 * c), f = still ? 0 : Math.floor(clk / 170 + i * 1.7) % 4, h; if (a != null) g.globalAlpha = a; else g.globalAlpha = L.va;
+    var c = C() / 84, b = y + (C() / 2 - 9 * c), f = Math.floor(clk / 170 + i * 1.7) % 4, h; if (a != null) g.globalAlpha = a; else g.globalAlpha = L.va;
     if (v > 0) { h = tall(v) * c; if (v >= 6) glow(x, y, 46 * c, v === 7 ? "255,214,92" : "255,170,80", 0.6); pad(g, x, b, v, c); var n = unit(v, f, h); pic(n, x, b - 4 * c - (h * k) / 2, k); }
-    else { var d = still ? 0 : Math.sin(clk / 300 + i); if (v === R.STAR) glow(x, y, 42 * c, "255,226,122", 0.75 + 0.15 * d); if (v === R.CHEST) glow(x, y, 40 * c, "255,207,92", 0.5); h = (v === R.STAR ? 46 : v === R.CHEST ? 48 : 54) * c; pic(item(v === R.STAR ? "star" : v === R.CHEST ? "chest" : "rock", h), x, y + (v === R.STAR ? 2 * d : 3 * c), k); }
+    else { var d = Math.sin(clk / 300 + i); if (v === R.STAR) glow(x, y, 42 * c, "255,226,122", 0.75 + 0.15 * d); if (v === R.CHEST) glow(x, y, 40 * c, "255,207,92", 0.5); h = (v === R.STAR ? 46 : v === R.CHEST ? 48 : 54) * c; pic(item(v === R.STAR ? "star" : v === R.CHEST ? "chest" : "rock", h), x, y + (v === R.STAR ? 2 * d : 3 * c), k); }
     g.globalAlpha = 1;
   }
   function draw() {
-    if (!c1.width || !Z) return; if (L.dirty) back1(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c2.width, c2.height); g.imageSmoothingEnabled = true; g.globalAlpha = 1; var sh = still ? 0 : Math.sin(clk / 420), X = VW / 2, f = still ? 0 : Math.floor(clk / 170) % 4;
+    if (!c1.width || !Z) return; if (L.dirty) back1(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c2.width, c2.height); g.imageSmoothingEnabled = true; g.globalAlpha = 1; var sh = Math.sin(clk / 420), X = VW / 2, f = Math.floor(clk / 170) % 4;
     if (L.logo) { var z = tr ? 0.62 : 1, Y = tr ? 128 : 226, lo = function (l, x, y, h) { h *= z; pad(g, X + x, y, l, 0.95 * z); pic(unit(l, (f + l) % 4, h), X + x, y - 4 * z - h / 2); }; glow(X, Y - 10, 170 * z, "125,140,255", 0.5); pic(unit(7, f, 172 * z), X, Y + 3 * sh); lo(2, tr ? -190 : -126, Y + 130 * z, 72); lo(4, tr ? -110 : -68, Y + 158 * z, 78); lo(5, tr ? 110 : 72, Y + 158 * z, 84); lo(3, tr ? 190 : 132, Y + 130 * z, 74); pic(item("star", 30), X - 104 * (tr ? 1.6 : 1), Y - 96 * z + 4 * sh); pic(item("star", 22), X + 112 * (tr ? 1.6 : 1), Y - 70 * z - 4 * sh); pic(item("star", 17), X + 96 * (tr ? 1.6 : 1), Y - 132 * z); }
     else {
-      var o = O(), c = C(), W = R.WHIRL - Z.n; if (Z.n < R.WHIRL && W <= 3 && !L.wh && !L.big) { g.globalAlpha = 0.16 + 0.12 * (3 - W); pic(item("whirl", 150 * (c / 84)), o[0] + c * 2, o[1] + c * 2, 1, still ? 0 : clk / 500); g.globalAlpha = 1; } // 곧 회오리가 온다
+      var o = O(), c = C(), W = R.WHIRL - Z.n; if (Z.n < R.WHIRL && W <= 3 && !L.wh && !L.big) { g.globalAlpha = 0.16 + 0.12 * (3 - W); pic(item("whirl", 150 * (c / 84)), o[0] + c * 2, o[1] + c * 2, 1, clk / 500); g.globalAlpha = 1; } // 곧 회오리가 온다
       if (L.mv) { var q = out(clamp((clk - L.mv.t0) / SL)); L.mv.M.slice().sort(function (a, b) { return a[3] - b[3]; }).forEach(function (m, i) { var a = cell(m[1]), b = cell(m[2]); tile(m[0], a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, 1, m[2]); }); }
       else if (L.wh) { var w = L.wh.q, cx = o[0] + c * 2, cy = o[1] + c * 2; g.globalAlpha = Math.sin(w * Math.PI); pic(item("whirl", 250 * (c / 84)), cx, cy, 1, w * 9); g.globalAlpha = 1; L.wh.M.forEach(function (m) { var a = cell(m[1]), b = cell(m[2]), r0 = Math.hypot(a[0] - cx, a[1] - cy), r1 = Math.hypot(b[0] - cx, b[1] - cy), t0 = Math.atan2(a[1] - cy, a[0] - cx), t1 = Math.atan2(b[1] - cy, b[0] - cx) + 6.283, e = io(w), t = t0 + (t1 - t0) * e, r = (r0 + (r1 - r0) * e) * (1 - 0.22 * Math.sin(w * Math.PI)); tile(m[0], cx + Math.cos(t) * r, cy + Math.sin(t) * r, 1 - 0.18 * Math.sin(w * Math.PI), m[2]); }); }
-      else { var nx = 0, ny = 0; if (L.nud) { var n = (clk - L.nud.t0) / 130; if (n >= 1 || still) L.nud = null; else { n = 6 * Math.sin(n * Math.PI); nx = [-n, 0, n, 0][L.nud.d]; ny = [0, -n, 0, n][L.nud.d]; } }
-        Z.B.forEach(function (v, i) { if (!v) return; var p = cell(i), k = 1, t; if (L.pop[i] != null) { t = (clk - L.pop[i]) / 170; if (t < 1 && !still) k = 1 + 0.22 * Math.sin(t * Math.PI); else delete L.pop[i]; } if (L.born[i] != null) { t = (clk - L.born[i]) / POP; if (t < 1 && !still) k = 0.35 + 0.65 * out(clamp(t)); else delete L.born[i]; } tile(v, p[0] + nx, p[1] + ny, k, i); }); }
-      if (L.open) { var j = Math.floor((clk - L.open.t0) / 34), P = cell(L.open.i); if (j > 22) L.open = null; else if (!still) spr("goal", Math.min(14, 2 + j), P[0], P[1] + c * 0.42, 0.72 * (c / 84)); }
+      else { var nx = 0, ny = 0; if (L.nud) { var n = (clk - L.nud.t0) / 130; if (n >= 1) L.nud = null; else { n = 6 * Math.sin(n * Math.PI); nx = [-n, 0, n, 0][L.nud.d]; ny = [0, -n, 0, n][L.nud.d]; } }
+        Z.B.forEach(function (v, i) { if (!v) return; var p = cell(i), k = 1, t; if (L.pop[i] != null) { t = (clk - L.pop[i]) / 170; if (t < 1) k = 1 + 0.22 * Math.sin(t * Math.PI); else delete L.pop[i]; } if (L.born[i] != null) { t = (clk - L.born[i]) / POP; if (t < 1) k = 0.35 + 0.65 * out(clamp(t)); else delete L.born[i]; } tile(v, p[0] + nx, p[1] + ny, k, i); }); }
+      if (L.open) { var j = Math.floor((clk - L.open.t0) / 34), P = cell(L.open.i); if (j > 22) L.open = null; else spr("goal", Math.min(14, 2 + j), P[0], P[1] + c * 0.42, 0.72 * (c / 84)); }
       if (L.pet) { var a = L.pet.q, y = o[1] + c * 2 - 60 * Math.sin(Math.min(1, a * 2) * Math.PI) * (c / 84), e = clamp(Math.min(a * 6, (1 - a) * 6)); glow(o[0] + c * 2, y, 90 * (c / 84), "255,170,90", 0.8 * e); g.globalAlpha = e; pic(item(PETS[L.pet.n], 84 * (c / 84)), o[0] + c * 2, y); g.globalAlpha = 1; }
     }
     L.bits.forEach(function (b) { var t = (clk - b.t0) / 1000; g.globalAlpha = clamp(1.6 - t * 3.2); g.fillStyle = b.c; var z = b.z * s; g.fillRect((b.x + b.vx * t) * s - z / 2, (b.y + b.vy * t + 260 * t * t) * s - z / 2, z, z); }); g.globalAlpha = 1; L.bits = L.bits.filter(function (b) { return clk - b.t0 < 480; });
@@ -206,7 +205,7 @@ RotFrame.define({
     L.fx = L.fx.filter(function (f) { var q = Math.floor((clk - f.t0) / FX[f.n][5]); if (q >= FX[f.n][2]) return false; if (q >= 0) spr(f.n, q, f.x, f.y, f.k); return true; });
   }
   var COL = ["#fff6d6", "#ffd35c", "#e8a94a", "#fffdf2", "#c97b2a"];
-  function burst(x, y, n, cols) { if (still) return; for (var i = 0; i < n; i++) { var a = (i / n) * 6.28 + x; L.bits.push({ x: x, y: y, vx: Math.cos(a) * (70 + (i % 3) * 38), vy: Math.sin(a) * 80 - 90, c: (cols || COL)[i % (cols || COL).length], z: 4 + (i % 3) * 2, t0: clk }); } while (L.bits.length > 12) L.bits.shift(); }
+  function burst(x, y, n, cols) { for (var i = 0; i < n; i++) { var a = (i / n) * 6.28 + x; L.bits.push({ x: x, y: y, vx: Math.cos(a) * (70 + (i % 3) * 38), vy: Math.sin(a) * 80 - 90, c: (cols || COL)[i % (cols || COL).length], z: 4 + (i % 3) * 2, t0: clk }); } while (L.bits.length > 12) L.bits.shift(); }
   function lock(on) { busy = on; c2.classList.toggle("is-busy", !!on); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function calm() { Z = clone(S); L.mv = L.wh = L.pet = L.open = L.nud = L.hero = null; L.pop = {}; L.born = {}; L.va = 1; L.dirty = 1; }
@@ -277,10 +276,9 @@ RotFrame.define({
   function fly(list, x, y) {
     var k = 0; if (!tray.classList.contains("on") && !st.querySelector(".fly.is-got")) { tray.innerHTML = ""; sum = {}; }
     (list || []).forEach(function (q) {
-      var w = q.type === "credit" ? "credit" : "bag", to = chip(w, q.icon), n = q.amount || 1, m = still ? 1 : Math.min(3, n, Math.max(1, 12 - st.querySelectorAll(".fly").length));
+      var w = q.type === "credit" ? "credit" : "bag", to = chip(w, q.icon), n = q.amount || 1, m = Math.min(3, n, Math.max(1, 12 - st.querySelectorAll(".fly").length));
       for (var j = 0; j < m; j++) (function (add) {
-        var land = function () { to.className = ""; tray.classList.add("on"); sum[w] += add; to.lastChild.textContent = sum[w].toLocaleString(); if (!still) to.animate([{ transform: "scale(1)" }, { transform: "scale(1.18, 0.88)" }, { transform: "scale(1)" }], { duration: 170 }); if (off) off(); off = ctx.after(900, function () { tray.classList.remove("on"); }); };
-        if (still) return land();
+        var land = function () { to.className = ""; tray.classList.add("on"); sum[w] += add; to.lastChild.textContent = sum[w].toLocaleString(); to.animate([{ transform: "scale(1)" }, { transform: "scale(1.18, 0.88)" }, { transform: "scale(1)" }], { duration: 170 }); if (off) off(); off = ctx.after(900, function () { tray.classList.remove("on"); }); };
         var z = SW / VW, X = x * z - 14, Y = y * z - 14, tx = tray.offsetLeft + 5 + [].indexOf.call(tray.children, to) * 76, ty = tray.offsetTop + 5, dx = (k % 2 ? 1 : -1) * (12 + (k % 3) * 11), dy = -38 - (k % 3) * 9, e = document.createElement("div"), M = function (a, c, v) { return "translate(" + a + "px," + c + "px) scale(" + v + ")"; };
         e.className = "fly is-got"; e.innerHTML = q.icon; st.appendChild(e);
         e.animate([{ transform: M(X, Y, 0.3), easing: "cubic-bezier(0.2, 0.8, 0.4, 1)" }, { transform: M(X + dx, Y + dy, 1.25), offset: 0.36, easing: "ease-in-out" }, { transform: M(X + dx, Y + dy + 5, 1.1), offset: 0.5, easing: "cubic-bezier(0.6, 0, 0.9, 0.5)" }, { transform: M(tx, ty, 0.75) }], { duration: 640, delay: k * 45, fill: "both" }).onfinish = function () { e.remove(); land(); }; k++;

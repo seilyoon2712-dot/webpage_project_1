@@ -108,8 +108,7 @@ RotFrame.define({
 .rk{flex:1;min-width:0;height:52px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:4px;border:0 solid transparent;border-image:var(--cell) 6 fill/12px;image-rendering:pixelated}.rk>i{width:18px;height:18px;border-radius:50%;background:#1b2350;box-shadow:0 0 0 2px #04060f}.rk>i.on{background:radial-gradient(circle at 35% 32%,#fff 0 18%,#78dcff 22% 60%,#2f7fc4 64%)}.rk>i.s1{background:radial-gradient(circle at 35% 32%,#fff 0 18%,#ff92e6 22% 60%,#a8329a 64%)}.rk>i.s2{background:radial-gradient(circle at 35% 32%,#fff 0 18%,#ffbe5a 22% 60%,#b4681a 64%)}.rk>i.s1,.rk>i.s2{box-shadow:0 0 0 2px #04060f,0 0 0 4px #fff3c4}
 .rk.is-two{display:grid;grid-template-columns:repeat(9,17px);gap:5px 8px;align-content:center}.rk.is-two>i{width:16px;height:16px}
 .cv+.cv{touch-action:none;cursor:crosshair}.gf>button{overflow:hidden}
-@media (max-width:350px){.rk{gap:3px}.rk>i{width:14px;height:14px}.rk.is-two{grid-template-columns:repeat(9,14px);gap:5px 8px}.rk.is-two>i{width:14px;height:14px}}
-.rot-still *{animation:none!important;transition:none!important}`,
+@media (max-width:350px){.rk{gap:3px}.rk>i{width:14px;height:14px}.rk.is-two{grid-template-columns:repeat(9,14px);gap:5px 8px}.rk.is-two>i{width:14px;height:14px}}`,
   text: {
     start: { ko: "시작", en: "Start", "zh-Hans": "开始", "zh-Hant": "開始", ja: "スタート" },
     pick: { ko: "하나를 골라요", en: "Pick one", "zh-Hans": "选择一个", "zh-Hant": "選擇一個", ja: "1つ選ぼう" },
@@ -134,7 +133,7 @@ RotFrame.define({
     h_again: { ko: "탄을 다 쓰면 실패. 같은 배치에서 18발로 1번 더 할 수 있어요.", en: "If you use up all your shots, you fail. You can try the same layout 1 more time with 18 shots.", "zh-Hans": "子弹用完则失败。可在相同布局下用18发再挑战1次。", "zh-Hant": "子彈用完則失敗。可在相同配置下用18發再挑戰1次。", ja: "弾を使い切ると失敗。同じ配置で18発であと1回挑戦できます。" }
   },
   create(ctx) {
-  var still = ctx.reduced, day = ctx.day, clk = 0, rate = 1, TL = [];
+  var day = ctx.day, clk = 0, TL = [];
   var BAGIC = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M18.5 12.5 V8 Q18.5 3.5 24 3.5 Q29.5 3.5 29.5 8 V12.5" fill="none" stroke="#bbf7d0" stroke-width="2.8" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V41 Q39 45 35 45 H13 Q9 45 9 41 Z" fill="#15803d" stroke="#bbf7d0" stroke-width="2.4" stroke-linejoin="round"/><rect x="13.5" y="30.5" width="21" height="11" rx="2.6" fill="#166534" stroke="#bbf7d0" stroke-width="2.1"/><path d="M17 34.5 H31" stroke="#bbf7d0" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V24 Q24 31 9 24 Z" fill="#22c55e" stroke="#bbf7d0" stroke-width="2.2" stroke-linejoin="round"/><rect x="22" y="23" width="4" height="7" fill="#713f12"/><rect x="19.6" y="25" width="8.8" height="7.2" rx="1.3" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/><rect x="22.5" y="27.3" width="3" height="2.6" fill="#78350f"/></svg>', CORE = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M24 4 L41 14 V34 L24 44 L7 34 V14 Z" fill="#312e81" stroke="#c7d2fe" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 L34 18 V30 L24 36 L14 30 V18 Z" fill="#6366f1" stroke="#e0e7ff" stroke-width="1.6"/><circle cx="24" cy="24" r="4.5" fill="#fef3c7"/></svg>';
   var old = ctx.state && ctx.state.r === 1 ? ctx.state : null, S = old || Object.assign(R.fresh(day, ctx.board("field"), ctx.kept), { r: 1, max: ctx.tries ? 18 : 12 }), Z = null;
   var end = ctx.ended === "clear" ? "win" : ctx.ended ? "lose" : "";
@@ -148,8 +147,8 @@ RotFrame.define({
   var st = box.firstChild, act = box.lastChild, btn = act.children[0], rk = act.children[1], qb = act.lastChild, c1 = st.children[0], c2 = st.children[1], gf = st.children[2], pz = st.children[3], ov = st.children[4], tray = st.children[5], hp = st.children[6], g1 = c1.getContext("2d"), g = c2.getContext("2d");
   var tr = false, VW = 375, VH = 469, SW = 375, s = 1, K = 1, mode = "", pre = {}, busy = 0, rew = [], L = { dim: 0, rays: 0, fx: [], bits: [], big: null, logo: 0, dirty: 1, a: 0, aim: null, run: null, ring: null, kick: 0, mend: null, bye: [] };
 
-  function at(ms, d, f, done) { TL.push({ t0: clk + ms, d: still ? 1 : Math.max(1, d), f: f, end: done }); }
-  function tick(dt) { clk += dt * rate; TL.slice().forEach(function (a) { if (clk < a.t0) return; var q = still ? 1 : clamp((clk - a.t0) / a.d); if (a.f) a.f(q); if (q >= 1) { TL.splice(TL.indexOf(a), 1); if (a.end) a.end(); } }); if (!TL.length) rate = 1; draw(); }
+  function at(ms, d, f, done) { TL.push({ t0: clk + ms, d: Math.max(1, d), f: f, end: done }); }
+  function tick(dt) { clk += dt; TL.slice().forEach(function (a) { if (clk < a.t0) return; var q = clamp((clk - a.t0) / a.d); if (a.f) a.f(q); if (q >= 1) { TL.splice(TL.indexOf(a), 1); if (a.end) a.end(); } }); draw(); }
   // 놀이터 자리 → 화면 자리. 눕힌 화면에서는 대포가 왼쪽으로 가게 돌려 그린다(그림은 그대로 선다)
   function pt(x, y) { return tr ? [VW / 2 + (243 - y) * K, VH / 2 + (x - R.GX) * K] : [VW / 2 + (x - R.GX), y]; }
 
@@ -163,13 +162,13 @@ RotFrame.define({
 
   // ── 그리기
   var FX = { gather: [79, 74, 10, 40, 37, 30], boom: [83, 81, 8, 41, 39, 50], fade: [77, 59, 12, 38, 42, 46], pillar: [73, 154, 14, 34, 144, 48], goal: [104, 104, 15, 52, 104, 45] };
-  function fx(n, x, y, k) { if (still) return; if (L.fx.length > 6) L.fx.shift(); L.fx.push({ n: n, x: x, y: y, k: k || 1, t0: clk }); }
+  function fx(n, x, y, k) { if (L.fx.length > 6) L.fx.shift(); L.fx.push({ n: n, x: x, y: y, k: k || 1, t0: clk }); }
   function spr(n, i, x, y, k) { var a = FX[n], q = s * k * 1.35; g.imageSmoothingEnabled = false; g.drawImage(ctx.img("fx_" + n), i * a[0], 0, a[0], a[1], Math.round(x * s - a[3] * q), Math.round(y * s - a[4] * q), Math.round(a[0] * q), Math.round(a[1] * q)); g.imageSmoothingEnabled = true; }
   function pic(c, x, y, k, rot, al) { // 가운데 자리에
     if (al != null) g.globalAlpha = al; if (rot || (k && k !== 1)) { g.save(); g.translate(x * s, y * s); if (rot) g.rotate(rot); if (k && k !== 1) g.scale(k, k); g.drawImage(c, -c.width / 2, -c.height / 2); g.restore(); } else g.drawImage(c, Math.round(x * s - c.width / 2), Math.round(y * s - c.height / 2)); if (al != null) g.globalAlpha = 1;
   }
   function glow(x, y, r, col, a) { var G = g.createRadialGradient(x * s, y * s, 2 * s, x * s, y * s, r * s); G.addColorStop(0, "rgba(" + col + "," + a + ")"); G.addColorStop(1, "rgba(" + col + ",0)"); g.fillStyle = G; g.fillRect((x - r) * s, (y - r) * s, r * 2 * s, r * 2 * s); }
-  function rays(x, y, a, col) { g.save(); g.translate(x * s, y * s); g.rotate(still ? 0 : clk / 4200); for (var j = 0; j < 12; j++) { var t = (j * Math.PI) / 6, w = j % 2 ? 0.09 : 0.16, r = (j % 2 ? 190 : 250) * s, G = g.createRadialGradient(0, 0, 10 * s, 0, 0, r); G.addColorStop(0, "rgba(" + (col || "255,226,140") + "," + 0.62 * a + ")"); G.addColorStop(1, "rgba(" + (col || "255,190,80") + ",0)"); g.fillStyle = G; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(t - w) * r, Math.sin(t - w) * r); g.lineTo(Math.cos(t + w) * r, Math.sin(t + w) * r); g.fill(); } g.restore(); }
+  function rays(x, y, a, col) { g.save(); g.translate(x * s, y * s); g.rotate(clk / 4200); for (var j = 0; j < 12; j++) { var t = (j * Math.PI) / 6, w = j % 2 ? 0.09 : 0.16, r = (j % 2 ? 190 : 250) * s, G = g.createRadialGradient(0, 0, 10 * s, 0, 0, r); G.addColorStop(0, "rgba(" + (col || "255,226,140") + "," + 0.62 * a + ")"); G.addColorStop(1, "rgba(" + (col || "255,190,80") + ",0)"); g.fillStyle = G; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(t - w) * r, Math.sin(t - w) * r); g.lineTo(Math.cos(t + w) * r, Math.sin(t + w) * r); g.fill(); } g.restore(); }
   var MAPS = {}; function map() { var n = "m" + ["", "00", "17", "30", "29"][day] + (tr ? "_l" : "_p"), i = MAPS[n]; if (!i) { i = MAPS[n] = new Image(); i.onload = function () { i.ok = 1; L.dirty = 1; draw(); }; i.src = ctx.url("m").replace(/m00_p\.png/, n + ".png"); } return i.ok ? i : day === 1 && !tr ? ctx.img("m") : null; }
   function back1() { // 배경 + 튕기는 벽 세 면
     L.dirty = 0; var im = map(), W = c1.width, h = c1.height, X = function (x, y, w, z, c) { g1.fillStyle = c; g1.fillRect(Math.round(x * s), Math.round(y * s), Math.round(w * s), Math.round(z * s)); }; g1.fillStyle = "#0d0b26"; g1.fillRect(0, 0, W, h);
@@ -181,11 +180,11 @@ RotFrame.define({
   }
   function bars(x, y, n, m, c) { var w = 13, X = x - (m * w) / 2, i; for (i = 0; i < m; i++) { g.fillStyle = "#060814"; g.fillRect((X + i * w) * s, y * s, (w - 1) * s, 8 * s); g.fillStyle = i < n ? c || "#6ee79a" : "#3e4468"; g.fillRect((X + i * w + 2) * s, (y + 2) * s, (w - 5) * s, 4 * s); } }
   function thing(t, i, tgt) { // 놓인 것 하나
-    if (t.h <= 0 || t.no) return; var p = pt(t.x, t.y), h = tall(t), q = t.sh ? clamp((clk - t.sh) / 260) : 1, dx = q < 1 && !still ? 5 * Math.sin(q * 20) * (1 - q) : 0, dy = 0, r = 0;
-    if (t.k === "g" && !still) dy = -3 * Math.abs(Math.sin(clk / 170)); if (t.k === "r" && !still) r = 0.05 * Math.sin(clk / 320); if (t.in) { var v = still ? 1 : clamp((clk - t.in) / 260); dy -= 60 * (1 - v) * (1 - v); g.globalAlpha = clamp(v * 3); }
+    if (t.h <= 0 || t.no) return; var p = pt(t.x, t.y), h = tall(t), q = t.sh ? clamp((clk - t.sh) / 260) : 1, dx = q < 1 ? 5 * Math.sin(q * 20) * (1 - q) : 0, dy = 0, r = 0;
+    if (t.k === "g") dy = -3 * Math.abs(Math.sin(clk / 170)); if (t.k === "r") r = 0.05 * Math.sin(clk / 320); if (t.in) { var v = clamp((clk - t.in) / 260); dy -= 60 * (1 - v) * (1 - v); g.globalAlpha = clamp(v * 3); }
     g.fillStyle = "rgba(4,4,16,.5)"; g.beginPath(); g.ellipse(p[0] * s, (p[1] + h / 2 - 1) * s, 23 * K * s, 6 * K * s, 0, 0, 7); g.fill();
     if (t.k === "g") glow(p[0], p[1], 56 * K, "255,220,110", 0.85); if (tgt) glow(p[0], p[1], 48 * K, "255,244,190", 0.75);
-    pic(item(look(t), Math.round(h)), p[0] + dx, p[1] + dy, 1, r); if (q < 0.45 && !still) { g.globalCompositeOperation = "lighter"; pic(item(look(t), Math.round(h)), p[0] + dx, p[1] + dy, 1, r, 0.7); g.globalCompositeOperation = "source-over"; } g.globalAlpha = 1;
+    pic(item(look(t), Math.round(h)), p[0] + dx, p[1] + dy, 1, r); if (q < 0.45) { g.globalCompositeOperation = "lighter"; pic(item(look(t), Math.round(h)), p[0] + dx, p[1] + dy, 1, r, 0.7); g.globalCompositeOperation = "source-over"; } g.globalAlpha = 1;
     if (t.k === "d" || t.k === "r") bars(p[0], p[1] + h / 2 + 3, t.h, t.m, L.mend && L.mend.j === i ? "#d6ffe4" : "");
   }
   function dots(P, c, z, gap, sh) { var r = sh || 0, i, a, b, l, x, y; for (i = 0; i + 1 < P.length; i++) { a = P[i]; b = P[i + 1]; l = Math.hypot(b[0] - a[0], b[1] - a[1]); while (r < l) { x = (a[0] + ((b[0] - a[0]) * r) / l) * s; y = (a[1] + ((b[1] - a[1]) * r) / l) * s; g.fillStyle = "rgba(8,10,30,.86)"; g.fillRect(x - (z + 1.5) * s, y - (z + 1.5) * s, (z * 2 + 3) * s, (z * 2 + 3) * s); g.fillStyle = c; g.fillRect(x - z * s, y - z * s, z * 2 * s, z * 2 * s); r += gap; } r -= l; } }
@@ -196,22 +195,22 @@ RotFrame.define({
   }
   function spotAt(P, l) { for (var i = 0; i + 1 < P.length; i++) if (P[i + 1][2] >= l) { var q = (l - P[i][2]) / (P[i + 1][2] - P[i][2] || 1); return pt(P[i][0] + (P[i + 1][0] - P[i][0]) * q, P[i][1] + (P[i + 1][1] - P[i][1]) * q); } var e = P[P.length - 1]; return pt(e[0], e[1]); }
   function gun() { // 45도로 누운 그림을 겨눈 쪽으로 세운다. 다음 탄이 특별하면 빛이 그 색
-    var a = L.a + (tr ? Math.PI / 2 : 0), p = pt(R.GX, R.GY), k = L.kick, c = item("can", Math.round(66 * (tr ? 0.86 : 1))); glow(p[0], p[1], 62, HUE[Z.sp], Z.sp ? 0.75 + (still ? 0 : 0.2 * Math.sin(clk / 200)) : 0.5); pic(c, p[0] - Math.sin(a) * 9 * k, p[1] + Math.cos(a) * 9 * k, 1, a - 0.733);
+    var a = L.a + (tr ? Math.PI / 2 : 0), p = pt(R.GX, R.GY), k = L.kick, c = item("can", Math.round(66 * (tr ? 0.86 : 1))); glow(p[0], p[1], 62, HUE[Z.sp], Z.sp ? 0.75 + (0.2 * Math.sin(clk / 200)) : 0.5); pic(c, p[0] - Math.sin(a) * 9 * k, p[1] + Math.cos(a) * 9 * k, 1, a - 0.733);
     if (Z.sp && !L.run) { var b = [p[0] + Math.sin(a) * 38, p[1] - Math.cos(a) * 38]; (Z.sp === 2 ? [-1, 0, 1] : [0]).forEach(function (i) { ball(b[0] + Math.cos(a) * 13 * i, b[1] + Math.sin(a) * 13 * i, HUE[Z.sp], Z.sp === 2 ? 0.72 : 1); }); }
   }
   function bot() { // 수리 로봇: 머리 위 칸이 차면 고친다. 1발 남으면 누구를 고칠지 점선
     var i = R.bot(Z), t = Z.T[i], p, n, j, f; if (i < 0 || L.logo) return; p = pt(t.x, t.y); n = 3 - R.wait(Z); f = R.fixes(Z); var y = p[1] - tall(t) / 2 - 13, x = p[0] - 21, near = n === 2 && f;
-    if (near && !L.run) { var q = pt(Z.T[f[1]].x, Z.T[f[1]].y); dots([p, q], "#7cf0a8", 1.8, 11, still ? 0 : (clk / 60) % 11); glow(q[0], q[1], 38 * K, "124,240,168", 0.5); }
-    for (j = 0; j < 3; j++) { var on = j < n; g.fillStyle = "#060814"; g.fillRect((x + j * 14) * s, y * s, 13 * s, 10 * s); g.fillStyle = on ? "#ffd35c" : "#3e4468"; if (near && j === 2 && !still) g.fillStyle = Math.sin(clk / 200) > 0 ? "#7cf0a8" : "#3e4468"; g.fillRect((x + j * 14 + 2) * s, (y + 2) * s, 9 * s, 6 * s); }
+    if (near && !L.run) { var q = pt(Z.T[f[1]].x, Z.T[f[1]].y); dots([p, q], "#7cf0a8", 1.8, 11, (clk / 60) % 11); glow(q[0], q[1], 38 * K, "124,240,168", 0.5); }
+    for (j = 0; j < 3; j++) { var on = j < n; g.fillStyle = "#060814"; g.fillRect((x + j * 14) * s, y * s, 13 * s, 10 * s); g.fillStyle = on ? "#ffd35c" : "#3e4468"; if (near && j === 2) g.fillStyle = Math.sin(clk / 200) > 0 ? "#7cf0a8" : "#3e4468"; g.fillRect((x + j * 14 + 2) * s, (y + 2) * s, 9 * s, 6 * s); }
   }
   function draw() {
-    if (!c1.width || !Z) return; if (L.dirty) back1(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c2.width, c2.height); g.imageSmoothingEnabled = true; g.globalAlpha = 1; var C = pt(R.GX, 190), sh = still ? 0 : Math.sin(clk / 420);
+    if (!c1.width || !Z) return; if (L.dirty) back1(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c2.width, c2.height); g.imageSmoothingEnabled = true; g.globalAlpha = 1; var C = pt(R.GX, 190), sh = Math.sin(clk / 420);
     if (L.logo) { glow(C[0], C[1], 130, "120,150,255", 0.5); pic(item("king", tr ? 104 : 116), C[0], C[1] + 3 * sh); [[-92, -62, 0], [96, 56, 2]].forEach(function (a, i) { var y = C[1] + a[1] * (tr ? 0.7 : 1) + 5 * (i ? sh : -sh); ball(C[0] + a[0], y, HUE[a[2]], 1.2); }); pic(item("star", 20), C[0] - 72, C[1] + 54); pic(item("star", 24), C[0] + 82, C[1] - 58); pic(item("star", 15), C[0] + 44, C[1] + 86); gun(); }
     else {
       var A = L.aim && L.aim.on && !L.run ? R.aim(S, L.a) : null, hit = {}; if (A) A.forEach(function (b) { b.hit.forEach(function (i) { hit[i] = 1; }); });
-      L.bye.forEach(function (b) { var q = clamp((clk - b.t0) / 420), p = pt(b.x, b.y); pic(item(b.i, Math.round(b.h)), p[0] + b.d * 16 * q, p[1] + 14 * q * q - 14 * Math.sin(q * Math.PI), 1, b.d * 1.5 * q, 1 - q * q); }); L.bye = L.bye.filter(function (b) { return !still && clk - b.t0 < 420; });
+      L.bye.forEach(function (b) { var q = clamp((clk - b.t0) / 420), p = pt(b.x, b.y); pic(item(b.i, Math.round(b.h)), p[0] + b.d * 16 * q, p[1] + 14 * q * q - 14 * Math.sin(q * Math.PI), 1, b.d * 1.5 * q, 1 - q * q); }); L.bye = L.bye.filter(function (b) { return clk - b.t0 < 420; });
       Z.T.map(function (t, i) { return [t, i]; }).sort(function (a, b) { return pt(a[0].x, a[0].y)[1] - pt(b[0].x, b[0].y)[1]; }).forEach(function (a) { thing(a[0], a[1], hit[a[1]]); });
-      if (A) { A.forEach(function (b) { dots(b.P.map(function (p) { return pt(p[0], p[1]); }), "#fff0aa", 2.4, 13, still ? 0 : (clk / 45) % 13); }); Object.keys(hit).forEach(function (i) { var t = Z.T[i]; if (t.k === "b") ringAt(pt(t.x, t.y), R.NEAR * K, 0.8); }); }
+      if (A) { A.forEach(function (b) { dots(b.P.map(function (p) { return pt(p[0], p[1]); }), "#fff0aa", 2.4, 13, (clk / 45) % 13); }); Object.keys(hit).forEach(function (i) { var t = Z.T[i]; if (t.k === "b") ringAt(pt(t.x, t.y), R.NEAR * K, 0.8); }); }
       gun(); bot(); if (L.ring) ringAt(L.ring.p, R.NEAR * K * (0.4 + 0.6 * out(L.ring.q)), 1 - L.ring.q);
       if (L.run) { var F = L.run, l = Math.min(F.len, ((clk - F.t0) / 1000) * R.SPD); F.B.forEach(function (P) { var e = P[P.length - 1], n = Math.min(l, e[2]); if (l > e[2] + 40 && !e[3]) return; trail(P, n, HUE[F.sp], F.sp === 1 ? 14 : 9); var p = spotAt(P, n); if (n < e[2] || e[3]) ball(p[0], p[1], HUE[F.sp], (F.sp === 2 ? 0.85 : 1) * (tr ? 0.85 : 1)); }); }
       if (L.mend) { var m = L.mend, a = pt(m.a.x, m.a.y), b = pt(m.b.x, m.b.y); glow(b[0], b[1], 54 * K, "110,231,154", 0.9 * Math.sin(m.q * Math.PI)); for (var i = 0; i < 6; i++) { var k = clamp(m.q * 1.5 - i * 0.08); if (k > 0 && k < 1) pic(item("star", 11 + (i % 3) * 3), a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - 18 * Math.sin(k * 3.14)); } }
@@ -223,15 +222,15 @@ RotFrame.define({
   }
   function ringAt(p, r, a) { g.globalAlpha = a; g.lineWidth = 5 * s; g.strokeStyle = "rgba(8,10,30,.7)"; g.beginPath(); g.arc(p[0] * s, p[1] * s, r * s, 0, 7); g.stroke(); g.lineWidth = 2.5 * s; g.strokeStyle = "#ffd678"; g.stroke(); g.globalAlpha = 1; }
   var COL = ["#fff6d6", "#ffd35c", "#e8a94a", "#fffdf2", "#c97b2a"];
-  function burst(x, y, n, cols) { if (still) return; for (var i = 0; i < n; i++) { var a = (i / n) * 6.28 + x; L.bits.push({ x: x, y: y, vx: Math.cos(a) * (70 + (i % 3) * 38), vy: Math.sin(a) * 80 - 90, c: (cols || COL)[i % (cols || COL).length], z: 4 + (i % 3) * 2, t0: clk }); } while (L.bits.length > 12) L.bits.shift(); }
-  function lock(on) { busy = on; if (!on) rate = 1; c2.classList.toggle("is-busy", !!on); }
+  function burst(x, y, n, cols) { for (var i = 0; i < n; i++) { var a = (i / n) * 6.28 + x; L.bits.push({ x: x, y: y, vx: Math.cos(a) * (70 + (i % 3) * 38), vy: Math.sin(a) * 80 - 90, c: (cols || COL)[i % (cols || COL).length], z: 4 + (i % 3) * 2, t0: clk }); } while (L.bits.length > 12) L.bits.shift(); }
+  function lock(on) { busy = on; c2.classList.toggle("is-busy", !!on); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function calm() { Z = clone(S); L.run = L.ring = L.mend = L.aim = null; L.bye = []; L.kick = 0; L.a = S.a; }
 
   // ── 겨누기: 어디를 끌어도 겨눠진다. 손가락은 끈 만큼 돌고(대상을 가리지 않게 멀리서 끌 수 있음), 마우스는 가리키는 쪽. 12칸 넘게 끌어야 쏠 수 있고 반대쪽으로 끌면 취소
   function xy(e) { var b = c2.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * VW, ((e.clientY - b.top) / b.height) * VH]; }
   function down(e) {
-    if (L.aim || (e.button || 0) > 0 || end || !ctx.started || S.end || S.ask || mode !== "play" || !hp.classList.contains("hidden")) return; if (busy) { rate = 3; return; }
+    if (L.aim || (e.button || 0) > 0 || end || !ctx.started || S.end || S.ask || mode !== "play" || !hp.classList.contains("hidden")) return; if (busy) return;
     e.preventDefault(); try { c2.setPointerCapture(e.pointerId); } catch (x) {} var p = xy(e); L.aim = { id: e.pointerId, x: e.clientX, y: e.clientY, a: L.a, m: e.pointerType === "mouse", go: 0, on: 0 }; if (L.aim.m) toward(p);
   }
   function toward(p) { var o = pt(R.GX, R.GY), dx = p[0] - o[0], dy = p[1] - o[1], f = tr ? dx : -dy, w = tr ? dy : dx; L.aim.on = f > 8; if (L.aim.on) L.a = R.lim(Math.atan2(w, f)); }
@@ -244,7 +243,7 @@ RotFrame.define({
   // ── 쏘기: 일어날 일을 먼저 정해 저장하고, 탄이 간 만큼 차례로 보여 준다
   function shoot(a) {
     var z = clone(S), ev = R.fire(S, a, ctx.rand); if (!ev) return; Z = z; keep(ev); var F = ev[0], ms = function (l) { return (l / R.SPD) * 1000; }, t; lock(1); L.a = F.a; Z.n++; Z.sp = 0; rack(); at(0, 220, function (q) { L.kick = Math.sin(q * Math.PI); }); L.run = { t0: clk, B: F.B, len: F.len, sp: F.sp }; var o = pt(F.B[F.sp === 2 ? 1 : 0][0][0], F.B[F.sp === 2 ? 1 : 0][0][1]); fx("boom", o[0], o[1], 0.5);
-    ev.forEach(function (e) { if (e.at != null) at(still ? 0 : ms(e.at), 1, null, function () { hitOne(e); }); }); t = still ? 1 : ms(F.len) + (ev.some(function (e) { return e.at > F.len - 90; }) ? 200 : 60);
+    ev.forEach(function (e) { if (e.at != null) at(ms(e.at), 1, null, function () { hitOne(e); }); }); t = ms(F.len) + (ev.some(function (e) { return e.at > F.len - 90; }) ? 200 : 60);
     at(t, 1, null, function () { L.run = null; after(ev); });
   }
   function hitOne(e) {
@@ -288,10 +287,9 @@ RotFrame.define({
   function fly(list, x, y) {
     var k = 0; if (!tray.classList.contains("on") && !st.querySelector(".fly.is-got")) { tray.innerHTML = ""; sum = {}; }
     (list || []).forEach(function (q) {
-      var w = q.type === "credit" ? "credit" : "bag", to = chip(w, q.icon), n = q.amount || 1, m = still ? 1 : Math.min(3, n, Math.max(1, 12 - st.querySelectorAll(".fly").length));
+      var w = q.type === "credit" ? "credit" : "bag", to = chip(w, q.icon), n = q.amount || 1, m = Math.min(3, n, Math.max(1, 12 - st.querySelectorAll(".fly").length));
       for (var j = 0; j < m; j++) (function (add) {
-        var land = function () { to.className = ""; tray.classList.add("on"); sum[w] += add; to.lastChild.textContent = sum[w].toLocaleString(); if (!still) to.animate([{ transform: "scale(1)" }, { transform: "scale(1.18, 0.88)" }, { transform: "scale(1)" }], { duration: 170 }); if (off) off(); off = ctx.after(900, function () { tray.classList.remove("on"); }); };
-        if (still) return land();
+        var land = function () { to.className = ""; tray.classList.add("on"); sum[w] += add; to.lastChild.textContent = sum[w].toLocaleString(); to.animate([{ transform: "scale(1)" }, { transform: "scale(1.18, 0.88)" }, { transform: "scale(1)" }], { duration: 170 }); if (off) off(); off = ctx.after(900, function () { tray.classList.remove("on"); }); };
         var z = SW / VW, X = x * z - 14, Y = y * z - 14, tx = tray.offsetLeft + 5 + [].indexOf.call(tray.children, to) * 76, ty = tray.offsetTop + 5, dx = (k % 2 ? 1 : -1) * (12 + (k % 3) * 11), dy = -38 - (k % 3) * 9, e = document.createElement("div"), M = function (a, c, v) { return "translate(" + a + "px," + c + "px) scale(" + v + ")"; };
         e.className = "fly is-got"; e.innerHTML = q.icon; st.appendChild(e);
         e.animate([{ transform: M(X, Y, 0.3), easing: "cubic-bezier(0.2, 0.8, 0.4, 1)" }, { transform: M(X + dx, Y + dy, 1.25), offset: 0.36, easing: "ease-in-out" }, { transform: M(X + dx, Y + dy + 5, 1.1), offset: 0.5, easing: "cubic-bezier(0.6, 0, 0.9, 0.5)" }, { transform: M(tx, ty, 0.75) }], { duration: 640, delay: k * 45, fill: "both" }).onfinish = function () { e.remove(); land(); }; k++;

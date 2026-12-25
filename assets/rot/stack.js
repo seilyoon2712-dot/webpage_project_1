@@ -92,8 +92,7 @@ RotFrame.define({
 .gf>button:hover,.gf>button:active{filter:brightness(1.2)}.gf>button:focus-visible{outline:3px solid #ffe08a}.gf.is-off>button{animation:none;opacity:0;transform:scale(.8)}.gf.is-off>button.on{opacity:1;transform:scale(1.08);filter:brightness(1.35)}
 @media (max-width:340px){.gf{gap:6px;right:18px;top:16%}.gf>button{width:138px}.gf canvas{width:126px;height:158px}}
 @media (max-height:420px){.gf{top:2%}.gf>button{width:132px;height:198px;padding:4px 0}.gf canvas{width:112px;height:141px}.gf .v svg{width:32px;height:32px}.gf .v b{font-size:24px}}
-.hp section{margin:0 0 8px;padding:8px;border:2px solid #b8792a;border-radius:6px;background:#1c1410}.hp section p{margin:6px 0 0}.hp .ck{border:0;justify-content:center;gap:4px;min-height:0;padding:0}.hp .ck svg{width:32px;height:32px}.hp .ck em{font-size:20px}.hp s{flex:none;height:46px;background:var(--bx) no-repeat;background-size:172px 240px;text-decoration:none;image-rendering:pixelated}.hp div>img{flex:none;width:46px;image-rendering:pixelated}
-.rot-still *{animation:none!important;transition:none!important}`,
+.hp section{margin:0 0 8px;padding:8px;border:2px solid #b8792a;border-radius:6px;background:#1c1410}.hp section p{margin:6px 0 0}.hp .ck{border:0;justify-content:center;gap:4px;min-height:0;padding:0}.hp .ck svg{width:32px;height:32px}.hp .ck em{font-size:20px}.hp s{flex:none;height:46px;background:var(--bx) no-repeat;background-size:172px 240px;text-decoration:none;image-rendering:pixelated}.hp div>img{flex:none;width:46px;image-rendering:pixelated}`,
   text: {
     start: { ko: "시작", en: "Start", "zh-Hans": "开始", "zh-Hant": "開始", ja: "スタート" },
     drop: { ko: "놓기", en: "Drop", "zh-Hans": "放下", "zh-Hant": "放下", ja: "落とす" },
@@ -118,7 +117,7 @@ RotFrame.define({
     n_bird: { ko: "까치", en: "Magpie", "zh-Hans": "喜鹊", "zh-Hant": "喜鵲", ja: "カササギ" }, d_bird: { ko: "앉은 자리가 부서져 탑 폭이 5분의 1 줄어요.", en: "Breaks the spot it lands on. The tower loses a fifth of its width.", "zh-Hans": "落脚处会碎掉，塔的宽度减少五分之一。", "zh-Hant": "落腳處會碎掉，塔的寬度減少五分之一。", ja: "とまった所がくずれ、タワーの幅が5分の1減ります。" }
   },
   create(ctx) {
-  var still = ctx.reduced, day = ctx.day, clk = 0, rate = 1, TL = [], H = 38, KN = { wood: 0, red: 1, gold: 2, ice: 3, stone: 4 }, KH = { wood: 20, red: 18, gold: 19, ice: 21, stone: 23 }, KE = { wood: 10, red: 18, gold: 10, ice: 17, stone: 17 };
+  var day = ctx.day, clk = 0, TL = [], H = 38, KN = { wood: 0, red: 1, gold: 2, ice: 3, stone: 4 }, KH = { wood: 20, red: 18, gold: 19, ice: 21, stone: 23 }, KE = { wood: 10, red: 18, gold: 10, ice: 17, stone: 17 };
   var BAGIC = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#bbf7d0" stroke-width="5.2" stroke-linecap="round"/><path d="M11 16 Q4.6 22 5.199999999999999 32 Q6.0 40 11.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M37 16 Q43.4 22 42.8 32 Q42.0 40 36.5 43.5" fill="none" stroke="#713f12" stroke-width="2.6" stroke-linecap="round"/><path d="M18.5 12.5 V8 Q18.5 3.5 24 3.5 Q29.5 3.5 29.5 8 V12.5" fill="none" stroke="#bbf7d0" stroke-width="2.8" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V41 Q39 45 35 45 H13 Q9 45 9 41 Z" fill="#15803d" stroke="#bbf7d0" stroke-width="2.4" stroke-linejoin="round"/><rect x="13.5" y="30.5" width="21" height="11" rx="2.6" fill="#166534" stroke="#bbf7d0" stroke-width="2.1"/><path d="M17 34.5 H31" stroke="#bbf7d0" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/><path d="M9 21 Q9 12 17 12 H31 Q39 12 39 21 V24 Q24 31 9 24 Z" fill="#22c55e" stroke="#bbf7d0" stroke-width="2.2" stroke-linejoin="round"/><rect x="22" y="23" width="4" height="7" fill="#713f12"/><rect x="19.6" y="25" width="8.8" height="7.2" rx="1.3" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/><rect x="22.5" y="27.3" width="3" height="2.6" fill="#78350f"/></svg>', CORE = '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M24 4 L41 14 V34 L24 44 L7 34 V14 Z" fill="#312e81" stroke="#c7d2fe" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 12 L34 18 V30 L24 36 L14 30 V18 Z" fill="#6366f1" stroke="#e0e7ff" stroke-width="1.6"/><circle cx="24" cy="24" r="4.5" fill="#fef3c7"/></svg>';
   var old = ctx.state && ctx.state.r === 1 ? ctx.state : null, S = old || Object.assign(R.fresh(day, ctx.rand, ctx.tries ? ctx.kept || { got: [] } : null), { r: 1 });
   var end = ctx.ended === "clear" ? "win" : ctx.ended ? "lose" : "";
@@ -153,25 +152,25 @@ RotFrame.define({
     var d = Math.min(3, Math.max(1, window.devicePixelRatio || 1)); s = (bw * d) / VW; pre = {}; [c1, c2].forEach(function (c) { c.width = Math.round(bw * d); c.height = Math.round(bh * d); }); L.bg = -1; L.cam = camTo(); draw();
   });
 
-  // ── 시간표: at(언제, 얼마나, 매번, 끝) — 동작 줄이기에서는 끝 모습만
-  function at(ms, d, f, done) { TL.push({ t0: clk + ms, d: still ? 1 : Math.max(1, d), f: f, end: done }); }
+  // ── 시간표: at(언제, 얼마나, 매번, 끝)
+  function at(ms, d, f, done) { TL.push({ t0: clk + ms, d: Math.max(1, d), f: f, end: done }); }
   function camTo() { return Math.max(0, KEEP - (BASE - V.length * H)); }
   function tick(dt) {
-    clk += dt * rate; TL.slice().forEach(function (a) { if (clk < a.t0) return; var q = still ? 1 : clamp((clk - a.t0) / a.d); if (a.f) a.f(q); if (q >= 1) { TL.splice(TL.indexOf(a), 1); if (a.end) a.end(); } }); if (!TL.length) rate = 1;
-    var f = still ? 1 : 1 - Math.exp(-dt / 95), c = camTo(); L.cam += (c - L.cam) * f; if (Math.abs(c - L.cam) < 0.3) L.cam = c; L.px += (L.tx - L.px) * f;
+    clk += dt; TL.slice().forEach(function (a) { if (clk < a.t0) return; var q = clamp((clk - a.t0) / a.d); if (a.f) a.f(q); if (q >= 1) { TL.splice(TL.indexOf(a), 1); if (a.end) a.end(); } });
+    var f = 1 - Math.exp(-dt / 95), c = camTo(); L.cam += (c - L.cam) * f; if (Math.abs(c - L.cam) < 0.3) L.cam = c; L.px += (L.tx - L.px) * f;
     if (live()) { L.t += dt / 1000; L.x = R.pos(S.c, L.t); L.seen.push([performance.now(), L.x]); if (L.seen.length > 6) L.seen.shift(); } draw();
   }
   function live() { return mode === "play" && S.c && L.hang && !L.box && hp.classList.contains("hidden"); }
 
   // ── 그리기
   var FX = { gather: [79, 74, 10, 40, 37, 30], boom: [83, 81, 8, 41, 39, 50], fade: [77, 59, 12, 38, 42, 46], pillar: [73, 154, 14, 34, 144, 48], goal: [104, 104, 15, 52, 104, 45] };
-  function fx(n, x, y, k) { if (still) return; if (L.fx.length > 6) L.fx.shift(); L.fx.push({ n: n, x: x, y: y, k: k || 1, t0: clk }); }
+  function fx(n, x, y, k) { if (L.fx.length > 6) L.fx.shift(); L.fx.push({ n: n, x: x, y: y, k: k || 1, t0: clk }); }
   function spr(n, i, x, y, k) { var a = FX[n], q = s * k * 1.35; g.imageSmoothingEnabled = false; g.drawImage(ctx.img("fx_" + n), i * a[0], 0, a[0], a[1], Math.round(x * s - a[3] * q), Math.round(y * s - a[4] * q), Math.round(a[0] * q), Math.round(a[1] * q)); g.imageSmoothingEnabled = true; }
   function pic(c, x, y, k, rot, al) { // 가운데 자리에
     if (al != null) g.globalAlpha = al; if (rot || (k && k !== 1)) { g.save(); g.translate(x * s, y * s); if (rot) g.rotate(rot); if (k && k !== 1) g.scale(k, k); g.drawImage(c, -c.width / 2, -c.height / 2); g.restore(); } else g.drawImage(c, Math.round(x * s - c.width / 2), Math.round(y * s - c.height / 2)); if (al != null) g.globalAlpha = 1;
   }
   function glow(x, y, r, col, a) { var G = g.createRadialGradient(x * s, y * s, 2 * s, x * s, y * s, r * s); G.addColorStop(0, "rgba(" + col + "," + a + ")"); G.addColorStop(1, "rgba(" + col + ",0)"); g.fillStyle = G; g.fillRect((x - r) * s, (y - r) * s, r * 2 * s, r * 2 * s); }
-  function rays(x, y, a, col) { g.save(); g.translate(x * s, y * s); g.rotate(still ? 0 : clk / 4200); for (var j = 0; j < 12; j++) { var t = (j * Math.PI) / 6, w = j % 2 ? 0.09 : 0.16, r = (j % 2 ? 190 : 250) * s, G = g.createRadialGradient(0, 0, 10 * s, 0, 0, r); G.addColorStop(0, "rgba(" + (col || "255,226,140") + "," + 0.62 * a + ")"); G.addColorStop(1, "rgba(" + (col || "255,190,80") + ",0)"); g.fillStyle = G; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(t - w) * r, Math.sin(t - w) * r); g.lineTo(Math.cos(t + w) * r, Math.sin(t + w) * r); g.fill(); } g.restore(); }
+  function rays(x, y, a, col) { g.save(); g.translate(x * s, y * s); g.rotate(clk / 4200); for (var j = 0; j < 12; j++) { var t = (j * Math.PI) / 6, w = j % 2 ? 0.09 : 0.16, r = (j % 2 ? 190 : 250) * s, G = g.createRadialGradient(0, 0, 10 * s, 0, 0, r); G.addColorStop(0, "rgba(" + (col || "255,226,140") + "," + 0.62 * a + ")"); G.addColorStop(1, "rgba(" + (col || "255,190,80") + ",0)"); g.fillStyle = G; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(t - w) * r, Math.sin(t - w) * r); g.lineTo(Math.cos(t + w) * r, Math.sin(t + w) * r); g.fill(); } g.restore(); }
   // 배경: 땅 → 구름 → 별 세 장을 위아래로 잇고, 아래 장의 윗부분을 서서히 지워 이어 붙인다
   function sky() {
     var ih = VW * 1.25, most = Math.max(1, KEEP - (BASE - R.N * H)), ov = (3 * ih - VH - 1.08 * most) / 2, cam = Math.min(1, L.cam / most) * (3 * ih - 2 * ov - VH); if (Math.abs(cam - L.bg) < 0.2) return; L.bg = cam; g1.imageSmoothingEnabled = false;
@@ -185,9 +184,9 @@ RotFrame.define({
   function hung() { // 매달린 상자
     var c = S.c || L.last, x, y = HANG - 170 * (1 - L.hin); if (!c || !L.hang) return; var top = y - KH[c.k] * 2, rot = c.ice ? c.ice * 0.1 : 0;
     if (L.box) { x = X(S.bx + L.box.d0); if (L.hup < 1) rope(x, top - 200 * L.hup, c.w, 0); return; }
-    x = X(S.x + L.x); if (c.wind && !still) { var v = R.pos(c, L.t + 0.02) > L.x ? 1 : -1; [0.13, 0.24].forEach(function (a, i) { crate(g, c.k, x - v * (18 + i * 20), y, c.w, { al: 0.3 - i * 0.12 }); }); g.fillStyle = "rgba(230,240,255,.75)"; [-30, -14, 2].forEach(function (a, i) { g.fillRect((x - v * (c.w / 2 + 14 + i * 9) - (v > 0 ? 34 : 0)) * s, (y + a) * s, (34 - i * 6) * s, 2.5 * s); }); }
+    x = X(S.x + L.x); if (c.wind) { var v = R.pos(c, L.t + 0.02) > L.x ? 1 : -1; [0.13, 0.24].forEach(function (a, i) { crate(g, c.k, x - v * (18 + i * 20), y, c.w, { al: 0.3 - i * 0.12 }); }); g.fillStyle = "rgba(230,240,255,.75)"; [-30, -14, 2].forEach(function (a, i) { g.fillRect((x - v * (c.w / 2 + 14 + i * 9) - (v > 0 ? 34 : 0)) * s, (y + a) * s, (34 - i * 6) * s, 2.5 * s); }); }
     if (c.k === "gold") glow(x, y - 18, c.w * 0.75 + 20, "255,207,92", 0.45); if (c.k === "ice") glow(x, y - 20, c.w * 0.6 + 20, "150,220,255", 0.4); rope(x, top, c.w, rot); crate(g, c.k, x, y, c.w, { rot: rot });
-    if (c.ice) { g.fillStyle = "#dff4ff"; g.strokeStyle = "#0d2a4a"; g.lineWidth = 3 * s; for (var j = 0; j < 2; j++) { var ax = x + c.ice * (c.w / 2 + 12 + j * 11 + (still ? 0 : 3 * Math.sin(clk / 170))), ay = y - 16 + c.ice * c.ice * 5; g.beginPath(); g.moveTo(ax * s, (ay - 8) * s); g.lineTo((ax + c.ice * 9) * s, ay * s); g.lineTo(ax * s, (ay + 8) * s); g.closePath(); g.stroke(); g.fill(); } }
+    if (c.ice) { g.fillStyle = "#dff4ff"; g.strokeStyle = "#0d2a4a"; g.lineWidth = 3 * s; for (var j = 0; j < 2; j++) { var ax = x + c.ice * (c.w / 2 + 12 + j * 11 + (3 * Math.sin(clk / 170))), ay = y - 16 + c.ice * c.ice * 5; g.beginPath(); g.moveTo(ax * s, (ay - 8) * s); g.lineTo((ax + c.ice * 9) * s, ay * s); g.lineTo(ax * s, (ay + 8) * s); g.closePath(); g.stroke(); g.fill(); } }
     if (S.glue > 0 && !L.nog) { pic(icon("glue", 1), x + c.w / 2 + 4, y - 44, 1); num(S.glue, x + c.w / 2 + 20, y - 30, 20, "#fff"); }
   }
   function num(n, x, y, z, col) { g.font = "900 " + z * s + "px 'Rajdhani','Noto Sans KR',system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 5 * s; g.strokeStyle = "#140b08"; g.strokeText(n, x * s, y * s); g.fillStyle = col; g.fillText(n, x * s, y * s); }
@@ -217,18 +216,18 @@ RotFrame.define({
     L.fx = L.fx.filter(function (f) { var q = Math.floor((clk - f.t0) / FX[f.n][5]); if (q >= FX[f.n][2]) return false; if (q >= 0) spr(f.n, q, f.x, f.y, f.k); return true; });
   }
   var COL = ["#fff6d6", "#ffd35c", "#e8a94a", "#fffdf2", "#c97b2a"];
-  function burst(x, y, n, cols) { if (still) return; for (var i = 0; i < n; i++) { var a = (i / n) * 6.28 + x; L.bits.push({ x: x, y: y, vx: Math.cos(a) * (70 + (i % 3) * 38), vy: Math.sin(a) * 80 - 90, c: (cols || COL)[i % (cols || COL).length], z: 4 + (i % 3) * 2, t0: clk }); } while (L.bits.length > 12) L.bits.shift(); }
+  function burst(x, y, n, cols) { for (var i = 0; i < n; i++) { var a = (i / n) * 6.28 + x; L.bits.push({ x: x, y: y, vx: Math.cos(a) * (70 + (i % 3) * 38), vy: Math.sin(a) * 80 - 90, c: (cols || COL)[i % (cols || COL).length], z: 4 + (i % 3) * 2, t0: clk }); } while (L.bits.length > 12) L.bits.shift(); }
   var WOOD = ["#c98a4b", "#8a5427", "#e6b070", "#5b3316"], ICE = ["#e6f8ff", "#9fe0ff", "#5fb4ee"];
-  function lock(on) { busy = on; if (!on) rate = 1; c2.classList.toggle("is-busy", !!on); }
+  function lock(on) { busy = on; c2.classList.toggle("is-busy", !!on); }
   function put(p, on) { var i = L.fly.indexOf(p); if (on && i < 0) L.fly.push(p); if (!on && i >= 0) L.fly.splice(i, 1); }
   function look() { V = S.T.map(function (a) { return { x: a[0], w: a[1], k: a[2] }; }); L.glue = S.glue > 0 ? 1 : 0; }
 
   // ── 상자 매달기: 위에서 내려오면서 바로 움직인다
-  function hang() { L.tx = S.x; L.box = null; L.hang = true; L.t = 0; L.x = S.c ? R.pos(S.c, 0) : 0; L.seen = []; L.hin = still ? 1 : 0; L.hup = 0; L.born = clk; at(0, 190, function (q) { L.hin = out(q); }); }
+  function hang() { L.tx = S.x; L.box = null; L.hang = true; L.t = 0; L.x = S.c ? R.pos(S.c, 0) : 0; L.seen = []; L.hin = 0; L.hup = 0; L.born = clk; at(0, 190, function (q) { L.hin = out(q); }); }
 
   // ── 떨어뜨리기: 누른 때 눈에 보이던 자리에서 바로 떨어진다. 화면이 늦게 그려지는 기기에서는 누른 시각보다 뒤에 그린 자리를 쓰지 않는다
   function press(e) {
-    if (end || !ctx.started || S.end || mode !== "play") return; if (busy) { rate = 3; return; } if (!live() || clk - L.born < 260) return; var x = L.x, T = e && e.timeStamp, i;
+    if (end || !ctx.started || S.end || mode !== "play") return; if (busy) return; if (!live() || clk - L.born < 260) return; var x = L.x, T = e && e.timeStamp, i;
     if (T > 0) for (i = L.seen.length - 1; i >= 0; i--) if (L.seen[i][0] <= T) { x = L.seen[i][1]; break; }
     var c = S.c, fl = S.fl, x0 = S.x; L.x = x; L.last = c; S.bx = x0; L.box = { on: 1, k: c.k, w: c.w, x: x0 + x, d0: x, y: HANG, rot: c.ice ? c.ice * 0.1 : 0 }; L.seen = []; lock(1); var ev = keep(R.drop(S, x, ctx.rand)); show(ev, c, x0, fl); draw();
   }
@@ -268,12 +267,12 @@ RotFrame.define({
 
   // ── 5 · 10 · 15층: 두 상자를 놓으면 탑이 어떻게 되는지 작은 탑으로 보여 준다
   function card(cv, gold) {
-    var q = cv.getContext("2d"), z = 0.6, w0 = S.w, w1 = gold ? R.goldW(S) : w0, hh = 22.8, x = 70, y = 172, t = still ? 1 : ((clk - L.askAt) % 3000) / 3000, P = s; s = (cv.width / 140); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, cv.width, cv.height); var i, K = ["red", "wood"], drop1 = function (n) { return still ? 1 : clamp((t - 0.06 - n * 0.13) / 0.11); };
+    var q = cv.getContext("2d"), z = 0.6, w0 = S.w, w1 = gold ? R.goldW(S) : w0, hh = 22.8, x = 70, y = 172, t = ((clk - L.askAt) % 3000) / 3000, P = s; s = (cv.width / 140); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, cv.width, cv.height); var i, K = ["red", "wood"], drop1 = function (n) { return clamp((t - 0.06 - n * 0.13) / 0.11); };
     [0, 1].forEach(function (i) { crate(q, K[i], x, y - i * hh, w0, { z: z }); });
     // 지금 폭을 위로 이어 그은 점선: 금 상자를 고르면 그 안쪽으로 들어가는 것이 보인다
     q.fillStyle = gold ? "rgba(255,120,120,.95)" : "rgba(150,240,180,.95)"; [-1, 1].forEach(function (d) { for (i = 0; i < 9; i++) q.fillRect((x + d * (w0 * z / 2 + 1) - 1) * s, (y - hh * 2 - 6 - i * 9) * s, 2 * s, 5 * s); });
     [gold ? "gold" : "red", "wood", "red", "wood"].forEach(function (k, n) { var f = drop1(n), yy = y - (n + 2) * hh; if (f <= 0) return; if (n === 0 && gold) { q.globalAlpha = 0.5 * f; q.fillStyle = "#ffcf5c"; q.fillRect((x - w1 * z / 2 - 5) * s, (yy - hh - 4) * s, (w1 * z + 10) * s, (hh + 8) * s); q.globalAlpha = 1; } crate(q, k, x, yy - 40 * (1 - f * f), w1, { z: z, al: clamp(f * 3) * (n ? 0.8 : 1) }); });
-    if (gold) [-1, 1].forEach(function (d) { var g0 = (w0 - w1) * z / 2, ax = x + d * (w0 * z / 2 + 13 - (still ? 0 : 5 * Math.abs(Math.sin(clk / 330)))), ay = y - hh * 3.6; q.fillStyle = "#ff8f8f"; q.strokeStyle = "#1a0810"; q.lineWidth = 3 * s; q.beginPath(); q.moveTo(ax * s, (ay - 8) * s); q.lineTo((ax - d * 10) * s, ay * s); q.lineTo(ax * s, (ay + 8) * s); q.closePath(); q.stroke(); q.fill(); });
+    if (gold) [-1, 1].forEach(function (d) { var g0 = (w0 - w1) * z / 2, ax = x + d * (w0 * z / 2 + 13 - (5 * Math.abs(Math.sin(clk / 330)))), ay = y - hh * 3.6; q.fillStyle = "#ff8f8f"; q.strokeStyle = "#1a0810"; q.lineWidth = 3 * s; q.beginPath(); q.moveTo(ax * s, (ay - 8) * s); q.lineTo((ax - d * 10) * s, ay * s); q.lineTo(ax * s, (ay + 8) * s); q.closePath(); q.stroke(); q.fill(); });
     s = P;
   }
   function picks() {
@@ -289,7 +288,7 @@ RotFrame.define({
   function keep(ev) { ctx.save(S); if (S.got.length) ctx.keep(R.memo(S)); ev.forEach(function (e) { if (e.t === "gold") e.r = ctx.give(e.name, e.kind, { at: where(VW / 2, VH / 2) }) || []; }); return ev; }
 
   // ── 버튼 · 여분 상자
-  function crates(broke) { var h = "", n = S.max - S.miss; for (var j = 0; j < S.max; j++) h += '<span class="' + (j < n ? "" : "is-br") + '"><u style="background-position:' + -46 * (j < n ? IC.crate : IC.broken) + 'px 0"></u></span>'; if (hud.__h !== h) hud.innerHTML = hud.__h = h; hud.classList.toggle("is-six", S.max > 3); hud.setAttribute("aria-label", ctx.t("n_spare") + " " + Math.max(0, n)); var e = broke && hud.children[Math.max(0, n)]; if (e && !still) e.animate([{ transform: "scale(1.5)", filter: "brightness(2.2)" }, { transform: "scale(.8)" }, { transform: "scale(1)", filter: "none" }], 420); }
+  function crates(broke) { var h = "", n = S.max - S.miss; for (var j = 0; j < S.max; j++) h += '<span class="' + (j < n ? "" : "is-br") + '"><u style="background-position:' + -46 * (j < n ? IC.crate : IC.broken) + 'px 0"></u></span>'; if (hud.__h !== h) hud.innerHTML = hud.__h = h; hud.classList.toggle("is-six", S.max > 3); hud.setAttribute("aria-label", ctx.t("n_spare") + " " + Math.max(0, n)); var e = broke && hud.children[Math.max(0, n)]; if (e) e.animate([{ transform: "scale(1.5)", filter: "brightness(2.2)" }, { transform: "scale(.8)" }, { transform: "scale(1)", filter: "none" }], 420); }
   function set(m) {
     var play = m === "play"; mode = m; hud.classList.toggle("hidden", !play && m !== "pick"); act.classList.toggle("is-play", play || m === "pick"); if (!hud.classList.contains("hidden")) crates();
     var h = m === "start" ? "<span>" + ctx.t("start") + '</span><i><img src="' + ctx.url("key") + '" alt="">1</i>' : m === "off" && end === "win" ? '<img src="' + ctx.url("ic_ok") + '" alt="' + ctx.t("clear") + '">' : "<span>" + ctx.t(m === "off" ? "again" : play ? "drop" : m) + "</span>";
@@ -300,10 +299,9 @@ RotFrame.define({
   function fly(list, x, y) {
     var k = 0; if (!tray.classList.contains("on") && !st.querySelector(".fly.is-got")) { tray.innerHTML = ""; sum = {}; }
     (list || []).forEach(function (q) {
-      var w = q.type === "credit" ? "credit" : "bag", to = chip(w, q.icon), n = q.amount || 1, m = still ? 1 : Math.min(3, n, Math.max(1, 12 - st.querySelectorAll(".fly").length));
+      var w = q.type === "credit" ? "credit" : "bag", to = chip(w, q.icon), n = q.amount || 1, m = Math.min(3, n, Math.max(1, 12 - st.querySelectorAll(".fly").length));
       for (var j = 0; j < m; j++) (function (add) {
-        var land = function () { to.className = ""; tray.classList.add("on"); sum[w] += add; to.lastChild.textContent = sum[w].toLocaleString(); if (!still) to.animate([{ transform: "scale(1)" }, { transform: "scale(1.18, 0.88)" }, { transform: "scale(1)" }], { duration: 170 }); if (off) off(); off = ctx.after(900, function () { tray.classList.remove("on"); }); };
-        if (still) return land();
+        var land = function () { to.className = ""; tray.classList.add("on"); sum[w] += add; to.lastChild.textContent = sum[w].toLocaleString(); to.animate([{ transform: "scale(1)" }, { transform: "scale(1.18, 0.88)" }, { transform: "scale(1)" }], { duration: 170 }); if (off) off(); off = ctx.after(900, function () { tray.classList.remove("on"); }); };
         var z = SW / VW, X = x * z - 14, Y = y * z - 14, tx = tray.offsetLeft + 5 + [].indexOf.call(tray.children, to) * 76, ty = tray.offsetTop + 5, dx = (k % 2 ? 1 : -1) * (12 + (k % 3) * 11), dy = -38 - (k % 3) * 9, e = document.createElement("div"), M = function (a, c, v) { return "translate(" + a + "px," + c + "px) scale(" + v + ")"; };
         e.className = "fly is-got"; e.innerHTML = q.icon; st.appendChild(e);
         e.animate([{ transform: M(X, Y, 0.3), easing: "cubic-bezier(0.2, 0.8, 0.4, 1)" }, { transform: M(X + dx, Y + dy, 1.25), offset: 0.36, easing: "ease-in-out" }, { transform: M(X + dx, Y + dy + 5, 1.1), offset: 0.5, easing: "cubic-bezier(0.6, 0, 0.9, 0.5)" }, { transform: M(tx, ty, 0.75) }], { duration: 640, delay: k * 45, fill: "both" }).onfinish = function () { e.remove(); land(); }; k++;
@@ -352,7 +350,7 @@ RotFrame.define({
   ctx.on(btn, "click", function (e) { if (L.tapped && e.detail) return; if (mode === "play") { if (!e.detail) press(null); } else if (mode === "start") start(); else if (mode === "take") take(); else if (mode === "again") ctx.retry(); });
 
   if (end) { if (end === "win") { shown(); title(""); } else { look(); L.cam = camTo(); L.px = L.tx = S.x; L.dim = 0.4; } set(end === "win" || ctx.tries ? "off" : "again"); }
-  else if (!ctx.started) { V = [[0, 150], [3, 147], [-1, 143], [2, 140]].map(function (a, i) { return { x: a[0], w: a[1], k: i % 2 ? "red" : "wood" }; }); L.logo = 1; L.hang = true; set("start"); at(0, 1e9, function () { L.x = still ? -70 : Math.sin(clk / 1100) * 92; }); } else { if (!old) ctx.save(S); begin(); }
+  else if (!ctx.started) { V = [[0, 150], [3, 147], [-1, 143], [2, 140]].map(function (a, i) { return { x: a[0], w: a[1], k: i % 2 ? "red" : "wood" }; }); L.logo = 1; L.hang = true; set("start"); at(0, 1e9, function () { L.x = Math.sin(clk / 1100) * 92; }); } else { if (!old) ctx.save(S); begin(); }
   ctx.frame(tick); ctx.after(900, function () { st.classList.remove("is-in"); btn.classList.remove("is-in"); }); draw();
   var forced = false; return { force: function (k) { if (end || forced) return; forced = true; TL = []; L.fx = []; L.fly = []; L.big = L.bird = L.line = null; L.red = L.rays = L.dim = 0; if (L.off) L.off(); [gf, pz].forEach(function (e) { e.classList.add("hidden"); }); if (L.logo) { L.logo = 0; look(); } if (k === "clear") { while (S.T.length < R.N) { S.T.push([S.x, S.w, S.T.length % 2 ? "red" : "wood"]); } S.fl = R.N; S.end = "win"; look(); finish(); } else lose(); } };
   }
