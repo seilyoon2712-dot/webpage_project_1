@@ -2999,7 +2999,7 @@
     // 12-11 튜닝 블록(밸런스 보고 09 대비) — 스탯 · 몬스터 곡선 · 강화 비용 · 경험치 곡선의 흩어진 스칼라 상수를 한곳에 모음(값 · 동작 불변 · 위치만)
     //  아래 이름의 상수는 이 표를 읽는다. 표 모양 데이터는 원래 자리의 표가 정본:
     //   강화 확률 = ENH_CURVE_1_45 · BASE_ENHANCE_RATES · FIXED_ENHANCE_RATES / 스탯 = PLAYER_STAT_DEFS · DAN_STAT_DEFS · MASTERY_STAT_DEFS · ENH_SEG_TUNING · ATK_SEG_TUNING · CRYSTAL_STAT_DEFS
-    //   몬스터 = DUMMIES(기준 강 · 골드/피해) · PERSONAL_BOSS_EXP_TABLE · ZONE_BOSSES / 정화 숙련도 60~78강 = MASTERY_PURIFY_60_78
+    //   몬스터 = DUMMIES(기준 강 · 골드/피해) · PERSONAL_BOSS_EXP_TABLE · ZONE_BOSSES / 정화 숙련도 60~88강 = MASTERY_PURIFY_60_88
     //  ENH_COST_G(1.81)은 사용자 결정값 — 값 변경은 사용자 승인 뒤에만
     // =========================================================================
     const BALANCE_TUNING = {
@@ -6542,15 +6542,15 @@
         : 0;
     }
     // 12-18 사용자 결정(.261 · 밸런스): 정화 1기 실제 지급량 A(보너스 0 · 0.5 곱한 뒤) = 15~22강 t − 14 · 23~39강 round(8 × r^(t − 22)) · r = (A(40) ÷ 8)^(1/18) · 40~59강 round(0.35 × 종전 표값)
-    //  12-22 사용자 결정(지시서 49): 60~78강 = MASTERY_PURIFY_60_78(강마다 약 15%씩 오름) · 79강~ 0(크리스탈만)
+    //  12-26 사용자 결정(지시서 49 「12-26 개정」): 15~21강 그대로 · 22강 7 · 23~59강 = 위 식의 최종 지급량 × 0.8 반올림 · 60~88강 = MASTERY_PURIFY_60_88 · 89강~ 0(크리스탈만)
     //  표값 = A ÷ BT.expGain.mastery(전역 0.5는 그대로 — 퀘스트 · 우편 숙련 보상도 그 배수를 탄다) · 15강 미만 = 0(정화 대상 아님)
     function masterySellAOf(tier) {
       if (tier > MASTERY_PURIFY_LAST || tier < 15) return null;
-      if (MASTERY_PURIFY_60_78[tier]) return MASTERY_PURIFY_60_78[tier];
-      if (tier <= 22) return tier - 14;
-      if (tier >= 40) return Math.round(0.35 * masterySellExpOldOf(tier));
-      const r = Math.pow(Math.round(0.35 * masterySellExpOldOf(40)) / 8, 1 / 18);
-      return Math.round(8 * Math.pow(r, tier - 22));
+      if (MASTERY_PURIFY_60_88[tier]) return MASTERY_PURIFY_60_88[tier];
+      if (tier <= 22) return Math.min(tier - 14, 7);
+      const base = (t) => Math.round(0.35 * masterySellExpOldOf(t)); // 0.8을 곱하기 전 값(40강 = 23~39강 식의 기준)
+      const a = tier >= 40 ? base(tier) : Math.round(8 * Math.pow(base(40) / 8, (tier - 22) / 18));
+      return Math.round(a * MASTERY_PURIFY_CUT);
     }
     function masterySellExpOf(tier) {
       const a = masterySellAOf(tier);
@@ -6558,8 +6558,9 @@
     }
     const MASTERY_EXP_BASE = BT.mastery.expBase;
     const MASTERY_EXP_TIER_GROWTH = BT.mastery.tierGrowth;
-    const MASTERY_PURIFY_LAST = 78; // 정화 숙련도를 주는 마지막 강
-    const MASTERY_PURIFY_60_78 = { 60: 3.2e8, 61: 3.68e8, 62: 4.23e8, 63: 4.87e8, 64: 5.6e8, 65: 6.44e8, 66: 7.4e8, 67: 8.51e8, 68: 9.79e8, 69: 1.13e9, 70: 1.29e9, 71: 1.49e9, 72: 1.71e9, 73: 1.97e9, 74: 2.26e9, 75: 2.6e9, 76: 2.99e9, 77: 3.44e9, 78: 3.96e9 }; // 보너스 없는 1기 지급량
+    const MASTERY_PURIFY_LAST = 88; // 정화 숙련도를 주는 마지막 강
+    const MASTERY_PURIFY_CUT = 0.8; // 23~59강 최종 지급량에 한 번만 곱한다
+    const MASTERY_PURIFY_60_88 = { 60: 2.56e8, 61: 2.94e8, 62: 3.38e8, 63: 3.90e8, 64: 4.48e8, 65: 5.15e8, 66: 5.92e8, 67: 6.81e8, 68: 7.83e8, 69: 9.04e8, 70: 1.03e9, 71: 1.19e9, 72: 1.37e9, 73: 1.58e9, 74: 1.81e9, 75: 2.08e9, 76: 2.39e9, 77: 2.75e9, 78: 3.17e9, 79: 3.6e9, 80: 2.7e10, 81: 2.4e11, 82: 2.9e11, 83: 3.5e11, 84: 4.2e11, 85: 5.0e11, 86: 6.0e11, 87: 7.2e11, 88: 8.6e11 }; // 보너스 없는 1기 지급량
 
     // 지시서 13 §1: 단계마다 기본 DPS가 직전 단계의 1.30배 이상이 되게, 미달 단계만 공격력을 올린다(공속은 그대로)
     const UNIT_MIN_DPS_STEP = BT.unit.minDpsStep;
@@ -22976,7 +22977,7 @@
     }
     // =========================================================================
     // 지시서 48(12-22 사용자 크리티컬): 화면에 적힌 숙련도 = 실제 지급. 계산은 여기 하나 — 지급 · 자동 정화 칸 · 선택 창 · 확인 창 · 도감 · 결과 알림 · 봇이 모두 이 함수들을 읽는다
-    //  1기 값(정수) = round(강별 값 × 버프 × 숙련 보너스 × 부관 「정화 숙련도」) · 최소 1 · 79강~ = 0
+    //  1기 값(정수) = round(강별 값 × 버프 × 숙련 보너스 × 부관 「정화 숙련도」) · 최소 1 · 89강~ = 0
     //  지시서 49(12-22 사용자): 숙련 충전 없음 — 정화하면 적힌 숙련도를 언제나 전부 받는다(직접 · 여러 기 · 자동 · 모든 강)
     //  숙련 상한(플레이어 Lv)에 걸리면 15~42강 불가 · 43강~는 숙련도 0 · 크리스탈만(T-30) / 자동 정화 = 켠 강을 매 틱 전부(속도 제한 없음 · T-28)
     // =========================================================================
@@ -23143,8 +23144,10 @@
         const t = Number(btn.dataset.sellTier);
         { const g = purifyGainOf(t), pm = btn.querySelector("[data-pm]"), pc = btn.querySelector("[data-pc]"); // ADJ-CORE 훅: 자동 정화 칸 = 자동 정화 숙련 반영
           if (pm && g) { // 12-18: 「숙련도 +N」 · 칸 안 폭에 안 들어가면(375 = 41px) 이름만 감추고 숫자는 그대로(글자 크기는 줄이지 않음 · 375 표기는 사용자 결정 대기)
-            setHtmlIfChanged(pm, !(g.exp > 0) && g.cry ? "" : `<span class="${g.capped ? "opacity-60" : ""}"><span data-lbl>${escapeHtml(purifyMsLabel())} </span>+${purifyNum(g.exp).replace(/^(\d{3})\.\d+/, "$1")}</span>`); // .270: 세 자리 수는 소수를 떼어 375 칸(41px)에 맞춘다
+            if (pm.__cutW && pm.__cutW !== pm.clientWidth) { pm.__cutW = 0; pm.__lastHtml = null; } // 폭이 바뀌면 소수를 되살려 다시 잰다
+            setHtmlIfChanged(pm, !(g.exp > 0) && g.cry ? "" : `<span class="${g.capped ? "opacity-60" : ""}"><span data-lbl>${escapeHtml(purifyMsLabel())} </span><span data-num>+${purifyNum(g.exp).replace(/^(\d{3})\.\d+/, "$1")}</span></span>`); // .270: 세 자리 수는 소수를 떼어 375 칸(41px)에 맞춘다
             const lb = pm.querySelector("[data-lbl]"); if (lb) { lb.style.display = ""; if (pm.clientWidth > 0 && pm.scrollWidth > pm.clientWidth + 1) { lb.style.display = "none"; lblHidden = true; } }
+            const nu = pm.querySelector("[data-num]"); for (let i = 0; nu && i < 2 && pm.clientWidth > 0 && pm.scrollWidth > pm.clientWidth + 1; i++) { nu.textContent = nu.textContent.replace(/(\.\d)\d(?=\D)|\.\d(?=\D)/, "$1"); pm.__cutW = pm.clientWidth; } // 그래도 넘치면 소수를 한 자리씩 뗀다(27.00B → 27.0B → 27B · 버림 · 크리스탈 숫자와 같은 방식)
           }
           if (g && g.cry && cryGid == null) cryGid = g.cry.gid;
           if (pc) setHtmlIfChanged(pc, g && g.cry ? `${crystalIconSvg(g.cry.gid, 9)}${formatNum(g.cry.n).replace(/^(\d{3})\.\d+/, "$1").replace(/^(\d\d\.\d)\d/, "$1")}` : ""); } // 43강 미만 = 비움 · 숫자 세 개까지만 적어 칸에 맞춘다(100.00M → 100M · 12.67M → 12.6M · 버림) · 그림은 눌리지 않게(아래 CSS)
@@ -35841,7 +35844,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-26.334";
+    const BUILD_ID = "2026-12-26.335";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
