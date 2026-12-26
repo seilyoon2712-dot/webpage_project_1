@@ -1626,7 +1626,7 @@
       if (!e || typeof e !== "object") return null;
       const base = pl.base && Number(pl.base.tier) || 0;
       const mailHit = pl.mailFx != null && Number(e.p) >= Number(pl.mailFx);
-      return { p: Number(e.p) || 0, t: Number(e.t) || 0, preLog: tier <= base, mailHit };
+      return { p: Number(e.p) || 0, t: Number(e.t) || 0, l: e.l, d: e.d, m: e.m, preLog: tier <= base, mailHit };
     }
     function medianOf(a) {
       if (!a.length) return null;
@@ -1792,14 +1792,14 @@
       const rows = tiers.map((T) => {
         const e = progEntry(pl, T);
         const mark = e.mailHit ? `<span class="text-amber-300">우편 영향 후</span>` : e.preLog ? `<span class="text-slate-500">기록 전</span>` : "";
-        return `<tr class="border-t border-slate-800"><td class="pr-2">${T}강</td><td class="pr-2">${fmtHours(e.p)}</td><td class="pr-2 text-slate-400 whitespace-nowrap">${esc(fmtTime(e.t))}</td><td>${mark}</td></tr>`;
+        return `<tr class="border-t border-slate-800"><td class="pr-2">${T}강</td><td class="pr-2">${fmtHours(e.p)}</td><td class="pr-2 text-slate-400 whitespace-nowrap">${esc(fmtTime(e.t))}</td><td class="pr-2 whitespace-nowrap">${e.l != null ? `${Number(e.l).toLocaleString()} · ${Number(e.d || 0).toLocaleString()} · ${Number(e.m || 0).toLocaleString()}` : "-"}</td><td>${mark}</td></tr>`;
       }).join("");
       const c = pl.c || {};
       const cnt = Object.keys(PROG_COUNTER_LABEL).map((k) => `<span class="mr-2 inline-block whitespace-nowrap">${PROG_COUNTER_LABEL[k]} <b class="text-slate-200">${k.endsWith("Sec") ? fmtHours(c[k] || 0) : Math.round(c[k] || 0).toLocaleString()}</b></span>`).join("");
       const mails = (Array.isArray(pl.mail) ? pl.mail : []).slice().reverse().map((m) => `<div class="${m.fx ? "text-amber-300" : "text-slate-400"}">${esc(fmtTime(m.t))} · 접속 ${fmtHours(m.p)} · ${esc(progMailText(m.s))}${m.fx ? " · 진행 영향" : ""}</div>`).join("");
       const b = pl.base || {};
       return `<div class="mt-2 text-xs font-bold text-slate-200">진행 기록 <span class="font-normal text-slate-500">(기록 시작: ${b.tier || 1}강 · 접속 ${fmtHours(b.p || 0)}${pl.mailFx != null ? ` · 우편 영향 시작 접속 ${fmtHours(pl.mailFx)}` : ""})</span></div>
-        <div id="prog-log" class="max-h-48 overflow-auto border border-slate-800 rounded-lg p-1.5"><table class="w-full text-[11px]"><thead><tr class="text-left text-slate-500"><th class="pr-2">강</th><th class="pr-2">도달 접속 시간</th><th class="pr-2">시각</th><th>표시</th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="text-slate-500">아직 새로 도달한 강 없음</td></tr>`}</tbody></table></div>
+        <div id="prog-log" class="max-h-48 overflow-auto border border-slate-800 rounded-lg p-1.5"><table class="w-full text-[11px]"><thead><tr class="text-left text-slate-500"><th class="pr-2">강</th><th class="pr-2">도달 접속 시간</th><th class="pr-2">시각</th><th class="pr-2">Lv · 단수 · 숙련</th><th>표시</th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="text-slate-500">아직 새로 도달한 강 없음</td></tr>`}</tbody></table></div>
         <div class="mt-1 text-[11px] text-slate-400 leading-5">${cnt}</div>
         ${mails ? `<div class="mt-1 text-[11px] max-h-24 overflow-auto">${mails}</div>` : ""}
         ${funnelHtml(pl)}`;
@@ -1834,6 +1834,7 @@
             ${a.save && a.save.sca && a.save.sca.adminUnit ? `<span class="px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 text-[11px] whitespace-nowrap" title="관리자 유닛 직접 지급을 받은 계정 — 측정 모집단 제외">유닛 지급</span>` : ""}
             ${a.save && a.save.sca && a.save.sca.measure ? `<span class="px-1.5 py-0.5 rounded bg-violet-950 text-violet-300 text-[11px] whitespace-nowrap" title="측정 계정 — 우편 크레딧을 통계 제외로 치지 않음">측정</span>` : ""}
             <button class="btn bg-amber-700 text-white" data-act="reset" data-uid="${a.uid}">초기화</button>
+            <button class="btn bg-amber-900 text-amber-100" data-act="rollback" data-uid="${a.uid}" title="최고 강을 고른 강으로 되돌리고 유닛 · 크리스탈을 회수">강 되돌리기</button>
             <button class="btn bg-sky-800 text-white" data-act="tutreset" data-uid="${a.uid}" title="튜토리얼을 처음부터(다음 진입 시)">튜토 초기화</button>
             ${tutBadgeHtml(a)}
             <button class="btn bg-rose-800 text-white" data-act="delete" data-uid="${a.uid}">삭제</button>
@@ -1920,6 +1921,7 @@
       else if (btn.dataset.act === "edit") editAccount(a);
       else if (btn.dataset.act === "measure") measureAccount(a);
       else if (btn.dataset.act === "reset") resetAccount(a);
+      else if (btn.dataset.act === "rollback") rollbackAccount(a);
       else if (btn.dataset.act === "tutreset") tutResetAccount(a);
       else if (btn.dataset.act === "delete") deleteAccount(a);
     };
@@ -2390,6 +2392,95 @@
         await loadAccounts();
       } catch (e) {
         alert(`튜토 초기화 실패: ${e.message}`);
+      }
+    }
+    // ---------------------------------------------------------------- .331 강 되돌리기(계정 하나 · 목표 강 N)
+    // === ROLLBACK BEGIN === (화면 · 서버와 떨어진 계산만 — tools/checks/seg331.js 가 게임 표와 대조하고 그대로 돌려 본다)
+    const RB_GRADES = [["g1", "최하급"], ["g2", "하급"], ["g3", "중급"], ["g4", "상급"], ["g5", "최상급"]];
+    // 게임 CRYSTAL_STAT_DEFS 와 같은 비용표 { 등급: { 줄: [첫 비용, 배수, 최대 횟수] } } — 회수할 수를 미리 보여 주는 데만 쓴다(실제 회수는 0으로 만드는 것)
+    const RB_CRY = {"g1":{"gold":[1,1.182,150],"boss":[100,1.1142,150],"critDmg":[100,1.1142,150],"aspd":[100,1.3,40],"crit":[200,1.3,40],"mexp":[10,1.2827,75],"g5859":[2000,1.0135,145],"satk1":[100,1.1381,70]},"g2":{"gold":[1,1.0829,300],"boss":[100,1.0602,300],"sellCut":[100,1.2,60],"finalDmg":[100,1.1,100],"critPen":[100,1.3,40],"g7980":[2000,1.0065,145],"satk60":[100,1.0602,180],"enh60":[0.017,1.15,140]},"g3":{"zoneBoss":[10,1.08,500],"crAmp":[100,1.2,40],"g8990":[10000,1.06,95],"satk81":[10,1.027,220],"enh81":[1,1.027,80]},"g4":{"petAmp":[600,1.2602,40],"finalDmg":[3000,1.0299,200],"g99":[1000,1.0055,95],"g100":[10000,1.0055,97],"g101":[10000,1.0055,98],"satk91":[10,1.046,260],"enh91":[1,1.0185,80]},"g5":{"finalDmg":[6,1.244,120],"critPen":[6,1.4051,40],"satk102":[5000,1.021,360],"enh102":[5000,1.021,230]}};
+    const RB_OLD = { g8990: [100, 1.0055, 145], enh81: [1, 1.027, 172], enh91: [1, 1.0185, 202] }; // .331로 아직 접속하지 않은 계정의 옛 비용
+    const rbNum = (v) => Math.max(0, Math.floor(Number(v) || 0));
+    function rbSpent([b, q, K], k) { let n = 0; for (let j = 1; j <= Math.min(K, rbNum(k)); j++) n += Math.ceil(b * Math.pow(q, j - 1) * (1 - 1e-12)); return n; }
+    function rollbackPreview(save, N) { // 읽기만: { top, units, hunt, cry: { 등급: { have, put } } }
+      const sca = (save && save.sca) || {}, pl = sca.progLog || {}, all = Array.isArray(save && save.units) ? save.units : [], up = all.filter((u) => rbNum(u && u.tier) > N);
+      const codex = Object.keys(sca.codex || {}).map(Number).filter((k) => k > 0), done = !!(sca.guides && sca.guides.seg331), cry = {};
+      for (const [g] of RB_GRADES) {
+        const bag = (sca.crystalStats && sca.crystalStats[g]) || {};
+        cry[g] = { have: rbNum(sca.crystals && sca.crystals[g]), put: Object.entries(RB_CRY[g]).reduce((a, [k, d]) => a + rbSpent(!done && RB_OLD[k] ? RB_OLD[k] : d, bag[k]), 0) };
+      }
+      return { top: Math.max(1, rbNum(pl.top), ...codex, ...all.map((u) => rbNum(u && u.tier))), units: up.length, hunt: up.filter((u) => u.inHunt).length, cry };
+    }
+    function rollbackApply(save0, N, grades, now) { // 새 저장본을 돌려준다(받은 것은 고치지 않음). 레벨 · 단수 · 숙련 · 크레딧 · 카드 · 펫 · 상자는 그대로
+      const save = JSON.parse(JSON.stringify(save0)), sca = (save.sca = save.sca || {}), pv = rollbackPreview(save, N), play = Math.round(Number(sca.playTimeSec) || 0);
+      const drop = (o, from) => { if (o && typeof o === "object") for (const k of Object.keys(o)) if (Number(k) >= from) delete o[k]; };
+      save.units = (Array.isArray(save.units) ? save.units : []).filter((u) => rbNum(u && u.tier) <= N);
+      drop(save.autoEnhanceTiers, N); drop(save.autoSellTiers, N); // N강부터 자동 강화 · 자동 정화 끔
+      drop(sca.codex, N + 1);
+      const pl = sca.progLog;
+      if (pl && typeof pl === "object") {
+        pl.top = Math.min(rbNum(pl.top) || 1, N);
+        if (pl.base && rbNum(pl.base.tier) > N) pl.base.tier = N;
+        drop(pl.tiers, N + 1);
+        drop(pl.en, N); drop(pl.gn, N); // N강에서 위로 올린 시도부터 다시 센다
+        if (pl.f && typeof pl.f === "object") for (const k of Object.keys(pl.f)) { const m = /^g(\d+)$/.exec(k); if (m && Number(m[1]) >= N) delete pl.f[k]; }
+        if (Array.isArray(pl.st)) pl.st = pl.st.filter((e) => e && rbNum(e.k) < N);
+        pl.lt = play;
+        if (!Array.isArray(pl.mail)) pl.mail = [];
+        pl.mail.push({ t: now, p: play, fx: true, s: `관리자 편집 강 되돌리기 ${pv.top}강 → ${N}강 · 유닛 ${pv.units}기${RB_GRADES.filter(([g]) => grades.includes(g)).map(([g, n]) => ` · ${n} ${pv.cry[g].have + pv.cry[g].put}`).join("")}`.slice(0, 200) });
+        if (pl.mail.length > 30) pl.mail.splice(0, pl.mail.length - 30);
+        if (pl.mailFx == null) pl.mailFx = play;
+      }
+      for (const g of grades) {
+        if (sca.crystals && typeof sca.crystals === "object") sca.crystals[g] = 0;
+        if (sca.crystalStats && typeof sca.crystalStats === "object") sca.crystalStats[g] = {};
+        if (Array.isArray(sca.presets)) for (const p of sca.presets) if (p && p.c && typeof p.c === "object") p.c[g] = {};
+        const rec = sca.guides && sca.guides.seg331; if (rec && typeof rec === "object") for (const k of Object.keys(rec)) if (RB_CRY[g][k]) rec[k] = 0; // 게임이 「옛 판에서 초기화」로 보고 돌려주지 않게
+      }
+      save.savedAt = now;
+      return save;
+    }
+    // === ROLLBACK END ===
+    const rbDownload = (a, d, tag) => downloadText(`save_${String(a.nickname || a.uid).replace(/[^\w가-힣-]/g, "_")}_${tag}_${new Date(Date.now() + 32400000).toISOString().slice(0, 19).replace(/[T:]/g, "-")}.json`, JSON.stringify({ uid: a.uid, nickname: a.nickname, level: d.level, danLevel: d.danLevel, masteryLevel: d.masteryLevel, topTier: d.topTier, playTimeSec: d.playTimeSec, updatedAt: d.updatedAt, save: d.save }), "application/json");
+    async function rollbackAccount(a) {
+      try {
+        const fresh = await getDoc(doc(db, "users", a.uid));
+        const d = fresh.exists() ? fresh.data() : null;
+        if (!d || !d.save) return alert("저장본이 없습니다.");
+        const st = { got: false }, n0 = (v) => Math.round(v).toLocaleString();
+        const p = dialog("강 되돌리기", `<div><b class="text-amber-300">${esc(a.nickname)}</b> (${esc(a.loginId)}) · 지금 최고 ${rollbackPreview(d.save, 999).top}강</div>
+          <label class="flex items-center gap-2 text-xs">목표 강 <input id="rb-n" class="inp w-24" type="number" min="1" max="111" step="1" /></label>
+          <div class="text-xs font-bold text-slate-200">회수할 크리스탈 <span class="font-normal text-slate-500">(보유 + 지금 넣은 것 + 모든 프리셋)</span></div>
+          <div class="flex flex-col gap-1 text-xs">${RB_GRADES.map(([g, n]) => { const c = rollbackPreview(d.save, 999).cry[g]; return `<label class="flex items-center gap-2"><input type="checkbox" class="rb-g" value="${g}" /><span>${n} <b>${n0(c.have + c.put)}</b><span class="text-slate-500"> (보유 ${n0(c.have)} · 넣은 것 ${n0(c.put)})</span></span></label>`; }).join("")}</div>
+          <div id="rb-sum" class="text-xs text-rose-300 font-bold" style="white-space:normal"></div>
+          <div class="text-[11px] text-slate-400" style="white-space:normal">목표보다 높은 강의 유닛 · 도달 기록을 지우고, 목표 강부터 자동 강화 · 자동 정화를 끕니다. 레벨 · 단수 · 숙련도 · 크레딧 · 카드 · 펫 · 상자는 그대로입니다. 접속 중인 게임은 바로 다시 불러옵니다.</div>
+          <button type="button" id="rb-save" class="btn bg-slate-700 text-slate-100">저장본 내려받기</button>`, "되돌리기", "bg-rose-700");
+        const nOf = () => { const v = Number($("rb-n").value); return Number.isInteger(v) && v >= 1 && v <= 111 ? v : 0; }, gOf = () => [...document.querySelectorAll(".rb-g:checked")].map((c) => c.value);
+        const draw = () => {
+          const N = nOf(), pv = N ? rollbackPreview(d.save, N) : null, g = gOf();
+          $("rb-sum").textContent = !N ? "목표 강을 넣으세요." : `${pv.top}강 → ${Math.min(pv.top, N)}강 · 유닛 ${n0(pv.units)}기 회수(사냥터 ${n0(pv.hunt)}기)${RB_GRADES.filter(([k]) => g.includes(k)).map(([k, n]) => ` · ${n} ${n0(pv.cry[k].have + pv.cry[k].put)}개`).join("")}${st.got ? "" : " — 저장본을 먼저 내려받으세요."}`;
+          $("dlg-ok").disabled = !(N && st.got); $("dlg-ok").style.opacity = $("dlg-ok").disabled ? ".4" : "";
+        };
+        $("rb-n").oninput = draw; document.querySelectorAll(".rb-g").forEach((c) => { c.onchange = draw; });
+        $("rb-save").onclick = () => { rbDownload(a, d, "되돌리기전"); st.got = true; draw(); };
+        draw();
+        const ok = await p, N = nOf(), grades = gOf();
+        $("dlg-ok").disabled = false; $("dlg-ok").style.opacity = "";
+        if (!ok || !N || !st.got) return;
+        let pre = null, out = null;
+        await runTransaction(db, async (tx) => { // 창을 연 뒤 게임이 저장했을 수 있으니 지금 저장본에 다시 계산한다
+          const ref = doc(db, "users", a.uid), cur = await tx.get(ref);
+          if (!cur.exists() || !cur.data().save) throw new Error("저장본이 없습니다.");
+          pre = cur.data(); out = rollbackApply(pre.save, N, grades, Date.now());
+          tx.update(ref, { save: out, adminRev: increment(1), updatedAt: Date.now(), topTier: Math.min(rbNum(pre.topTier) || N, N) });
+        });
+        editWrites += 1;
+        if ((pre.save.savedAt || 0) !== (d.save.savedAt || 0)) rbDownload(a, pre, "되돌리기직전"); // 그사이 저장된 것이 있으면 실행 직전 저장본도 남긴다
+        await loadAccounts();
+        const pv = rollbackPreview(pre.save, N);
+        await dialog("강 되돌리기 결과", `${pv.top}강 → ${Math.min(pv.top, N)}강 · 유닛 ${n0(pv.units)}기 회수${RB_GRADES.filter(([k]) => grades.includes(k)).map(([k, n]) => ` · ${n} ${n0(pv.cry[k].have + pv.cry[k].put)}개`).join("")}`, "확인");
+      } catch (e) {
+        alert(`되돌리기 실패: ${e.message}`);
       }
     }
     async function resetAccount(a) {

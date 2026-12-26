@@ -3008,6 +3008,8 @@
     };
     // 26-2: 81~110강 = −150 − 1.2155 × (강 − 80)(소수 둘째 자리) — 80강 기본(−150)에서 이어진다. 풀 스펙(192.5) 81강 41.28% · 109→110 7.25%
     for (let t = 81; t <= 110; t++) BASE_ENHANCE_RATES[t] = Number((-150 - 1.2155 * (t - 80)).toFixed(2));
+    // .331(사용자 확정 12-26): 81 · 91강은 그대로 · 82~88 · 92~98강은 강마다 −15%p(88강 −256.22 · 98강 −268.37). 89 · 90 · 99~101강은 고정 확률이라 이 값을 쓰지 않음 · 102강부터 종전 식
+    for (const [a, z, d] of [[81, 88, 15], [91, 98, 15]]) for (let t = a + 1; t <= z; t++) BASE_ENHANCE_RATES[t] = Number((BASE_ENHANCE_RATES[a] - d * (t - a)).toFixed(2));
     Object.assign(BASE_ENHANCE_RATES, ENH_CURVE_1_45);
     // 로드 시 검사(26-1 갱신 원칙): 1~45강에서 블록 경계 낙폭끼리, 블록 안 하락폭끼리 각각 좁아지지 않는다(42강 고정은 41→43을 한 칸 폭 1.0씩으로 본다)
     function checkEnhanceCurveWidths() {
@@ -3695,19 +3697,19 @@
       //  v7(12-11 밸런스 보고 07 안 1): 60~80강 줄 플레이어 2뎁스 [250 × 0.2, 200 × 0.1] · 단수 2뎁스 [20 × 2, 20 × 1](상한 %p 70 · 60 불변)
       //  값 = C-2 개정 v5(12-10 사용자 승인: 플레이어 포인트 1/20 · 단수 약 1/700 · 상한 %p는 v4 그대로) · 숙련은 v4
       // 12-13 밸런스 보고 17 §2-1(기획 승인): 포인트를 이정표 레벨에 맞춤 · 상한 %p 불변 · 늘어난 포인트는 같은 갈래 「공격력 (102~112강)」 4뎁스에서 뺌(잉여 0)
-      player: { 60: [[100, 0.2], [200, 0.1], [400, 0.05], [850, 0.02]], /* .230 핫픽스(기획 12-13): 60~80강 270pt · 종전 .229 [10,0.5][25,0.2][100,0.1][1000,0.05] */ 81: [[200, 0.1], [400, 0.05], [1000, 0.02], [1900, 0.01]], 91: [[200, 0.1], [400, 0.05], [1000, 0.02], [1800, 0.01]], 102: [[200, 0.1], [400, 0.05], [1000, 0.02], [1700, 0.01]] }, /* r19 §7 */ // 종전 보고 10: [20,1][50,0.5][125|150,0.2]
+      player: { 60: [[100, 0.2], [200, 0.1], [400, 0.05], [850, 0.02]], /* .230 핫픽스(기획 12-13): 60~80강 270pt · 종전 .229 [10,0.5][25,0.2][100,0.1][1000,0.05] */ 81: [[200, 0.1], [400, 0.05], [1400, 0.03], [8000, 0.02]], 91: [[200, 0.1], [400, 0.05], [1400, 0.03], [8000, 0.02]] /* .331 */, 102: [[200, 0.1], [400, 0.05], [1000, 0.02], [1700, 0.01]] }, /* r19 §7 */ // 종전 보고 10: [20,1][50,0.5][125|150,0.2]
       dan: { 60: [[20, 0.5], [50, 0.2], [30, 0.1]], /* .230 핫픽스: 340pt · 종전 [10,0.5][50,0.2][100,0.1][700,0.05] */ 81: [[50, 0.2], [100, 0.1], [80, 0.05]], 91: [[50, 0.2], [100, 0.1], [60, 0.05]], 102: [[50, 0.2], [100, 0.1], [60, 0.05]] }, // 보고 17(종전 [5,5][7~11,2][20~21,1])
       mastery: { 60: [[400, 0.05], [1000, 0.02], [2200, 0.01]], /* .230 핫픽스: 2,500pt · 종전 [400,0.02][1000,0.01][7000,0.005] */ 81: [[400, 0.05], [1000, 0.02], [2300, 0.01]], 91: [[400, 0.05], [1000, 0.02], [2200, 0.01]], 102: [[400, 0.05], [1000, 0.02], [2200, 0.01]] }, // 보고 17(종전 [30|40,0.5][80|90,0.2][220|200,0.1])
       // masteryGold6 삭제(보고 10: 숙련 골드 줄이 4뎁스 표로 바뀜)
       // 크리스탈 구간 줄(28-8: 상한 −4%p · b · r 불변) — 1회 0.5%p
-      crystal: { 60: { g: "g2", K: 140, b: 0.017, r: 1.15 }, 81: { g: "g3", K: 172, b: 1, r: 1.027 }, 91: { g: "g4", K: 202, b: 1, r: 1.0185 }, 102: { g: "g5", K: 230, b: 5000, r: 1.021 } }, // 보고 15: 60 하급 · 81 중급 · 91 상급 · 102 최상급
+      crystal: { 60: { g: "g2", K: 140, b: 0.017, r: 1.15 }, 81: { g: "g3", K: 80, b: 1, r: 1.027 }, 91: { g: "g4", K: 80, b: 1, r: 1.0185 }, 102: { g: "g5", K: 230, b: 5000, r: 1.021 } }, // 보고 15: 60 하급 · 81 중급 · 91 상급 · 102 최상급
       crystalPer: 0.5,
       // 관문 줄(뎁스 없음) — 고정 강에 「고정값 + 관문 줄」. 크리스탈 = 회 · b · r / 포인트 = pts · per · 해금
       gates: {
         // 보고 15: 관문 5곳 전부 「앞 구간에서 캔 크리스탈」 줄 · 해금 = 관문 직전 강 도달(58 · 59강만 60강 도달 뒤 유지) · 1회 0.1%p
         g5859: { tiers: [58, 59], g: "g1", K: 145, per: 0.1, b: 2000, r: 1.0135, topReq: 60 },
         g7980: { tiers: [79, 80], g: "g2", K: 145, per: 0.1, b: 2000, r: 1.0065, topReq: 78 },
-        g8990: { tiers: [89, 90], g: "g3", K: 145, per: 0.1, b: 100, r: 1.0055, topReq: 88 }, // b 390 → 10 → 100(보고 15-2)
+        g8990: { tiers: [89, 90], g: "g3", K: 95, per: 0.1, b: 10000, r: 1.06, topReq: 88 }, // b 390 → 10 → 100(보고 15-2)
         g99: { tiers: [99], g: "g4", K: 95, per: 0.1, b: 1000, r: 1.0055, topReq: 98 }, // 종전 플레이어 23pt × 0.5 → 상급 크리스탈(상한 +11.5%p 불변)
         g100: { tiers: [100], g: "g4", K: 97, per: 0.1, b: 10000, r: 1.0055, topReq: 98 }, // 종전 단수 [39 × 0.2, 39 × 0.1](+11.7%p)
         g101: { tiers: [101], g: "g4", K: 98, per: 0.1, b: 10000, r: 1.0055, topReq: 98 } // 종전 숙련 59pt × 0.2(+11.8%p)
@@ -3768,7 +3770,7 @@
     const ATK_SEGS = [{ id: 1, from: 1, to: 59 }, { id: 60, from: 60, to: 80 }, { id: 81, from: 81, to: 90 }, { id: 91, from: 91, to: 101 }, { id: 102, from: 102, to: 112 }];
     const ATK_SEG_TUNING = {
       unlockTop: 30, // v6b: 1~59강 줄 해금 = 최고 도달 30강
-      player: { 1: [[4, 1.5], [14, 0.8], [72, 0.4], [160, 0.15]], 60: [[30, 0.8], [120, 0.4], [300, 0.15], [350, 0.08]], 81: [[100, 0.8], [400, 0.4], [480, 0.15], [800, 0.08]], 91: [[200, 0.8], [800, 0.4], [1000, 0.15], [1500, 0.08]], 102: [[500, 0.8], [5000, 0.4], [20000, 0.15], [31145, 0.08]] }, /* 12-16 T-12: 1~59강 5 · 2 · 1 · 0.5 → 2 · 1 · 0.5 · 0.2 · 60~ 2 · 1 · 0.5 · 0.2 → 1 · 0.5 · 0.2 · 0.1 (포인트 그대로) */ /* .230: 1,060 + 865(60~80강 줄 1,135 → 270) */ // 보고 10 개정(12-11) · 102강 4뎁스 = 잔여 흡수(10-2: −245) · 12-13 보고 17: 42,015 − 40,955(구간 강화 확률 줄 증가분) = 1,060
+      player: { 1: [[4, 1.5], [14, 0.8], [72, 0.4], [160, 0.15]], 60: [[30, 0.8], [120, 0.4], [300, 0.15], [350, 0.08]], 81: [[100, 0.8], [400, 0.4], [480, 0.15], [800, 0.08]], 91: [[200, 0.8], [800, 0.4], [1000, 0.15], [1500, 0.08]], 102: [[500, 0.8], [5000, 0.4], [20000, 0.15], [18045, 0.08]] /* .331: −13,100(81 · 91강 줄이 늘어난 만큼) */ }, /* 12-16 T-12: 1~59강 5 · 2 · 1 · 0.5 → 2 · 1 · 0.5 · 0.2 · 60~ 2 · 1 · 0.5 · 0.2 → 1 · 0.5 · 0.2 · 0.1 (포인트 그대로) */ /* .230: 1,060 + 865(60~80강 줄 1,135 → 270) */ // 보고 10 개정(12-11) · 102강 4뎁스 = 잔여 흡수(10-2: −245) · 12-13 보고 17: 42,015 − 40,955(구간 강화 확률 줄 증가분) = 1,060
       mastery: { 1: [[10, 0.8], [40, 0.4], [100, 0.15], [250, 0.08]], 60: [[20, 0.4], [80, 0.15], [300, 0.08], [2000, 0.04]], 81: [[50, 0.4], [300, 0.15], [1500, 0.08], [3000, 0.04]], 91: [[100, 0.4], [600, 0.15], [3000, 0.08], [6000, 0.04]], 102: [[400, 0.4], [4000, 0.15], [20000, 0.08], [164553, 0.04]] }, /* 12-16 T-12: 1~59강 2 · 1 · 0.5 · 0.2 → 1 · 0.5 · 0.2 · 0.1 · 60~ 1 · 0.5 · 0.2 · 0.1 → 0.5 · 0.2 · 0.1 · 0.05 */ /* .230: 126,998 + 5,900(8,400 → 2,500) */ // 12-13 보고 17: 179,078 − 52,080 = 126,998 // 10-2: +275pt만큼 −275(유한 합 500,000 유지 — 지시엔 없음 · 회신)
       dan: { 1: [[2, 4], [4, 1.5], [8, 0.8]], 60: [[4, 4], [8, 1.5], [16, 0.8]], 81: [[10, 4], [20, 1.5], [40, 0.8]], 91: [[20, 4], [40, 1.5], [80, 0.8]], /* 12-16 T-12: 10 · 5 · 2 → 5 · 2 · 1(102강 그대로) */ 102: [[1000, 0.15], [5000, 0.08], [20000, 0.04], [170811, 0.015]] }, /* .230: 159,401 + 520(860 → 340) */ // 12-13 보고 17: 171,421 − 12,020 = 159,401 · 12-12 보고 16 3항: 공격력(102~112강) 20 · 10 · 5 · 2 → 2 · 1 · 0.5 · 0.2 · // 10-2: −37
       // 크리스탈: 등급 → [구간, 회(K)] · 1회 +1%
@@ -7929,7 +7931,7 @@
       const prevTop = pl.top;
       pl.top = tier;
       const p = Math.round(Number(state.sca.playTimeSec) || 0);
-      pl.tiers[tier] = { p, t: progNowT(), b: progBonusMix(tier - 1) };
+      pl.tiers[tier] = { p, t: progNowT(), b: progBonusMix(tier - 1), l: state.sca.level || 1, d: state.sca.danLevel || 0, m: state.sca.masteryLevel || 1 }; // l · d · m = 도달 순간의 플레이어 Lv · 단수 · 숙련도(.331)
       // 퍼널 정체: 직전 최고 강이 유지된 구간(상위 3개)
       if (pl.st) {
         const from = pl.lt != null ? pl.lt : (pl.base ? Number(pl.base.p) || 0 : 0);
@@ -8118,6 +8120,7 @@
       for (const [k, v] of Object.entries(src.tiers || {})) if (v && typeof v === "object" && Number(k) >= 1) {
         const e = { p: num0(v.p), t: num0(v.t) };
         if (v.b && typeof v.b === "object") e.b = { o: +v.b.o || 0, s: +v.b.s || 0, g: +v.b.g || 0, c: +v.b.c || 0, pt: +v.b.pt || 0, mp: +v.b.mp || 0 };
+        for (const x of ["l", "d", "m"]) if (v[x] != null) e[x] = num0(v[x]);
         tiers[Math.floor(Number(k))] = e;
       }
       // 퍼널 확장 필드(없으면 빈 값 — 기존 기록에 얹는다)
@@ -9434,7 +9437,7 @@
     //  기존 줄(o) = 플레이어 · 단수 「강화 확률 (1~59강)」 — 1~59강 비고정 강만
     //  구간 줄(s[60|81|91|102]) = 세 갈래 포인트 줄 + 크리스탈 줄 — 그 구간 비고정 강만
     //  관문 줄(g[강]) = 고정 강에만(고정값 + 관문 줄). 42강은 관문 줄 없음
-    const ENH_SEG_PREV_LAST = { 43: 41, 60: 57, 81: 78, 91: 88, 102: 98 }; // 구간 시작 → 앞 구간 마지막 비고정 강(이 확률을 넘지 않게 자른다)
+    const ENH_SEG_PREV_LAST = { 43: 41, 60: 57, 81: 78, 91: 81, 102: 91 }; // 구간 시작 → 이 강의 확률을 넘지 않게 자른다(.331: 91~98강은 81강 · 102~109강은 91강 · 60 · 81강 구간은 앞 구간 마지막 비고정 강)
     function enhSegOf(tier) {
       return tier <= 42 ? 0 : tier <= 59 ? 43 : tier <= 80 ? 60 : tier <= 90 ? 81 : tier <= 101 ? 91 : 102;
     }
@@ -17217,6 +17220,66 @@
       setTimeout(() => { save(0); if (!outGameDefer("refundGreat", msg)) msg(); }, 1700);
       return n;
     }
+    // .331 옮기기: 지금 배분과 저장된 모든 프리셋에 같은 규칙 — 프리셋은 비우지 않는다
+    //  ① 새 횟수 · 새 한도를 넘은 몫은 전부 돌려줌
+    //  ② 플레이어 81 · 91강 줄: 뎁스 한도가 늘어 앞 뎁스가 덜 찬 상태가 됨 → 같은 줄의 포인트를 앞 뎁스부터 다시 채움(줄에 넣은 합은 그대로)
+    //  ③ 89 · 90강 줄: 넣은 크리스탈(옛 비용)로 새 비용을 감당하는 횟수까지만 남기고 나머지는 돌려줌
+    //  표시 = guides(옛 판도 그대로 두는 묶음)의 seg331 { 줄: 이 판이 마지막으로 저장한 횟수 } · segPts(옛 한도를 넘게 넣은 포인트). 옛 판에서 더 넣거나 초기화하고 와도 그 몫만 옛 비용으로 계산 → 공짜 횟수도 손해도 없음
+    const SEG331_OLD = { g8990: ["g3", 145, 100] }, SEG331_K = { g3: { enh81: 172 }, g4: { enh91: 202 } }, SEG331_P = { enh81_3: 1000, enh81_4: 1900, enh91_3: 1000, enh91_4: 1800 };
+    const seg331Num = (v) => Math.max(0, Math.floor(Number(v) || 0));
+    const seg331Over = (bag) => Object.entries(SEG331_P).reduce((a, [k, K]) => a + Math.max(0, seg331Num(bag && bag[k]) - K), 0);
+    const seg331Stamp = (sca) => ({ seg331: Object.fromEntries(Object.entries(SEG331_OLD).map(([k, [g]]) => [k, seg331Num(sca.crystalStats && sca.crystalStats[g] && sca.crystalStats[g][k])])), segPts: seg331Over(sca.stats) });
+    function seg331Cry(c, rec, once = true) { // c = { g1: { 줄: 횟수 }, … } — 고쳐 쓰고 등급별로 돌려줄 수를 돌려준다
+      const back = {}, add = (g, n) => { if (n > 0) back[g] = (back[g] || 0) + n; }, def = (g, k) => CRYSTAL_STAT_DEFS[g].find((d) => d.key === k);
+      if (!c || typeof c !== "object") return back;
+      for (const g of Object.keys(SEG331_K)) for (const [k, K0] of Object.entries(SEG331_K[g])) {
+        const bag = c[g], d = def(g, k), v = Math.min(K0, seg331Num(bag && bag[k]));
+        if (v > d.K) { add(g, crystalSpent(d, v) - crystalSpent(d, d.K)); bag[k] = d.K; }
+      }
+      if (once) for (const [k, [g, K0, b]] of Object.entries(SEG331_OLD)) {
+        const bag = c[g], d = def(g, k), old = { b, r: 1.0055 }, v = Math.min(K0, seg331Num(bag && bag[k])), n0 = Math.min(d.K, seg331Num(rec && rec[k]));
+        if (v === n0) continue;
+        const paid = v > n0 ? crystalSpent(d, n0) + crystalSpent(old, v) - crystalSpent(old, n0) : crystalSpent(old, v);
+        if (v < n0) add(g, crystalSpent(d, n0) - crystalSpent(old, n0)); // 옛 판에서 초기화: 옛 비용으로만 돌려받은 차액
+        let n = 0, used = 0;
+        while (n < d.K && used + crystalCost(d, n + 1) <= paid) used += crystalCost(d, ++n);
+        if (bag) bag[k] = n;
+        add(g, paid - used);
+      }
+      return back;
+    }
+    function seg331Pts(bag) { // 플레이어 배분 — 고쳐 쓰고 돌려줄 포인트를 돌려준다
+      if (!bag || typeof bag !== "object") return 0;
+      const cnt = (v) => Math.max(0, Math.floor(Number(v) || 0)); let back = 0;
+      for (const sg of [81, 91]) {
+        const ds = PLAYER_STAT_DEFS.filter((d) => d.seg === sg); let sum = ds.reduce((a, d) => a + cnt(bag[d.key]), 0);
+        if (!sum) continue;
+        for (const d of ds) { const v = Math.min(d.cap, sum); sum -= v; if (v || bag[d.key] != null) bag[d.key] = v; }
+        back += sum;
+      }
+      const d4 = PLAYER_STAT_DEFS.find((d) => d.key === "satk102_4"), v4 = cnt(bag.satk102_4);
+      if (v4 > d4.cap) { back += v4 - d4.cap; bag.satk102_4 = d4.cap; }
+      return back;
+    }
+    function seg331Migrate(sca) {
+      const G = (sca.guides = sca.guides && typeof sca.guides === "object" ? sca.guides : {}), rec = G.seg331 && typeof G.seg331 === "object" ? G.seg331 : null, num = seg331Num;
+      const cut = num(G.segPts) > 0 && seg331Over(sca.stats) === 0; // 다시 채우기 전에 본다
+      let pts = seg331Pts(sca.stats);
+      if (cut) { // 옛 판으로 열어 저장하면 옛 한도로 잘려 사라진다 → 레벨 기준 부족분까지만 돌려준다
+        const sum = Object.values(sca.stats || {}).reduce((a, v) => a + num(v), 0) + num(sca.statPoints) + pts;
+        pts += Math.min(num(G.segPts), Math.max(0, ((num(sca.level) || 1) - 1) * PLAYER_POINTS_PER_LEVEL - sum));
+      }
+      const cry = seg331Cry(sca.crystalStats, rec);
+      if (pts > 0) { sca.statPoints = num(sca.statPoints) + pts; t12Note.player += pts; }
+      for (const g of Object.keys(cry)) {
+        if (!sca.crystals || typeof sca.crystals !== "object") sca.crystals = {};
+        sca.crystals[g] = Math.min(CRYSTAL_MAX_COUNT, num(sca.crystals[g]) + cry[g]);
+        t12Note.cry[g] = (t12Note.cry[g] || 0) + cry[g];
+      }
+      if (pts > 0 || Object.keys(cry).length) t12Note.save = true;
+      if (Array.isArray(sca.presets)) for (const p of sca.presets) if (p && typeof p === "object") { seg331Pts(p.s && p.s.player); seg331Cry(p.c, null, !rec); }
+      Object.assign(G, seg331Stamp(sca));
+    }
     // 불러온 기록 정규화: 신규 필드 기본값, 숫자 검사, 상한 · 구 단수 스탯(1%/포인트) 포인트 환급
     function normalizeProgressFields() {
       const sca = state.sca;
@@ -17411,6 +17474,7 @@
         }
         sca.cryCostVer = CRY_COST_VER;
       }
+      seg331Migrate(sca); // .331(새 횟수 · 새 한도로 자르기 전)
       normalizeCrystalFields(sca); // 26-3 · 26-4
       // 12-16 T-12 B-5 추가: 관리자 재계산 요청(sca.respecReq = { stats, crystals, presets, at, by }) — 게임 공식으로 1회 수행 후 표시 삭제 · 즉시 저장
       adjRespecOnce(sca, t12Note, respecNote); // ADJ-CORE 훅: 부관 버전 첫 접속 1회 일괄 초기화(포인트 · 크리스탈 줄 전액 반환 · 프리셋 배분 비움)
@@ -19686,7 +19750,7 @@
           stats: { ...state.sca.stats },
           danStats: { ...state.sca.danStats },
           masteryStats: { ...state.sca.masteryStats },
-          guides: { ...(state.sca.guides || {}), msBoss: msBossInvested(state.sca.masteryStats) }, // 지시서 52(greatOffRefund)
+          guides: { ...(state.sca.guides || {}), msBoss: msBossInvested(state.sca.masteryStats), ...seg331Stamp(state.sca) }, // 지시서 52(greatOffRefund)
           buffs: { ...state.sca.buffs },
           cards: JSON.parse(JSON.stringify(state.sca.cards || {})),
           runes: JSON.parse(JSON.stringify(state.sca.runes || {})),
@@ -35034,7 +35098,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-26.330";
+    const BUILD_ID = "2026-12-26.331";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
