@@ -1712,9 +1712,10 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
     // 12-12 기획 진단(r17 보류): 계정 저장본 JSON 받기 — 목록에 이미 읽어 둔 값 그대로(서버 쓰기 없음) · 밸런스 DPS 분해 도구 입력
-    window.downloadAccountSave = (uid) => {
+    window.downloadAccountSave = async (uid) => {
       const a = accounts.find((x) => x.uid === uid);
       if (!a || !a.save) return alert("저장본이 없습니다.");
+      if (!(await dialog("저장본", "Mac에 파일이 저장됩니다", "저장"))) return;
       const out = { uid: a.uid, nickname: a.nickname, level: a.level, danLevel: a.danLevel, masteryLevel: a.masteryLevel, topTier: a.topTier, playTimeSec: a.playTimeSec, updatedAt: a.updatedAt, save: a.save };
       downloadText(`save_${String(a.nickname || a.uid).replace(/[^\w가-힣-]/g, "_")}_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(out), "application/json");
     };
@@ -2451,32 +2452,31 @@
       return save;
     }
     // === ROLLBACK END ===
-    const rbDownload = (a, d, tag) => downloadText(`save_${String(a.nickname || a.uid).replace(/[^\w가-힣-]/g, "_")}_${tag}_${new Date(Date.now() + 32400000).toISOString().slice(0, 19).replace(/[T:]/g, "-")}.json`, JSON.stringify({ uid: a.uid, nickname: a.nickname, level: d.level, danLevel: d.danLevel, masteryLevel: d.masteryLevel, topTier: d.topTier, playTimeSec: d.playTimeSec, updatedAt: d.updatedAt, save: d.save }), "application/json");
     async function rollbackAccount(a) {
       try {
         const fresh = await getDoc(doc(db, "users", a.uid));
         const d = fresh.exists() ? fresh.data() : null;
         if (!d || !d.save) return alert("저장본이 없습니다.");
-        const st = { got: false }, n0 = (v) => Math.round(v).toLocaleString();
+        const n0 = (v) => Math.round(v).toLocaleString();
         const p = dialog("강 되돌리기", `<div><b class="text-amber-300">${esc(a.nickname)}</b> (${esc(a.loginId)}) · 지금 최고 ${rollbackPreview(d.save, 999).top}강</div>
           <label class="flex items-center gap-2 text-xs">목표 강 <input id="rb-n" class="inp w-24" type="number" min="1" max="111" step="1" /></label>
           <div class="text-xs font-bold text-slate-200">회수할 크리스탈 <span class="font-normal text-slate-500">(보유 + 지금 넣은 것 + 모든 프리셋)</span></div>
           <div class="flex flex-col gap-1 text-xs">${RB_GRADES.map(([g, n]) => { const c = rollbackPreview(d.save, 999).cry[g]; return `<label class="flex items-center gap-2"><input type="checkbox" class="rb-g" value="${g}" /><span>${n} <b>${n0(c.have + c.put)}</b><span class="text-slate-500"> (보유 ${n0(c.have)} · 넣은 것 ${n0(c.put)})</span></span></label>`; }).join("")}</div>
           <div id="rb-sum" class="text-xs text-rose-300 font-bold" style="white-space:normal"></div>
           <div class="text-[11px] text-slate-400" style="white-space:normal">목표보다 높은 강의 유닛 · 도달 기록을 지우고, 목표 강부터 자동 강화 · 자동 정화를 끕니다. 레벨 · 단수 · 숙련도 · 크레딧 · 카드 · 펫 · 상자 · 지휘관 장비는 그대로입니다. 접속 중인 게임은 바로 다시 불러옵니다.</div>
-          <button type="button" id="rb-save" class="btn bg-slate-700 text-slate-100">저장본 내려받기</button>`, "되돌리기", "bg-rose-700");
+          <label class="flex items-center gap-2 text-xs font-bold text-slate-100"><input type="checkbox" id="rb-bak" /><span>저장소에 백업했음</span></label>`, "되돌리기", "bg-rose-700");
         const nOf = () => { const v = Number($("rb-n").value); return Number.isInteger(v) && v >= 1 && v <= 111 ? v : 0; }, gOf = () => [...document.querySelectorAll(".rb-g:checked")].map((c) => c.value);
         const draw = () => {
           const N = nOf(), pv = N ? rollbackPreview(d.save, N) : null, g = gOf();
-          $("rb-sum").textContent = !N ? "목표 강을 넣으세요." : `${pv.top}강 → ${Math.min(pv.top, N)}강 · 유닛 ${n0(pv.units)}기 회수(사냥터 ${n0(pv.hunt)}기)${RB_GRADES.filter(([k]) => g.includes(k)).map(([k, n]) => ` · ${n} ${n0(pv.cry[k].have + pv.cry[k].put)}개`).join("")}${st.got ? "" : " — 저장본을 먼저 내려받으세요."}`;
-          $("dlg-ok").disabled = !(N && st.got); $("dlg-ok").style.opacity = $("dlg-ok").disabled ? ".4" : "";
+          $("rb-sum").textContent = !N ? "목표 강을 넣으세요." : `${pv.top}강 → ${Math.min(pv.top, N)}강 · 유닛 ${n0(pv.units)}기 회수(사냥터 ${n0(pv.hunt)}기)${RB_GRADES.filter(([k]) => g.includes(k)).map(([k, n]) => ` · ${n} ${n0(pv.cry[k].have + pv.cry[k].put)}개`).join("")}${$("rb-bak").checked ? "" : " — 저장소에 백업한 뒤 체크하세요."}`;
+          $("dlg-ok").disabled = !(N && $("rb-bak").checked); $("dlg-ok").style.opacity = $("dlg-ok").disabled ? ".4" : "";
         };
         $("rb-n").oninput = draw; document.querySelectorAll(".rb-g").forEach((c) => { c.onchange = draw; });
-        $("rb-save").onclick = () => { rbDownload(a, d, "되돌리기전"); st.got = true; draw(); };
+        $("rb-bak").onchange = draw;
         draw();
-        const ok = await p, N = nOf(), grades = gOf();
+        const ok = await p, N = nOf(), grades = gOf(), bak = $("rb-bak").checked;
         $("dlg-ok").disabled = false; $("dlg-ok").style.opacity = "";
-        if (!ok || !N || !st.got) return;
+        if (!ok || !N || !bak) return;
         let pre = null, out = null;
         await runTransaction(db, async (tx) => { // 창을 연 뒤 게임이 저장했을 수 있으니 지금 저장본에 다시 계산한다
           const ref = doc(db, "users", a.uid), cur = await tx.get(ref);
@@ -2485,7 +2485,6 @@
           tx.update(ref, { save: out, adminRev: increment(1), updatedAt: Date.now(), topTier: Math.min(rbNum(pre.topTier) || N, N) });
         });
         editWrites += 1;
-        if ((pre.save.savedAt || 0) !== (d.save.savedAt || 0)) rbDownload(a, pre, "되돌리기직전"); // 그사이 저장된 것이 있으면 실행 직전 저장본도 남긴다
         await loadAccounts();
         const pv = rollbackPreview(pre.save, N);
         await dialog("강 되돌리기 결과", `${pv.top}강 → ${Math.min(pv.top, N)}강 · 유닛 ${n0(pv.units)}기 회수${RB_GRADES.filter(([k]) => grades.includes(k)).map(([k, n]) => ` · ${n} ${n0(pv.cry[k].have + pv.cry[k].put)}개`).join("")}`, "확인");

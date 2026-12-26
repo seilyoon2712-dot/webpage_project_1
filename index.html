@@ -808,6 +808,8 @@
     #btn-gear.is-full .gg-full { display: block; } #btn-gear.is-full .gg-bar { visibility: hidden; }
     #btn-gear .icon-reddot { display: none; } #btn-gear.is-on .icon-reddot { display: block; }
     #btn-gear .gg-t8, #btn-gear .gg-t10 { width: 0; height: 0; }
+    #btn-gear.is-hit:not(.is-draw) .gg-in { animation: ggHit .34s ease-out; } @keyframes ggHit { 0% { transform: none; } 30% { transform: scale(1.16, 1.1); } 65% { transform: scale(.96, .98); } 100% { transform: none; } }
+    #btn-gear.is-hit .gg-bar { box-shadow: 0 0 0 1px #000, 0 0 0 2px #a8f4ff; }
     #btn-gear.is-draw .gg-glow { background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 85%, #fff), color-mix(in srgb, var(--c) 45%, transparent) 55%, transparent); animation: ggDGlow 1s linear forwards; }
     #btn-gear.is-draw .gg-in { animation: ggDIn 1s linear forwards; } #btn-gear.is-draw .gg-tint { animation: ggDTint 1s linear forwards; } #btn-gear.is-draw .gg-ghost { animation: ggDGhost 1s linear forwards; } #btn-gear.is-draw .gg-real { animation: ggDReal 1s linear forwards; } #btn-gear.is-draw .gg-flash { animation: ggDFlash 1s linear forwards; }
     #btn-gear.is-draw .gg-bits > i { animation: ggDBit 1s linear forwards; } #btn-gear.is-draw .gg-spark > i { animation: ggDSpark 1s linear forwards; } #btn-gear.is-draw .gg-t8 { animation: ggT8 .8s linear; } #btn-gear.is-draw .gg-t10 { animation: ggT10 1s linear; }
@@ -821,7 +823,6 @@
     @keyframes ggDBit { 0% { opacity: 1; transform: translate(var(--x), 32px); } 18% { opacity: 1; } 21%, 100% { opacity: 0; transform: none; } }
     @keyframes ggDSpark { 0%, 79% { opacity: 0; transform: none; } 82% { opacity: 1; } 100% { opacity: .15; transform: translate(var(--x), var(--y)); } }
     #btn-gear.is-hold *, #gear-result.is-hold { animation-play-state: paused !important; }
-    .gg-trail { position: fixed; left: -4px; top: -4px; width: 8px; height: 8px; z-index: 40; pointer-events: none; background: #a8f4ff; box-shadow: 0 0 6px 2px #2cc4ec; }
     #gear-result { z-index: 12; width: 214px; padding: 10px; background: #0b1128; box-shadow: 0 0 0 2px #04060f, inset 0 0 0 2px #35427c; color: #e6ecff; }
     #gear-result.is-live { animation: grIn .18s ease-out, grOut .25s linear calc(var(--life, 3s) - .25s) forwards; } @keyframes grIn { from { opacity: 0; transform: translateY(-6px); } } @keyframes grOut { to { opacity: 0; } }
     #gear-result::before { content: ""; position: absolute; left: var(--ax, 22px); top: -8px; border: 8px solid transparent; border-top: 0; border-bottom-color: #35427c; }
@@ -1531,15 +1532,20 @@
     .cr-cell { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 3px 7px; border: 0 solid transparent; border-image: url(assets/rot/ui/cell.png) 6 fill / 12px; color: #c9d3f2; font-size: 12px; font-weight: 800; line-height: 1.1; }
     .cr-cell.is-done { border-image-source: url(assets/rot/ui/cell_on.png); color: #ffe08a; } .cr-cell.is-now { box-shadow: 0 0 0 2px #ffe08a, 0 0 14px 3px rgba(255, 214, 110, 0.6); } .is-stop .cr-cell { filter: grayscale(1) brightness(0.62); }
     .cr-cell > em { position: absolute; right: -3px; top: -6px; width: 20px; height: 20px; border-radius: 50%; background: #1f7a52; box-shadow: 0 0 0 2px #04060f; display: grid; place-items: center; }
-    .cr-its { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 7px; min-width: 0; } .cr-its > i, .cr-lose > i { display: inline-flex; align-items: center; gap: 2px; font-style: normal; font-size: 14px; font-weight: 900; color: #fff; } .cr-its svg, .cr-its img { width: 20px; height: 20px; }
-    .cr-held { z-index: 2; left: 50%; top: var(--hy); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100% - 12px); padding: 6px 14px; border: 0 solid transparent; border-image: url(assets/rot/ui/cell.png) 6 fill / 12px; font-size: 13px; font-weight: 800; line-height: 1.15; color: #ffe08a; white-space: nowrap; pointer-events: none; } .cr-held > .cr-its { flex-wrap: nowrap; } .cr-held > b { color: #ff9d9d; font-size: 12px; } .cr-held:empty { display: none; }
+    #choice-stage .cr-box { display: block; flex: none; width: 72px; height: 60px; } .cr-cell > .cr-box { margin: -14px 0 -4px; } .cr-b0 { --dy: -12px; } .cr-b1 { --dy: -8px; } .cr-b2 { --dy: -4px; } .cr-held > .cr-box, .cr-card > .cr-box { transform: translateY(var(--dy)); } .is-stop .cr-cell > .cr-box { opacity: 0; } .is-live.is-stop .cr-cell > .cr-box { animation: crGone 0.55s 0.35s ease-in both; }
+    .cr-lost { z-index: 3; left: var(--gx); top: var(--gy); width: 144px; height: 120px; margin: -60px -72px; pointer-events: none; } #choice-stage .cr-lost > .cr-box { width: 144px; height: 120px; opacity: 0; } .is-live > .cr-lost > .cr-box { animation: crGone 0.8s 0.45s ease-in both; } @keyframes crGone { 0% { opacity: 1; transform: none; filter: none; } 35% { opacity: 1; transform: none; filter: grayscale(1) brightness(0.8); } 100% { opacity: 0; transform: translateY(12px) scale(0.86); filter: grayscale(1) brightness(0.45); } }
+    .cr-held { z-index: 2; left: 50%; top: var(--hy); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100% - 12px); padding: 6px 14px; border: 0 solid transparent; border-image: url(assets/rot/ui/cell.png) 6 fill / 12px; font-size: 13px; font-weight: 800; line-height: 1.15; color: #ffe08a; white-space: nowrap; pointer-events: none; }  #choice-stage .cr-held > .cr-box { margin: -14px -8px; } .cr-held > b { color: #ff9d9d; font-size: 12px; } .cr-held:empty { display: none; }
     .cr-lab { z-index: 3; left: 50%; top: var(--ly); transform: translate(-50%, -50%); padding: 6px 18px; border: 0 solid transparent; border-image: url(assets/rot/ui/cell.png) 6 fill / 12px; font-size: 18px; font-weight: 900; line-height: 1.25; white-space: nowrap; color: #c8fbff; text-shadow: 0 2px 0 #04060f; pointer-events: none; } .cr-lab:empty { display: none; } .is-stop > .cr-lab { color: #ffb9b9; } .is-clear > .cr-lab { color: #ffe08a; border-image-source: url(assets/rot/ui/cell_on.png); }
     .cr-cards { z-index: 2; left: 6px; right: 6px; bottom: 8px; height: 126px; display: flex; gap: 6px; pointer-events: none; } .is-land > .cr-cards { bottom: 6px; height: 100px; } .cr-cards:empty { display: none; }
     .cr-card { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 8px 6px 9px; border: 0 solid transparent; border-image: url(assets/rot/ui/cell.png) 6 fill / 12px; text-align: center; font-size: 13px; font-weight: 800; line-height: 1.15; color: #c9d3f2; text-wrap: balance; } .cr-card:first-child { border-image-source: url(assets/rot/ui/cell_on.png); color: #ffe08a; }
-    .cr-card > .cr-its { max-width: 150px; gap: 3px 9px; } .cr-card > .cr-its svg, .cr-card > .cr-its img { width: 26px; height: 26px; } .cr-card > .cr-its > i { font-size: 18px; } .cr-keep { color: #9ff0b6; font-size: 12px; } .cr-lose { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1px 3px; color: #ff9d9d; font-size: 12px; } .cr-lose > i { font-size: 13px; color: #ff9d9d; gap: 1px; } .cr-lose svg, .cr-lose img { width: 16px; height: 16px; }
-    .is-land .cr-card { gap: 3px; padding: 7px 5px; } .is-land .cr-card > .cr-its { max-width: 130px; } .is-land .cr-card > .cr-its svg, .is-land .cr-card > .cr-its img { width: 21px; height: 21px; } .is-land .cr-card > .cr-its > i { font-size: 15px; }
+    .cr-keep { color: #9ff0b6; font-size: 12px; } .cr-lose { color: #ff9d9d; font-size: 12px; } .cr-card > .cr-box { margin: 2px 0 -6px; }
+    .is-land .cr-card { gap: 3px; padding: 7px 5px; } .is-land .cr-card > .cr-box { margin: -2px 0 -8px; }
     .cr-win { z-index: 4; left: 50%; top: var(--wy); width: 0; height: 0; pointer-events: none; } .cr-win:empty { display: none; } .cr-win > * { position: absolute; }
     #choice-stage .cr-win .wh-chips { display: flex; flex-wrap: wrap; justify-content: center; } .cr-win .wh-chips > span { width: calc((var(--w) - (var(--c) - 1) * 6px) / var(--c)); gap: 5px; padding-right: 6px; } .cr-win .wh-chips img, .cr-win .wh-chips svg { width: 28px; height: 28px; } .is-land .cr-win .wh-chips > span { min-height: 47px; padding-top: 6px; padding-bottom: 5px; } .is-many .cr-win .wh-chips { gap: 4px 6px; } .is-many .cr-win .wh-chips > span { min-height: 42px; padding: 5px 5px 4px; } .is-many .cr-win .wh-chips > span > span { font-size: 12px; gap: 1px; } .is-many .cr-win .wh-chips b { font-size: 16px; } .is-many .cr-win .wh-chips svg, .is-many .cr-win .wh-chips img { width: 24px; height: 24px; }
+    .cr-win > .sp-box { left: calc(var(--bx) * -0.6); top: calc(var(--bx) * -0.5); width: calc(var(--bx) * 1.2); height: var(--bx); } #choice-stage .cr-win > .sp-box > .cr-box { position: absolute; inset: 0; width: 100%; height: 100%; animation: none; } .cr-win > .sp-box > .cr-box:first-child { opacity: 0; } .cr-win > .sp-box.is-tmp { opacity: 0; }
+    .is-live .cr-win > .sp-box > .cr-box:first-child { animation: crShake 0.62s linear both !important; } .is-live .cr-win > .sp-box > .cr-box + .cr-box { animation: crOpen 0.34s 0.62s cubic-bezier(0.3, 1.4, 0.5, 1) both !important; } .is-live .cr-win > .sp-box.is-tmp { animation: crTmp 1s linear both; }
+    @keyframes crShake { 0%, 100% { opacity: 1; transform: none; } 15%, 45%, 75% { opacity: 1; transform: translate(-2px, 0) scale(1.02, 0.98); } 30%, 60%, 90% { opacity: 1; transform: translate(2px, -2px) scale(0.99, 1.02); } } @keyframes crOpen { from { opacity: 0; transform: scale(0.94, 0.8); filter: brightness(2); } 40% { opacity: 1; } } @keyframes crTmp { 0%, 82% { opacity: 1; } 100% { opacity: 0; } }
+    .is-live .cr-win > .wh-ray { animation-delay: 0.62s, 0s; } .is-live .cr-win > .sp-lab { animation-delay: 0.7s; } .is-live .cr-win .wh-chips > span { animation-delay: calc(1.04s + var(--i) * 0.09s); }
     .cr-flash { z-index: 5; inset: 0; background: radial-gradient(circle at 50% 55%, #f2fff4, rgba(150, 240, 225, 0.92) 60%, rgba(60, 150, 150, 0.9)); opacity: 0; pointer-events: none; }
     .cr-dust { left: 0; top: 0; width: 34px; height: 18px; margin: -9px -17px; background: radial-gradient(closest-side, rgba(190, 200, 190, 0.95), transparent); opacity: 0; pointer-events: none; }
     #choice-btns { flex: none; display: flex; gap: 8px; } #choice-btns.hidden { display: none; } #choice-btns > button { flex: 1; min-width: 0; min-height: 52px; } @media (min-aspect-ratio: 1/1) { #choice-btns { grid-column: 1; flex-direction: column; gap: 6px; } #choice-btns > button { flex: none; } #choice-btns.is-two > button { min-height: 46px; } }
@@ -7179,17 +7185,13 @@
       { kind: "gold", w: 5, grade: 2, icon: "trophy", key: "supply.grade.gold", label: "황금", units: { n: 3, d: 4 }, boxes: { n: 8, high: 13 } }
     ];
     // 지시서 64 §1: 이벤트 결과에 함께 주는 펫 코어 · 맵 조각(피스 분량) — 게임 지급 · 봇(opts.evCore) · 결과 화면이 이 표 하나를 읽는다
-    //  돌림판 = 버프 시간(분) · 티켓 칸 · 최고 칸 / 구슬 찾기 = 보상 % · 크레딧 칸 / 보급 = 등급 / 갈림길 = 멈춘 단계 0~2 / 현상수배 = 나온 상자 수. 없는 자리 = 없음
+    //  보급 = 등급 / 갈림길 = 멈춘 단계 0~2. 돌림판 · 구슬 찾기 · 현상수배는 펫 코어를 주지 않는다(사용자 12-26)
     //  「펫 코어 드랍 확률」 효과는 곱하지 않는다(사냥 · 파티 보스 드랍 전용)
     const EV_BONUS = {
-      roulette: { 2: { core: 1 }, 3: { core: 2 }, 5: { core: 3 }, crTicket: { core: 1 }, jackpot: { core: 10 } },
-      shell: { 50: { core: 1 }, [SHELL_GOLD_REWARD]: { core: 3 }, cr1: { core: 2 }, cr2: { core: 2 } },
       supply: { normal: { core: 1 }, high: { core: 2 }, gold: { core: 5, piece: 3 } },
-      choice: { 0: { core: 1 }, 1: { core: 3 }, 2: { core: 8, piece: 3 } },
-      bounty: { 3: { core: 1 } }
+      choice: { 0: { core: 1 }, 1: { core: 3 }, 2: { core: 8, piece: 3 } }
     };
     const evBonus = (ev, key) => EV_BONUS[ev][key] || {};
-    const rouletteBonusKey = (c) => (c.type === "jackpot" || c.type === "crTicket" ? c.type : c.min);
     const SUPPLY_BY_KIND = Object.fromEntries(SUPPLY_TABLE.map((r) => [r.kind, r]));
     const SUPPLY_ROWS = SUPPLY_TABLE.map((r) => [r.kind, r.w]);
     const BUFF_MULT = 3;
@@ -8369,7 +8371,6 @@
       for (const it of items) (it.type === "petCore" ? addPetCore : addMapPieces)(it.amount, ev);
       return items;
     }
-    const evBonusIcon = (type, s) => (type === "petCore" ? petCoreIconSvg(s) : mapPieceIconSvg(s));
     function mapPieceQty(stage) {
       const P = DT.piece, st = Math.max(1, stage | 0);
       return Math.round(Math.pow(MAP_TUNING.qtyBase, Math.min(st, P.qtyKnee) - 1) * Math.pow(P.lateQtyBase, Math.max(0, st - P.qtyKnee)));
@@ -11945,7 +11946,7 @@
         rows.map(([v, w]) => {
           const pct = (w / tot) * 100, top = shellIsTop(v), off = shellIsCr(v) && capped;
           return `<div class="px-2 py-1.5 ${top ? "rounded-lg bg-amber-500/10" : ""}">
-            <div class="flex items-center justify-between gap-2 text-xs font-bold ${top ? "text-amber-200" : "text-slate-100"}"><span class="inline-flex items-center gap-2">${rewCell(v)}${evBonusItems("shell", v).map((it) => `<span class="inline-flex items-center gap-0.5">${evBonusIcon(it.type, 16)}${it.amount}</span>`).join("")}</span><span class="font-mono tabular-nums ${off ? "text-slate-500" : ""}">${fmtPct(pct)}</span></div>
+            <div class="flex items-center justify-between gap-2 text-xs font-bold ${top ? "text-amber-200" : "text-slate-100"}">${rewCell(v)}<span class="font-mono tabular-nums ${off ? "text-slate-500" : ""}">${fmtPct(pct)}</span></div>
           </div>`;
         }).join("") +
         `</div><ul class="mt-2.5 space-y-1 text-[11px] text-slate-400 leading-snug list-disc pl-4"><li>${L("orbfind.odds_note1", "고른 컵의 보상을 위 확률로 정합니다.")}</li>${shellMaxed() ? "" : `<li>${L("orbfind.odds_note2", "경험치는 현재 레벨 필요 경험치 대비입니다.")}</li>`}<li>${L("orbfind.odds_note3", "크레딧은 하루 {cap}개까지 나오며, 다 받은 날은 0%입니다(한국 시각 자정에 초기화).", { cap: SHELL_CR_DAY_CAP })}</li></ul>`;
@@ -12990,7 +12991,7 @@
     const GEAR_FIX_COST = [3, 3, 6, 6, 12, 20, 30], GEAR_FIX_MAX = 2; // 복구 크레딧 · 장비마다 횟수
     const GEAR_DIS_CORE = [1, 1, 2, 2, 3, 4, 5], GEAR_DIS_BACK = 80; // 분해 코어 · 강화에 쓴 코어를 돌려주는 %
     const GEAR_BAG = { base: 50, max: 200, step: 5, cr: 2 };
-    const GEAR_GAUGE_MAX = 20, GEAR_FROM_STAGE = 6;
+    const GEAR_GAUGE_MAX = 20, GEAR_FROM_STAGE = 6, GEAR_PIECES = 20; // 1칸 = 조각 20개
     // 단계(6~35) → 게이지 1칸 · 코어 1개(평균)에 걸리는 초. 최대 단계가 늘면 이 표에 줄을 더한다(표를 넘는 단계 = 마지막 값)
     const GEAR_GAUGE_SEC = [1500, 1457, 1413, 1370, 1326, 1283, 1239, 1196, 1152, 1109, 1066, 1022, 979, 935, 892, 848, 805, 761, 718, 674, 631, 588, 544, 501, 457, 414, 370, 327, 283, 240];
     const GEAR_CORE_SEC = [480, 466, 451, 437, 422, 408, 393, 379, 364, 350, 335, 321, 306, 292, 277, 263, 248, 234, 219, 205, 190, 176, 161, 147, 132, 118, 103, 89, 74, 60];
@@ -13202,12 +13203,19 @@
       if (G.on) return;
       G.on = true; gearChanged(); scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
     }
-    function gearTick(dt, hunters, dps, d) { // 접속 중 사냥(개인 보스 · 일일 보스 · 단수 허수아비 제외). 코어는 평균이 표와 같은 확률
+    function gearTick(dt, hunters, dps, d) { // 접속 중 사냥(개인 보스 · 일일 보스 · 단수 허수아비 제외). 게이지(1/20칸 조각) · 코어 모두 평균이 표와 같은 확률
       if (state.personalBoss || !gearStageOk(d) || !huntCanEarn(d, hunters, dps)) return;
       const G = gearBag();
       if (!G.on) { if (dps - dummyDefense(d) >= 1) gearUnlock(); else return; }
-      gearFill(G, dt, d.stage);
-      if (rand01() < dt / gearSecOf(GEAR_CORE_SEC, d.stage)) { G.core++; gearRev++; markJournalDirty(); }
+      if (G.gz < GEAR_GAUGE_MAX) {
+        const p = (dt * GEAR_PIECES) / gearSecOf(GEAR_GAUGE_SEC, d.stage), n = Math.floor(p) + (rand01() < p % 1 ? 1 : 0); // 한 번에 긴 시간이 들어와도 평균 그대로
+        if (n) {
+          const was = G.gz; G.gz = Math.min(GEAR_GAUGE_MAX, Math.round((was + n / GEAR_PIECES) * 1e6) / 1e6); // 반올림 = 20번 더해 0.99999…가 되지 않게
+          if (Math.floor(G.gz) !== Math.floor(was)) gearRev++;
+          markJournalDirty(); gxGain("gearPiece", G.gz - was);
+        }
+      }
+      if (rand01() < dt / gearSecOf(GEAR_CORE_SEC, d.stage)) { G.core++; gearRev++; markJournalDirty(); gxGain("gearCore", 1); }
     }
     function gearFill(G, sec, stage) {
       const was = Math.floor(G.gz);
@@ -14721,6 +14729,7 @@
 
     // ── 아이템 아이콘(기존 SVG를 그림으로 바꿔 캐시) · 획득처
     const dropIconCache = new Map();
+    const DROP_GEAR_ART = { gearPiece: ["piece", "#4fcbf5"], gearCore: ["core", "#ffb347"] }; // [그림, 트레일 색]
     function dropIconSvg(id) {
       const it = INVENTORY_ITEMS[id], def = REWARD_ITEM_DEFS[id];
       return it ? it.icon(32) : def && typeof def.icon === "string" ? def.icon : "";
@@ -14729,9 +14738,10 @@
       const box = BOX_ART.indexOf(/^box_/.test(id) ? (id === "box_spec" ? "mystery" : id.slice(4)) : ""), D = Math.min(2, devicePixelRatio || 1), W = Math.round(px * D), art = box < 0 ? ITEM_ART.indexOf(id === "gold" ? "coin" : id) : -1, key = box < 0 && art < 0 ? id : `${id}|${W}`; // 드롭 층은 2배까지만 그린다
       let e = dropIconCache.get(key);
       if (e) return e;
-      const svg = box < 0 && art < 0 ? dropIconSvg(id) : "";
+      const gf = DROP_GEAR_ART[id], svg = box < 0 && art < 0 && !gf ? dropIconSvg(id) : "";
       e = { img: null, ok: false };
-      if (box >= 0 || art >= 0) { // 상자 · 재화는 한 장짜리 그림에서 잘라 쓴다(캔버스에 그리는 SVG 안에서는 바깥 그림이 안 열린다)
+      if (gf) { e.img = new Image(); e.img.onload = () => { e.ok = true; }; e.img.src = `assets/gear/${gf[0]}.png`; } // 장비 게이지 조각 · 장비 코어
+      else if (box >= 0 || art >= 0) { // 상자 · 재화는 한 장짜리 그림에서 잘라 쓴다(캔버스에 그리는 SVG 안에서는 바깥 그림이 안 열린다)
         const at = Math.max(box, art), n = (art < 0 ? boxPx : itemPx)(W / devicePixelRatio), sh = boxFile(art < 0 ? (n ? `p${n}` : BOX_ART[box]) : `drop/${n ? `s${n}` : ITEM_ART[art]}`), img = (e.img = new Image()); img.onload = () => { e.ok = true; };
         const cut = () => { const c = document.createElement("canvas"), g = c.getContext("2d"), z = sh.naturalWidth / 84; c.width = c.height = W; g.imageSmoothingQuality = "high"; g.drawImage(sh, ...(n ? [at * (n + 2), 0, n, n] : (art < 0 ? boxCrop(BOX_ART[box]) : [0, 0, 84, 84]).map((v) => v * z)), 0, 0, W, W); img.src = c.toDataURL(); };
         if (sh.complete && sh.naturalWidth) cut(); else sh.addEventListener("load", cut, { once: true });
@@ -14747,13 +14757,14 @@
     function dropItemColor(id) {
       const it = INVENTORY_ITEMS[id];
       if (it && it.color) return it.color;
+      if (DROP_GEAR_ART[id]) return DROP_GEAR_ART[id][1];
       if (id === "petCore") return "#a5b4fc";
       if (id === "mapPiece") return "#fbbf24";
       if (/^crystal_/.test(id)) return "#67e8f9";
       return "#fde68a";
     }
     // 36-3: 인벤토리 아이템은 전부 인벤토리 버튼 · 팝업 특수 재화만 따로(카드 · 룬 → 뽑기 버튼, 크레딧 → 상단 CR)
-    const DROPFX_DEST_EL = { inv: "btn-inv", gacha: "btn-gacha", credits: "hud-credits" };
+    const DROPFX_DEST_EL = { inv: "btn-inv", gacha: "btn-gacha", credits: "hud-credits", gear: "btn-gear" };
     function dropFxDestEl(dest) {
       return document.getElementById(DROPFX_DEST_EL[dest] || DROPFX_DEST_EL.inv);
     }
@@ -14771,6 +14782,7 @@
       if (f.hit) return;
       f.hit = true;
       dropFxStats.itemHit++;
+      if (f.dest === "gear") { gxLand(); return; } // 수정구는 자기 반응(막대가 차고 한 번 커짐)
       dropFxFlashDest(f.dest);
     }
     function dropFxFlashDest(dest) {
@@ -14909,6 +14921,7 @@
       f.id = it.id;
       f.dest = it.dest;
       f.src = it.src || "";
+      f.from = it; // 게이지 조각: 아직 닿지 않은 양(gxShown)
       f.color = dropItemColor(it.id);
       f.bend = (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.22); // 좌 · 우 휘어짐 랜덤
       f.trail = [];
@@ -14928,7 +14941,7 @@
           acc.amt = 0;
         }
       }
-      dropFxQueue = dropFxQueue.filter((it) => it.view === dropFxView());
+      dropFxQueue = dropFxQueue.filter((it) => it.view === dropFxView() && (it.dest !== "gear" || gxBtnOn()));
       while (dropFxQueue.length && dropFxList.filter((f) => f.kind === "item").length < DROPFX_ITEM_MAX && now >= dropFxNextItemAt) { // 12-11: 골드 개수와 무관
         const it = dropFxQueue.shift();
         try { dropFxLaunchItem(it); } catch (e) { dropFxErr(`launch ${it && it.id}`, e); }
@@ -14963,11 +14976,11 @@
     function dropFxSrcStat(src) {
       return dropFxStats.src[src] || (dropFxStats.src[src] = { h: 0, e: 0 });
     }
-    function dropFxEnqueue(id, dest, view, o, src) {
+    function dropFxEnqueue(id, dest, view, o, src, n) {
       const now = dropFxNow(), key = `${src}|${id}`;
       if (now - (dropFxKindAt.get(key) || -9) < DROPFX_KIND_GAP) return; // 같은 출처 · 같은 종류는 0.4초에 1개
       dropFxKindAt.set(key, now);
-      dropFxQueue.push({ id, dest, view, o, src });
+      dropFxQueue.push({ id, dest, view, o, src, n, at: now });
       dropFxStats.itemQueued++;
       dropFxEnsureLoop();
     }
@@ -15021,7 +15034,7 @@
         r = getDummyRadius(p.idx);
       }
       if (view !== cur) { dropFxStats.itemDropped++; dropFxDbg(`생략 ${id} (보는 화면 ${cur})`); return; }
-      dropFxEnqueue(id, dest, view, dropFxOrigin(p.x, p.y, r), kind);
+      dropFxEnqueue(id, dest, view, dropFxOrigin(p.x, p.y, r), kind, n);
     }
     // 보급 투하: 캡슐이 땅에 닿는 순간 그 자리에서(종전 launchBoxTrails 아이템 줄을 대신한다 · 유닛 낙하 연출은 그대로)
     function dropFxSupplyBurst(items, wx, wy) {
@@ -15157,6 +15170,7 @@
       const now = dropFxNow(), view = dropFxView();
       dropFxList = dropFxList.filter((f) => {
         if (f.view !== view) return false; // 화면을 바꾸면 그 화면의 연출은 끝
+        if (f.dest === "gear" && !gxBtnOn()) return false; // 날아가는 중에 수정구가 숨음(보스전 등) → 값은 이미 올랐으므로 연출만 끝
         const el = now - f.t0;
         if (f.kind === "gold") return el < DROPFX_POP + DROPFX_GOLD_HOLD + DROPFX_GOLD_FADE;
         const live = el < DROPFX_POP + DROPFX_HOLD + DROPFX_FLY;
@@ -16984,7 +16998,6 @@
               if (ev.r >= ROULETTE_INTERVAL_SEC * evMul) {
                 ev.r = 0; L.roulette++; bf("u_roulette");
                 const c = ROULETTE_CELLS[pickRouletteCellIndex()];
-                botEvBonus("roulette", rouletteBonusKey(c));
                 if (c.type === "jackpot") { L.jackpot++; for (const k of ["gold", "mastery", "dan"]) sim.buffs[k] += (opts.b1 != null ? opts.b1 : ROULETTE_JACKPOT_MIN) * 60; }
                 else if (c.type !== "crTicket") sim.buffs[c.type] += c.min * 60;
               }
@@ -16994,7 +17007,6 @@
                   ev.s = 0; L.shell++; bf("u_shell");
                   const pct = rollShellReward(true); // 12-24: 크레딧 칸은 늘 뺀다 — 지금까지의 측정(서버 시각 없음)과 같은 값. 서버 시각 · 계정의 오늘 한도에 따라 결과가 달라지던 것
                   if (pct === SHELL_GOLD_REWARD) L.goldCup++;
-                  botEvBonus("shell", pct);
                   sim.exp += Math.round(getExpNeeded(sim.level) * pct / 100) * playerExpMult(true); // 12-16 T-12 = addExp(amount, true)(보고 10 배수만 제외)
                 }
               }
@@ -17063,7 +17075,6 @@
                   sim.exp += r.exp * (opts.expMult || 1) * playerExpMult(); // 12-16 T-12 = grantBounty → addExp
                   acq.boxBounty += r.boxes.length;
                   pend.push(...r.boxes);
-                  botEvBonus("bounty", r.boxes.length);
                   }
                 }
               }
@@ -23597,21 +23608,21 @@
       if (!b || !b.stage || !b.done) return;
       const now = serverNowMs();
       if (now == null) { if (!auto) showToast(tkOr("event.time_retry", "서버 시각을 확인하는 중이에요. 잠시 뒤 다시 해 주세요."), "warn"); return; }
-      const n = Math.max(1, Math.floor(Number(b.m) || 1)), r = { exp: 0, mult: 0, boxes: [] }, extra = [];
+      const n = Math.max(1, Math.floor(Number(b.m) || 1)), r = { exp: 0, mult: 0, boxes: [] };
       for (let i = 0; i < n; i++) { // .295 이전에 기다리던 의뢰만 n > 1: 배수만큼 각각 굴려 합한다(배율도 합 = 받은 경험치 ÷ 그 보스 경험치)
         const o = rollBountyReward(b.stage);
-        r.exp += expPaid(o.exp); r.mult += o.mult; r.boxes.push(...o.boxes); extra.push(...evBonusGive("bounty", o.boxes.length)); // 지시서 64
+        r.exp += expPaid(o.exp); r.mult += o.mult; r.boxes.push(...o.boxes);
       }
       r.exp = addExp(r.exp, false, true);
       const cnt = {};
       r.boxes.forEach((id) => { cnt[id] = (cnt[id] || 0) + 1; });
       for (const [id, k] of Object.entries(cnt)) addInventoryItem(id, k, "bounty");
       state.sca.bounty = { stage: 0, issuedAt: 0, done: false, nextAt: Math.round(now + bountyWaitMs()), seen: false };
-      bountyShow = { stage: b.stage, exp: r.exp, mult: r.mult, k: n, cnt, extra: mergeRewardItems(extra) }; // 창에 보이는 기록(지급과 무관) · 창을 처음 열 때 받은 보상을 한 번 보여 준다
+      bountyShow = { stage: b.stage, exp: r.exp, mult: r.mult, k: n, cnt }; // 창에 보이는 기록(지급과 무관) · 창을 처음 열 때 받은 보상을 한 번 보여 준다
       countQuest("bounty", n); // 22-1-b · 44 · 배수만큼(지시서 53)
       progCount("bounty", n); // 12-10 A
       // 12-25 기획: 처치 순간에는 보상 창 대신 알림 한 줄 — 자세한 것은 현상수배 창의 받은 보상 장면에서
-      showToast(tk("bounty.killed"), "success", "", { items: [{ type: "exp", amount: r.exp }, ...Object.entries(cnt).map(([id, n]) => ({ type: id, amount: n })), ...bountyShow.extra] });
+      showToast(tk("bounty.killed"), "success", "", { items: [{ type: "exp", amount: r.exp }, ...Object.entries(cnt).map(([id, n]) => ({ type: id, amount: n }))] });
       if (!auto && r.boxes.length) luckyFlash();
       saveCommanderRecord(null, true, true);
       syncBountyPane();
@@ -23638,7 +23649,7 @@
     // 현상수배 창(12-25 새 그림) — 처치 순간 자동 지급(grantBounty(true) · 보스 자리 드랍 연출)은 그대로, 여기는 보이는 것만
     //  wait 새 의뢰를 기다림 · ready 소환할 수 있음(처음 볼 때는 수배지가 날아와 붙는다) · summon 보스가 나오는 중 · killed 처치(지급을 기다림) · got 받은 보상(한 번) · next 다음 의뢰까지
     const BOUNTY_ART = "assets/rot/bounty/", BOUNTY_SUMMON_MS = 1300;
-    let bountyShow = null; // { stage, exp, mult, cnt, extra, seen } 마지막 완료 기록(표시 전용 · 지급과 무관)
+    let bountyShow = null; // { stage, exp, mult, cnt, seen } 마지막 완료 기록(표시 전용 · 지급과 무관)
     let bountyPh = "", bountyKey = "", bountyArmAt = 0, bountyRO = null;
     function bountyPhase(b) {
       if (bountyPh === "summon") return "summon";
@@ -23707,7 +23718,7 @@
       } else if (p === "killed") h += glow(W / 2, cy, pw * 1.7, ph * 1.5, "rgba(255,206,130,.3)") + paper("", true) + boxes();
       else if (p === "next") h += paper("", true) + dim("rgba(8,6,20,.28)") + fly(6);
       else {
-        const s = bountyShow, ids = UNIT_BOXES.map((e) => e.id).filter((id) => s.cnt[id]), best = ids[ids.length - 1], rows = [{ type: "exp", amount: s.exp }, ...ids.map((id) => ({ type: id, amount: s.cnt[id] })), ...s.extra], z = land ? 92 : 136, w = Math.min(W - 12, land ? 350 : 460), c = rows.length === 4 ? 2 : Math.min(3, rows.length);
+        const s = bountyShow, ids = UNIT_BOXES.map((e) => e.id).filter((id) => s.cnt[id]), best = ids[ids.length - 1], rows = [{ type: "exp", amount: s.exp }, ...ids.map((id) => ({ type: id, amount: s.cnt[id] }))], z = land ? 92 : 136, w = Math.min(W - 12, land ? 350 : 460), c = rows.length === 4 ? 2 : Math.min(3, rows.length);
         n = rows.length; const lines = Math.ceil(n / c), y = Math.max(z * 0.62, (H - z * 1.12 - lines * 54) / 2 + z * 0.5);
         h += paper("", true) + dim("radial-gradient(circle at 50% 34%, rgba(64,36,8,.82), rgba(12,6,16,.92) 75%)") + `<div class="bo-win" style="left:50%;top:${y.toFixed(0)}px"><img class="wh-ray" src="${SUPPLY_ART}ray_2.png" alt="" style="--s:${Math.round(z * 2.6)}px"><div class="bo-top" style="${box(-z / 2, -z / 2, z, z)}display:grid;place-items:center">${best ? `<img src="assets/box/${best.slice(4)}.png" alt="" width="${z}" height="${z}">` : uiIcon("star", Math.round(z * 0.8), "#ffd257")}</div>${evChips(rows.map((e) => ({ ic: e.type === "exp" ? uiIcon("star", 28, "#ffd257") : rewardIcon(e.type, 28), name: e.type === "exp" ? tkOr("item.exp", "경험치") : rewardLabel(e), amt: formatNum(e.amount) })), w, `${Math.round(z * 0.62)}px`, c)}</div>`;
       }
@@ -23822,8 +23833,26 @@
     }
     // ── 수정구 버튼(고정 요소): 0칸 = 부위만 흐리게 번갈아 · 1칸 이상 = 발광 + 레드닷 · 가득 참 = 정지
     const gxBtnOn = () => !!state.sca && GEAR.state().on && !state.personalBoss && !state.zone.viewing && !spectatingMemberKey && !dailyOnScreen(); // 포스터와 같은 때 숨는다
+    // ── 획득 연출(지시서 69 §12): 값은 얻는 순간 저장돼 있고 화면만 조각이 닿을 때까지 늦게 따라간다. 연출 = 사냥 아이템과 같은 dropFx
+    function gxGain(id, n) { // GEAR-CORE의 gearTick이 부른다(지급 뒤). 화면이 덮였거나 수정구가 숨은 때 · 튜토리얼이 보여 주는 칸 수를 쓰는 동안은 연출 없음
+      if (gxTut.show != null || !gxBtnOn()) return;
+      const was = gxFlying();
+      dropFxGain(id, n, "hunt", id === "gearPiece" ? "gear" : "inv");
+      if (id === "gearPiece" && was.length && gxFlying().length === was.length) was.sort((a, b) => a.at - b.at)[was.length - 1].n += n; // 0.4초 안에 또 얻으면(같은 종류는 0.4초에 1개) 마지막 조각에 합쳐 함께 찬다
+    }
+    const gxFlying = () => dropFxQueue.filter((q) => q.dest === "gear").concat(dropFxList.filter((f) => f.dest === "gear" && !f.hit).map((f) => f.from));
+    function gxShown(G = GEAR.state()) { // 화면에 보이는 게이지 = 저장된 값 − 아직 날아가는 조각
+      const real = G.cells + G.part, v = dropFxCovered() ? real : Math.max(0, real - gxFlying().reduce((a, q) => a + q.n, 0)), n = Math.floor(v + 1e-6);
+      return { n, pt: n >= G.max ? 0 : Math.max(0, v - n) };
+    }
+    function gxLand() { // 조각이 닿는 순간: 막대가 차고 수정구가 한 번 반응
+      const el = document.getElementById("btn-gear");
+      gxTutLand(); syncGearBtn();
+      el.classList.remove("is-hit"); void el.offsetWidth; el.classList.add("is-hit"); setTimeout(() => el.classList.remove("is-hit"), 360);
+    }
     function gxBtnInit(el) {
       el.dataset.ready = 1;
+      for (const id in DROP_GEAR_ART) for (const px of [20, 32]) dropIconImage(id, px);
       const q = (s) => el.querySelector(s);
       q(".gg-orb").src = GEAR_ART + "orb.png";
       q(".gg-parts").innerHTML = GEAR.SLOTS.map((k, i) => `<img src="${GEAR_ART}${k}.png" alt="" style="animation-delay:${i * 2 - 12}s">`).join("");
@@ -23839,12 +23868,12 @@
       const on = gxBtnOn();
       if (on) {
         if (!el.dataset.ready) gxBtnInit(el);
-        const G = GEAR.state(), n = gxTut.show != null ? gxTut.show : G.cells, full = G.full && gxTut.show == null, cls = (c, v) => { if (el.classList.contains(c) !== v) el.classList.toggle(c, v); }, hold = gxCovered(false);
+        const G = GEAR.state(), sh = gxShown(G), n = gxTut.show != null ? gxTut.show : sh.n, full = G.full && gxTut.show == null, cls = (c, v) => { if (el.classList.contains(c) !== v) el.classList.toggle(c, v); }, hold = gxCovered(false);
         cls("is-full", full && !gear.busy); cls("is-on", n > 0 && !full && !gear.busy); cls("is-max", n >= G.max && !full && !gear.busy); cls("is-hold", hold);
         const r = document.getElementById("gear-result"); if (r.classList.contains("is-hold") !== hold) r.classList.toggle("is-hold", hold);
-        const pt = gxTut.show != null ? gxTut.part : G.part, was = gear.was; // 0 → 1칸이 되는 순간만 번쩍: 보고 있던 같은 계정에서 막대가 거의 찬 채 0칸이었을 때(접속 · 비운 시간 정산으로 차 있던 칸은 제외)
-        if (n === 1 && was && was.sca === state.sca && was.n === 0 && was.pt > 0.8 && !full && !gear.busy) el.classList.add("is-pop"); else if (gear.busy || !n) el.classList.remove("is-pop");
-        gear.was = { sca: state.sca, n, pt };
+        const pt = gxTut.show != null ? gxTut.part : sh.pt, was = gear.was, up = n === 1 && was && was.sca === state.sca && was.n === 0 && was.pt > 0.8 && !full; // 0 → 1칸이 되는 순간만 번쩍: 보고 있던 같은 계정에서 막대가 거의 찬 채 0칸이었을 때(접속 · 비운 시간 정산으로 차 있던 칸은 제외)
+        if (up && !gear.busy) el.classList.add("is-pop"); else if (gear.busy || !n) el.classList.remove("is-pop");
+        if (!up || !gear.busy) gear.was = { sca: state.sca, n, pt }; // 뽑기 연출 중에 1칸이 되면 연출이 끝난 뒤 번쩍
         const p = (n >= G.max ? 1 : pt).toFixed(3); if (el.style.getPropertyValue("--p") !== p) el.style.setProperty("--p", p);
         setText(el.querySelector(".gg-n"), full && !gear.busy ? "" : "X" + n); setText(el.querySelector(".gg-full"), gxT("full", "가득 참"));
         if (G.rev !== gear.rev && gear.phase !== "hit" && gear.phase !== "res") { gear.rev = G.rev; const rs = gear.res ? GEAR.item(gear.res) : null; if (gear.res && (!rs || rs.equipped)) gxResultHide(); gxRefresh(); if (gear.view) gxRender(); } // 사냥으로 코어 · 칸이 늘면 열린 화면도 바로
@@ -23855,7 +23884,7 @@
     }
     window.gxDraw = function () {
       if (gear.busy || !gxBtnOn()) return; // 연출 중 누름은 무시
-      const r = gxTutKind() ? GEAR.tutGive(gxTutKind()) : GEAR.draw(); // 결과는 여기서 정해지고 저장된다 — 아래는 연출뿐
+      const r = gxTutKind() ? GEAR.tutGive(gxTutKind()) : GEAR.state().canDraw && !gxShown().n ? { ok: false, why: "empty" } : GEAR.draw(); // 1칸을 채우는 조각이 아직 날아오는 중이면 닿은 뒤부터(보이는 칸 수대로) · 결과는 여기서 정해지고 저장된다 — 아래는 연출뿐
       if (!r.ok) {
         if (r.why === "full") { showToast(gxT("full_tip", "인벤토리가 가득 찼어요. 장비를 분해해 주세요"), "warn"); gxOpenBag(); }
         else if (r.why === "empty") showToast(gxT("empty_tip", "게이지가 차면 뽑을 수 있어요"), "info");
@@ -23907,16 +23936,16 @@
       showToast(`${gxName(it)} · ${gxT("equipped", "장착했어요")}`, "success", "", { full: true }); // 이름이 길면 두 줄
       gxResultHide(); gxRefresh();
     };
-    // 튜토리얼에서만: 허수아비에서 수정구로 가는 짧은 궤적 → 게이지 1칸
-    function gxTrail(done) {
-      const p = getActiveDummyPosition(), a = worldToClient(p.x, p.y), r = document.getElementById("btn-gear").getBoundingClientRect(), dx = r.left + 24 - a.x, dy = r.top + 50 - a.y; let last;
-      for (let i = 0; i < 8; i++) {
-        const e = document.createElement("i"); e.className = "gg-trail"; document.body.appendChild(e);
-        const at = (t, s) => ({ transform: `translate(${(a.x + dx * t - Math.sin(t * Math.PI) * 46).toFixed(1)}px, ${(a.y + dy * t - Math.sin(t * Math.PI) * 26).toFixed(1)}px) scale(${s})`, opacity: t < 1 ? 1 : 0 });
-        last = e.animate([0, 0.2, 0.4, 0.6, 0.8, 0.96, 1].map((t) => at(t, 1.2 - i * 0.1)), { duration: 700, delay: i * 55, easing: "ease-in", fill: "both" });
-        last.onfinish = () => e.remove();
-      }
-      last.finished.then(done, done);
+    // 튜토리얼: 평소와 같은 조각 하나가 날아와 1칸을 채운다. 연출이 없거나 중간에 끊겨도(화면 덮임 · 탭 숨김) 바로 채워지고 이어진다
+    function gxTutTrail() {
+      gxTut.part = 0;
+      dropFxGain("gearPiece", 1, "hunt", "gear");
+      gxTutLand();
+    }
+    function gxTutLand() {
+      if (!gxTut.trail || gxTut.part === 1 || gxFlying().length) return;
+      gxTut.part = 1; syncGearBtn();
+      setTimeout(() => { gxTut.trail = false; gxTut.filled = true; }, 450); // 막대가 찬 뒤 1칸
     }
     // ── 가방 「지휘관 장비」 탭
     function gxCell(it, extra = "") {
@@ -24038,13 +24067,13 @@
       if (!gxBtnOn() || isOutGame()) { tutUI.hide(); gxTutStop(); return; } // 저장된 단계는 그대로 — 본진으로 돌아오면 이어서
       tutRt.lastTipAt = performance.now() / 1000;
       if (gear.busy) { if (gxTut.key !== "busy") { gxTut.key = "busy"; tutUI.hold(1500); } return; }
-      if (gxTut.trail) return;
+      if (gxTut.trail) { gxTutLand(); return; }
       const s = gxTutStep(G.tut);
       gxTut.show = s.show != null ? s.show : null; if (s.k !== "trail") gxTut.part = 0; syncGearBtn();
       if (s.k === "trail") {
         if (gxCovered(false)) return;
-        gxTut.trail = true; gxTut.key = "trail"; tutUI.hold(1800);
-        gxTrail(() => { gxTut.part = 1; syncGearBtn(); setTimeout(() => { gxTut.trail = false; gxTut.filled = true; }, 450); }); // 막대가 찬 뒤 1칸
+        gxTut.trail = true; gxTut.key = "trail"; tutUI.hold(3000);
+        gxTutTrail();
         return;
       }
       if ((gxTut.key === s.k && tutUI.active) || !tutUI.resolve(s.sel)) return;
@@ -24504,8 +24533,6 @@
       state.sca.rouletteCharge = 0;
       countQuest("roulette"); // 44
       progCount("roulette"); // 12-10 A
-      const extra = evBonusGive("roulette", rouletteBonusKey(cell)); // 지시서 64
-      hold.petCore = extra.reduce((a, x) => a + (x.type === "petCore" ? x.amount : 0), 0);
       let won;
       if (cell.type === "crTicket") {
         addInventoryItem(cell.item, 1, "roulette");
@@ -24517,7 +24544,6 @@
         addBuff(cell.type, cell.min);
         won = [{ type: { gold: "buffGold", dan: "buffDan", mastery: "buffMastery" }[cell.type], amount: cell.min }];
       }
-      won.push(...extra);
       writeJournal();
       saveCommanderRecord(null, true, true);
       const resultEl = document.getElementById("roulette-result");
@@ -24688,13 +24714,9 @@
     const CROSS_ART = "assets/rot/cross/", CROSS_RGB = ["104,200,255", "204,140,255", "255,214,96"]; // 일반 하늘 · 고급 보라 · 황금(보급 투하와 같은 색)
     const crossEl = () => document.getElementById("choice-stage"), CROSS_HELD = { pass: 1, clear: 1, got: 1 };
     let crossRO = null;
-    // 단계마다 정해진 몫: 보상표에서 읽는다. 상자는 가장 적게 받는 수 · 확률로 나오는 덤과 종류가 무작위인 이용권은 받은 보상에서만 보인다
-    function crossItems(k) {
-      const N = choiceBoxN(k, boxGradeOfBest(accountBestTier())), r = N ? [{ ic: mysteryBoxIconSvg(20), n: N[0] }] : [];
-      for (const e of evBonusItems("choice", k)) r.push({ ic: rewardIcon(e.type, 20), n: formatNum(e.amount) });
-      return r;
-    }
-    const crossIts = (k) => crossItems(k).map((e) => `<i>${e.ic}${e.n}</i>`).join("");
+    const CROSS_OPEN_MS = 620; // 닫힌 상자가 들썩이다 열리는 시간 — 받은 것은 그 뒤에 나온다
+    // 받을 것은 「보상 받기」를 누를 때까지 어디에도(그림 · 글 · 읽어 주는 글) 보이지 않는다 — 단계마다 닫힌 상자 그림만(지시 12-26 · 뒤 단계일수록 크고 밝다)
+    const crossBox = (k, open) => `<img class="cr-box cr-b${k}" src="${CROSS_ART}chest_${k + 1}${open ? "_open" : ""}.png" alt="">`;
     const crossHeld = (v) => (v.phase === "pick" || v.phase === "open" ? v.stage - 2 : CROSS_HELD[v.phase] ? v.stage - 1 : -1); // 걸린 보상 = 마지막으로 통과한 단계 번호(없으면 -1)
     function layoutCross() { // 무대 크기와 장면에 맞춰 문 · 글 자리
       const st = crossEl(), W = st ? st.clientWidth : 0, H = st ? st.clientHeight : 0, v = choiceView;
@@ -24705,13 +24727,13 @@
       st.classList.toggle("is-land", land);
       set(st, { "--q": q.toFixed(4), "--ey": px(ey), "--hy": px(ey + eh + (land ? 4 : 12)), "--ly": px(two ? Math.max(ey + eh + 20, fy - dh - 6) : ey + eh + (land ? 20 : 34)), "--rgb": v.phase === "clear" ? CROSS_RGB[2] : got ? CROSS_RGB[g] : "150,240,255" });
       st.querySelectorAll(".cr-door").forEach((d, i) => set(d, { "--x": px(x(i) - 56 * q), "--y": px(fy - big), "--k": (dh / big).toFixed(4) }));
-      for (const [c, z] of [[".cr-glow", 2.1], [".cr-ray", 2.2]]) set(st.querySelector(c), { "--gx": px(x(at)), "--gy": px(fy - dh * 0.48), "--gs": ((dh * z) / 100).toFixed(3) });
+      for (const [c, z] of [[".cr-glow", 2.1], [".cr-ray", 2.2], [".cr-lost", 1]]) set(st.querySelector(c), { "--gx": px(x(at)), "--gy": px(fy - dh * 0.48), "--gs": ((dh * z) / 100).toFixed(3) });
       const win = st.querySelector(".cr-win"), chips = win.querySelector(".wh-chips");
       if (chips) {
         const n = chips.children.length, many = n > 6, b = land ? (many ? 0 : 70) : many ? 84 : 118, w = Math.min(W - 10, land ? (many ? 520 : 400) : 460), c = n === 4 ? 2 : Math.min(3, n);
         st.classList.toggle("is-many", many);
-        set(win, { "--b": px(b) }); set(chips, { "--w": px(w), "--c": c }); set(win.querySelector(".sp-lab"), { bottom: px(b / 2 + (b ? 0 : -14)) });
-        toggleHidden(win.querySelector(".sp-box"), !b); chips.style.top = px(b * 0.46 + (b ? 0 : 22));
+        set(win, { "--b": px(b), "--bx": px(b || 100) }); set(chips, { "--w": px(w), "--c": c }); set(win.querySelector(".sp-lab"), { bottom: px(b / 2 + (b ? 0 : -14)) });
+        win.querySelector(".sp-box").classList.toggle("is-tmp", !b); chips.style.top = px(b * 0.46 + (b ? 0 : 22));
         const total = 44 + b * 0.96 + (b ? 0 : 22) + chips.offsetHeight, room = H * (land ? 0.73 : 0.75), full = total > room; // 받은 것이 많으면 아래 문을 감추고 가운데로
         st.classList.toggle("is-full", full); set(st, { "--wy": px(Math.max(4, ((full ? H : room) - total) / 2) + 40 + b / 2) });
       }
@@ -24723,8 +24745,8 @@
       if (!st.firstChild) {
         st.innerHTML = `<i class="cr-sun"></i>${Array.from({ length: 7 }, (_, i) => `<i class="cr-fly" style="--x:${8 + ((i * 37) % 86)}%;--y:${30 + ((i * 53) % 56)}%;--t:${(2.6 + (i % 4) * 0.7).toFixed(1)}s"></i>`).join("")}<div class="cr-shade"></div><div class="cr-glow"></div><div class="cr-ray"><img src="${SUPPLY_ART}ray_2.png" alt=""></div>
           ${[0, 1].map((i) => { const n = "ab"[i]; return `<button type="button" class="cr-door" data-door="${i}" onclick="chooseDoor(${i})" aria-label="${tk("crossroads.choose")} ${i + 1}"><i class="cr-aura"></i><i class="cr-sh"></i><span class="cr-art">${im("in_dark", "")}${im("in_pass", "cr-res")}${im(`door_${n}`, "cr-leaf")}${im(`door_${n}_open`, "cr-open")}${im(`door_g${n}_open`, "cr-open cr-gold")}${im(`arch_${n}`, "")}${im("arch_gold", "cr-gold")}</span></button>`; }).join("")}
-          <i class="cr-dust"></i><i class="cr-dust"></i><div class="cr-row"></div><div class="cr-held"></div><div class="cr-lab"></div><div class="cr-cards"></div><div class="cr-win"></div><div class="cr-flash"></div>`;
-        for (const f of ["in_wall", "in_gold"]) new Image().src = `${CROSS_ART}${f}.png`;
+          <i class="cr-dust"></i><i class="cr-dust"></i><div class="cr-row"></div><div class="cr-held"></div><div class="cr-lab"></div><div class="cr-lost"></div><div class="cr-cards"></div><div class="cr-win"></div><div class="cr-flash"></div>`;
+        for (const f of ["in_wall", "in_gold", "chest_1_open", "chest_2_open", "chest_3_open"]) new Image().src = `${CROSS_ART}${f}.png`;
       }
       if (!live && st.getAnimations) for (const a of st.getAnimations({ subtree: true })) if (a.effect.getComputedTiming().iterations !== Infinity) a.cancel(); // 멈춘 자리를 바로 그릴 때는 앞 움직임이 남지 않게
       const $c = (c) => st.querySelector(c), T = (key, o) => tk(`crossroads.${key}`, o);
@@ -24736,23 +24758,25 @@
         if (v.pick === i && p !== "open" && e.getAttribute("src") !== f) e.setAttribute("src", f);
       });
       const done = p === "stop" || p === "wait" ? 0 : held + 1, ok = '<em><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6l3 3 5-6" fill="none" stroke="#fff" stroke-width="2.4"/></svg></em>';
-      setHtmlIfChanged($c(".cr-row"), [0, 1, 2].map((n) => `<div class="cr-cell${n < done ? " is-done" : ""}${(p === "pick" || p === "open" ? n === k : p === "pass" && n === k + 1) ? " is-now" : ""}">${n < done ? ok : ""}<span>${T("stage", { n: n + 1 })}</span><span class="cr-its">${crossIts(n)}</span></div>`).join(""));
-      setHtmlIfChanged($c(".cr-held"), (p === "pick" || p === "open") && held >= 0 ? `<span>${T("held")}</span><span class="cr-its">${crossIts(held)}</span><b>${T("lose")}</b>` : "");
+      setHtmlIfChanged($c(".cr-row"), [0, 1, 2].map((n) => `<div class="cr-cell${n < done ? " is-done" : ""}${(p === "pick" || p === "open" ? n === k : p === "pass" && n === k + 1) ? " is-now" : ""}">${n < done ? ok : ""}<span>${T("stage", { n: n + 1 })}</span>${crossBox(n)}</div>`).join(""));
+      setHtmlIfChanged($c(".cr-held"), (p === "pick" || p === "open") && held >= 0 ? `<span>${T("held")}</span>${crossBox(held)}<b>${T("lose")}</b>` : "");
       const lab = { pass: T("pass"), stop: T("blocked"), clear: T("complete") }[p] || "";
       setText($c(".cr-lab"), lab); setText(document.getElementById("choice-status"), lab || (p === "pick" ? T("choose") : ""));
-      setHtmlIfChanged($c(".cr-cards"), p !== "pass" ? "" : `<div class="cr-card"><span>${T("stop_now")}</span><span class="cr-its">${crossIts(held)}</span><span class="cr-keep">${T("keep")}</span></div><div class="cr-card"><span>${T("go_on")}</span><span class="cr-its">${crossIts(held + 1)}</span><span class="cr-lose">${escapeHtml(T("lose_items")).split("{items}").map((x) => (x.trim() ? `<span>${x.trim()}</span>` : "")).join(crossIts(held))}</span></div>`);
+      setHtmlIfChanged($c(".cr-cards"), p !== "pass" ? "" : `<div class="cr-card"><span>${T("stop_now")}</span>${crossBox(held)}<span class="cr-keep">${T("keep")}</span></div><div class="cr-card"><span>${T("go_on")}</span>${crossBox(held + 1)}<span class="cr-lose">${T("lose")}</span></div>`);
+      const lost = p === "stop" && live && k > 0 ? crossBox(k - 1) : ""; // 막힘: 모아 온 닫힌 상자가 흐려지며 사라진다(1단계는 모은 것이 없다)
+      setHtmlIfChanged($c(".cr-lost"), lost);
       const win = $c(".cr-win");
       if (p !== "got") { if (win.firstChild) win.innerHTML = ""; }
       else if (!win.firstChild) {
-        const items = v.items, best = UNIT_BOXES.map((b) => b.id).filter((id) => items.some((it) => it.type === id)).pop();
-        win.innerHTML = `<img class="wh-ray" src="${SUPPLY_ART}ray_${held}.png" alt="" style="--s:calc(max(var(--b), 90px) * ${[2, 2.2, 2.5][held]})">${held === 2 ? evFx("fx_boom", 8, 83, 81, 1.4, 0, -10, 700, 120) : ""}<div class="sp-box">${best ? `<img src="assets/box/${best.slice(4)}.png" alt="">` : ""}</div><div class="sp-lab">${escapeHtml(v.tier || "")}</div>${evChips(items.map((it) => ({ ic: rewardIcon(it.type, 28), name: rewardLabel(it), amt: rsheetAmt(it) })), 300, "0px", 3)}`;
+        const items = v.items;
+        win.innerHTML = `<img class="wh-ray" src="${SUPPLY_ART}ray_${held}.png" alt="" style="--s:calc(max(var(--b), 90px) * ${[2, 2.2, 2.5][held]})">${held === 2 ? evFx("fx_boom", 8, 83, 81, 1.4, 0, -10, 700, CROSS_OPEN_MS) : ""}<div class="sp-box">${crossBox(held)}${crossBox(held, true)}</div><div class="sp-lab">${escapeHtml(v.tier || "")}</div>${evChips(items.map((it) => ({ ic: rewardIcon(it.type, 28), name: rewardLabel(it), amt: rsheetAmt(it) })), 300, "0px", 3)}`;
         evFxPlay(win);
       }
       layoutCross();
       const btns = document.getElementById("choice-btns"), nb = document.getElementById("choice-next-btn"), cb = document.getElementById("choice-claim-btn"), act = p === "stop" || !!CROSS_HELD[p];
       if (isEventModalOpen() && activeEventTab === "choice") { toggleHidden(btns, !act); toggleHidden(document.getElementById("roulette-spin-btn"), act); }
       toggleHidden(nb, p !== "pass"); btns.classList.toggle("is-two", p === "pass"); btns.classList.toggle("is-late", !!live && act);
-      if (act) evArm([nb, cb], (!live ? 0 : p === "got" ? evChipsMs(v.items.length) : p === "pass" ? 1450 : 800) + EV_READ_MS); // 결과(통과 = 「지금 멈추면 / 더 가서 통과하면」 칸)가 다 나오고 0.6초 뒤
+      if (act) evArm([nb, cb], (!live ? 0 : p === "got" ? CROSS_OPEN_MS + evChipsMs(v.items.length) : p === "pass" ? 1450 : 800) + EV_READ_MS); // 결과(통과 = 「지금 멈추면 / 더 가서 통과하면」 칸)가 다 나오고 0.6초 뒤
       setText(nb, T("btn_next")); setText(cb, p === "stop" || p === "got" ? tk("common.ok") : T("btn_claim_reward"));
       if (!act) crossTick();
     }
@@ -25659,8 +25683,8 @@
         const box = stage.querySelector(".sh-win"), W = stage.clientWidth, w = Math.min(W - 10, 400), top = shellIsTop(pct);
         evOkHold(evChipsMs(items.length));
         const rows = items.map((it) => ({ ic: rewardIcon(it.type, 32), name: rewardLabel(it) + (it.type === "exp" ? ` ${shellRewardText(pct)}` : ""), amt: rsheetAmt(it) }));
-        if (!pct) { // 빈 컵(덤이 있으면 그것도)
-          box.innerHTML = `<div class="sh-lab" role="status">${tk("orbfind.empty")}</div>${rows.length ? evChips(rows, w, "34px") : ""}`;
+        if (!pct) { // 빈 컵
+          box.innerHTML = `<div class="sh-lab" role="status">${tk("orbfind.empty")}</div>`;
           return;
         }
         box.innerHTML = `<img class="wh-ray" src="${WHEEL}rays${top ? "_top" : ""}.png" alt="" style="--s:calc(var(--z) * ${top ? 344 : 286}px)">${top ? evFx("fx_pillar", 14, 73, 154, 1.9, 0, -20, 1100, 300) : ""}${evFx("fx_gather", 10, 79, 74, top ? 2.6 : 2, 0, 0, 620, 60)}${top ? evFx("fx_boom", 8, 83, 81, 1.2, -110, -24, 620, 520) + evFx("fx_boom", 8, 83, 81, 1.2, 110, -14, 620, 760) : ""}
@@ -25725,8 +25749,7 @@
         logGain("credits", crN, "shell");
         progCount("shell_cr", crN); // 퍼널 c.shell_cr 누계
       }
-      const extra = evBonusGive("shell", pct); // 지시서 64
-      const won = crN > 0 ? [{ type: "credits", amount: crN }, ...extra] : amount > 0 ? [{ type: "exp", amount }, ...extra] : extra; // 화면에서 바로 보여 준다(보상 창 없음)
+      const won = crN > 0 ? [{ type: "credits", amount: crN }] : amount > 0 ? [{ type: "exp", amount }] : []; // 화면에서 바로 보여 준다(보상 창 없음)
       shellRound.phase = "reveal";
       writeJournal();
       saveCommanderRecord(null, true, true);
@@ -35818,7 +35841,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-26.333";
+    const BUILD_ID = "2026-12-26.334";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
