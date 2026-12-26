@@ -1957,6 +1957,16 @@
       const unit = k === "zone" ? "Lv." : "";
       return `${GAIN_SRC_LABEL[k] || k || "-"}${v ? ` ${unit}${v}${unit ? "" : "단계"}` : ""}`;
     }
+    // 지휘관 장비(save.sca.gear · 게임 GEAR-CORE와 같은 모양) — 읽기 전용
+    const GEAR_SLOT_KO = ["무기", "의복", "신발", "모자", "목걸이", "반지"], GEAR_GRADE_KO = ["노멀", "매직", "레어", "유니크", "에픽", "레전드", "신화"];
+    function gearHtml(sca) {
+      const G = sca && sca.gear, head = (t) => `<div class="mt-2 text-xs font-bold text-slate-200">지휘관 장비${t}</div>`;
+      if (!G || !G.on) return head(` <span class="font-normal text-slate-500">아직 열리지 않음</span>`);
+      const items = Array.isArray(G.items) ? G.items : [], eq = G.eq || {}, on = Object.keys(eq).length, broken = items.filter((x) => x.x).length;
+      const nm = (x) => `${GEAR_GRADE_KO[x.g] || "?"} +${Number(x.l) || 0}${x.x ? " (부서짐)" : ""}`;
+      return `${head("")}<div class="text-xs text-slate-300">게이지 ${(Math.floor((Number(G.gz) || 0) * 10) / 10).toFixed(1)} / 20 · 장비 코어 ${(Number(G.core) || 0).toLocaleString()} · 가방 ${items.length - on} / ${Number(G.cap) || 50}${broken ? ` · 부서진 장비 ${broken}` : ""}</div>
+        <div class="text-xs text-slate-400">${GEAR_SLOT_KO.map((n, s) => { const it = items.find((x) => x.i === eq[s]); return `${n} ${it ? nm(it) : "없음"}`; }).join(" · ")}</div>`;
+    }
     function gainLogHtml(log) {
       const rows = (Array.isArray(log) ? log : []).filter((e) => e && typeof e === "object").slice(-50).reverse();
       const body = rows.map((e) => `<tr class="border-t border-slate-800"><td class="py-0.5 pr-2 whitespace-nowrap text-slate-400">${esc(fmtTime(e.t))}</td><td class="pr-2">${esc((e.id === "creditsOut" ? (e.src === "shop" || e.src === "rot" ? "크레딧 사용" : "크레딧 회수") : "") || (PAID_ITEMS.find((x) => x[0] === e.id) || [])[1] || REWARD_ITEM_DEFS[e.id] || (/^unit_(\d+)$/.test(e.id) ? `${e.id.slice(5)}강 유닛` : e.id))}</td><td class="pr-2 text-right">${numCell(Math.floor(Number(e.n) || 0))}</td><td class="whitespace-nowrap">${esc(gainSrcText(e.src))}</td></tr>`).join("");
@@ -2253,7 +2263,7 @@
       const html = `<div class="text-xs text-slate-400">${esc(a.loginId)} · ${esc(a.nickname)}</div>
         <div id="ed-tabs" class="flex flex-wrap gap-1 border-b border-slate-800 pb-2">${TABS.map(([k, label]) => `<button type="button" data-edtab="${k}" class="btn ${k === "sum" ? "bg-cyan-700 text-white" : "bg-slate-800 text-slate-300"}">${label}</button>`).join("")}</div>
         ${pane("sum", summaryHtml(d, save.sca))}
-        ${pane("gain", rareHtml(save.sca, 100) + drawNHtml(save.sca) + gainLogHtml(save.sca.gainLog))}
+        ${pane("gain", gearHtml(save.sca) + rareHtml(save.sca, 100) + drawNHtml(save.sca) + gainLogHtml(save.sca.gainLog))}
         ${pane("grow", progLogHtml(save.sca.progLog, String(a.nickname || a.uid)) + enhLogHtml(save.sca.progLog) + presetInfoHtml(save.sca))}
         ${pane("cr", crLedgerHtml(save.sca))}
         ${pane("mail", `<div class="text-[11px] text-slate-500">읽는 중…</div>`)}
@@ -2453,7 +2463,7 @@
           <div class="text-xs font-bold text-slate-200">회수할 크리스탈 <span class="font-normal text-slate-500">(보유 + 지금 넣은 것 + 모든 프리셋)</span></div>
           <div class="flex flex-col gap-1 text-xs">${RB_GRADES.map(([g, n]) => { const c = rollbackPreview(d.save, 999).cry[g]; return `<label class="flex items-center gap-2"><input type="checkbox" class="rb-g" value="${g}" /><span>${n} <b>${n0(c.have + c.put)}</b><span class="text-slate-500"> (보유 ${n0(c.have)} · 넣은 것 ${n0(c.put)})</span></span></label>`; }).join("")}</div>
           <div id="rb-sum" class="text-xs text-rose-300 font-bold" style="white-space:normal"></div>
-          <div class="text-[11px] text-slate-400" style="white-space:normal">목표보다 높은 강의 유닛 · 도달 기록을 지우고, 목표 강부터 자동 강화 · 자동 정화를 끕니다. 레벨 · 단수 · 숙련도 · 크레딧 · 카드 · 펫 · 상자는 그대로입니다. 접속 중인 게임은 바로 다시 불러옵니다.</div>
+          <div class="text-[11px] text-slate-400" style="white-space:normal">목표보다 높은 강의 유닛 · 도달 기록을 지우고, 목표 강부터 자동 강화 · 자동 정화를 끕니다. 레벨 · 단수 · 숙련도 · 크레딧 · 카드 · 펫 · 상자 · 지휘관 장비는 그대로입니다. 접속 중인 게임은 바로 다시 불러옵니다.</div>
           <button type="button" id="rb-save" class="btn bg-slate-700 text-slate-100">저장본 내려받기</button>`, "되돌리기", "bg-rose-700");
         const nOf = () => { const v = Number($("rb-n").value); return Number.isInteger(v) && v >= 1 && v <= 111 ? v : 0; }, gOf = () => [...document.querySelectorAll(".rb-g:checked")].map((c) => c.value);
         const draw = () => {
