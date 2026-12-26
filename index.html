@@ -765,8 +765,16 @@
     #btn-bounty .bb-done { position: absolute; left: 0; top: 19px; width: 48px; height: 24px; place-items: center; transform: rotate(-13deg); background: url(assets/rot/bounty/stamp.png) 0 0 / 100% 100%; color: #d8283c; font-size: 12px; font-weight: 900; line-height: 1; white-space: nowrap; text-shadow: 0 0 2px #f8e6ba, 0 0 2px #f8e6ba, 0 0 4px #f8e6ba; }
     #btn-bounty.is-done .bb-done { display: grid; }
     #btn-bounty.is-done .bb-pic { filter: grayscale(1) opacity(.6); }
-    #btn-bounty.is-new .icon-reddot { display: block; }
-    #btn-bounty:active .bb-paper { filter: brightness(.88); }
+    #btn-bounty:active .bb-paper, #btn-bounty:active .bb-flap { filter: brightness(.88); }
+    /* 12-26 소환할 수 있을 때만: 빨간 점 + 종이가 바람에 들림(1.2초 펄럭 → 1.5초 쉼). 그림은 bountyFlapBake가 미리 15장으로 그려 두고 여기서는 넘기기만 한다 · 그림자도 그림 안에 있다 */
+    #btn-bounty.is-live .icon-reddot { display: block; }
+    #btn-bounty .bb-flap { display: none; position: absolute; left: -8px; top: -8px; width: 64px; height: 72px; overflow: hidden; pointer-events: none; }
+    #btn-bounty .bb-flap > canvas { display: block; width: 960px; height: 72px; max-width: none; image-rendering: pixelated; animation: bbFlap 2.7s infinite; }
+    #btn-bounty.is-live.is-flap { filter: none; }
+    #btn-bounty.is-live.is-flap .bb-flap { display: block; }
+    #btn-bounty.is-live.is-flap .bb-paper { visibility: hidden; }
+    #btn-bounty.is-hold .bb-flap > canvas { animation-play-state: paused; } /* 다른 창이 덮은 동안 */
+    @keyframes bbFlap { 0% { transform: translateX(0); animation-timing-function: steps(15); } 44.444% { transform: translateX(-100%); animation-timing-function: step-start; } 44.445%, 100% { transform: translateX(0); } }
     #btn-bounty.is-in { animation: bbIn .45s cubic-bezier(.2,1.3,.4,1) 1; } /* 새 의뢰가 온 순간 1회만 */
     @keyframes bbIn { from { transform: translateY(-14px) scale(1.35); opacity: 0; } to { transform: none; opacity: 1; } }
     /* 12-22 지시서 51 룬 프리셋: 능력치 창 프리셋 칩과 같은 모양 · 원형 칸 바로 위 한 줄 */
@@ -1985,7 +1993,7 @@
         </div>
 
         <!-- 현상수배 버튼(12-22 지시서 50 §9): 의뢰가 있을 때만 · 자리는 layoutStageHud · 표시 조건은 bountyBtnOn -->
-        <button type="button" id="btn-bounty" class="hidden absolute z-10 pointer-events-auto" onclick="openBounty()" aria-label="현상수배" data-tk-aria="event.tab.bounty"><span class="bb-paper" aria-hidden="true"><span class="bb-pic"><span id="btn-bounty-face"></span></span></span><span class="bb-done" aria-hidden="true" data-tk="bounty.done">완료</span><span class="icon-reddot" aria-hidden="true"></span></button>
+        <button type="button" id="btn-bounty" class="hidden absolute z-10 pointer-events-auto" onclick="openBounty()" aria-label="현상수배" data-tk-aria="event.tab.bounty"><span class="bb-paper" aria-hidden="true"><span class="bb-pic"><span id="btn-bounty-face"></span></span></span><span class="bb-flap" aria-hidden="true"><canvas></canvas></span><span class="bb-done" aria-hidden="true" data-tk="bounty.done">완료</span><span class="icon-reddot" aria-hidden="true"></span></button>
 
         <!-- Party Boss Zone control panel -->
         <div id="zone-panel" class="hidden absolute z-10 sc-panel rounded-xl text-xs border-purple-400/60">
@@ -23324,15 +23332,63 @@
       const [fx, fy] = BOUNTY_FACE[Number(key.slice(1))] || [50, 14];
       return `background-image:url('${spriteUrl(spec.f)}');background-size:${spec.w * (spec.idle || 1)}px ${spec.h}px;background-position:${Math.round(16 - fx * spec.w / 100)}px ${Math.round(15 - fy * spec.h / 100)}px;`;
     }
+    // 펄럭이는 포스터 15장을 가로로 이어 한 번만 그린다(보스가 바뀌면 다시). 위쪽은 붙어 있고 아래로 갈수록 앞으로 말려 올라간다 — 종이 + 얼굴을 한 장으로 합친 뒤 점 단위로 옮겨 색이 섞이지 않는다
+    const BB_LIFT = [0, 0.22, 0.55, 0.85, 1, 0.92, 0.68, 0.45, 0.42, 0.56, 0.62, 0.48, 0.28, 0.12, 0.04];
+    let bbFlapKey = "";
+    function bountyFlapBake(stage) {
+      const el = document.getElementById("btn-bounty"), key = bossSpriteKey("p", stage), spec = spriteManifest && spriteManifest.bosses && spriteManifest.bosses[key];
+      if (!spec || bbFlapKey === key) return;
+      bbFlapKey = key; el.classList.remove("is-flap");
+      const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+      Promise.all([load(BOUNTY_ART + "btn.png"), load(spriteUrl(spec.f))]).then(([paper, face]) => {
+        if (bbFlapKey !== key) return;
+        const W = 48, H = 56, M = 8, FW = W + M * 2, FH = H + M * 2, N = BB_LIFT.length, mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingEnabled = false; return [c, g]; };
+        const [flat, g] = mk(W, H), [fx, fy] = BOUNTY_FACE[Number(key.slice(1))] || [50, 14];
+        g.drawImage(paper, 0, 0, W, H);
+        g.beginPath(); g.rect(8, 12, 32, 30); g.clip(); g.translate(40, 12); g.scale(-1, 1); // bountyFaceCss와 같은 자리
+        g.drawImage(face, Math.round(16 - fx * spec.w / 100), Math.round(15 - fy * spec.h / 100), spec.w * (spec.idle || 1), spec.h);
+        const src = new Uint32Array(g.getImageData(0, 0, W, H).data.buffer), [one, og] = mk(FW, FH), out = el.querySelector(".bb-flap > canvas");
+        out.width = FW * 2 * N; out.height = FH * 2;
+        const o = out.getContext("2d"); o.imageSmoothingEnabled = false;
+        for (let f = 0; f < N; f++) {
+          const A = BB_LIFT[f], im = og.createImageData(FW, FH), px = new Uint32Array(im.data.buffer), col = [];
+          for (let x = 0; x < W; x++) { // 세로줄마다: 기울기 → 화면 높이(cos) · 앞으로 나온 거리(sin)
+            const a = A * (0.72 + 0.4 * x / W), c = []; let y = 0, z = 0;
+            for (let i = 0; i < H; i++) {
+              const v = i / H, w = Math.sin(6.28 * (v * 1.05 - f / 7 + x / W * 0.18)) * A, th = a * 1.12 * Math.pow(v, 1.4) + w * 0.42 * v;
+              const lit = 1 + Math.round((w * v * 0.2 + a * v * 0.06) / 0.07) * 0.07;
+              for (const e = y + Math.cos(th); c.length < Math.round(e); ) c.push([i, z, lit]);
+              y += Math.cos(th); z += Math.sin(th);
+            }
+            col.push(c);
+          }
+          for (let Y = 0; Y < H; Y++) for (let X = -M; X < W + M; X++) {
+            const c0 = col[Math.max(0, Math.min(W - 1, X))][Y]; if (!c0 && !col[W >> 1][Y]) continue;
+            const x = Math.round(23.5 + (X - 23.5) / (1 + (c0 || col[W >> 1][Y])[1] / 230)), p = x >= 0 && x < W && col[x][Y];
+            if (!p) continue;
+            const q = src[p[0] * W + x]; if (!(q >>> 24)) continue;
+            const m = (k) => Math.min(255, ((q >>> k) & 255) * p[2]) | 0;
+            px[(Y + M) * FW + X + M] = (q & 0xff000000) | (m(16) << 16) | (m(8) << 8) | m(0);
+          }
+          og.putImageData(im, 0, 0);
+          o.save(); o.beginPath(); o.rect(f * FW * 2, 0, FW * 2, FH * 2); o.clip(); // 그림자 = 벽에 남은 종이 자리(들릴수록 멀어지고 번진다)
+          o.shadowColor = `rgba(0,0,0,${0.65 - A * 0.15})`; o.shadowBlur = 12 + A * 6; o.shadowOffsetX = 1e4 + A * 4; o.shadowOffsetY = 4 + A * 3;
+          o.drawImage(flat, (f * FW + M) * 2 - 1e4, M * 2, W * 2, H * 2); o.restore();
+          o.drawImage(one, f * FW * 2, 0, FW * 2, FH * 2);
+        }
+        el.classList.add("is-flap");
+      }).catch(() => { if (bbFlapKey === key) bbFlapKey = ""; });
+    }
     function syncBountyBtn() { // 고정 요소 — 속성만 바꾼다
       const el = document.getElementById("btn-bounty");
       if (!el) return;
       const on = bountyBtnOn();
       if (on) {
-        const got = !!(bountyShow && !bountyShow.seen), done = got || state.sca.bounty.done; // 받은 보상을 아직 안 봤으면 「완료」 + 빨간 점(기록은 저장하지 않아 새로고침하면 사라진다)
+        const b = state.sca.bounty, open = b.stage > 0 && !b.done, done = !open, live = open && canSummonPersonalBoss().ok; // 받은 보상을 아직 안 봤으면 「완료」(기록은 저장하지 않아 새로고침하면 사라진다) · 새 의뢰가 오면 새 의뢰 모습이 먼저
         if (el.classList.contains("is-done") !== done) el.classList.toggle("is-done", done);
-        if (el.classList.contains("is-new") !== (got && !bountyShow.shown)) el.classList.toggle("is-new");
-        const f = document.getElementById("btn-bounty-face"), css = bountyFaceCss(got ? bountyShow.stage : state.sca.bounty.stage);
+        if (el.classList.contains("is-live") !== live) el.classList.toggle("is-live", live);
+        if (live) { bountyFlapBake(b.stage); const hold = dropFxCovered(); if (el.classList.contains("is-hold") !== hold) el.classList.toggle("is-hold", hold); }
+        const f = document.getElementById("btn-bounty-face"), css = bountyFaceCss(b.stage || bountyShow.stage);
         if (f.getAttribute("style") !== css) f.setAttribute("style", css);
         const nm = tk("event.tab.bounty") + (done ? " · " + tk("bounty.done") : "");
         if (el.getAttribute("aria-label") !== nm) el.setAttribute("aria-label", nm);
@@ -35098,7 +35154,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-26.331";
+    const BUILD_ID = "2026-12-26.332";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
