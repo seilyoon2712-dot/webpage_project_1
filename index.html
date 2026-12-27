@@ -281,6 +281,7 @@
     .chat-panel__log { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 12px 6px; font-size: 13px; line-height: 19px; color: #e2e8f0; overscroll-behavior: contain; }
     .chat-panel__log b { color: #7dd3fc; font-weight: 700; }
     .chat-panel__log .is-me b { color: #fcd34d; }
+    .chat-gm { font-style: normal; font-weight: 800; color: #fb923c; } /* 관전하는 관계자의 글(이름 하늘 · 내 이름 노랑과 다른 색) */
     .chat-panel__log > div { word-break: break-all; }
     .chat-panel__form { display: flex; gap: 6px; padding: 6px 8px 8px; border-top: 1px solid rgba(51, 65, 85, 0.8); flex-shrink: 0; }
     html:not(.is-portrait-frame) .chat-panel__form { padding-bottom: max(8px, env(safe-area-inset-bottom)); } /* 12-15 T-07: 가로 · 틀 없음 = 화면 아래 안전 영역(세로 틀은 이미 안전 영역 안) */
@@ -1815,7 +1816,7 @@
     html.is-watch body > header, html.is-watch body > footer, html.is-watch #fullscreen-btn, html.is-watch #hud-toolbar-sep, html.is-watch #hud-actions, html.is-watch #hud-icons > :not(#chat-btn) { display: none !important; }
     html.is-watch #hud-icons { margin-left: auto; }
     html.is-watch #gameCanvas, html.is-watch #party-hud, html.is-watch #zoom-controls, html.is-watch #chat-peek { visibility: visible; }
-    html.is-watch #party-hud #btn-return-my-base, html.is-watch #party-hud #party-zone-daily, html.is-watch #party-hud #party-hud-acts, html.is-watch #chat-tab-all, html.is-watch #chat-form { display: none; }
+    html.is-watch #party-hud #btn-return-my-base, html.is-watch #party-hud #party-zone-daily, html.is-watch #party-hud #party-hud-acts, html.is-watch #chat-tab-all { display: none; }
     html.is-watch #party-members-list > button { min-height: 44px; }
     html.is-watch #btn-party-hud-fold { width: 44px; height: 44px; }
     html.is-watch #party-hud > :first-child { gap: 8px; }
@@ -19226,6 +19227,9 @@
         netSendHeartbeat();
         return;
       }
+      // 지시서 72: 관전하는 관계자의 글 · 지난 글 물음. 방원이 아니라 목록(net.members)에 없으므로 따로 받는다 · 점검 관리의 허용 계정이 아니면 버린다(옛 버전은 모르는 신호라 무시)
+      if (d.type === "wchat") { if (watchUidOk(from)) chatRecv(normalizeNickname(String(d.n || "")) || "사령관", d.text, d.ts, eid, from, true); return; }
+      if (d.type === "wreq") { if (state.roomCode && !net.roomPh && watchUidOk(from)) chatHistReply(from, null, d); return; } // 비밀번호 방의 기록은 주지 않는다
       const member = net.members[from];
       if (!member) { if (d.type === "chat") chatHoldWait(from, d); return; }
       const who = member.nickname;
@@ -19269,15 +19273,21 @@
       chatStore();
       return n;
     }
-    function chatPush(nick, text, me, ts, id, k) {
+    // 지시서 72: 관전자 글 = gm. 기록 한 줄은 5칸 그대로 두고 보낸 사람 키 앞에 표시를 붙인다(옛 버전은 5칸이 아니면 기록을 통째로 버린다 · 이 칸은 그대로 넘겨준다)
+    //  [GM]은 이 표시로만 그린다 → 닉네임에 든 [GM]은 떼어 낸다
+    const CHAT_GM = "[GM]", CHAT_GM_KEY = "gm:";
+    const watchUidOk = (mk) => { const m = opsData && opsData.maint, a = m && m.allowUids; return Array.isArray(a) && a.includes(String(mk || "").split("__")[0]); };
+    const chatNick = (n) => String(n || "").replace(/[\[［【(（]\s*[gｇ]\s*[mｍ]\s*[\]］】)）]\s*/giu, "").slice(0, 20) || "사령관";
+    const chatKey = (k) => String(k || "").replace(/^(gm:)+/, "");
+    function chatPush(nick, text, me, ts, id, k, gm) {
       const t = chatMask(chatCut(text)); if (!t) return;
       chatSync(); // 12-22: 방이 바뀐 직후면 앞 방 기록부터 비운다 — 나중에(1초 주기) 비우면 참가 직후 받은 첫 채팅이 함께 지워졌다
       const now = chatNow(), at = typeof ts === "number" && Math.abs(ts - now) <= 60000 ? ts : Math.max(now, chatLog.length && chatLog[chatLog.length - 1].at - now <= 60000 ? chatLog[chatLog.length - 1].at + 1 : 0);
-      if (!chatMerge([{ id: String(id || "").slice(0, 40) || `x${now}${Math.random()}`, k: String(k || "").slice(0, 160), nick: String(nick || "").slice(0, 20), text: t, me: !!me, at }])) return;
+      if (!chatMerge([{ id: String(id || "").slice(0, 40) || `x${now}${Math.random()}`, k: chatKey(k).slice(0, 150), nick: chatNick(nick), text: t, me: !!me, at, gm: !!gm }])) return;
       if (!me && !(chatOpen && chatTab === "room")) chatUnread = true;
       chatRender(me && chatTab === "room" ? "open" : true);
     }
-    function chatRecv(who, text, ts, id, k) { if (typeof text === "string") chatPush(who, text, false, ts, id, k); }
+    function chatRecv(who, text, ts, id, k, gm) { if (typeof text === "string") chatPush(who, text, false, ts, id, k, gm); }
     // ── 룸 채팅 기록(지시서 57 §2)
     //  새로 들어온 사람이 방장에게 먼저 최근 50줄을 달라고 하고(chatReq), 2초 안에 답이 없거나 나가면 다음 사람에게 묻는다. 답(chatLog)은 물어본 사람 것만 받는다
     //  방 구분 = 방 코드 + 방 만든 시각(rb: 로비 알림 · 1초 신호에 실린다) → 같은 코드의 새 방에는 옛 기록이 나오지 않는다
@@ -19286,7 +19296,7 @@
     let chatHist = null, chatHistLate = null, chatHistReady = false, chatWait = [], chatReqWait = [];
     const chatReqAt = new Map();
     const chatBornOk = (v) => (Number.isInteger(v) && v > 1.6e12 && v < chatNow() + 120000 ? v : 0);
-    const chatPack = () => chatLog.map((m) => [m.id, m.k, m.nick, m.text, m.at]);
+    const chatPack = () => chatLog.map((m) => m.gm ? [m.id, CHAT_GM_KEY + m.k, m.nick.length <= 16 ? CHAT_GM + m.nick : m.nick, m.text, m.at] : [m.id, m.k, m.nick, m.text, m.at]); // 이름 칸의 [GM] = 옛 버전 화면용(20자 안에서만)
     // 받은 줄 확인: 50줄을 넘거나 모양이 하나라도 다르면 통째로 버린다(null) · 글자 정리 · 길이 제한 · 금칙어는 새 글과 같다
     function chatRows(l) {
       if (!Array.isArray(l) || l.length > CHAT_KEEP) return null;
@@ -19294,7 +19304,8 @@
       for (const x of l) {
         if (!Array.isArray(x) || x.length !== 5 || !x.slice(0, 4).every((v) => typeof v === "string") || !x[0] || x[0].length > 40 || x[1].length > 160 || x[2].length > 20 || !(typeof x[4] === "number" && x[4] > 1.6e12 && x[4] < 4.1e12)) return null;
         const text = chatMask(chatCut(x[3])); if (!text || chatCut(x[3]) !== x[3].trim()) return null;
-        out.push({ id: x[0], k: x[1], nick: x[2], text, me: x[1] === me, at: Math.min(x[4], now) });
+        const gm = x[1].startsWith(CHAT_GM_KEY), k = chatKey(x[1]); if (gm && !watchUidOk(k)) continue; // 허용 계정이 아닌 [GM] 줄만 뺀다
+        out.push({ id: x[0], k, nick: chatNick(x[2]), text, me: k === me, at: Math.min(x[4], now), gm });
       }
       return out;
     }
@@ -19321,9 +19332,10 @@
       chatSync(true);
       if (isCreator) chatSetBorn(chatNow()); else { if (born) chatSetBorn(born); chatHistStart(); }
     }
+    const chatRoomNow = () => state.roomCode || (watchRoom ? watchRoom.code : "");
     function chatHistStart() {
       if (chatHist) clearTimeout(chatHist.timer);
-      chatHist = { room: state.roomCode, t0: Date.now(), seen: 0, any: 0, tried: new Map(), to: "", rq: "", until: 0, asked: new Map(), shut: false, timer: 0 };
+      chatHist = { room: chatRoomNow(), t0: Date.now(), seen: 0, any: 0, tried: new Map(), to: "", rq: "", until: 0, asked: new Map(), shut: false, timer: 0 };
       chatHistTick();
     }
     function chatHistEnd(ok) {
@@ -19337,22 +19349,22 @@
     }
     function chatHistTick() {
       const h = chatHist, now = Date.now(); if (!h) return;
-      if (state.roomCode !== h.room) { chatHist = null; return; }
+      if (chatRoomNow() !== h.room) { chatHist = null; return; }
       if (h.to && (!net.members[h.to] || now >= h.until)) { h.tried.set(h.to, (h.tried.get(h.to) || 0) + 1); h.to = ""; } // 답이 없으면 한 번 더 묻는다(물음이나 답이 사라진 경우)
       if (!h.to) {
-        const me = getLocalMemberKey(), list = getAliveMembers(now).filter((m) => m.memberKey !== me && m.ch); // 방장(먼저 들어온 사람)부터
+        const me = getLocalMemberKey(), list = getAliveMembers(now).filter((m) => m.memberKey !== me && m.ch && (!watchRoom || m.build >= 337)); // 관전자의 물음은 .337부터 답한다 · 방장(먼저 들어온 사람)부터
         if (list.length && !h.seen) h.seen = now;
         if (!h.any && Object.keys(net.members).length) h.any = now;
         const next = h.seen && now - h.seen >= 400 ? list.find((m) => !h.tried.has(m.memberKey)) || list.find((m) => h.tried.get(m.memberKey) < 2) : null; // 0.4초 = 모두의 첫 신호가 도착할 시간(방장을 알아야 한다)
-        if (next) { h.to = next.memberKey; h.until = now + CHAT_ASK_MS; h.rq = Math.random().toString(36).slice(2, 12); h.asked.set(h.rq, h.to); netEvent("chatReq", { to: h.to, rq: h.rq }); }
+        if (next) { h.to = next.memberKey; h.until = now + CHAT_ASK_MS; h.rq = Math.random().toString(36).slice(2, 12); h.asked.set(h.rq, h.to); if (watchRoom) watchEvent("wreq", { to: h.to, rq: h.rq }); else netEvent("chatReq", { to: h.to, rq: h.rq }); }
         else if (now - h.t0 > 6000 || (h.any && now - h.any > 1500)) { // 1.5초 = 모두의 신호(1초마다)를 한 번씩 받을 시간 · 물어볼 사람이 더 없으면 끝
           chatHistEnd(false); return;
         }
       }
       h.timer = setTimeout(chatHistTick, 150);
     }
-    async function chatHistReply(from, member, d) {
-      if (d.to !== getLocalMemberKey() || typeof d.rq !== "string" || d.rq.length > 20 || memberOpsBlocked(from, member)) return;
+    async function chatHistReply(from, member, d) { // member 없음 = 관전하는 관계자(허용 계정은 앞에서 확인)
+      if (!state.roomCode || d.to !== getLocalMemberKey() || typeof d.rq !== "string" || d.rq.length > 20 || (member && memberOpsBlocked(from, member))) return;
       // 서로에게 묻는 중이면 기다리지 않고 가진 만큼 답한다(둘 다 2초를 기다리다 답이 엇갈리는 것을 막는다)
       if (!chatHistReady && !(chatHist && chatHist.to === from)) { if (chatHist) chatReqWait = [...chatReqWait.filter((x) => x.from !== from), { from, d, at: Date.now() }].slice(-8); return; }
       const now = Date.now(); if (now - (chatReqAt.get(from) || 0) < 1500) return;
@@ -19364,7 +19376,7 @@
     async function chatHistGot(from, d) {
       const h = chatHist || chatHistLate; if (!h || d.to !== getLocalMemberKey() || h.asked.get(d.rq) !== from) return;
       const l = d.z ? await chatUnseal(d.z, h.room, d.rq) : net.roomPh ? null : d.l;
-      if ((chatHist !== h && chatHistLate !== h) || state.roomCode !== h.room) return;
+      if ((chatHist !== h && chatHistLate !== h) || chatRoomNow() !== h.room) return;
       const rows = chatRows(l);
       if (!rows) { if (d.z && !l) h.shut = true; h.tried.set(from, 2); if (h.to === from) h.to = ""; return; }
       if (chatMerge(rows)) chatRender(true);
@@ -19691,7 +19703,7 @@
     }
     addEventListener("resize", () => { if (typeof chatRender === "function") chatRender(true); });
     const chatHm = (at) => { const d = new Date(at || Date.now()), z = (n) => String(n).padStart(2, "0"); return `${z(d.getHours())}:${z(d.getMinutes())}`; };
-    function chatLine(m) { return `<div class="${m.me ? "is-me" : ""}" data-k="${escapeHtml(m.id)}"><span class="chat-ts">[${chatHm(m.at)}]</span><b>${escapeHtml(m.nick)}</b> : ${escapeHtml(m.text)}</div>`; }
+    function chatLine(m) { return `<div class="${m.me ? "is-me" : ""}" data-k="${escapeHtml(m.id)}"><span class="chat-ts">[${chatHm(m.at)}]</span>${m.gm ? `<i class="chat-gm">${CHAT_GM}</i> ` : ""}<b>${escapeHtml(m.nick)}</b> : ${escapeHtml(m.text)}</div>`; }
     function chatRender(changed) {
       if (chatOpen && changed) chatPanelPaint(changed === "open");
       const pk = document.getElementById("chat-peek");
@@ -19723,7 +19735,8 @@
     window.chatSend = function () {
       const i = document.getElementById("chat-in"); if (!i || !chatAllowed()) return;
       if (chatTab === "all") { window.gchatSend("chat-in"); return; }
-      if (!state.roomCode || watchRoom) return;
+      if (!state.roomCode && !watchRoom) return;
+      if (watchRoom && (!watchAllowed() || !net.client || (watchRoom.b && net.mode === "mqtt" && watchRoom.b !== net.brokerName))) return; // 허용에서 빠짐 · 끊김 · 옮기는 중 = 보내지 않고 글을 남긴다
       const raw = String(i.value || "").trim(); if (!raw) return;
       const now = Date.now();
       if (now - chatLastSent < CHAT_COOLDOWN_MS) return; // 12-15 UI 승인: 토스트 없음 — 보내기 버튼 안 카운트다운(3 · 2 · 1)
@@ -19731,8 +19744,8 @@
       chatLastSent = now; chatCdTick();
       const nick = normalizeNickname(activeCommanderNickname || state.sca.nickname || "Commander");
       // 앞에 보인 글보다 늦은 시각으로 보낸다 — 기기마다 서버 시각이 1초쯤 어긋나 답글이 질문 위에 놓이는 것을 막는다
-      const ts = Math.max(chatNow(), chatLog.length ? chatLog[chatLog.length - 1].at + 1 : 0), eid = netEvent("chat", { text, ts }); // 12-15: 보낸 시각을 실어 보냄(서버 시각)
-      chatPush(nick, text, true, ts, eid, getLocalMemberKey());
+      const ts = Math.max(chatNow(), chatLog.length ? chatLog[chatLog.length - 1].at + 1 : 0), eid = watchRoom ? watchEvent("wchat", { n: nick, text, ts }) : netEvent("chat", { text, ts }); // 12-15: 보낸 시각을 실어 보냄(서버 시각)
+      chatPush(nick, text, true, ts, eid, getLocalMemberKey(), !!watchRoom);
       i.value = "";
     };
     setInterval(() => chatSync(), 1000);
@@ -19834,7 +19847,8 @@
 
     // ── 지시서 72 관계자 관전 — 방을 듣기만 한다. 참가(join) · 1초 신호(hb) · 퇴장(leave)을 보내지 않으므로 방원 쪽 인원 · 목록 · 알림 · 방장 · 파티 효과가 그대로다
     //  · state.roomCode 는 비워 둔다 → 방 신호 · 파티 보스 · 방 알림이 모두 돌지 않는다. isOutGame() = true → 팝업 · 튜토리얼 · 안내도 로비와 같다
-    //  · 보내는 것은 하나: room/<코드>/watch/<이번 관전 번호> { t: 보고 있는 방원 키 } 1초마다. 받은 방원은 net.watchers 에만 넣고 유닛 위치를 보낸다(옛 버전은 무시)
+    //  · 룸 채팅(12-27): 글 = 방 신호 wchat · 지난 글 물음 = wreq(비밀번호 방은 묻지 않는다). 방원 글과 다른 신호라 [GM]은 여기서만 붙는다
+    //  · 그 밖에 보내는 것은 하나: room/<코드>/watch/<이번 관전 번호> { t: 보고 있는 방원 키 } 1초마다. 받은 방원은 net.watchers 에만 넣고 유닛 위치를 보낸다(옛 버전은 무시)
     //  · spectatingMemberKey 는 관전 내내 비지 않는다(아직 고르기 전 = WATCH_WAIT) → 내 계정을 바꾸는 함수는 종전 관전 가드에 모두 막힌다
     const WATCH_WAIT = "~", WATCH_PICK_MS = 1300, WATCH_FIND_MS = 6000, WATCH_MAX_IN = 20;
     let watchBusy = false;
@@ -19853,6 +19867,11 @@
       watchRoom.sentAt = Date.now();
       netPub(`${NET_NS}/room/${watchRoom.code}/watch/${watchRoom.id}`, { t: t || "" });
     }
+    function watchEvent(type, data) {
+      const eid = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+      netPub(`${NET_NS}/room/${watchRoom.code}/ev`, { ...data, type, from: getLocalMemberKey(), eid });
+      return eid;
+    }
     window.watchRoomByCode = async function (code) {
       code = sanitizeRoomCode(code);
       const r = net.lobbyRooms[code];
@@ -19868,7 +19887,7 @@
     };
     function watchStart(code, r) {
       writeJournal(); saveCommanderRecord(null, true, true); // 로비에서 바뀐 것까지 저장하고 멈춘다
-      watchRoom = { code, host: r.host, b: net.mode === "mqtt" ? net.brokerName : "", id: Math.random().toString(36).slice(2, 12), t0: Date.now(), sentAt: 0, idx: 0, loginGap: 0, cam: { x: camera.x, y: camera.y, zoom: camera.zoom } };
+      watchRoom = { code, host: r.host, lock: !!r.ph, b: net.mode === "mqtt" ? net.brokerName : "", id: Math.random().toString(36).slice(2, 12), t0: Date.now(), sentAt: 0, idx: 0, loginGap: 0, cam: { x: camera.x, y: camera.y, zoom: camera.zoom } };
       spectatingMemberKey = WATCH_WAIT;
       net.members = {}; net.watchers = {}; remoteSims.clear();
       state.partyMembers = [];
@@ -19877,6 +19896,7 @@
       applyPartyHudFolded(isPortrait); // 세로는 접힌 채(펼치면 사냥터가 거의 가려진다) · 가로 · PC는 펼친 채
       document.documentElement.classList.add("is-watch");
       chatOpen = false; chatSync(true);
+      if (!watchRoom.lock) chatHistStart(); // 들어오기 전 글(내 기기에는 저장하지 않는다)
       closeLobbyModal(); // 여기서 맵 크기도 다시 잰다
       watchRefresh();
       resetStageZoom();
@@ -19887,6 +19907,7 @@
       if (!Object.keys(net.members).length) watchRoom.t0 = now;
       net.client.subscribe(roomFilter(watchRoom.code));
       watchSignal(spectatingMemberKey);
+      if (!watchRoom.lock) chatHistStart(); // 끊긴 동안의 글
     }
     function watchExit() {
       const w = watchRoom; if (!w) return;
@@ -36012,7 +36033,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-27.336";
+    const BUILD_ID = "2026-12-27.337";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
