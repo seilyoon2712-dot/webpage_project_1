@@ -360,7 +360,7 @@
     /* 서랍이 열려 보스 체력(시간 · 소환 취소)이 다 안 들어가면 방 정보 줄을 먼저 접는다(layoutStageHud) */
     #party-hud.is-tucked { display: none; }
     body.is-portrait.drawer-up #party-hud.is-folded > :first-child { white-space: nowrap; }
-    #party-hud.is-tight [data-tk="party.room"] { display: none; } /* 세 버튼 옆 + 현상수배로 자리가 모자라면 「방」 글자만 뺀다 */
+    body.is-portrait.drawer-up #party-hud.is-folded { padding: 2px 4px; } body.is-portrait.drawer-up #party-hud.is-folded > :first-child > span { gap: 3px; } body.is-portrait.drawer-up #party-hud.is-folded [data-tk="party.room"] { display: none; } /* 사냥터를 덜 가리게 접힌 방 표시를 좁힌다 */
     @keyframes hudBuffPulse { 0%, 100% { border-color: color-mix(in srgb, var(--bc) 45%, transparent); box-shadow: 0 0 0 0 transparent; } 50% { border-color: var(--bc); box-shadow: 0 0 8px 1px var(--bc); } }
     @keyframes hudBuffFlash { 0% { opacity: 1; transform: scale(1.25); } 100% { opacity: 0; transform: scale(1); } }
     /* 가로 화면 존(파티) 정보 패널: 보스 하반신을 가리지 않게 좌하단 모서리에 좁게. 정보 · 버튼은 그대로(세로로 쌓음) */
@@ -879,7 +879,7 @@
     /* 12-22 지시서 51 룬 프리셋: 능력치 창 프리셋 칩과 같은 모양 · 원형 칸 바로 위 한 줄 */
     .rune-preset-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 230px; margin: 2px auto 8px; }
     .rune-preset-row > .preset-cell { position: relative; font-size: 13px; }
-    .rune-preset-row > .preset-cell::after { content: ""; position: absolute; inset: -6px 0; } /* 누르는 높이 44 */
+    .rune-preset-row > .preset-cell::after { content: ""; position: absolute; inset: -7px -1px; } .inv-eff-btn { position: relative; } .inv-eff-btn::after { content: ""; position: absolute; inset: -12px 0 -12px -4px; } .rune-slot::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; } /* 누르는 자리 44 */
     /* 24-3 큰 보상 강조: 금색 테두리 맥동 + 배경 광채 · 이동·흔들림 없음(그림자·색만 변함) */
     /* 38 B1 「더보기」 */
     #hud-more-pop { position: fixed; z-index: 70; display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 10px; background: #0f172a; border: 1px solid rgba(103, 232, 249, 0.5); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
@@ -907,6 +907,59 @@
     .px-cell { border-image: url(assets/rot/ui/cell.png) 6 fill / 12px; } .px-cell.is-on { border-image-source: url(assets/rot/ui/cell_on.png); } .px-cell.is-off { border-image-source: url(assets/rot/ui/cell_done.png); }
     .px-gauge { position: relative; height: 14px; padding: 4px; border-image: url(assets/rot/ui/slot.png) 6 fill / 6px; } .px-gauge > i { display: block; height: 100%; background: url(assets/rot/ui/gauge.png) 0 0 / 8px 100%; transition: width 0.45s cubic-bezier(0.2, 0.8, 0.3, 1); } .px-gauge.is-ok > i { background-image: url(assets/rot/ui/gauge_ok.png); } .px-gauge.is-gold > i { background-image: url(assets/rot/ui/gauge_gold.png); }
     .px-close { width: 44px; height: 44px; padding: 0; background: url(assets/rot/ui/close.png) center / 40px no-repeat; image-rendering: pixelated; } .px-close > svg { display: none; } .px-close:active { filter: brightness(0.75); transform: translateY(1px); }
+    /* 지시서 70 전체 UI 퀄업 1묶음(사용자 승인 12-27): 옛 팝업 부품을 위의 도트 부품과 같은 모양으로 — 틀 · 버튼(주 · 구매/받기 · 보조 · 위험 · 비활성) · 탭 · 목록 칸 · 게이지 · 입력 칸 · 토스트 · 레드닷.
+       보이는 버튼 높이 36 + ::after로 누르는 자리 44. 새 팝업도 .fixed.inset-0 > .sc-panel 이면 자동으로 이 틀이다 */
+    :is(.fixed.inset-0, #db-res) > .sc-panel { position: relative; border: 8px solid transparent !important; border-radius: 0; border-image: url(assets/rot/ui/frame.png) 12 fill / 24px !important; image-rendering: pixelated; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 12px; }
+    :is(#shop-modal, #rank-modal, #gacha-modal, #gacha-odds, #attend-modal, #game-modal) > .sc-panel { border-width: 0 !important; padding: 14px 14px 13px; margin-top: 8px; max-height: calc(100% - 8px) !important; overflow: visible !important; display: flex; flex-direction: column; }
+    :is(.fixed.inset-0, #db-res) > .sc-panel :is(h2, h3) { color: #f1edff !important; text-shadow: 0 2px 0 #04060f; }
+    :is(#shop-modal, #rank-modal, #gacha-modal, #gacha-odds, #attend-modal, #game-modal) > .sc-panel > div:first-child { min-height: 24px; padding-right: 36px; flex: none; }
+    :is(#shop-modal, #rank-modal, #gacha-modal, #gacha-odds, #attend-modal, #game-modal) > .sc-panel > div:first-child > button { position: absolute; z-index: 9; right: -6px; top: -14px; width: 44px; height: 44px; border-radius: 0; background: url(assets/rot/ui/close.png) center / 40px no-repeat !important; image-rendering: pixelated; }
+    :is(#shop-modal, #rank-modal, #gacha-modal, #gacha-odds, #attend-modal, #game-modal) > .sc-panel > div:first-child > button:active { filter: brightness(0.75); } :is(#shop-modal, #rank-modal, #gacha-modal, #gacha-odds, #attend-modal, #game-modal) > .sc-panel > div:first-child > button > * { display: none; }
+    #gacha-odds-body, #attend-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; } #gacha-show { flex: none; }
+    #game-modal > .sc-panel { padding: 6px 6px 8px; }
+    #game-modal > .sc-panel > div:first-child { background: none; border: 0; padding: 8px 36px 2px 10px; }
+    #game-modal #modal-content { padding: 8px 10px 6px; margin: 0 3px 5px 0; }
+    :is(.fixed.inset-0, #db-res) > .sc-panel .pop-stick { background: rgb(17, 26, 61); } #game-modal .pop-stick { top: -8px; margin: -8px -10px 0; padding: 8px 10px; } #game-modal .pop-stick.pop-stick--mid { margin: 0 -10px; padding: 8px 10px; width: calc(100% + 20px); } #gacha-modal .pop-stick.pop-stick--mid { position: static; margin: 0; padding: 0; width: 100%; background: none; }
+    #shop-list { padding-right: 4px; margin-right: -4px; }
+    #shop-credits, #shop-head { align-self: center; padding: 5px 16px; margin: 0; border: 0 solid transparent; border-image: url(assets/rot/ui/slot.png) 6 fill / 12px; image-rendering: pixelated; } #shop-head { align-self: flex-end; padding: 3px 10px; }
+    /* 버튼 */
+    :is(.fixed.inset-0 > .sc-panel, #db-res > .sc-panel, #cr-reveal, .of-card, .rsheet) .sc-btn, .cb-px button { position: relative; overflow: visible; border: 0 solid transparent !important; border-radius: 0 !important; image-rendering: pixelated; background: none !important; box-shadow: none !important; min-height: 36px; padding: 0 12px !important; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; color: #fff !important; text-shadow: 0 1px 0 rgba(4, 6, 15, 0.75); border-image: url(assets/rot/ui/btn_sub.png) 8 fill / 12px round stretch !important; filter: none !important; }
+    :is(.fixed.inset-0 > .sc-panel, #db-res > .sc-panel, #cr-reveal, .of-card, .rsheet) .sc-btn.hidden { display: none; }
+    :is(.fixed.inset-0 > .sc-panel, #db-res > .sc-panel, #cr-reveal, .of-card, .rsheet) .sc-btn::after, .cb-px button::after { content: ""; position: absolute; inset: -4px -1px; }
+    :is(.fixed.inset-0 > .sc-panel, #db-res > .sc-panel, #cr-reveal, .of-card, .rsheet) .sc-btn:active, .cb-px button:active { transform: none; border-image-source: url(assets/rot/ui/btn_sub_on.png) !important; }
+    :is(.fixed.inset-0 > .sc-panel, #db-res > .sc-panel, #cr-reveal, .of-card, .rsheet) :is(.sc-btn-emerald, .sc-btn-cyan) { border-image-source: url(assets/rot/ui/btn_go.png) !important; } :is(.fixed.inset-0 > .sc-panel, #db-res > .sc-panel, #cr-reveal, .of-card, .rsheet) :is(.sc-btn-emerald, .sc-btn-cyan):active { border-image-source: url(assets/rot/ui/btn_go_on.png) !important; }
+    :is(.fixed.inset-0 > .sc-panel, #db-res > .sc-panel, #cr-reveal, .of-card, .rsheet) :is(.sc-btn-gold, .sc-btn.bg-amber-600) { border-image-source: url(assets/rot/ui/btn_win.png) !important; color: #ffe9b0 !important; } :is(.fixed.inset-0 > .sc-panel, #db-res > .sc-panel, #cr-reveal, .of-card, .rsheet) :is(.sc-btn-gold, .sc-btn.bg-amber-600):active { border-image-source: url(assets/rot/ui/btn_win_on.png) !important; }
+    :is(.fixed.inset-0 > .sc-panel, #db-res > .sc-panel, #cr-reveal, .of-card, .rsheet) :is(.sc-btn-crimson, .sc-btn.bg-rose-700, .is-bad) { border-image-source: url(assets/rot/ui/btn_bad.png) !important; } :is(.fixed.inset-0 > .sc-panel, #db-res > .sc-panel, #cr-reveal, .of-card, .rsheet) :is(.sc-btn-crimson, .sc-btn.bg-rose-700, .is-bad):active { border-image-source: url(assets/rot/ui/btn_bad_on.png) !important; }
+    :is(.fixed.inset-0 > .sc-panel, #db-res > .sc-panel, #cr-reveal, .of-card, .rsheet) .sc-btn:disabled { border-image-source: url(assets/rot/ui/btn_off.png) !important; color: #cbd5e1 !important; opacity: 1 !important; }
+    .cb-px button:is(.bg-cyan-600, .bg-amber-600, .sc-btn-cyan, .is-on, [class*="bg-emerald-9"]) { border-image-source: url(assets/rot/ui/btn_go.png) !important; }
+    /* 탭 */
+    .stat-tab { height: 46px; border: 0 solid transparent !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; border-image: url(assets/rot/ui/tab_dark.png) 8 fill / 16px round stretch !important; image-rendering: pixelated; color: #cbd5e1 !important; padding-bottom: 3px; }
+    .stat-tab[aria-pressed="true"] { border-image-source: url(assets/rot/ui/tab_on.png) !important; color: #fff !important; text-shadow: 0 1px 0 rgba(2, 6, 23, 0.6); } .stat-tab svg { image-rendering: auto; }
+    .codex-tabs > .stat-tab { border-image-width: 8px !important; }
+    #game-modal button.min-w-0.flex-1.text-left { position: relative; } #game-modal button.min-w-0.flex-1.text-left::after { content: ""; position: absolute; inset: -2px 0; } /* 가방 이름 버튼: 누르는 높이 44 */
+    #auth-screen .flex:has(> #auth-tab-login) { overflow: visible; } #auth-tab-login { border-radius: 11px 0 0 11px; } #auth-tab-signup { border-radius: 0 11px 11px 0; } #auth-tab-login, #auth-tab-signup { position: relative; } :is(#auth-tab-login, #auth-tab-signup)::after { content: ""; position: absolute; inset: -4px 0; } /* 로그인 탭: 보이는 크기 그대로 누르는 높이 44 */
+    .stat-tab::after { content: ""; position: absolute; inset: 0 -1px 0 -3px; } .codex-tabs > .stat-tab::after { inset: 0 -1px; } /* 누르는 자리: 옆 탭과의 틈 절반까지 */
+    /* 목록 칸 */
+    :is(.fixed.inset-0, #db-res) > .sc-panel :is(div, form).rounded-xl.border[class*="bg-slate-9"], #shop-list > div { border: 0 solid transparent !important; border-radius: 0 !important; background: none !important; border-image: url(assets/rot/ui/cell_list.png) 6 fill / 12px !important; image-rendering: pixelated; } #shop-list > div { padding: 8px 10px; }
+    #shop-list > div[class*="border-emerald"] { border-image-source: url(assets/rot/ui/cell_ok.png) !important; }
+    :is(.fixed.inset-0, #db-res) > .sc-panel :is(.text-slate-400, .text-slate-500) { color: #b8c5ea; }
+    /* 게이지 */
+    :is(.fixed.inset-0, #db-res) > .sc-panel .h-1\.5.rounded-full.bg-slate-800 { height: 14px; padding: 4px; border: 0 solid transparent; border-radius: 0; background: none; border-image: url(assets/rot/ui/slot.png) 6 fill / 6px; image-rendering: pixelated; overflow: visible; } :is(.fixed.inset-0, #db-res) > .sc-panel .h-1\.5.rounded-full.bg-slate-800 > * { border-radius: 0; background: url(assets/rot/ui/gauge.png) 0 0 / 8px 100%; } :is(.fixed.inset-0, #db-res) > .sc-panel .h-1\.5.rounded-full.bg-slate-800 > .bg-emerald-400 { background-image: url(assets/rot/ui/gauge_ok.png); }
+    /* 입력 칸 */
+    :is(.fixed.inset-0, #db-res) > .sc-panel :is(input:not([type="checkbox"]), textarea) { border: 0 solid transparent !important; border-radius: 0 !important; background: none !important; border-image: url(assets/rot/ui/cell_list.png) 6 fill / 12px !important; image-rendering: pixelated; min-height: 44px; outline: none; } :is(.fixed.inset-0, #db-res) > .sc-panel :is(input, textarea):focus { border-image-source: url(assets/rot/ui/cell_focus.png) !important; } :is(.fixed.inset-0, #db-res) > .sc-panel :is(input, textarea)::placeholder { color: #9fb0dd; }
+    /* 스크롤 막대 · 토스트 · 레드닷 */
+    :is(:is(.fixed.inset-0, #db-res) > .sc-panel, #console-body) ::-webkit-scrollbar-thumb, #console-body::-webkit-scrollbar-thumb, :is(.fixed.inset-0, #db-res) > .sc-panel::-webkit-scrollbar-thumb { background: #5672c8; border-radius: 0; } :is(:is(.fixed.inset-0, #db-res) > .sc-panel, #console-body) ::-webkit-scrollbar-track, #console-body::-webkit-scrollbar-track, :is(.fixed.inset-0, #db-res) > .sc-panel::-webkit-scrollbar-track { background: #070b1e; }
+    .toast-anim { border: 0 solid transparent !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; border-image: url(assets/rot/ui/cell.png) 6 fill / 12px !important; image-rendering: pixelated; padding: 8px 14px; color: #fff !important; }
+    .toast-anim[class*="bg-emerald"] { border-image-source: url(assets/rot/ui/cell_ok.png) !important; color: #bbf7d0 !important; } .toast-anim:is([class*="bg-amber"], [class*="bg-indigo"]) { border-image-source: url(assets/rot/ui/cell_on.png) !important; color: #ffe9b0 !important; } .toast-anim[class*="bg-rose"] { border-image-source: url(assets/rot/ui/cell_bad.png) !important; color: #ffd5da !important; }
+    .icon-reddot { width: 12px; height: 12px; border: 0; border-radius: 0; background: url(assets/rot/ui/dot.png) center / 12px no-repeat; image-rendering: pixelated; }
+    /* 단계 칸(자동 강화 · 자동 정화) — 칸 사이 틈까지 눌리게 버튼은 붙이고 그림만 1px 안쪽 */
+    :is(#auto-sell-grid, #auto-enhance-grid) { gap: 0; margin: 0 -2px; }
+    .tier-c { position: relative; z-index: 0; min-height: 46px; padding: 6px 5px 5px; font-size: 11px; font-weight: 700; line-height: 1.25; color: #dbe4ff; }
+    .tier-c::before { content: ""; position: absolute; z-index: -1; inset: 1px; border: 0 solid transparent; border-image: url(assets/rot/ui/cell_list.png) 6 fill / 8px; image-rendering: pixelated; }
+    .tier-c.is-on { color: #fff; } .tier-c.is-on::before { border-image: url(assets/rot/ui/btn_go.png) 8 fill / 10px round stretch; } .tier-c.is-lock { color: #8fa0cc; }
+    /* 하단 탭 */
+    #console-tabs > button { border: 0 solid transparent !important; border-radius: 0 !important; border-image: url(assets/rot/ui/tab_console.png) 8 fill / 12px round stretch !important; background: none !important; image-rendering: pixelated; color: #cbd5e1; }
+    #console-tabs > button.border-b-2 { border-image-source: url(assets/rot/ui/tab_on.png) !important; color: #fff !important; }
     /* 지시서 63 로테이션 이벤트 — 게임판은 정사각형 · 375×667에서 340 이상 · 탭을 바꿔도 창 크기 그대로(패키지 · 미션은 판 + 버튼 자리에 겹쳐 놓고 안에서 스크롤) */
     #rot-modal { padding: 4px; }
     #rot-modal svg { overflow: visible; } /* 열린 상자 뚜껑이 그림 칸 밖으로 나감 */
@@ -1224,15 +1277,13 @@
     body.is-portrait #console-tabs { flex: 1; gap: 3px; }
     body.is-portrait #console-tabs { min-width: 0; }
     body.is-portrait #console-tabs > button {
-      flex: 1 0 auto;
       white-space: nowrap;
-      padding: 8px 2px;
       font-size: 11px;
       letter-spacing: -0.2px;
       border-radius: 10px;
       gap: 2px;
     }
-    body.is-portrait #btn-collapse-console { display: none; }
+    body.is-portrait #btn-collapse-console, body.is-portrait #console-tabbar > div:last-child { display: none; } /* PC에서 세로로 볼 때 조작 도움말이 탭 다섯 칸을 눌러 글자가 겹치던 것 */
     body.is-portrait #console-body {
       position: absolute;
       left: 0;
@@ -1250,12 +1301,37 @@
     }
     /* 12-16 기획(사용자 의도: 버튼은 언제나 하단에 보임) — 위아래 순서(아래부터) = 하단 탭 → 서랍(펼친 내용) → 하단 버튼 줄 → 요약 채팅.
        서랍 높이는 버튼 줄 높이(--dock-h)만큼 줄인다. 세로: 서랍이 열리면 버튼 줄 · 요약 채팅을 서랍 높이(--drawer-lift)만큼 위로(syncDrawerLift) */
-    body.is-portrait #console-body { max-height: calc(var(--frame-h, 100dvh) * 0.72 - var(--dock-h, 0px) - 20px); } /* 12-16 기획 결정: 20px 더 — 방 안 375에서도 요약 채팅 최신 1줄 */
-    body.is-portrait.drawer-up #console-body { border-radius: 0; box-shadow: none; }
-    body.is-portrait #hud-dock { transform: translateY(calc(-1 * var(--drawer-lift, 0px))); } /* 유닛 정보 창은 서랍 뒤 그대로(올라갈 자리 없음 — 전장 남은 높이 < 창 높이) */
-    body.is-portrait.drawer-up #hud-dock:not(:has(#hud-more-pop:not(.hidden))) { z-index: 21; } /* 하단 탭(footer z-20)보다 위 — 서랍 테두리가 버튼 줄을 덮지 않게 */
-    body.is-portrait.drawer-up #hud-dock { box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.55); }
-    /* 가로 · PC: 하단 탭을 아래로, 서랍을 그 위로(버튼 줄은 footer 바로 위라 그대로 서랍 위) */
+    /* 지시서 73(사용자 12-27): 세로에서 하단 탭을 열면 위 = 전장(사냥터 전체 + 경계선 · 높이 --dl-s) · 아이콘 14개 = 맵 좌우 세로 줄 7개씩 · 경계선 바로 아래 세 버튼 한 줄 · 나머지 = 탭 내용(--dl-p). 값은 syncDrawerLift가 잰다 */
+    body.is-portrait.drawer-up { --act-h: 0px; --drawer-lift: var(--dl-pk); }
+    body.is-portrait.drawer-up #console-body { height: var(--dl-p); max-height: none; border-radius: 0; box-shadow: none; z-index: 1; }
+    body.is-portrait.drawer-up #stage-container { align-items: flex-start; }
+    body.is-portrait.drawer-up #hud-dock { position: absolute; left: 0; right: 0; bottom: var(--dl-b); z-index: 21; pointer-events: none; background: none; border: 0; padding: 0; margin: 0; height: calc(var(--dl-s) + 44px); padding-bottom: var(--dl-pb); grid-template-columns: repeat(var(--dl-cols), 44px) minmax(0, 1fr) repeat(var(--dl-cols), 44px); grid-auto-rows: 44px; align-content: end; }
+    body.is-portrait.drawer-up #hud-dock::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 44px; background: rgb(2, 6, 23); border-top: 1px solid rgba(86, 114, 200, 0.55); }
+    body.is-portrait.drawer-up #hud-dock #hud-icons > .icon-btn { grid-area: var(--ga); pointer-events: auto; width: 44px; margin: 0; }
+    body.is-portrait.drawer-up #hud-dock:has(#hud-more-pop:not(.hidden)) { z-index: 45; }
+    body.is-portrait.drawer-up #hud-dock #hud-actions { left: var(--dl-act); right: var(--dl-act); bottom: 0; margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    body.is-portrait.drawer-up #hud-dock #hud-actions > button.hud-act { gap: 4px; font-size: 12px; } body.is-portrait.drawer-up #hud-dock #hud-actions > button.hud-act::before { inset: 4px 2px; } body.is-portrait.drawer-up #hud-dock #hud-actions > button.hud-act > span { display: inline; } body.is-portrait.drawer-up #hud-dock #hud-actions > button.hud-act svg { width: 16px; height: 16px; flex: none; }
+    body.is-portrait.drawer-up #hud-resources > #hud-buffs { left: var(--dl-side); right: calc(var(--dl-side) + var(--dl-bt, 0px)); background: none; border: 0; padding: 4px 0 0; } /* 버프 띠도 좌우 아이콘 줄 사이에만 */
+    body.is-portrait.drawer-up #chat-peek { left: calc(var(--dl-side) + 2px); width: calc(100% - var(--dl-side) * 2 - 4px); }
+    /* 세로 하단 탭: 아이콘 위 · 글자 아래 — 칸 끝에 글자가 붙지 않고 높이 44 */
+    body.is-portrait #console-tabs > button { flex: 1 1 auto; min-width: 0; height: 44px; padding: 3px 4px; flex-direction: column; gap: 1px; display: flex !important; align-items: center; justify-content: center; line-height: 14px; letter-spacing: -0.2px; } body.is-portrait #console-tabs > button svg:not(.pbc-star svg) { width: 16px; height: 16px; }
+    body:not(.is-portrait) .tab-lb { display: contents; }
+    @media (max-width: 385px) { body.is-portrait .tier-buy-btn > [style*="overflow-wrap"]:lang(en) { letter-spacing: -0.45px; } } /* 폭 375 영어 이름의 마지막 한 글자가 다음 줄로 떨어지던 것 */
+    /* 세로 탭 조작 줄: 한 줄(안 들어가는 언어만 두 줄) — 탭 이름과 같은 제목은 세로에서 감춘다 */
+    .pt-only { display: none; } body.is-portrait .pt-only { display: inline; } body.is-portrait .ls-only { display: none !important; }
+    body.is-portrait .cb-px { gap: 0 3px !important; padding: 5px 8px 4px !important; font-size: 12px; } body.is-portrait .cb-px > div, body.is-portrait .cb-px > div > div { gap: 0 3px !important; flex-wrap: wrap; }
+    body.is-portrait .cb-px button { min-height: 44px; min-width: 44px; padding: 0 7px !important; font-size: 12px; letter-spacing: -0.2px; border-image-width: 10px !important; } body.is-portrait .cb-px button::after { inset: 0 -1px; }
+    body.is-portrait .cb-px input { height: 38px; width: 44px; padding: 0; border: 0 solid transparent; border-radius: 0; background: none; border-image: url(assets/rot/ui/cell_list.png) 6 fill / 12px; image-rendering: pixelated; font-size: 13px; }
+    /* 휴대폰 가로(낮은 화면): 조작 줄 높이는 공통 틀 이전만큼(버튼 26) · 누르는 자리는 위아래 여백까지 44 · 단계 칸 줄 간격 42 */
+    @media (max-height: 499px) {
+      body:not(.is-portrait) .cb-px button { min-height: 26px; padding: 0 10px !important; border-image-width: 8px !important; } body:not(.is-portrait) .cb-px button::after { inset: -10px -2px -8px; }
+      body:not(.is-portrait) #panel-auto > .cb-stick { padding-top: 8px; padding-bottom: 4px; } body:not(.is-portrait) #panel-auto > .cb-stick button::after { inset: -8px -2px -10px; }
+      body:not(.is-portrait) :is(#auto-enhance-grid, #auto-sell-grid) > button { min-height: 42px; padding: 4px 5px 3px; }
+    }
+    /* 가진 강(세로): 밝은 테두리 + 오른쪽 위 기수 */
+    .tier-c .tier-n { display: none; }
+    body.is-portrait .tier-c.is-own::before { border-image-source: url(assets/rot/ui/cell_focus.png); } body.is-portrait .tier-c.is-own.is-on::before { border-image-source: url(assets/rot/ui/btn_win.png); }
+    body.is-portrait .tier-c.is-own .tier-n { display: inline; margin-left: 2px; font-style: normal; font-size: 11px; font-weight: 800; color: #ffe08a; }
     body:not(.is-portrait) #bottom-console { display: flex; flex-direction: column-reverse; }
     body:not(.is-portrait) #console-tabbar { border-bottom-width: 0; border-top: 1px solid rgba(30, 41, 59, 0.9); }
     body:not(.is-portrait) #console-body { max-height: calc(13rem - var(--dock-h, 0px)); }
@@ -1278,7 +1354,10 @@
     #panel-boss > div { padding: 6px 8px; min-height: 0; }
     #pb-box { display: flex; flex-direction: column; }
     #pb-box > #personal-boss-grid { flex: 1 1 auto; min-height: 0; max-height: none; grid-auto-rows: max-content; gap: 6px; padding-right: 4px; scrollbar-gutter: stable; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; } /* 높이가 줄어도 칸은 찌그러지지 않고 격자만 스크롤 */
-    body.is-portrait #pb-box > #personal-boss-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; max-height: 140px; }
+    body.is-portrait #pb-box > #personal-boss-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+    body.is-portrait #console-body > #panel-boss:not(.hidden) { grid-template-rows: minmax(98px, 1fr) minmax(0, auto); gap: 6px; } body.is-portrait #console-body:has(> #panel-boss:not(.hidden)) { padding: 4px 8px; }
+    body.is-portrait #personal-boss-grid > button { min-height: 44px; }
+    body.is-portrait .b2 > div { min-height: 142px; padding: 4px 8px 5px; gap: 3px; } body.is-portrait .b2 .bt button { position: relative; } body.is-portrait .b2 .bt button::after { content: ""; position: absolute; inset: -7px -1px -5px; }
     #personal-boss-grid::-webkit-scrollbar { width: 10px; }
     #personal-boss-grid::-webkit-scrollbar-track { background: #0f172a; border-radius: 5px; box-shadow: inset 0 0 0 1px #334155; }
     #personal-boss-grid::-webkit-scrollbar-thumb { background: #22d3ee; border-radius: 5px; border: 2px solid #0f172a; min-height: 28px; }
@@ -1554,10 +1633,10 @@
     .is-live .cr-gold { transition: opacity 0.35s; } .is-live.is-pass > .cr-lab, .is-live.is-stop > .cr-lab, .is-live.is-clear > .cr-lab { animation: crPop 0.3s 0.25s cubic-bezier(0.3, 1.4, 0.5, 1) both; } @keyframes crPop { from { opacity: 0; transform: translate(-50%, -50%) scale(0.5); } }
     .is-live.is-pass .cr-card { animation: crCard 0.3s 0.95s cubic-bezier(0.3, 1.3, 0.5, 1) both; } .is-live.is-pass .cr-card + .cr-card { animation-delay: 1.07s; } @keyframes crCard { from { opacity: 0; transform: translateY(26px); } } #choice-btns.is-late { animation: whIn 0.25s 0.95s ease-out both; } .is-got ~ #choice-btns.is-late { animation-delay: 0.7s; }
     @media (prefers-reduced-motion: reduce) { .is-drop-shake { animation: none; } }
-    #auto-enhance-grid > button, #auto-sell-grid > button { min-height: 36px; } /* 38 B4(기획 승인): 표 칸 터치 높이 36px · 열 수 유지 */
+    #auto-enhance-grid > button, #auto-sell-grid > button { min-height: 46px; } /* 38 B4 → 지시서 70: 표 칸 누르는 자리 44 이상 · 열 수 유지 */
     /* 12-22 .279: 숙련도만(15~42강) · 크리스탈만(79강~) 있는 칸도 같은 줄의 칸과 강 이름 = 위 · 숙련도 = 둘째 줄 · 크리스탈 = 아래로 맞춘다 */
-    #auto-sell-grid > button { display: flex; flex-direction: column; justify-content: flex-start; }
-    #auto-sell-grid > button > [data-pc] { margin-top: auto; gap: 1px; }
+    #auto-sell-grid > button { display: flex; flex-direction: column; justify-content: center; }
+    #auto-sell-grid > button > [data-pc] { gap: 1px; }
     #auto-sell-grid > button > [data-pc] > svg { flex-shrink: 0; }
     .buff-info-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: 4px; border-radius: 9999px; border: 1px solid #64748b; color: #cbd5e1; font: italic 700 11px/1 Georgia, serif; vertical-align: middle; }
     .buff-info-btn::after { content: ""; position: absolute; inset: -13px; }
@@ -1592,7 +1671,7 @@
     @container (max-width: 480px) { .pb-head .pbc-pips { display: none; } }
     @container (max-width: 520px) {
       #personal-boss-grid > button { padding: 1px 0; min-height: 38px; } #personal-boss-grid > button:has(> .pb-cr) { min-height: 51px; } #personal-boss-grid > button > * { line-height: 13px; } /* 좁은 칸은 .298 높이에 석 줄이 들어가게 */
-      body.is-portrait #personal-boss-grid > button { padding: 0; min-height: 36px; } body.is-portrait #personal-boss-grid > button:has(> .pb-cr) { min-height: 49px; }
+      body.is-portrait #personal-boss-grid > button { padding: 0; min-height: 44px; } body.is-portrait #personal-boss-grid > button:has(> .pb-cr) { min-height: 49px; }
     }
     @container (max-width: 310px) { #pb-box > #personal-boss-grid { column-gap: 3px; padding-right: 2px; margin: 0 -5px; } } /* 작은 가로(667×375): 다른 언어의 「Stage 120」이 테두리에 닿지 않게 칸 폭만 5px 넓힌다 */
     /* 「HP」 · 「치명 저항 18.7%」와 테두리 사이가 5px보다 좁아지는 폭부터 방패 + 숫자(언어마다 글자 폭이 달라 실제로 잰 값) */
@@ -1732,6 +1811,17 @@
     #selection-info.is-remote #sel-summary { white-space: normal; }
     body.is-portrait #selection-info.is-remote { border-radius: 12px 12px 0 0; border-bottom-width: 0; padding: 5px 44px 5px 10px; }
     body.is-portrait #selection-info.is-remote .sel-detail { font-size: 11px; line-height: 1.3; }
+
+    /* 지시서 73 추가(사용자 12-27): 세로 선택 창 = 한 줄 38px · 폭은 내용만큼(누르는 자리는 44)(이름 · 기수 · 확률 · 짧은 버튼 · 닫기). 나머지 정보는 ⌄를 눌렀을 때만 줄 위로 펼친다 — 유닛 · 지휘관 · 부관 · 상대 공통 */
+    body.is-portrait #selection-info:not(.hidden) { display: flex; flex-wrap: nowrap; align-items: center; gap: 5px; height: 38px; width: fit-content; min-width: 120px; max-width: var(--sel-mw, none) !important; padding: 0 36px 0 8px; border-radius: 10px; border-width: 1px; }
+    body.is-portrait #selection-info .sel-info__text { flex: 0 1 auto; min-width: 0; } body.is-portrait #selection-info .sel-info__line1 { flex-wrap: nowrap; gap: 4px; position: relative; }
+    body.is-portrait #selection-info #sel-summary { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; } body.is-portrait #selection-info #sel-summary .cm-title { display: inline; } body.is-portrait #selection-info .adj-selg { margin-right: 5px; } body.is-portrait #selection-info .cm-belt { display: inline-block; vertical-align: -4px; }
+    body.is-portrait #selection-info #sel-enh-rate { font-size: 12px; flex: none; } body.is-portrait #selection-info #sel-purify { display: none; }
+    body.is-portrait #selection-info .sel-detail-btn { display: inline-flex !important; flex: none; order: 9; position: relative; width: 20px; height: 26px; margin: 0; } body.is-portrait #selection-info .sel-detail-btn::after { content: ""; position: absolute; inset: -9px -3px -9px -21px; } body.is-portrait #selection-info .sel-detail-btn > svg { transform: rotate(180deg); } body.is-portrait #selection-info.is-open .sel-detail-btn > svg { transform: none; }
+    body.is-portrait #selection-info .sel-detail { display: none !important; position: absolute; left: -1px; right: -1px; bottom: calc(100% + 3px); margin: 0; padding: 7px 10px; border-radius: 10px; background: rgba(9, 16, 30, 0.96); border: 1px solid rgba(86, 114, 200, 0.7); font-size: 12px; line-height: 1.5; } body.is-portrait #selection-info.is-open .sel-detail { display: block !important; } body.is-portrait #selection-info .cm-grid { margin-top: 0; }
+    body.is-portrait #selection-info .sel-info__actions { flex: none; flex-wrap: nowrap; gap: 5px; max-width: none; } body.is-portrait #selection-info .sel-info__actions > button { position: relative; white-space: nowrap; height: 30px; min-height: 30px; min-width: 38px; padding: 0 7px; font-size: 12px; justify-content: center; text-align: center; } body.is-portrait #selection-info .sel-info__actions > button::after { content: ""; position: absolute; inset: -7px -3px; } body.is-portrait #btn-sel-enhance > :not([data-tk]), body.is-portrait #selection-info .sel-long { display: none !important; }
+    body.is-portrait #selection-info.sel-tight { gap: 3px; padding-right: 33px; padding-left: 6px; } body.is-portrait #selection-info.sel-tight .sel-info__actions { gap: 3px; } body.is-portrait #selection-info.sel-tight .sel-info__actions > button { padding: 0 4px; min-width: 36px; letter-spacing: -0.3px; } body.is-portrait #selection-info.sel-wrap #sel-enh-rate { display: none; } body.is-portrait #selection-info.sel-wrap #sel-summary { font-size: 12px; } body.is-portrait #selection-info.sel-wrap .sel-info__actions > button { padding: 0 2px; letter-spacing: -0.5px; } body.is-portrait #selection-info.sel-wrap :is(.sel-info__line1, .sel-info__actions) { gap: 1px; } body.is-portrait #selection-info.sel-wrap .sel-info__actions { gap: 2px; } /* 좁아서 모자라면 버튼 여백 → 확률(펼치면 보인다) 순으로 줄인다 */
+    body.is-portrait #selection-info .sel-clear-btn { top: 4px; right: 3px; width: 28px; height: 28px; } body.is-portrait #selection-info .sel-clear-btn::after { inset: -8px -10px -8px -3px; }
 
     /* 토스트: 같은 출발점에서 위로 약 48px 떠오르며 2.0초 안에 사라진다(줄 세우기 없음, 처음 0.6초 불투명) */
     @keyframes toastFloat {
@@ -1912,6 +2002,7 @@
     .gp-btn { position: relative; height: 26px; border-radius: 8px; font-size: 12px; font-weight: 900; white-space: nowrap; padding: 0 2px; border: 1px solid rgba(71, 85, 105, 0.8); background: rgba(30, 41, 59, 0.85); color: #64748b; cursor: default; overflow: visible; }
     .gp-x { position: absolute; top: -8px; right: -6px; min-width: 20px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 11px; line-height: 14px; font-weight: 900; font-family: 'Rajdhani', 'Noto Sans KR', sans-serif; color: #fff; background: var(--gd); border: 1px solid rgba(255, 255, 255, 0.7); box-sizing: border-box; }
     .gp-sp { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; opacity: 0; pointer-events: none; box-shadow: 0 0 4px var(--gc); display: none; }
+    .gp-btn::after { content: ""; position: absolute; inset: -4px -1px -16px; } .gp-row:has(+ .gp-row) > .gp-btn::after { inset: -16px -1px -4px; } /* 누르는 자리 44: 두 줄 사이는 반씩, 나머지는 바깥으로 */
     .gp-row.is-on .gp-bar { border-color: var(--gc); animation: gpGlow 2.2s ease-in-out infinite; }
     .gp-row.is-on .gp-fill::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -40%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent); animation: gpSweep 2.6s ease-in-out infinite; }
     .gp-row.is-on .gp-sp { display: block; animation: gpSpark 2.4s ease-in-out infinite; }
@@ -1999,6 +2090,7 @@
     #db-res .bt button{touch-action:manipulation}
     #auto-enhance-grid .rate-tight { margin: 0 -6px; letter-spacing: -0.03em; }
     @media (max-width: 640px) { #auto-enhance-grid .rate-tight { letter-spacing: -0.07em; } #auto-enhance-grid .rate-en { letter-spacing: -0.09em; } #auto-enhance-grid .rate-zh { letter-spacing: -0.13em; } #auto-enhance-grid .rate-ja { letter-spacing: -0.13em; } } /* 자동 강화 칸(375에서 45px)에 「−151.22%」 · 「고정 n%」 번역이 들어가게 */
+    @media (max-width: 639.98px) { body.is-portrait #auto-enhance-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } body.is-portrait #auto-enhance-grid .rate-tight { margin: 0 -4px; letter-spacing: 0; } body.is-portrait #auto-enhance-grid .rate-en { letter-spacing: -0.06em; } body.is-portrait #auto-enhance-grid .rate-zh { letter-spacing: -0.1em; } body.is-portrait #auto-enhance-grid .rate-ja { letter-spacing: -0.13em; } } /* 세로 = 한 줄 6칸: 81강~ 「−213.22%」 · 「고정 0.5%」가 칸 테두리에 닿지 않게 */
   </style>
 </head>
 <body class="flex flex-col w-full overflow-hidden">
@@ -2198,7 +2290,7 @@
           </div>
           <div class="sel-info__actions flex items-center gap-2 flex-wrap">
             <button id="btn-sel-enhance" onclick="enhanceSelectedUnits()" class="sc-btn sc-btn-gold px-3 py-1.5 rounded-lg font-bold text-white text-xs whitespace-nowrap">
-              <i data-ic="bolt"></i> <span class="sel-long"><span data-tk="sel.units">선택 유닛</span> </span><span data-tk="enhance.btn">강화</span> (E)
+              <i data-ic="bolt"></i> <span class="sel-long"><span data-tk="sel.units">선택 유닛</span> </span><span data-tk="enhance.btn">강화</span><span class="ls-only"> (E)</span>
             </button>
             <button id="btn-sel-zone" type="button" onclick="sendSelectedToZone()" class="hidden sc-btn sc-btn-emerald px-3 py-1.5 rounded-lg font-bold text-white text-xs whitespace-nowrap"></button>
             <button id="btn-sell-selected" onclick="sellSelectedUnits()" class="hidden sc-btn sc-btn-crimson px-3 py-1.5 rounded-lg font-bold text-white text-xs whitespace-nowrap" title="선택한 유닛 중 정화할 수 있는 단계만 정화 → 숙련도 경험치" data-tk-tip="purify.btn_tip" data-tk="purify.btn_selected">선택 유닛 정화</button>
@@ -2269,13 +2361,13 @@
           <i data-ic="factory"></i> <span data-tk="tab.buy">유닛 구매</span>
         </button>
         <button onclick="switchConsoleTab('auto')" id="tab-auto" class="px-3 py-1 rounded-t-lg text-xs font-semibold text-slate-400 hover:text-cyan-200">
-          <i data-ic="gear"></i> <span data-tk="tab.auto">자동 강화</span> (<span id="auto-on-count" class="text-emerald-400">0</span>)
+          <i data-ic="gear"></i> <span class="tab-lb"><span data-tk="tab.auto">자동 강화</span> (<span id="auto-on-count" class="text-emerald-400">0</span>)</span>
         </button>
         <button onclick="switchConsoleTab('sell')" id="tab-sell" class="px-3 py-1 rounded-t-lg text-xs font-semibold text-slate-400 hover:text-violet-300">
-          <i data-ic="purify"></i> <span data-tk="purify.auto">자동 정화</span> (<span id="auto-sell-on-count" class="text-violet-300">0</span>)
+          <i data-ic="purify"></i> <span class="tab-lb"><span data-tk="purify.auto">자동 정화</span> (<span id="auto-sell-on-count" class="text-violet-300">0</span>)</span>
         </button>
         <button onclick="switchConsoleTab('boss')" id="tab-boss" class="px-3 py-1 rounded-t-lg text-xs font-semibold text-slate-400 hover:text-rose-300">
-          <i data-ic="boss"></i> <span data-tk="quest.name.pboss_daily">보스</span><span id="pbc-tab" class="pbc-badge"><span class="pbc-star"></span><b>10</b></span>
+          <i data-ic="boss"></i> <span class="tab-lb"><span data-tk="quest.name.pboss_daily">보스</span><span id="pbc-tab" class="pbc-badge"><span class="pbc-star"></span><b>10</b></span></span>
         </button>
         <button onclick="switchConsoleTab('dummy')" id="tab-dummy" class="px-3 py-1 rounded-t-lg text-xs font-semibold text-slate-400 hover:text-amber-200 inline-flex items-center justify-center gap-1">
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" class="shrink-0"><circle cx="12" cy="5" r="3.2" fill="#f59e0b"/><path d="M12 8.5 V21 M4 11.5 H20 M8 21 H16" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg><span data-tk="tab.dummy">허수아비</span>
@@ -2294,9 +2386,9 @@
     <div id="console-body" class="p-2.5 max-h-52 overflow-y-auto">
       <!-- TAB 1: DIRECT TIER BUY + MULTIPLIER + AUTO-BUY TOGGLE -->
       <div id="panel-buy" class="flex flex-col gap-2">
-        <div class="cb-stick flex flex-wrap items-center justify-between gap-2">
+        <div class="cb-stick cb-px flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1">
-            <span class="text-xs font-bold text-cyan-300 mr-1" data-tk="buy.mult">구매 배율:</span>
+            <span class="ls-only text-xs font-bold text-cyan-300 mr-1" data-tk="buy.mult">구매 배율:</span>
             <span id="buy-mult-buttons" class="flex flex-wrap gap-1"></span>
           </div>
 
@@ -2321,15 +2413,15 @@
 
       <!-- TAB 2: TIER-BY-TIER AUTO ENHANCE -->
       <div id="panel-auto" class="hidden flex-col gap-2">
-        <div class="cb-stick flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="cb-stick cb-px flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2">
-            <span class="font-bold text-emerald-300" data-tk="auto.by_tier">단계별 자동 강화 (본진 유닛 대상)</span>
+            <span class="ls-only font-bold text-emerald-300" data-tk="auto.by_tier">단계별 자동 강화 (본진 유닛 대상)</span>
             <button id="btn-auto-all-on" onclick="setAllAutoEnhance(true)" class="px-2 py-0.5 rounded bg-emerald-700/80 hover:bg-emerald-600 text-white text-[11px] font-semibold" data-tk="auto.all_on">모두 ON</button>
             <button onclick="setAllAutoEnhance(false)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-semibold" data-tk="auto.all_off">모두 OFF</button>
-            <button type="button" onclick="toggleAutoOrder('autoEnhanceOrder')" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-600 hover:bg-slate-700 text-[11px] font-bold whitespace-nowrap" title="골드가 모자라면 그 순서에서 멈춥니다" data-tk-tip="auto.order_tip"><span class="text-slate-400 font-semibold" data-tk="auto.order">순서</span> <span id="auto-enh-order" class="text-cyan-300" data-tk="auto.order_low">낮은 등급 우선</span></button>
+            <button type="button" onclick="toggleAutoOrder('autoEnhanceOrder')" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-600 hover:bg-slate-700 text-[11px] font-bold whitespace-nowrap" title="골드가 모자라면 그 순서에서 멈춥니다" data-tk-tip="auto.order_tip"><span class="ls-only text-slate-400 font-semibold" data-tk="auto.order">순서</span> <span id="auto-enh-order" class="text-cyan-300" data-tk="auto.order_low">낮은 등급 우선</span></button>
           </div>
           <div class="flex items-center gap-1.5">
-            <span class="text-slate-400" data-tk="auto.target">목표 단계까지 자동:</span>
+            <span class="ls-only text-slate-400" data-tk="auto.target">목표 단계까지 자동:</span><span class="pt-only text-slate-300 font-bold" data-tk="enhance.goal">목표</span>
             <input id="auto-target-input" type="number" min="2" max="110" value="24" class="w-14 bg-slate-900 border border-cyan-500/50 rounded px-1.5 py-0.5 text-center text-cyan-300 font-bold" />
             <button onclick="applyAutoTarget()" class="sc-btn sc-btn-cyan px-2 py-0.5 rounded text-[11px] font-bold text-white" data-tk="common.apply">적용</button>
           </div>
@@ -2339,17 +2431,17 @@
 
       <!-- TAB 2-B: TIER-BY-TIER AUTO SELL (MASTERY) -->
       <div id="panel-sell" class="hidden flex-col gap-2">
-        <div class="cb-stick flex flex-col gap-2">
+        <div class="cb-stick cb-px flex flex-col gap-2">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2">
-            <span class="leading-tight"><span class="block font-bold text-violet-300 whitespace-nowrap" data-tk="purify.auto_by_tier">단계별 자동 정화</span><span class="block text-[11px] text-slate-400 whitespace-nowrap"><span data-mastery-min></span></span></span>
+            <span class="ls-only leading-tight"><span class="block font-bold text-violet-300 whitespace-nowrap" data-tk="purify.auto_by_tier">단계별 자동 정화</span><span class="block text-[11px] text-slate-400 whitespace-nowrap"><span data-mastery-min></span></span></span>
             <button onclick="setAllAutoSell(false)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-semibold" data-tk="auto.all_off">모두 OFF</button>
-            <button type="button" onclick="toggleAutoOrder('autoSellOrder')" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-600 hover:bg-slate-700 text-[11px] font-bold whitespace-nowrap" title="골드가 모자라면 그 순서에서 멈춥니다" data-tk-tip="auto.order_tip"><span class="text-slate-400 font-semibold" data-tk="auto.order">순서</span> <span id="auto-sell-order" class="text-cyan-300" data-tk="auto.order_low">낮은 등급 우선</span></button>
+            <button type="button" onclick="toggleAutoOrder('autoSellOrder')" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-600 hover:bg-slate-700 text-[11px] font-bold whitespace-nowrap" title="골드가 모자라면 그 순서에서 멈춥니다" data-tk-tip="auto.order_tip"><span class="ls-only text-slate-400 font-semibold" data-tk="auto.order">순서</span> <span id="auto-sell-order" class="text-cyan-300" data-tk="auto.order_low">낮은 등급 우선</span></button>
+            <div id="auto-sell-legend" class="hidden items-center gap-1 text-[11px] text-slate-400 leading-tight"></div>
           </div>
         </div>
         <div id="sell-cap-warn" class="hidden flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md border border-amber-400/50 bg-amber-500/10 px-2 py-1 text-[11px] font-bold text-amber-300"><i data-ic="warn"></i><span id="sell-cap-warn-main" class="whitespace-nowrap"></span></div>
         </div>
-        <div id="auto-sell-legend" class="hidden items-center gap-1 text-[11px] text-slate-400 leading-tight -mb-1"></div>
         <div id="auto-sell-grid" class="grid grid-cols-7 sm:grid-cols-10 md:grid-cols-15 lg:grid-cols-20 gap-1"></div>
       </div>
 
@@ -2389,7 +2481,7 @@
 
       <!-- TAB 5: 허수아비(기획 지시서 07-A4) — 하위 탭: 허수아비 / 단수 허수아비 -->
       <div id="panel-dummy" class="hidden flex-col gap-2 text-xs">
-        <div class="cb-stick flex gap-1.5">
+        <div class="cb-stick cb-px flex gap-1.5">
           <button type="button" id="dummy-sub-normal" onclick="setDummySubTab('normal')" class="sc-btn flex-1 px-2 py-1 rounded-lg text-xs font-bold" data-tk="tab.dummy">허수아비</button>
           <button type="button" id="dummy-sub-dan" onclick="setDummySubTab('dan')" class="sc-btn flex-1 px-2 py-1 rounded-lg text-xs font-bold" data-tk="dummy.dan_name">단수 허수아비</button>
         </div>
@@ -2462,7 +2554,7 @@
       <h2 class="font-sc font-bold text-base text-rose-200 text-center" data-tk="lobby.leave_confirm">방에서 나갈까요?</h2>
       <div class="flex gap-2">
         <button type="button" onclick="closeRoomLeaveConfirm()" class="flex-1 sc-btn py-2.5 rounded-xl text-sm font-bold bg-slate-700 border border-slate-500 text-slate-100" data-tk="common.cancel">취소</button>
-        <button type="button" onclick="confirmRoomLeave()" class="flex-1 sc-btn py-2.5 rounded-xl text-sm font-bold text-white border border-rose-300/70" style="background:linear-gradient(180deg,rgba(225,29,72,.88),rgba(136,19,55,.96))" data-tk="lobby.leave">나가기</button>
+        <button type="button" onclick="confirmRoomLeave()" class="flex-1 sc-btn sc-btn-crimson py-2.5 rounded-xl text-sm font-bold text-white" data-tk="lobby.leave">나가기</button>
       </div>
     </div>
   </div>
@@ -11635,7 +11727,7 @@
         </button>`;
       }).join("");
       const bulk = crBulkPlan(kind); // 24-4
-      const head = `<div class="flex items-center justify-between gap-2 text-[11px] text-slate-400 mt-2.5"><span>${tk("inv.owned_types", { n: `<b class="text-slate-200">${owned}</b>`, max: list.length })}${kind === "card" ? "" : ` · ${tk("inv.rune_slots", { n: (state.sca.runeSlots || []).length, max: runeSlotCount() })}`}</span><span class="flex items-center gap-2 shrink-0"><button type="button" onclick="openCrBulk('${kind}')" ${bulk.length ? "" : "disabled"} class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">${tk("adj.bulk_break")}</button><button type="button" onclick="openModal('buffs')" class="text-cyan-300 hover:underline">${tk("inv.view_effects")}</button></span></div>`;
+      const head = `<div class="flex items-center justify-between gap-2 text-[11px] text-slate-400 mt-2.5"><span>${tk("inv.owned_types", { n: `<b class="text-slate-200">${owned}</b>`, max: list.length })}${kind === "card" ? "" : ` · ${tk("inv.rune_slots", { n: (state.sca.runeSlots || []).length, max: runeSlotCount() })}`}</span><span class="flex items-center gap-2 shrink-0"><button type="button" onclick="openCrBulk('${kind}')" ${bulk.length ? "" : "disabled"} class="sc-btn sc-btn-gold px-2 py-1 rounded-lg text-[11px] font-bold text-white disabled:opacity-40">${tk("adj.bulk_break")}</button><button type="button" onclick="openModal('buffs')" class="inv-eff-btn text-cyan-300 hover:underline">${tk("inv.view_effects")}</button></span></div>`;
       return { head, body: (kind === "rune" ? runePresetRow() + runeSlotRingHtml() : "") + `<div class="grid gap-1.5" style="grid-template-columns:repeat(auto-fill,minmax(88px,1fr))">${cells}</div>` }; // 12-17 head = 고정 줄(탭 아래)로
     }
     // 12-22 지시서 51 룬 프리셋(화면만): 번호 = state.sca.runePresetActive · 전환 · 저장 = window.switchRunePreset(i)(구현) → 끝나면 runeSlots가 새 구성
@@ -14044,6 +14136,7 @@
       toggleHidden(document.getElementById("sel-purify"), true);
       setHtmlIfChanged(document.getElementById("sel-summary"), `<span class="cm-title adj-seltitle" style="color:${col}"><span class="adj-selg">${escapeHtml(ADJ_GRADES[d.grade].name)}</span>${escapeHtml(adjName(d.id))}</span>`);
       const h = getTotalDPS(currentTargetCritRes());
+      selLineVal(`${tk("unitPanel.atk")} ${formatNum(h > 0 ? (h * d.atkPct) / 100 : 0)}`);
       const det = document.getElementById("sel-detail");
       setHtmlIfChanged(det, `<div class="cm-grid"><div class="cm-c"><i>${escapeHtml(tk("unitPanel.atk"))}</i><b class="text-amber-300">${formatNum(h > 0 ? (h * d.atkPct) / 100 : 0)}</b></div>` +
         `<div class="cm-c"><i>${adjL("cmdPanel.aspd", "공격 속도")}</i><b class="text-cyan-300">1.00/s</b></div>` +
@@ -19916,7 +20009,7 @@
     };
     function watchStart(code, r) {
       writeJournal(); saveCommanderRecord(null, true, true); // 로비에서 바뀐 것까지 저장하고 멈춘다
-      watchRoom = { code, host: r.host, lock: !!r.ph, b: net.mode === "mqtt" ? net.brokerName : "", id: Math.random().toString(36).slice(2, 12), t0: Date.now(), sentAt: 0, idx: 0, loginGap: 0, cam: { x: camera.x, y: camera.y, zoom: camera.zoom } };
+      watchRoom = { code, host: r.host, lock: !!r.ph, b: net.mode === "mqtt" ? net.brokerName : "", id: Math.random().toString(36).slice(2, 12), t0: Date.now(), sentAt: 0, idx: 0, loginGap: 0, cam: (({ x, y, zoom }) => ({ x, y, zoom }))(drawCam || camera) }; // 세로에서 하단 탭을 연 채 들어가면 되돌릴 화면은 탭을 열기 전 화면
       spectatingMemberKey = WATCH_WAIT;
       net.members = {}; net.watchers = {}; remoteSims.clear();
       state.partyMembers = [];
@@ -20066,7 +20159,7 @@
     try { partyHudFolded = localStorage.getItem(PARTY_HUD_FOLD_KEY) !== "0"; } catch (e) {}
     window.togglePartyHudCollapsed = function () {
       if (watchRoom) { applyPartyHudFolded(!document.getElementById("party-hud").classList.contains("is-folded")); return; } // 관전 중 접기는 기억하지 않는다
-      partyHudFolded = !partyHudFolded;
+      partyHudFolded = !document.getElementById("party-hud").classList.contains("is-folded"); // 지금 보이는 상태의 반대(세로 하단 탭이 잠시 접어 둔 경우 포함)
       try { localStorage.setItem(PARTY_HUD_FOLD_KEY, partyHudFolded ? "1" : "0"); } catch (e) {}
       applyPartyHudFolded(partyHudFolded);
     };
@@ -21912,8 +22005,8 @@
       if (!NICK_CHANGE_ON || !accountProfile || spectatingMemberKey) return;
       const cur = activeCommanderNickname || state.sca.nickname || "";
       openCryModal(tk("nick.title"), `
-        <div class="flex justify-between gap-3"><span class="text-slate-400">${tk("gacha.cost")}</span><b class="text-amber-300">${NICK_CHANGE_COST} CR</b></div>
-        <div class="flex justify-between gap-3"><span class="text-slate-400">${tk("shop.owned")}</span><b>${Math.floor(state.sca.credits || 0).toLocaleString()} CR</b></div>
+        <div class="flex justify-between gap-3"><span class="text-slate-400">${tk("gacha.cost")}</span><b class="text-emerald-200">${crAmt(NICK_CHANGE_COST, 14)}</b></div>
+        <div class="flex justify-between gap-3"><span class="text-slate-400">${tk("shop.owned")}</span><b>${crAmt(state.sca.credits || 0, 14)}</b></div>
         <input id="nick-change-in" type="text" maxlength="20" value="${escapeHtml(cur)}" class="w-full bg-slate-900 border border-slate-600 rounded-lg px-2 py-1.5 text-sm text-slate-100" />
         <div id="nick-change-msg" class="text-[11px] text-rose-300 min-h-[1rem]"></div>`, tk("status.nick_change"), () => { submitNickChange(); return false; });
     };
@@ -23350,7 +23443,7 @@
       if (grid.children.length !== total) {
         let html = "";
         for (let t = MASTERY_MIN_SELL_TIER; t <= SELL_MAX_TIER; t++) {
-          html += `<button type="button" data-sell-tier="${t}" onpointerdown="handleAutoSellPointerDown(event, ${t})" class="py-1 px-0.5 rounded text-[11px] font-sc font-bold border transition leading-tight">${tierTag(t)}<span class="block text-[9px] font-normal whitespace-nowrap" data-pm></span><span class="flex items-center justify-center gap-0.5 text-[9px] font-normal whitespace-nowrap" data-pc></span></button>`; // 12-18 .259: 정화 1기 = 숙련 +N · 크리스탈(43강~)
+          html += `<button type="button" data-sell-tier="${t}" onpointerdown="handleAutoSellPointerDown(event, ${t})" class="tier-c font-sc"><span class="whitespace-nowrap">${tierTag(t)}<i class="tier-n"></i></span><span class="block text-[9px] font-normal whitespace-nowrap" data-pm></span><span class="flex items-center justify-center gap-0.5 text-[9px] font-normal whitespace-nowrap" data-pc></span></button>`; // 12-18 .259: 정화 1기 = 숙련 +N · 크리스탈(43강~)
         }
         grid.innerHTML = html;
       }
@@ -23368,8 +23461,8 @@
           if (pc) setHtmlIfChanged(pc, g && g.cry ? `${crystalIconSvg(g.cry.gid, 9)}${formatNum(g.cry.n).replace(/^(\d{3})\.\d+/, "$1").replace(/^(\d\d\.\d)\d/, "$1")}` : ""); } // 43강 미만 = 비움 · 숫자 세 개까지만 적어 칸에 맞춘다(100.00M → 100M · 12.67M → 12.6M · 버림) · 그림은 눌리지 않게(아래 CSS)
         const isOn = !!state.autoSellTiers[t], lockT = purifyNoGain(t);
         btn.setAttribute("aria-disabled", lockT ? "true" : "false");
-        if (lockT) { setClass(btn, `py-1 px-0.5 rounded text-[11px] font-sc font-bold border transition leading-tight bg-slate-800/70 border-slate-700 text-slate-500 opacity-60${isOn ? " ring-1 ring-violet-400/50" : ""}`); continue; } // 12-15 잠금(켜 둔 것은 옅은 테두리로 표시)
-        setClass(btn, `py-1 px-0.5 rounded text-[11px] font-sc font-bold border transition leading-tight ${isOn ? "bg-violet-600/90 border-violet-300 text-white" : "bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500"}`);
+        if (lockT) { setClass(btn, `tier-c font-sc is-lock${isOn ? " ring-1 ring-violet-400/50" : ""}${btn.classList.contains("is-own") ? " is-own" : ""}`); continue; } // 12-15 잠금(켜 둔 것은 옅은 테두리로 표시)
+        setClass(btn, `tier-c font-sc${isOn ? " is-on" : ""}${btn.classList.contains("is-own") ? " is-own" : ""}`);
       }
       { // 12-18 사용자 결정(.262): 칸에서 「숙련도」 이름이 감춰질 때만(375 등) 표 위 범례 한 줄 · 같은 폭 판정
         const lg = document.getElementById("auto-sell-legend");
@@ -24137,7 +24230,8 @@
     function gxResultHide() { const el = document.getElementById("gear-result"); if (!el.classList.contains("hidden")) { el.classList.add("hidden"); el.classList.remove("is-live"); gear.res = 0; } }
     function gxResultPlace() { // 수정구 아래 · 확대 버튼에 닿으면 왼쪽으로 당긴다 · 아래가 낮으면 버튼을 옆에 둔다
       const el = document.getElementById("gear-result"), b = document.getElementById("btn-gear"); if (el.classList.contains("hidden") || b.classList.contains("hidden")) return;
-      const f = document.getElementById("stage-frame").getBoundingClientRect(), r = b.getBoundingClientRect(), dk = document.getElementById("hud-dock"), zc = document.getElementById("zoom-controls"), z = zc && zc.getClientRects().length ? zc.getBoundingClientRect() : null, d = dk && dk.getClientRects().length ? dk.getBoundingClientRect() : null;
+      let f = document.getElementById("stage-frame").getBoundingClientRect(), r = b.getBoundingClientRect(), dk = document.getElementById("hud-dock"), zc = document.getElementById("zoom-controls"), z = zc && zc.getClientRects().length ? zc.getBoundingClientRect() : null, d = dk && dk.getClientRects().length ? dk.getBoundingClientRect() : null;
+      if (drawLay) { d = document.getElementById("hud-actions").getBoundingClientRect(); z = { left: f.right - drawLay.side, top: 0, bottom: innerHeight }; } // 세로에서 탭을 열면 아이콘이 맵 좌우 세로 줄 → 아래 끝은 세 버튼 줄, 오른쪽 끝은 아이콘 줄 앞
       const under = r.bottom + 9, room = (d ? d.top : innerHeight) - under, side = room < 76, row = !side && room < 150; // side = 세로에서 하단 서랍을 펼쳐 아래에 자리가 없음 → 수정구 오른쪽(서랍 뒤에 가려 「바로 장착」을 못 누르던 것)
       if (el.classList.contains("is-row") !== row) el.classList.toggle("is-row", row);
       if (el.classList.contains("is-side") !== side) el.classList.toggle("is-side", side);
@@ -26052,23 +26146,24 @@
     // 화면 배치 개선(기획 12-10 크리티컬): 카메라 여백 = 화면 가장자리 고정 HUD 구역(layoutStageHud가 잰 표시 px → 논리 px)
     //  위 = 파티 카드 · 상단 상황판 / 오른쪽 = 버튼열 / 아래 = 하단 패널(파티 존). 전체 보기 = 맵 전체가 「여백을 뺀 칸」에 들어오는 배율
     //  보스 · 유닛이 HUD 뒤로 가지 않는다. 확대 중에는 맵 끝에서만 여백이 드러난다
-    const camPad = { t: 0, r: 0, b: 0 };
+    const camPad = { t: 0, r: 0, b: 0, v: 0 }; // v = 세로에서 하단 탭 뒤에 가린 높이(배율 계산에는 넣지 않는다)
+    const camHid = () => Math.max(camPad.b, camPad.v);
     function camMinZoom() { return Math.min((screenW - camPad.r) / mapScreenW(), (screenH - camPad.t - camPad.b) / mapScreenH()); }
     function clampCamera() {
       camera.zoom = Math.max(camMinZoom(), Math.min(camMaxZoom(), camera.zoom));
       const z = camera.zoom;
       const uw = (screenW - camPad.r) / z; // 쓸 수 있는 폭(맵 길이) — 왼쪽 끝부터
-      const ut = camPad.t / z, ub = camPad.b / z, uh = screenH / z - ut - ub;
+      const ut = camPad.t / z, ub = camHid() / z, uh = screenH / z - ut - ub;
       camera.x = uw >= mapScreenW() ? (mapScreenW() - uw) / 2 : Math.max(0, Math.min(mapScreenW() - uw, camera.x));
       camera.y = uh >= mapScreenH() ? (mapScreenH() - uh) / 2 - ut : Math.max(-ut, Math.min(mapScreenH() - uh - ut, camera.y));
     }
     // 여백이 바뀌면(파티 카드 펼침 · 상황판 등장 · 하단 패널) 전체 보기 중이면 다시 맞추고, 확대 중이면 경계만 다시 잰다
-    function setCamPad(tCss, rCss, bCss) {
+    function setCamPad(tCss, rCss, bCss, vCss = 0) {
       const k = Math.max(0.05, canvasCssScale);
-      const t = tCss / k, r = rCss / k, b = bCss / k;
-      if (Math.abs(t - camPad.t) < 0.5 && Math.abs(r - camPad.r) < 0.5 && Math.abs(b - camPad.b) < 0.5) return;
+      const t = tCss / k, r = rCss / k, b = bCss / k, v = vCss / k;
+      if (Math.abs(t - camPad.t) < 0.5 && Math.abs(r - camPad.r) < 0.5 && Math.abs(b - camPad.b) < 0.5 && Math.abs(v - camPad.v) < 0.5) return;
       const wasFull = camera.zoom <= camMinZoom() + 0.01;
-      camPad.t = t; camPad.r = r; camPad.b = b;
+      camPad.t = t; camPad.r = r; camPad.b = b; camPad.v = v;
       if (dailyRun && dailyRun.team && !camUserMoved) { frameCameraOnDaily(); return; } // team = 대열을 정한 뒤
       if (wasFull) { camera.zoom = camMinZoom(); camera.y = -1e9; }
       clampCamera();
@@ -26091,7 +26186,7 @@
       const [sx, sy] = worldToScreenRaw(bx, by);
       const z = Math.max(camMinZoom(), Math.min(CAM_BOSS_MAX_ZOOM, zoom));
       const top = sy - r * 1.3, bottom = sy + r * 1.15;
-      const ut = camPad.t / z, uh = (screenH - camPad.t - camPad.b) / z;
+      const ut = camPad.t / z, uh = (screenH - camPad.t - camHid()) / z;
       camera.zoom = z;
       camera.x = sx - (screenW - camPad.r) / z / 2;
       camera.y = (bottom - top <= uh ? (top + bottom) / 2 - uh / 2 : top) - ut;
@@ -26105,7 +26200,7 @@
       const add = (x, y, r) => { const [sx, sy] = worldToScreenRaw(x, y); x0 = Math.min(x0, sx - r); x1 = Math.max(x1, sx + r); y0 = Math.min(y0, sy - r); y1 = Math.max(y1, sy + r); };
       for (const u of dailyRun.team) add(u.tx, u.ty, unitBodyR(u.tier));
       const c = commanderSpot(true); add(c.x, c.y, commanderR());
-      const mx = 24 * px, mt = 22 * px, mb = 8 * px, w = screenW - camPad.r, h = screenH - camPad.t - camPad.b;
+      const mx = 24 * px, mt = 22 * px, mb = 8 * px, w = screenW - camPad.r, h = screenH - camPad.t - camHid();
       const z = Math.max(camMinZoom(), Math.min(CAM_BOSS_MAX_ZOOM, (w - mx * 2) / (x1 - x0), (h - mt - mb) / (y1 - y0)));
       camera.zoom = z;
       camera.x = (x0 + x1) / 2 - w / z / 2;
@@ -26143,13 +26238,14 @@
     let camUserMoved = false, camTween = null;
     function noteCamUser() { camUserMoved = true; camTween = null; }
     function saveCamFor(slot) {
-      camSaved[slot] = { x: camera.x, y: camera.y, zoom: camera.zoom, full: camera.zoom <= camMinZoom() + 0.01 };
+      camSaved[slot] = { x: camera.x, y: camera.y, zoom: camera.zoom, full: camera.zoom <= camMinZoom() + 0.01, draw: !!drawLay };
       if (slot === "boss" || slot === "daily") camUserMoved = false;
     }
     function restoreCamFor(slot) {
       const sv = camSaved[slot];
       camSaved[slot] = null;
       if (!sv || (slot === "boss" && camUserMoved)) return false;
+      if (drawLay) { if (!sv.draw) drawCam = sv; drawCamView(); return true; } // 하단 탭이 열린 동안은 사냥터 보기 · 되돌릴 화면은 탭을 닫을 때
       const begin = () => {
         if (slot === "boss" && camUserMoved) return;
         const from = { x: camera.x, y: camera.y, zoom: camera.zoom };
@@ -26215,9 +26311,8 @@
       else {
         const key = ["p", adjSel, Math.round(fr.width), Math.round(fr.height)].join("|"), now = performance.now(), rects = selAvoidRects(avoid), fresh = key !== P.key;
         P.key = key;
-        const drawer = document.body.classList.contains("drawer-up"); // 서랍이 열려 있으면 지휘관도 서랍 뒤 → 종전 자리
-        at(drawer || fresh || P.i !== "tl" ? "bl" : "tl");
-        const c0 = drawer ? 0 : selCost(sel, rects);
+        at(fresh || P.i !== "tl" ? "bl" : "tl");
+        const c0 = selCost(sel, rects);
         if (c0 > 0 && (fresh || now - P.t > 800)) { P.t = now; const from = P.i; at(from === "bl" ? "tl" : "bl"); if (selCost(sel, rects) >= c0) at(from); }
       }
       if (P.i !== before) syncPeekLift();
@@ -26251,7 +26346,6 @@
       }
       if (P.i !== before) syncPeekLift();
     }
-    let actTagBox = null; // 세로 + 서랍 열림: 세 버튼의 [오른쪽 끝, 위, 아래](전장 틀 기준 px)
     function layoutStageHud() {
       const frame = document.getElementById("stage-frame");
       if (!frame) return;
@@ -26272,12 +26366,8 @@
       // 지시서 61: 세로에서 전장 아래 왼쪽에 떠 있는 세 버튼 줄 — 가리는 높이(act)만큼 존 정보 · 선택 창 · 카메라를 위로
       const actH = isPortrait ? parseFloat(getComputedStyle(document.body).getPropertyValue("--act-h")) || 0 : 0;
       const act = Math.max(0, actH - Math.max(0, host.bottom - fr.bottom)), actM = act ? act + 4 : HUD_M;
-      // 서랍이 열려 전장이 낮으면 위쪽 정보(방 · 현상수배 · 보스 체력 · 일일 보스 시간)가 세 버튼 높이까지 내려온다 → 그때만 버튼 오른쪽 옆으로 비켜 선다
-      const drawerUp = isPortrait && document.body.classList.contains("drawer-up");
-      const a0 = drawerUp && document.getElementById("btn-auto-deploy"), a1 = drawerUp && document.getElementById("btn-unit-align");
-      const ar = a0 && a1 && a1.offsetWidth ? { t: a0.getBoundingClientRect().top - fr.top, l: Math.round(a1.getBoundingClientRect().right - fr.left + 4) } : null;
-      const hitsAct = (t, el) => !!ar && vis(el) && t + el.offsetHeight > ar.t;
-      actTagBox = ar ? [ar.l, ar.t, ar.t + a1.offsetHeight] : null; // 허수아비 이름표가 비켜 가는 자리(drawDummySprite)
+      // 지시서 73: 세로에서 하단 탭이 열리면 전장 정보는 좌우 아이콘 줄 사이(ins)에만 선다. lim = 보이는 전장의 아래 끝
+      const drawerUp = isPortrait && !!drawLay, ins = drawerUp ? drawLay.side + 2 : 0, visB = host.top + (drawerUp ? drawLay.S : 0);
       let y = HUD_M;
       const buffs = document.getElementById("hud-buffs");
       fitBuffRow(buffs, drawerUp && vis(buffs));
@@ -26286,7 +26376,7 @@
         if (!el) return;
         put(el, "top", y);
         if (side) { put(el, "left", HUD_M - gutterL); put(el, "right", "auto"); put(el, "width", full ? sideW : "auto"); put(el, "maxWidth", sideW + "px"); }
-        else if (hitsAct(y, el)) { put(el, "left", ar.l); put(el, "right", full ? Math.round(fr.right - host.right + HUD_M) + "px" : "auto"); put(el, "width", "auto"); put(el, "maxWidth", Math.floor(host.right - HUD_M - fr.left - ar.l) + "px"); }
+        else if (ins) { put(el, "left", ins - gutterL); put(el, "right", full ? Math.round(fr.right - host.right + ins) + "px" : "auto"); put(el, "width", "auto"); put(el, "maxWidth", Math.floor(host.width - ins * 2) + "px"); }
         else { put(el, "left", HUD_M); put(el, "right", full ? HUD_M + "px" : "auto"); put(el, "width", "auto"); put(el, "maxWidth", `calc(100% - ${HUD_M * 2}px)`); }
         if (vis(el)) y += el.offsetHeight + HUD_GAP;
       };
@@ -26300,7 +26390,7 @@
         let tuck = false;
         if (bx && !ph.classList.contains("hidden")) {
           const star = document.getElementById("pbc-ban"), hang = bx === bb && vis(star) ? Math.max(0, star.getBoundingClientRect().bottom - bb.getBoundingClientRect().bottom) : 0;
-          tuck = y + (phFoldH || 38) + HUD_GAP + bx.offsetHeight + hang > document.getElementById("hud-dock").getBoundingClientRect().top - fr.top - 2;
+          tuck = y + (phFoldH || 38) + HUD_GAP + bx.offsetHeight + hang > visB - fr.top - 60;
         }
         if (ph.classList.contains("is-tucked") !== tuck) ph.classList.toggle("is-tucked", tuck);
       }
@@ -26309,25 +26399,24 @@
       else place(ph, false);
       // 12-16 UI 알림: 가로 812 탭 접힘 · 방 정보 상자 펼침 때 아래가 버튼 줄 뒤로 들어감 → 상자 높이를 버튼 줄 위 끝 안으로 제한(넘치면 상자 안 스크롤)
       if (ph) {
-        const dk = document.getElementById("hud-dock"), dr = dk && dk.getClientRects().length ? dk.getBoundingClientRect() : null;
+        const dk = document.getElementById("hud-dock"), dr = drawerUp ? { top: visB } : dk && dk.getClientRects().length ? dk.getBoundingClientRect() : null;
         if (phOpen && dr && vis(ph)) { const pr = ph.getBoundingClientRect(), room = Math.floor(dr.top - actH - pr.top - 4); put(ph, "maxHeight", room > 60 ? room + "px" : ""); if (ph.style.overflowY !== "auto") ph.style.overflowY = "auto"; } // 내용보다 크면 영향 없음
         else if (ph.style.maxHeight) put(ph, "maxHeight", "");
       }
       // 12-22 현상수배 버튼: 방 패널 오른쪽 옆(방 밖 = 왼쪽 위 그 자리) · 오른쪽 버튼열과 겹치면 방 패널 아래. 맵 여백(topPad)은 바꾸지 않는다
       const bt = document.getElementById("btn-bounty"), gb = document.getElementById("btn-gear"), g1 = vis(gb) ? gb : bt; // 수정구가 먼저, 포스터는 그 오른쪽
       let btB = 0;
+      { const v = (drawerUp ? [bt, gb].reduce((n, e) => n + (vis(e) ? e.offsetWidth + 8 : 0), 0) : 0) + "px"; if (document.body.style.getPropertyValue("--dl-bt") !== v) document.body.style.setProperty("--dl-bt", v); }
       if (vis(bt) || vis(gb)) {
-        const l0 = side ? HUD_M - gutterL : hitsAct(btY0, g1) ? ar.l : HUD_M, w = (vis(gb) ? gb.offsetWidth : 0) + (vis(bt) ? bt.offsetWidth : 0) + (vis(gb) && vis(bt) ? 8 : 0), zw = drawerUp ? -HUD_GAP : (zc && zc.offsetWidth) || 44; // 서랍이 열리면 확대 · 축소 버튼이 없다
-        const lim = Math.min(host.right, window.innerWidth) - HUD_M - zw - HUD_GAP - fr.left;
+        const l0 = side ? HUD_M - gutterL : ins ? ins - gutterL : HUD_M, w = (vis(gb) ? gb.offsetWidth : 0) + (vis(bt) ? bt.offsetWidth : 0) + (vis(gb) && vis(bt) ? 8 : 0), zw = drawerUp ? -HUD_GAP : (zc && zc.offsetWidth) || 44; // 서랍이 열리면 확대 · 축소 버튼이 없다
+        const lim = Math.min(host.right, window.innerWidth) - (ins || HUD_M) - zw - HUD_GAP - fr.left;
         let l = l0, t = btY0;
-        if (vis(ph)) ph.classList.remove("is-tight");
-        else if (hitsAct(btY0, g1)) l = Math.max(l0, lim - w); // 방이 없을 때: 버튼 바로 옆이면 허수아비 이름을 가린다 → 오른쪽 끝
-        if (vis(ph)) {
+        if (drawerUp) { l = lim - w; t = 4; } // 탭이 열리면 수정구 · 현상수배는 버프 줄 오른쪽 끝(사냥터 위 하늘 자리)
+        else if (vis(ph)) {
           const room = lim - w - HUD_GAP; // 방 패널 오른쪽 끝의 한계
           if (!side && ph.offsetLeft + ph.offsetWidth > room) { // 좁은 화면에서 펼친 패널: 맵 왼쪽 빈 칸으로 모자란 만큼만 당기고, 그래도 넘치면 폭을 줄인다
-            const pl = Math.max(hitsAct(btY0, ph) ? ar.l : HUD_M - gutterL, room - ph.offsetWidth);
+            const pl = Math.max((ins || HUD_M) - gutterL, room - ph.offsetWidth);
             put(ph, "left", pl); put(ph, "maxWidth", Math.floor(room - pl) + "px");
-            if (drawerUp && ph.scrollWidth > ph.clientWidth) ph.classList.add("is-tight");
           }
           l = ph.offsetLeft + ph.offsetWidth + HUD_GAP;
           if (l + w > lim + 1) { l = l0; t = btY0 + ph.offsetHeight + HUD_GAP; }
@@ -26372,16 +26461,17 @@
         padR = Math.max(0, fr.right - lv + HUD_GAP);
       }
       // 왼쪽 아래: 선택 창 위에 지휘관 카드(둘 다 하단 패널 위)
-      let by = bottom ? HUD_M + bottom : actM;
+      if (drawerUp) { const v = Math.round(fr.bottom - visB) + "px"; if (document.body.style.getPropertyValue("--dl-pk") !== v) document.body.style.setProperty("--dl-pk", v); } // 요약 채팅이 떠오르는 높이
+      let by = drawerUp ? Math.round(fr.bottom - visB) + 4 : bottom ? HUD_M + bottom : actM;
       const sel = document.getElementById("selection-info");
       if (sel) {
         if (!(isPortrait && selPlace.i === "tl" && sel.classList.contains("is-cmd"))) put(sel, "bottom", by);
         // 기획 12-12: 세로는 선택 창을 맵 틀이 아니라 전장 폭 기준으로(왼쪽 8px ~ 확대/축소 버튼 칸 앞 8px) → 버튼 문구가 덜 접힌다
-        if (isPortrait) { const zl = zc && zc.offsetWidth ? fr.left + parseFloat(zc.style.left || "0") : host.right; put(sel, "left", HUD_M - gutterL); put(sel, "right", Math.max(HUD_M, fr.right - zl + HUD_M) + "px"); put(sel, "maxWidth", "none"); }
+        if (isPortrait) { const zl = zc && zc.offsetWidth ? fr.left + parseFloat(zc.style.left || "0") : host.right; put(sel, "left", (ins || HUD_M) - gutterL); put(sel, "right", (ins ? Math.round(fr.right - host.right + ins) : Math.max(HUD_M, fr.right - zl + HUD_M)) + "px"); put(sel, "maxWidth", "none"); }
         else { placeSelLandscape(sel, { fr, host, gutterL, by, put, vis, avoid: [ph, bt, bb, zp, zc, document.body.classList.contains("hud-buffs-out") ? buffs : null] }); }
         if (isPortrait) placeSelPortrait(sel, { fr, y, by, put, vis, avoid: [zc, bt] });
         // 12-15 기획: 세로 + 상대 유닛 · 지휘관 읽기 전용 = 전장 맨 아래에 좌우 끝까지 붙인 얇은 띠(대상 그림을 덜 가리게)
-        if (isPortrait && sel.classList.contains("is-remote")) { put(sel, "bottom", bottom || act); put(sel, "left", -gutterL); put(sel, "right", (fr.right - host.right) + "px"); put(sel, "maxWidth", "none"); }
+        if (isPortrait && sel.classList.contains("is-remote")) { put(sel, "bottom", drawerUp ? Math.round(fr.bottom - visB) : bottom || act); put(sel, "left", ins - gutterL); put(sel, "right", (fr.right - host.right + ins) + "px"); put(sel, "maxWidth", "none"); }
       }
       if (vis(sel) && selPlace.i === "bl") by += sel.offsetHeight + HUD_GAP;
       // 토스트: 상단 HUD 아래 · 버튼열 왼쪽 폭 안(버튼 · 상황판을 덮지 않게) · 세로에서 현상수배 버튼이 있으면 떠오르는 높이(약 45px)만큼 더 아래에서 시작
@@ -26389,14 +26479,15 @@
       if (tc) {
         const br = document.body.getBoundingClientRect();
         const base = isPortrait ? br.top : 0, baseL = isPortrait ? br.left : 0;
-        const right = ar ? host.right - HUD_M : zc ? fr.left + parseFloat(zc.style.left || "0") - HUD_GAP : fr.right - HUD_M, tl = ar ? ar.l : HUD_M; // 서랍이 열리면 세 버튼 오른쪽 옆에서 뜬다
+        const right = ins ? host.right - ins : zc ? fr.left + parseFloat(zc.style.left || "0") - HUD_GAP : fr.right - HUD_M, tl = ins ? ins - gutterL : HUD_M;
         tc.style.top = Math.round(fr.top - base + Math.max(topPad, isPortrait && btB ? btB + 46 : 0)) + "px";
         tc.style.left = Math.round(fr.left - baseL + tl) + "px";
-        tc.style.width = Math.max(160, Math.round((ar ? right : Math.min(right, fr.right)) - fr.left - tl - HUD_M)) + "px";
+        tc.style.width = Math.max(160, Math.round((ins ? right : Math.min(right, fr.right)) - fr.left - tl - HUD_M)) + "px";
         tc.style.transform = "none";
         tc.style.maxWidth = "none";
       }
-      setCamPad(topPad, padR, Math.max(bottom, act));
+      if (drawerUp) setCamPad(drawLay.top, 0, Math.max(0, fr.height - drawLay.top - (drawLay.M * 16) / 9), fr.bottom - visB);
+      else setCamPad(topPad, padR, Math.max(bottom, act));
     }
     if (typeof ResizeObserver === "function") {
       const ro = new ResizeObserver(() => layoutStageHud());
@@ -26546,17 +26637,27 @@
       const row = box.querySelector(".sel-info__actions");
       if (!row) return;
       const btns = [...row.children].filter((b) => !b.classList.contains("hidden"));
-      const key = btns.map((b) => b.textContent.replace(/\d+%/, "%")).join("|") + "#" + Math.round(box.parentElement.getBoundingClientRect().width) + box.className + box.style.left + box.style.right;
+      const key = btns.map((b) => b.textContent.replace(/\d+%/, "%")).join("|") + (isPortrait ? document.getElementById("sel-summary").textContent + document.getElementById("sel-enh-rate").textContent.length : "") + "#" + Math.round(box.parentElement.getBoundingClientRect().width) + box.className + box.style.left + box.style.right;
       if (key === selFitKey) return;
       box.classList.remove("sel-tight", "sel-wrap");
+      if (isPortrait) { // 세로 한 줄: 쓸 수 있는 폭 안에서 글자가 잘리지 않을 때까지
+        const mw = Math.floor(box.parentElement.getBoundingClientRect().width - (parseFloat(box.style.left) || 8) - (parseFloat(box.style.right) || 8)) + "px", tx = box.querySelector(".sel-info__text"), sm = document.getElementById("sel-summary"), db = document.getElementById("btn-sel-detail"), xb = document.getElementById("btn-sel-clear");
+        if (box.style.getPropertyValue("--sel-mw") !== mw) box.style.setProperty("--sel-mw", mw);
+        const cut = () => sm.scrollWidth > sm.clientWidth + 1 || db.getBoundingClientRect().right > tx.getBoundingClientRect().right + 1 || (btns.length && btns[btns.length - 1].getBoundingClientRect().right > xb.getBoundingClientRect().left - 2);
+        for (const c of ["sel-tight", "sel-wrap"]) if (cut()) box.classList.add(c);
+        selFitKey = btns.map((b) => b.textContent.replace(/\d+%/, "%")).join("|") + (isPortrait ? document.getElementById("sel-summary").textContent + document.getElementById("sel-enh-rate").textContent.length : "") + "#" + Math.round(box.parentElement.getBoundingClientRect().width) + box.className + box.style.left + box.style.right;
+        if (!fitSelActions.again) { fitSelActions.again = true; setTimeout(() => { selFitKey = ""; fitSelActions(); fitSelActions.again = false; }, 120); }
+        return;
+      }
       const over = () => row.scrollWidth > row.clientWidth + 1 || new Set(btns.map((b) => b.offsetTop)).size > 1 || btns.some((b) => b.scrollWidth > b.clientWidth + 1);
       if (btns.length && over()) box.classList.add("sel-tight");
       if (btns.some((b) => b.scrollWidth > b.clientWidth + 1)) box.classList.add("sel-wrap");
-      selFitKey = btns.map((b) => b.textContent.replace(/\d+%/, "%")).join("|") + "#" + Math.round(box.parentElement.getBoundingClientRect().width) + box.className + box.style.left + box.style.right;
+      selFitKey = btns.map((b) => b.textContent.replace(/\d+%/, "%")).join("|") + (isPortrait ? document.getElementById("sel-summary").textContent + document.getElementById("sel-enh-rate").textContent.length : "") + "#" + Math.round(box.parentElement.getBoundingClientRect().width) + box.className + box.style.left + box.style.right;
       if (!fitSelActions.again) { fitSelActions.again = true; setTimeout(() => { selFitKey = ""; fitSelActions(); fitSelActions.again = false; }, 120); } // 첫 표시 직후 배치가 덜 끝난 측정을 한 번 더 잰다
     }
     let cameraPlaced = false; // 처음 한 번 · 화면 회전 때 전체 보기로
     function resizeCanvas() {
+      if (drawLay && !syncDrawerLift.busy) { syncDrawerLift.busy = true; try { syncDrawerLift(); } finally { syncDrawerLift.busy = false; } }
       // 가로에서 맵이 좁으면(창 모드 등) 선택 창 압축: 수치 요약·「선택 유닛」 앞말 숨김
       const selBox = document.getElementById("selection-info");
       if (selBox && selBox.parentElement) selBox.classList.toggle("is-compact", !isPortrait && selBox.parentElement.getBoundingClientRect().width < SEL_COMPACT_STAGE_W);
@@ -26584,8 +26685,7 @@
       ch = MAP_H;
       screenW = isPortrait ? DESIGN_HEIGHT : DESIGN_WIDTH;
       screenH = isPortrait ? DESIGN_WIDTH : DESIGN_HEIGHT;
-      canvas.width = Math.round(screenW * dpr);
-      canvas.height = Math.round(screenH * dpr);
+      { const w = Math.round(screenW * dpr), h = Math.round(screenH * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } } // 같은 크기를 다시 넣으면 그림이 지워져 탭을 여닫을 때 전장이 한 번 비었다
       canvasDpr = dpr;
 
       dividerX = Math.floor(cw * 0.44);
@@ -27242,22 +27342,70 @@
       const ro3 = new ResizeObserver(() => syncHudResTight()); const res = document.getElementById("hud-resources");
       ro3.observe(res); for (const c of res.children) ro3.observe(c);
     } catch (e) {}
-    // 12-16 기획: 버튼 줄은 항상 보이게 — 서랍 높이 = 버튼 줄만큼 줄임(--dock-h) · 세로에서 서랍이 열리면 버튼 줄 · 요약 채팅을 서랍 높이만큼 위로(--drawer-lift) · 유닛 정보 창은 서랍 뒤 그대로
+    // 하단 탭이 열린 동안의 카메라 = 사냥터 전체 + 경계선(파티 존 · 일일 보스는 보스). 열기 전 화면은 drawCam에 두었다가 닫을 때 되돌린다
+    let drawCam = null;
+    function drawCamView() {
+      camTween = null;
+      if (dailyRun && dailyRun.team) { frameCameraOnDaily(); return; }
+      camera.zoom = camMinZoom();
+      if (state.zone.viewing) { window.focusCameraOnBoss(camMinZoom()); return; }
+      camera.x = 0; camera.y = -1e9;
+      clampCamera(); syncZoomUI();
+    }
+    function drawCamToggle(up) {
+      if (up) { drawCam = { x: camera.x, y: camera.y, zoom: camera.zoom, full: camera.zoom <= camMinZoom() + 0.01 }; return; }
+      const sv = drawCam, slot = dailyRun ? "daily" : state.zone.viewing ? "zone" : state.personalBoss ? "boss" : ""; drawCam = null;
+      if (!sv) return;
+      if (slot) { if (camSaved[slot] && camSaved[slot].draw) camSaved[slot] = sv; return; } // 싸우는 중에 닫으면 보던 화면 그대로 · 끝난 뒤 처음 화면으로
+      camTween = null;
+      if (sv.full) { camera.zoom = camMinZoom(); camera.y = -1e9; } else { camera.zoom = sv.zoom; camera.x = sv.x; camera.y = sv.y; }
+      clampCamera(); syncZoomUI();
+    }
+    // 지시서 73(사용자 12-27): 세로에서 하단 탭을 열면 위 = 전장(사냥터 전체 + 경계선) · 아이콘은 맵 좌우 세로 줄 · 그 아래 세 버튼 한 줄 · 나머지 = 탭 내용.
+    //  drawLay = { S: 보이는 전장 높이, side: 좌우 아이콘 줄 폭, M: 맵 폭, top: 맵 위 여백, hid: 전장 아래로 가린 높이 } · 닫히면 null
+    const DRAW_ACT = 44, DRAW_ICON = 44, DRAW_HUNT = (16 / 9) * 0.56; // 사냥터 높이 ÷ 맵 폭(경계선까지)
+    let drawLay = null;
+    function calcDrawLay() {
+      const bd = document.body, W = bd.clientWidth, H = Math.round((document.getElementById("console-tabbar").getBoundingClientRect().top - document.querySelector("header").getBoundingClientRect().bottom)) - 1;
+      const n = [...document.querySelectorAll("#hud-icons > .icon-btn")].filter((e) => !e.classList.contains("hidden")).length;
+      const fit = (cols) => {
+        const side = DRAW_ICON * cols + 2, rows = Math.ceil(Math.ceil(n / 2) / cols), need = rows * DRAW_ICON;
+        let M = Math.min(W - side * 2 - (cols > 1 ? 0 : 13), Math.round(H * 0.6)), S = Math.round(44 + M * DRAW_HUNT + 4);
+        if (H - S - DRAW_ACT < 265) S = Math.min(S, Math.max(need - DRAW_ACT, H - DRAW_ACT - 265));
+        M = Math.floor(Math.min(M, (S - 34) / DRAW_HUNT));
+        return { W, H, S, side, cols, rows, M, P: H - S - DRAW_ACT, over: S < need, top: Math.max(0, S - 4 - M * DRAW_HUNT), hid: H - S, n };
+      };
+      let L = fit(1);
+      if (L.P < 200 && W >= 356) L = fit(2); // 아주 낮은 화면: 아이콘을 두 줄씩 세워 탭 내용 자리를 남긴다
+      return L;
+    }
     function syncDrawerLift() {
       const bd = document.body, dk = document.getElementById("hud-dock"), cb = document.getElementById("console-body");
       if (!dk || !cb) return;
-      const dh = Math.round(dk.offsetHeight || 0);
-      if (bd.style.getPropertyValue("--dock-h") !== dh + "px") bd.style.setProperty("--dock-h", dh + "px");
-      const up = !!(isPortrait && !cb.classList.contains("hidden") && cb.getClientRects().length);
-      const lift = up ? Math.round(cb.offsetHeight) : 0;
-      if (bd.style.getPropertyValue("--drawer-lift") !== lift + "px") bd.style.setProperty("--drawer-lift", lift + "px");
-      const was = bd.classList.contains("drawer-up");
-      bd.classList.toggle("drawer-up", up && lift > 0);
-      if (was !== (up && lift > 0)) try { layoutStageHud(); } catch (e) {} // 칩 한 줄 · 보스 체력 자리를 열고 닫는 순간 바로
+      const up = !!(isPortrait && !cb.classList.contains("hidden") && cb.getClientRects().length), was = !!drawLay, before = JSON.stringify(drawLay);
+      const set = (k, v) => { if (bd.style.getPropertyValue(k) !== v) bd.style.setProperty(k, v); };
+      if (!up) { const dh = Math.round(dk.offsetHeight || 0); if (!was) set("--dock-h", dh + "px"); }
+      if (up && !was) drawCamToggle(true);
+      drawLay = up ? calcDrawLay() : null;
+      bd.classList.toggle("drawer-up", up);
+      if (up !== was && !watchRoom) applyPartyHudFolded(up || partyHudFolded); // 펼친 방 카드가 사냥터를 덮지 않게 탭이 열린 동안은 접어 둔다(버튼으로 다시 펼 수 있고, 닫으면 원래대로)
+      if (up) {
+        const L = drawLay;
+        set("--dl-s", L.S + "px"); set("--dl-side", L.side + "px"); set("--dl-p", L.P + "px"); set("--dl-hid", L.hid + "px"); set("--dl-b", Math.round(bd.getBoundingClientRect().bottom - document.getElementById("console-tabbar").getBoundingClientRect().top + L.P) + "px"); set("--dl-cols", String(L.cols)); set("--dl-pb", (L.over ? 0 : DRAW_ACT) + "px"); set("--dl-act", (L.over ? L.side : 2) + "px");
+        // 아이콘 자리: 앞의 절반 = 왼쪽 · 나머지 = 오른쪽, 위에서 아래로
+        const ic = [...document.querySelectorAll("#hud-icons > .icon-btn")].filter((e) => !e.classList.contains("hidden")), half = Math.ceil(ic.length / 2);
+        ic.forEach((e, i) => { const k = i % half, g = `${(k % L.rows) + 1} / ${i < half ? 1 + Math.floor(k / L.rows) : 2 * L.cols + 1 - Math.floor(k / L.rows)}`; if (e.style.getPropertyValue("--ga") !== g) e.style.setProperty("--ga", g); });
+      }
+      if (before !== JSON.stringify(drawLay)) {
+        if (!syncDrawerLift.busy) { syncDrawerLift.busy = true; try { resizeCanvas(); } catch (e) {} finally { syncDrawerLift.busy = false; } } // 전장 틀 · 카메라를 여닫는 순간 바로
+        if (up !== was) { try { layoutStageHud(); } catch (e) {} if (up) drawCamView(); else drawCamToggle(false); }
+      }
       syncPeekLift();
     }
     try { // 서랍 열림 · 닫힘(hidden) · 탭 전환으로 높이가 바뀔 때마다
-      const ro2 = new ResizeObserver(() => syncDrawerLift()); ro2.observe(document.getElementById("console-body")); ro2.observe(document.getElementById("hud-dock"));
+      const ro2 = new ResizeObserver(() => syncDrawerLift()); ro2.observe(document.getElementById("console-body")); ro2.observe(document.getElementById("hud-dock")); ro2.observe(document.getElementById("console-tabbar")); ro2.observe(document.querySelector("header"));
+      const mo2 = new MutationObserver(() => { if (drawLay && drawLay.n !== [...document.querySelectorAll("#hud-icons > .icon-btn")].filter((e) => !e.classList.contains("hidden")).length) syncDrawerLift(); }); // 채팅 · 로테이션 아이콘이 나타나거나 사라질 때
+      for (const b of document.querySelectorAll("#hud-icons > .icon-btn")) mo2.observe(b, { attributes: true, attributeFilter: ["class"] });
     } catch (e) {}
     // 12-15 기획: 위아래 순서(아래부터) = 하단 탭 → 하단 버튼 줄 → 유닛 정보 창(#selection-info) → 요약 채팅(#chat-peek)
     //  요약 채팅의 bottom은 채팅 코드(존 패널 위)가 정한다 — 여기서는 유닛 정보 창과 겹칠 때만 translate로 그 위(간격 4px)로 띄운다
@@ -27266,7 +27414,7 @@
       if (!pk) return;
       const cur = parseFloat(pk.style.getPropertyValue("--peek-lift")) || 0;
       let lift = 0;
-      if (si && !document.body.classList.contains("drawer-up") && !pk.classList.contains("hidden") && !si.classList.contains("hidden") && si.getClientRects().length) {
+      if (si && !pk.classList.contains("hidden") && !si.classList.contains("hidden") && si.getClientRects().length) {
         const pr = pk.getBoundingClientRect(), sr = si.getBoundingClientRect(), pb = pr.bottom + cur, st = sr.top;
         if ((isPortrait && selPlace.i === "bl") || (!isPortrait && selPlace.i !== "tr" && selPlace.i !== "tl" && sr.left < pr.right && sr.right > pr.left)) lift = Math.max(0, Math.ceil(pb - st + 4)); // 12-22: 선택 창이 왼쪽 띠 · 위쪽에 있으면 그대로
       }
@@ -27297,7 +27445,7 @@
         }
       }
       if (pk.style.maxHeight !== mx) pk.style.maxHeight = mx;
-      const vis = mx === "0px" ? "hidden" : "";
+      const so = document.getElementById("selection-info"), vis = mx === "0px" || (isPortrait && so.classList.contains("is-open") && !so.classList.contains("hidden")) ? "hidden" : ""; // 선택 정보를 펼친 동안은 채팅이 비켜 준다
       if (pk.style.visibility !== vis) pk.style.visibility = vis;
     }
     try {
@@ -27422,6 +27570,7 @@
         h = Math.floor(ah);
         w = Math.round((h * 9) / 16);
       }
+      if (aw < 500) { w = Math.floor(aw); h = Math.floor(ah); } // 지시서 73: 폰은 9:16에 묶지 않고 안전 영역 끝까지(태블릿은 종전대로)
       b.style.width = `${w}px`;
       b.style.height = `${h}px`;
       b.style.setProperty("--frame-h", `${h}px`);
@@ -28723,7 +28872,7 @@
         const on = i === state.activeDummyIdx;
         const ok = getArmyDPS(dummyCritResist(d)) > dummyDefense(d); // 22-7
         const cr = dummyCritResist(d);
-        return `<button type="button" onclick="selectDummy(${i})" class="sc-btn relative py-1.5 px-1 rounded-lg text-center flex flex-col items-center min-w-0 border-2 ${ok ? "border-emerald-500/80" : "border-rose-500/70"} ${on ? "bg-amber-600/90 ring-2 ring-amber-200" : "bg-slate-900/90"}" title="${d.name} · ${tkOr("pboss.info_def", "방어 {v}", { v: formatNum(dummyDefense(d)) })}">
+        return `<button type="button" onclick="selectDummy(${i})" class="sc-btn relative py-1.5 px-1 rounded-lg text-center flex flex-col items-center min-w-0 border-2 ${ok ? "border-emerald-500/80" : "border-rose-500/70"} ${on ? "is-cur bg-amber-600/90 ring-2 ring-amber-200" : "bg-slate-900/90"}" title="${d.name} · ${tkOr("pboss.info_def", "방어 {v}", { v: formatNum(dummyDefense(d)) })}">
           <span class="font-sc font-bold ${on ? "text-white" : "text-amber-200"}">${dummyStageText(d)}</span>
           <span class="text-[10px] ${on ? "text-amber-50" : "text-slate-300"} truncate max-w-full">${d.name}</span>
           <span class="text-[9px] ${ok ? "text-emerald-300" : "text-rose-300"}">${tkOr("pboss.info_def", "방어 {v}", { v: formatNum(dummyDefense(d)) })}</span>${cr > 0 ? `
@@ -28844,6 +28993,7 @@
       selDetailOpen = !selDetailOpen;
       const d = document.getElementById("sel-detail"), b = document.getElementById("btn-sel-detail");
       if (d) d.classList.toggle("hidden", !selDetailOpen);
+      document.getElementById("selection-info").classList.toggle("is-open", selDetailOpen);
       if (b) { b.setAttribute("aria-expanded", selDetailOpen ? "true" : "false"); b.classList.toggle("is-open", selDetailOpen); }
     };
     let fixedRatesOpen = false;
@@ -28852,6 +29002,10 @@
       document.getElementById("fixed-rates-list")?.classList.toggle("hidden", !fixedRatesOpen);
       document.querySelector(".buff-info-btn")?.setAttribute("aria-expanded", String(fixedRatesOpen));
     };
+    function selLineVal(t) { // 세로 한 줄(지휘관 · 부관 · 상대): 이름 옆 대표 값 하나
+      if (!isPortrait) return;
+      const re = document.getElementById("sel-enh-rate"); setText(re, t); re.classList.remove("hidden", "text-rose-300", "text-emerald-300"); re.classList.add("text-amber-300");
+    }
     function updateSelectionUI() {
       const box = document.getElementById("selection-info");
       const act = box.querySelector(".sel-info__actions"), detBtn = document.getElementById("btn-sel-detail");
@@ -28862,6 +29016,7 @@
         if (detBtn) detBtn.classList.add("hidden");
         toggleHidden(document.getElementById("sel-enh-rate"), true); toggleHidden(document.getElementById("sel-purify"), true);
         setHtmlIfChanged(document.getElementById("sel-summary"), r.sum);
+        if (remoteSel && remoteSel.kind !== "unit") selLineVal(tk("common.lv", { n: ((net.members[remoteSel.mk] || {}).level || 0).toLocaleString() }));
         const det = document.getElementById("sel-detail"); setHtmlIfChanged(det, r.detail); det.classList.remove("hidden");
         fitSelActions();
         return;
@@ -28876,7 +29031,8 @@
         toggleHidden(document.getElementById("sel-enh-rate"), true); toggleHidden(document.getElementById("sel-purify"), true);
         // 12-18 사용자 피드백: 제목 = (단수 아이콘) Lv.n (플레이어 이름) 지휘관 · 숙련 표기 뺌
         const cmdNick = (accountProfile && accountProfile.nickname) || activeCommanderNickname || state.sca.nickname || "";
-        setHtmlIfChanged(document.getElementById("sel-summary"), `<span class="cm-title"><span class="cm-belt">${beltIconSvg(state.sca.danLevel || 0, 18, { anim: false })}</span>Lv.${(state.sca.level || 1).toLocaleString()} <span class="cm-nick">${escapeHtml(cmdNick)}</span> ${escapeHtml(tt("cmdPanel.title", "지휘관"))}</span>`);
+        setHtmlIfChanged(document.getElementById("sel-summary"), `<span class="cm-title"><span class="cm-belt">${beltIconSvg(state.sca.danLevel || 0, 18, { anim: false })}</span>Lv.${(state.sca.level || 1).toLocaleString()} <span class="cm-nick">${escapeHtml(cmdNick)}</span><span class="ls-only"> ${escapeHtml(tt("cmdPanel.title", "지휘관"))}</span></span>`);
+        selLineVal(`${tk("unitPanel.atk")} ${formatNum(getCommanderDPS() / commanderAtkRate())}`);
         const det = document.getElementById("sel-detail");
         setHtmlIfChanged(det, `<div class="cm-grid"><div class="cm-c"><i>${escapeHtml(tk("unitPanel.atk"))}</i><b class="text-amber-300">${formatNum(getCommanderDPS() / commanderAtkRate())}</b></div>` +
           `<div class="cm-c"><i>${escapeHtml(tt("cmdPanel.aspd", "공격 속도"))}</i><b class="text-cyan-300">${(1 / commanderAtkSec()).toFixed(2)}/s</b></div>` +
@@ -28890,6 +29046,7 @@
       if (detBtn) detBtn.classList.remove("hidden");
       { const det = document.getElementById("sel-detail"); if (det) det.classList.toggle("hidden", !selDetailOpen); }
       const selected = state.units.filter((u) => u.selected);
+      let selStats = ""; const selMore = []; // 세로: ⌄로 펼치는 내용(이름 · 확률과 비용 · 정화 · 능력치)
       if (selected.length === 0 || spectatingMemberKey) {
         box.classList.add("hidden");
       } else {
@@ -28904,13 +29061,16 @@
 
         // 38 B2: 1줄 = 강 · 이름(같은 강만이면 ×n, 섞였으면 「n기 · 최고」) — 확률 · 비용은 #sel-enh-rate가 같은 줄에
         const oneTier = selected.every((u) => u.tier === strongestUnit.tier);
-        setHtmlIfChanged(document.getElementById("sel-summary"), escapeHtml(oneTier // 12-18: setText → setHtmlIfChanged(지휘관 · 상대 패널과 같은 교체 기록을 써야 전환 때 제목이 바뀐다)
+        const sumL = oneTier
           ? `${unitLabel(strongestUnit.tier)}${selected.length > 1 ? ` ×${selected.length}` : ""}`
-          : L10N_LANG === "ko" ? `${selected.length}기 · 최고 ${unitLabel(strongestUnit.tier)}` : `×${selected.length} · ${tk("unit.top", { unit: unitLabel(strongestUnit.tier) })}`));
-        setHtmlIfChanged(document.getElementById("sel-detail"),
-          `<span class="whitespace-nowrap text-amber-300">${tk("unitPanel.atk")} ${formatNum(effAtk)}</span> · ` +
+          : L10N_LANG === "ko" ? `${selected.length}기 · 최고 ${unitLabel(strongestUnit.tier)}` : `×${selected.length} · ${tk("unit.top", { unit: unitLabel(strongestUnit.tier) })}`;
+        const sumS = oneTier ? `${tierTag(strongestUnit.tier)}${selected.length > 1 ? ` ×${selected.length}` : ""}` : L10N_LANG === "ko" ? `${selected.length}기` : `×${selected.length}`; // 세로 한 줄
+        setHtmlIfChanged(document.getElementById("sel-summary"), escapeHtml(isPortrait ? sumS : sumL)); // 12-18: setText → setHtmlIfChanged(지휘관 · 상대 패널과 같은 교체 기록을 써야 전환 때 제목이 바뀐다)
+        selStats = `<span class="whitespace-nowrap text-amber-300">${tk("unitPanel.atk")} ${formatNum(effAtk)}</span> · ` +
           `<span class="whitespace-nowrap text-cyan-300">${tk("unitPanel.spd")} ${effAspd.toFixed(2)}/s</span> · ` +
-          `<span class="whitespace-nowrap text-rose-300">${tk("unitPanel.dps")} ${formatNum(unitDPS)}</span>`);
+          `<span class="whitespace-nowrap text-rose-300">${tk("unitPanel.dps")} ${formatNum(unitDPS)}</span>`;
+        if (isPortrait) selMore.push(`<b class="text-emerald-300">${escapeHtml(sumL)}</b>`);
+        else setHtmlIfChanged(document.getElementById("sel-detail"), selStats);
       }
       // 강화 버튼 옆 최종 확률(지시서 08 §2): 단계 1종 = 「성공 n%」, 여러 단계 = 「n%~m%」
       const rateEl = document.getElementById("sel-enh-rate");
@@ -28924,7 +29084,9 @@
           // 사용자 12-04: 강화 비용(선택 유닛 1회씩 합계)을 같은 줄에 편입
           const cost = selected.filter((u) => !u.inZone && u.tier < MAX_UNIT_TIER).reduce((a, u) => a + getEnhanceCostPaid(u.tier), 0);
           const costTxt = ` · ${tk("sel.cost", { g: formatNum(cost) })}`;
-          setText(rateEl, (one ? tk("sel.success", { p: fmtTierRate(one) }) : lo === hi ? tk("sel.success", { p: fmtEnhanceRate(lo) }) : `${fmtEnhanceRate(lo)}~${fmtEnhanceRate(hi)}`) + costTxt);
+          const rt = one ? fmtTierRate(one) : lo === hi ? fmtEnhanceRate(lo) : `${fmtEnhanceRate(lo)}~${fmtEnhanceRate(hi)}`, rtL = (one || lo === hi ? tk("sel.success", { p: rt }) : rt) + costTxt;
+          setText(rateEl, isPortrait ? rt : rtL); if (isPortrait && !one && lo !== hi) toggleHidden(rateEl, true); // 세로: 여러 강을 섞어 고르면 확률 범위는 펼친 칸에만 보인다
+          if (isPortrait) selMore.push(escapeHtml(rtL));
           rateEl.classList.toggle("text-rose-300", state.gold < cost);
           rateEl.classList.toggle("text-amber-300", state.gold >= cost);
         }
@@ -28934,7 +29096,7 @@
       if (zBtn) {
         const zb = zoneSelBest();
         toggleHidden(zBtn, !zb);
-        if (zb) { setText(zBtn, tk("zone.sel_btn", { n: zb.tier })); zBtn.title = tk("zone.sel_tip"); }
+        if (zb) { setText(zBtn, isPortrait ? tk("zoneCard.party") : tk("zone.sel_btn", { n: zb.tier })); zBtn.setAttribute("aria-label", tk("zone.sel_btn", { n: zb.tier })); zBtn.title = tk("zone.sel_tip"); }
       }
       // 선택 유닛 중 판매 가능(MASTERY_MIN_SELL_TIER강 이상, 존 제외)이 있으면 판매 버튼(사용자 2026-12-03)
       const sellBtn = document.getElementById("btn-sell-selected");
@@ -28953,7 +29115,7 @@
         }
         if (V) {
           // 버튼 = 글자(앞말 · 정화되는 수 밝게 / 고른 수 흐리게 · 숙련도) — 요소는 한 번만 만들고 글자만 바꾼다(주기 갱신에도 누름이 유실되지 않게)
-          if (!sellBtn.querySelector("[data-pt]")) sellBtn.innerHTML = `<span data-pt><span class="sel-long"></span><span class="sp-a"></span><b class="sp-n"></b><span class="sp-all"></span><span class="sp-m"></span><b class="sp-x"></b><span class="sp-b"></span></span>`;
+          if (!sellBtn.querySelector("[data-pt]")) sellBtn.innerHTML = `<span class="pt-only">${escapeHtml(tk("purify.tab"))}</span><span data-pt class="ls-only"><span class="sel-long"></span><span class="sp-a"></span><b class="sp-n"></b><span class="sp-all"></span><span class="sp-m"></span><b class="sp-x"></b><span class="sp-b"></span></span>`;
           const put = (o) => { for (const c of ["sel-long", "sp-a", "sp-n", "sp-all", "sp-m", "sp-x", "sp-b"]) setText(sellBtn.querySelector("." + c), o[c] || ""); };
           if (!n) put({ "sel-long": `${tk("purify.btn_selected")} · `, "sp-a": purifyCapText() });
           else {
@@ -28961,8 +29123,10 @@
             put({ "sel-long": ko ? "선택 유닛 " : "", "sp-a": `${tk("purify.tab")} (${ko ? "" : "×"}`, "sp-n": n.toLocaleString(), "sp-all": n < sellAll.length ? ` / ${sellAll.length.toLocaleString()}` : "", "sp-m": `${ko ? "기" : ""}${ms ? ` · ${purifyMsLabel()} ` : ""}`, "sp-x": ms ? `+${purifyNum(V.exp)}` : "", "sp-b": ` · ${tk("purify.cost")} ${formatNum(V.cost)} G)` });
           }
           sellBtn.classList.toggle("opacity-60", !n || !!V.poor);
+          if (isPortrait) { selMore.push(escapeHtml(sellBtn.querySelector("[data-pt]").textContent) + (sp && !sp.classList.contains("hidden") ? " " + CRYSTAL_GRADES.filter((cg) => V.cry[cg.id] > 0).map((cg) => `<span class="inline-flex items-center gap-0.5 align-middle">${crystalIconSvg(cg.id, 11)}<b class="text-cyan-200">+${formatNum(V.cry[cg.id])}</b></span>`).join(" · ") : "")); }
         }
       }
+      if (isPortrait && selStats) setHtmlIfChanged(document.getElementById("sel-detail"), [...selMore, selStats].map((x) => `<div>${x}</div>`).join(""));
       fitSelActions();
     }
 
@@ -30697,13 +30861,10 @@
       const tagK = Math.max(0.05, canvasCssScale) * camera.zoom;
       const [tagPx, tagPy] = worldToCssPx(x, y);
       const tagHw = ctx.measureText(tagText).width / 2 * (13 / dFont) + 2;
-      const tagCut = actTagBox ? tagPy + dTagDy * tagK + 4 - actTagBox[2] : 0, tagUp = tagCut > 0 && tagCut < 17 ? tagCut : 0; // 아이콘 줄에 반쯤 잘리면 그만큼 위로
-      const tagBase = tagPy + dTagDy * tagK - tagUp, tagDy = dTagDy - tagUp / tagK;
-      // 12-24 기획: 서랍이 열려 이름표가 세 버튼에 닿으면 버튼 오른쪽으로 비켜 쓴다
-      const tagPush = actTagBox && tagBase + 3 > actTagBox[1] && tagBase - 13 < actTagBox[2] ? Math.max(0, actTagBox[0] - (tagPx - tagHw)) : 0, tagDx = tagPush / tagK;
-      const drawTag = () => { ctx.save(); ctx.textAlign = "center"; ctx.font = `bold ${dFont.toFixed(1)}px 'Noto Sans KR', sans-serif`; ctx.fillStyle = dummy.accent; fillTextUpright(tagText, x, y, tagDx, tagDy); markNoLandText("tgtTag", tagText, x, y, tagDx, tagDy); ctx.restore(); };
-      if (deferTargetTag) pendingTargetTag = drawTag; else { fillTextUpright(tagText, x, y, tagDx, tagDy); markNoLandText("tgtTag", tagText, x, y, tagDx, tagDy); } // 도트는 키가 2.15r이라 이름표를 그림 위로
-      dummyTagBox = [tagPx + tagPush - tagHw, tagBase - 13, tagPx + tagPush + tagHw, tagBase + 3]; // 12-11: 허수아비 이름표 상자(CSS px) — 지휘관 이름표가 피해 간다(지휘관 크기 상향 뒤 같은 높이에서 겹침)
+      const tagBase = tagPy + dTagDy * tagK, tagDy = dTagDy;
+      const drawTag = () => { ctx.save(); ctx.textAlign = "center"; ctx.font = `bold ${dFont.toFixed(1)}px 'Noto Sans KR', sans-serif`; ctx.fillStyle = dummy.accent; fillTextUpright(tagText, x, y, 0, tagDy); markNoLandText("tgtTag", tagText, x, y, 0, tagDy); ctx.restore(); };
+      if (deferTargetTag) pendingTargetTag = drawTag; else { fillTextUpright(tagText, x, y, 0, tagDy); markNoLandText("tgtTag", tagText, x, y, 0, tagDy); } // 도트는 키가 2.15r이라 이름표를 그림 위로
+      dummyTagBox = [tagPx - tagHw, tagBase - 13, tagPx + tagHw, tagBase + 3]; // 12-11: 허수아비 이름표 상자(CSS px) — 지휘관 이름표가 피해 간다(지휘관 크기 상향 뒤 같은 높이에서 겹침)
     }
     let dummyTagBox = null;
     let deferTargetTag = false, pendingTargetTag = null; // 대상 이름표를 맨 위 층으로 미루기(내 전장 그리기 동안만)
@@ -33505,8 +33666,8 @@
         let html = "";
         for (let t = 1; t <= maxAutoTier; t++) {
           html += `
-            <button type="button" data-auto-tier="${t}" onpointerdown="handleAutoTierPointerDown(event, ${t})" class="py-1 px-0.5 rounded text-[11px] font-sc font-bold border transition leading-tight">
-              ${tierTag(t)}<span class="block text-[9px] font-normal opacity-80 whitespace-nowrap" data-rate></span>
+            <button type="button" data-auto-tier="${t}" onpointerdown="handleAutoTierPointerDown(event, ${t})" class="tier-c font-sc">
+              <span class="whitespace-nowrap">${tierTag(t)}<i class="tier-n"></i></span><span class="block text-[9px] font-normal opacity-80 whitespace-nowrap" data-rate></span>
             </button>
           `;
         }
@@ -33517,13 +33678,52 @@
         const t = Number(btn.dataset.autoTier);
         const isOn = !!state.autoEnhanceTiers[t];
         { const rt = fmtTierRate(t); setText(btn.lastElementChild, rt); btn.lastElementChild.classList.toggle("rate-tight", /^\D/.test(rt)); btn.lastElementChild.classList.toggle("rate-" + L10N_LANG.slice(0, 2), /^\D/.test(rt)); } // 「고정 n%」 · 「−151.22%」가 375 칸에 들어가게 자간을 언어별로
-        setClass(btn, `py-1 px-0.5 rounded text-[11px] font-sc font-bold border transition leading-tight ${isOn ? "bg-emerald-600/90 border-emerald-300 text-white" : "bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500"}`);
+        setClass(btn, `tier-c font-sc${isOn ? " is-on" : ""}${btn.classList.contains("is-own") ? " is-own" : ""}`);
       }
 
       const count = Object.keys(state.autoEnhanceTiers).filter((t) => state.autoEnhanceTiers[t] && Number(t) <= AUTO_ENH_LAST_TIER).length; // 30-2
       document.getElementById("auto-on-count").textContent = count;
     }
 
+    // 지시서 73 세로: 가진 강 = 테두리 + 기수(자동 강화 · 자동 정화). 바뀐 칸만 고친다
+    function syncTierOwn() {
+      if (!isPortrait || state.consoleCollapsed || (state.activeTab !== "auto" && state.activeTab !== "sell")) return;
+      const cnt = {}; for (const u of state.units) cnt[u.tier] = (cnt[u.tier] || 0) + 1;
+      for (const b of document.getElementById(state.activeTab === "auto" ? "auto-enhance-grid" : "auto-sell-grid").children) {
+        const n = cnt[Number(b.dataset.autoTier || b.dataset.sellTier)] || 0, el = b.querySelector(".tier-n");
+        if (b.classList.contains("is-own") !== n > 0) b.classList.toggle("is-own", n > 0);
+        if (el) setText(el, n > 0 ? String(n) : "");
+      }
+    }
+    setInterval(syncTierOwn, 500);
+    // 지시서 73 세로: 탭을 처음 열 때만 볼 자리로 옮기고, 닫을 때까지는 유저가 둔 자리를 탭마다 기억한다
+    let conScroll = {}, conShown = "";
+    const conScroller = (tab) => document.getElementById(tab === "boss" ? "personal-boss-grid" : "console-body");
+    function keepConScroll(tab) { const el = isPortrait && !state.consoleCollapsed && drawLay && conScroller(tab); if (el && conScroll[tab] != null) conScroll[tab] = el.scrollTop; }
+    function openConScroll(tab) {
+      if (!isPortrait || state.consoleCollapsed || !drawLay) return;
+      const el = conScroller(tab);
+      if (!el || !el.clientHeight) return;
+      if (conShown === tab) return; // 이미 보고 있는 탭은 건드리지 않는다
+      conShown = tab;
+      if (tab === "boss") document.getElementById("console-body").scrollTop = 0; // 보스 탭은 격자만 스크롤
+      if (conScroll[tab] != null) { el.scrollTop = conScroll[tab]; return; }
+      conScroll[tab] = 0;
+      if (tab === "boss") { scrollPersonalBossGridToBest(); return; }
+      const top = Math.max(0, ...state.units.map((u) => u.tier)) || accountBestTier();
+      let t = null;
+      if (tab === "buy") { const can = BUYABLE_TIERS.filter((x) => state.gold >= getBuyTotalCost(x, state.buyMultiplier)); t = document.querySelector(`#tier-buy-grid [data-tier="${state.autoBuyEnabled && state.autoBuyTier ? state.autoBuyTier : can[can.length - 1] || BUYABLE_TIERS[0]}"]`); }
+      else if (tab === "auto") t = document.querySelector(`#auto-enhance-grid [data-auto-tier="${Math.min(AUTO_ENH_LAST_TIER, Math.max(1, top))}"]`);
+      else if (tab === "sell") t = document.querySelector(`#auto-sell-grid [data-sell-tier="${Math.min(SELL_MAX_TIER, Math.max(MASTERY_MIN_SELL_TIER, top))}"]`);
+      else if (tab === "dummy") t = document.querySelector("#dummy-panel-body .is-cur");
+      el.scrollTop = 0;
+      if (!t) return;
+      const c = el.getBoundingClientRect(), r = t.getBoundingClientRect(), st = document.querySelector(`#panel-${tab} > .cb-stick`), h = st ? st.offsetHeight : 0;
+      const want = r.top - c.top - h - Math.max(4, (c.height - h - r.height) / 2); // 고정 줄 아래 남은 칸의 가운데
+      let y = 0; // 맨 윗줄이 잘려 보이지 않게 줄 머리에 맞춘다
+      for (const b of t.parentElement.children) { const v = b.getBoundingClientRect().top - c.top - h - 3; if (v > want + 1) break; y = v; }
+      el.scrollTop = Math.max(0, y);
+    }
     window.handleAutoTierPointerDown = function (e, tier) {
       if (e && typeof e.button === "number" && e.button !== 0) return;
       if (e) e.stopPropagation();
@@ -33553,6 +33753,7 @@
         }
         if (state.consoleCollapsed) setConsoleCollapsed(false);
       }
+      if (state.activeTab !== tab) keepConScroll(state.activeTab);
       state.activeTab = tab;
       ["buy", "auto", "sell", "boss", "dummy"].forEach((name) => {
         const panel = document.getElementById(`panel-${name}`);
@@ -33569,7 +33770,10 @@
         }
       });
       scrollConsoleTabIntoView(tab);
-      if (tab === "boss") requestAnimationFrame(scrollPersonalBossGridToBest);
+      if (isPortrait) {
+        if (!state.consoleCollapsed) { if (tab === "buy") renderTierBuyGrid(); if (tab === "auto") buildAutoEnhanceGrid(); if (tab === "sell") buildAutoSellGrid(); if (tab === "dummy") renderDummyPanel(); }
+        syncTierOwn(); openConScroll(tab);
+      } else if (tab === "boss") requestAnimationFrame(scrollPersonalBossGridToBest);
     };
     // 지시서 14 §1: 보스 탭을 열면 잡을 수 있는 가장 높은 단계(내 DPS ≥ 권장)가 보이게 격자만 세로 스크롤(페이지는 그대로)
     function getBestKillablePersonalBossStage() {
@@ -33614,13 +33818,15 @@
         body.classList.remove("hidden");
         btn.textContent = tk("common.fold");
       }
+      if (isPortrait) syncDrawerLift();
       if (!collapsed) {
         if (state.activeTab === "dummy") renderDummyPanel();
         if (state.activeTab === "buy") renderTierBuyGrid();
         if (state.activeTab === "auto") buildAutoEnhanceGrid();
         if (state.activeTab === "sell") buildAutoSellGrid();
-        if (state.activeTab === "boss") requestAnimationFrame(scrollPersonalBossGridToBest);
-      }
+        if (isPortrait) { syncTierOwn(); openConScroll(state.activeTab); }
+        else if (state.activeTab === "boss") requestAnimationFrame(scrollPersonalBossGridToBest);
+      } else { conScroll = {}; conShown = ""; }
       resizeCanvas();
     }
 
@@ -36064,7 +36270,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-27.338";
+    const BUILD_ID = "2026-12-27.339";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
