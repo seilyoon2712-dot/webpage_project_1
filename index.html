@@ -1803,6 +1803,26 @@
     .lb-room .lb-chip--code { width: 96px; }
     .lb-room > .lb-room__act { grid-column: 4; grid-row: 1 / 3; width: 72px; height: 44px; align-self: center; border-radius: 10px; font-size: 14px; font-weight: 800; color: #fff; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
     .lb-room > .lb-room__act.is-off { background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(71, 85, 105, 0.8); color: #94a3b8; cursor: default; }
+    /* 지시서 72 관계자 관전: 허용 계정에게만 참가 · 만원 왼쪽에 한 칸 */
+    .lb-room > .lb-room__acts { grid-column: 4; grid-row: 1 / 3; display: flex; align-items: center; gap: 6px; }
+    .lb-room__acts > .lb-room__act { width: 72px; height: 44px; border-radius: 10px; font-size: 14px; font-weight: 800; color: #fff; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0; }
+    .lb-room__acts > .lb-room__act.is-off { background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(71, 85, 105, 0.8); color: #94a3b8; cursor: default; }
+    .lb-room__acts > .lb-room__watch { width: 52px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(103, 232, 249, 0.45); color: #a5f3fc; }
+    .lb-room.has-watch { grid-template-columns: 70px minmax(0, 1fr) 18px 130px !important; }
+    body:not(.is-portrait) .lb-room.has-watch { grid-template-columns: 70px minmax(0, 1fr) 18px 40px 96px 130px !important; }
+    body:not(.is-portrait) .lb-room > .lb-room__acts { grid-column: 6; grid-row: 1; }
+    /* 관전 화면 = 로비 판정(is-outgame) 그대로 두고 맵 · 방원 목록 · 확대/축소 · 채팅만 보인다 */
+    html.is-watch body > header, html.is-watch body > footer, html.is-watch #fullscreen-btn, html.is-watch #hud-toolbar-sep, html.is-watch #hud-actions, html.is-watch #hud-icons > :not(#chat-btn) { display: none !important; }
+    html.is-watch #hud-icons { margin-left: auto; }
+    html.is-watch #gameCanvas, html.is-watch #party-hud, html.is-watch #zoom-controls, html.is-watch #chat-peek { visibility: visible; }
+    html.is-watch #party-hud #btn-return-my-base, html.is-watch #party-hud #party-zone-daily, html.is-watch #party-hud #party-hud-acts, html.is-watch #chat-tab-all, html.is-watch #chat-form { display: none; }
+    html.is-watch #party-members-list > button { min-height: 44px; }
+    html.is-watch #btn-party-hud-fold { width: 44px; height: 44px; }
+    html.is-watch #party-hud > :first-child { gap: 8px; }
+    html.is-watch #party-hud.is-folded > :nth-child(2) { display: flex; margin: 0; } /* 접어도 누구를 보는지 보인다 */
+    html.is-watch #spectate-status-label { font-size: 12px; min-width: 0; overflow-wrap: anywhere; }
+    #btn-watch-leave { display: none; height: 44px; min-width: 60px; padding: 0 10px; border-radius: 8px; font-size: 13px; }
+    html.is-watch #btn-watch-leave { display: inline-flex; align-items: center; justify-content: center; }
     .lb-room.is-mine { border-color: rgba(52, 211, 153, 0.55); background: rgba(6, 78, 59, 0.28); }
     body:not(.is-portrait) .lb-room { grid-template-columns: 70px minmax(0, 1fr) 18px 40px 96px 72px; grid-template-rows: 44px; height: 56px; column-gap: 8px; }
     body:not(.is-portrait) .lb-room > .lb-room__l2 { display: contents; }
@@ -1839,6 +1859,8 @@
       body:not(.is-portrait) .lb-room { grid-template-columns: 70px minmax(0, 1fr) 18px 72px; grid-template-rows: 24px 24px; height: 64px; column-gap: 6px; }
       body:not(.is-portrait) .lb-room > .lb-room__l2 { display: flex; }
       body:not(.is-portrait) .lb-room > .lb-room__act { grid-column: 4; grid-row: 1 / 3; }
+      body:not(.is-portrait) .lb-room.has-watch { grid-template-columns: 70px minmax(0, 1fr) 18px 130px !important; }
+      body:not(.is-portrait) .lb-room > .lb-room__acts { grid-column: 4; grid-row: 1 / 3; }
       #lobby-modal .lb-state > svg { display: none; }
     }
     #lobby-modal.is-empty .lb-code { flex: 1; }
@@ -2078,6 +2100,7 @@
               <span id="party-headcount-badge" class="text-[10px] font-bold text-cyan-200 bg-cyan-950/80 border border-cyan-500/40 px-1.5 py-0.2 rounded">1/4</span>
             </span>
             <span class="flex items-center gap-1">
+              <button type="button" id="btn-watch-leave" onclick="watchLeave()" class="border border-rose-400/50 bg-rose-950/60 hover:bg-rose-900/70 text-rose-200 font-bold whitespace-nowrap" data-tk="lobby.leave">나가기</button>
               <button type="button" id="btn-party-hud-fold" onclick="togglePartyHudCollapsed()" class="w-7 h-7 flex items-center justify-center rounded bg-slate-800/90 border border-cyan-500/40 hover:bg-slate-700" title="파티 창 접기/펴기" aria-label="파티 창 접기/펴기" data-tk-aria="party.fold"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path id="party-hud-fold-path" d="M3.5 6 L8 10.5 L12.5 6" fill="none" stroke="#a5f3fc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             </span>
           </div>
@@ -18037,7 +18060,9 @@
     }
     // 아웃게임 판정(12-11 크리티컬) — 로그인 화면 또는 로비가 보이는 동안. 인게임 표시 · 토스트 · 팝업은 전부 이것만 본다
     let outGameEls = null;
+    let watchRoom = null; // 지시서 72 관계자 관전 중인 방(없으면 null)
     function isOutGame() {
+      if (watchRoom) return true; // 지시서 72: 관전 중 = 로비와 같다(팝업 · 튜토리얼 · 안내 없음)
       if (!outGameEls) outGameEls = ["auth-screen", "lobby-modal"].map((id) => document.getElementById(id));
       return outGameEls.some((el) => el && !el.classList.contains("hidden"));
     }
@@ -18661,6 +18686,7 @@
         netSendHeartbeat();
         chatHistStart(); // 끊긴 동안의 채팅을 채운다
       }
+      if (watchRoom) watchAttach();
       updateNetBadge();
     }
 
@@ -18681,7 +18707,7 @@
       const c = net.client;
       if (!c || net.mode !== "mqtt") return;
       const last = Math.max(c.lastRecv || 0, net.lastRecv || 0);
-      const limit = state.roomCode ? 6000 : 45000;
+      const limit = state.roomCode || watchRoom ? 6000 : 45000;
       if (now - last > limit) {
         net.client = null;
         net.mode = "offline";
@@ -18704,7 +18730,7 @@
         if (res) {
           netAttach(res.client, "mqtt", res.name);
           if (state.roomCode) showToast(tk("net.reconnected"), "success", "globe", { outgame: true });
-        } else if (state.roomCode) {
+        } else if (state.roomCode || watchRoom) {
           scheduleReconnect();
         } else if (typeof BroadcastChannel !== "undefined") {
           netAttach(createLocalBus(), "local", "같은 브라우저 탭");
@@ -18832,7 +18858,7 @@
       if (net.mode === "mqtt" && !net.aux && !net.auxConnecting && now >= (net.auxRetryAt || 0)) netAuxStart();
       // (b) 방 밖 · 주 연결이 EMQX(첫 브로커)가 아니면 30초마다 복귀
       const main = MQTT_BROKERS[0].name;
-      if (!state.roomCode && !net.connecting && !net.upgrading && net.mode === "mqtt" && net.brokerName !== main && now - (net.lastPrimaryTry || 0) > PRIMARY_RETURN_MS) {
+      if (!state.roomCode && !watchRoom && !net.connecting && !net.upgrading && net.mode === "mqtt" && net.brokerName !== main && now - (net.lastPrimaryTry || 0) > PRIMARY_RETURN_MS) {
         net.lastPrimaryTry = now;
         netSwitchPrimary(main);
       }
@@ -18978,12 +19004,14 @@
         netOnLobby(sanitizeRoomCode(parts[1]), data, retained, net.mode === "mqtt" ? net.brokerName : "");
         return;
       }
-      if (parts[0] !== "room" || !data || !state.roomCode) return;
-      if (sanitizeRoomCode(parts[1]) !== state.roomCode) return;
+      const rc = state.roomCode || (watchRoom && watchRoom.code);
+      if (parts[0] !== "room" || !data || !rc) return;
+      if (sanitizeRoomCode(parts[1]) !== rc) return;
       if (parts[2] === "ev" && parts.length === 3) {
         netOnEvent(data);
         return;
       }
+      if (parts.length === 4 && parts[2] === "watch") { if (state.roomCode) netOnWatch(parts[3], data); return; }
       if (parts.length === 4 && (parts[2] === "hb" || parts[2] === "pos")) {
         let mk = "";
         try {
@@ -19209,7 +19237,7 @@
         delete net.members[from];
         delete net.watchers[from];
         remoteSims.delete(from);
-        if (spectatingMemberKey === from) spectatingMemberKey = null;
+        if (spectatingMemberKey === from && !watchRoom) spectatingMemberKey = null;
         showToast(tk("party.left", { name: cmdName(who) }), "info", "hand");
         refreshRoomUI(true);
       }
@@ -19478,7 +19506,7 @@
       chatCdTick();
     }
     function chatPanelPaint(toEnd) { // 게임 안 채팅창 = 고른 탭의 글 · 안내 · 입력칸
-      const all = chatTab === "all", room = !!state.roomCode;
+      const all = chatTab === "all", room = !!(state.roomCode || watchRoom);
       for (const [id, on] of [["chat-tab-room", !all], ["chat-tab-all", all]]) { const b = document.getElementById(id); if (b) { b.classList.toggle("is-on", on); if (b.getAttribute("aria-selected") !== String(on)) b.setAttribute("aria-selected", String(on)); } }
       toggleHidden(document.getElementById("chat-tab-dot"), !(room && chatUnread && all));
       chatPaint(document.getElementById("chat-log"), all ? gchat.rows : room ? chatLog : [], all ? gchatStateHtml() : `<div class="chat-st">${escapeHtml(room ? tkOr("chat.empty", "아직 올라온 글이 없어요") : tkOr("chat.no_room", "참가한 방이 없어요"))}</div>`, toEnd);
@@ -19638,7 +19666,7 @@
       window.addEventListener("resize", re); window.addEventListener("orientationchange", () => setTimeout(re, 250));
       document.addEventListener("focusin", foc); document.addEventListener("focusout", foc); }
     function chatSync(fresh) { // 방 바뀜 · 튜토리얼 · 솔로 → 보이기/숨기기(바뀔 때만) · fresh = 방에 새로 들어감(같은 코드여도 비운다)
-      const room = state.roomCode || "";
+      const room = state.roomCode || (watchRoom ? "w:" + watchRoom.code : "");
       if (room !== chatRoom || fresh === true) { chatRoom = room; chatLog.length = 0; chatUnread = false; if (!room) chatOpen = false; chatRender(true); }
       const can = chatAllowed(), ok = can && !!room; // can = 채팅창(글로벌 포함) · ok = 룸(요약 · 레드닷)
       toggleHidden(document.getElementById("chat-btn"), !can);
@@ -19673,7 +19701,7 @@
     }
     window.chatToggle = function (v) {
       chatOpen = typeof v === "boolean" ? v : !chatOpen;
-      if (chatOpen) { window.chatTabSet(!state.roomCode ? "all" : chatUnread ? "room" : chatLastTab); toggleHidden(document.getElementById("chat-panel"), false); chatPanelPlace(); }
+      if (chatOpen) { window.chatTabSet(watchRoom ? "room" : !state.roomCode ? "all" : chatUnread ? "room" : chatLastTab); toggleHidden(document.getElementById("chat-panel"), false); chatPanelPlace(); }
       chatRender("open");
       if (chatOpen) { const i = document.getElementById("chat-in"); if (i) { i.placeholder = tk("chat.placeholder"); if (!window.matchMedia("(pointer: coarse)").matches) i.focus(); } }
     };
@@ -19695,7 +19723,7 @@
     window.chatSend = function () {
       const i = document.getElementById("chat-in"); if (!i || !chatAllowed()) return;
       if (chatTab === "all") { window.gchatSend("chat-in"); return; }
-      if (!state.roomCode) return;
+      if (!state.roomCode || watchRoom) return;
       const raw = String(i.value || "").trim(); if (!raw) return;
       const now = Date.now();
       if (now - chatLastSent < CHAT_COOLDOWN_MS) return; // 12-15 UI 승인: 토스트 없음 — 보내기 버튼 안 카운트다운(3 · 2 · 1)
@@ -19804,7 +19832,126 @@
       auxPub(`${NET_NS}/lobby/${state.roomCode}`, sum, true); // (a) 두 브로커 모두(로비 알림만 · 4초마다 1건)
     }
 
+    // ── 지시서 72 관계자 관전 — 방을 듣기만 한다. 참가(join) · 1초 신호(hb) · 퇴장(leave)을 보내지 않으므로 방원 쪽 인원 · 목록 · 알림 · 방장 · 파티 효과가 그대로다
+    //  · state.roomCode 는 비워 둔다 → 방 신호 · 파티 보스 · 방 알림이 모두 돌지 않는다. isOutGame() = true → 팝업 · 튜토리얼 · 안내도 로비와 같다
+    //  · 보내는 것은 하나: room/<코드>/watch/<이번 관전 번호> { t: 보고 있는 방원 키 } 1초마다. 받은 방원은 net.watchers 에만 넣고 유닛 위치를 보낸다(옛 버전은 무시)
+    //  · spectatingMemberKey 는 관전 내내 비지 않는다(아직 고르기 전 = WATCH_WAIT) → 내 계정을 바꾸는 함수는 종전 관전 가드에 모두 막힌다
+    const WATCH_WAIT = "~", WATCH_PICK_MS = 1300, WATCH_FIND_MS = 6000, WATCH_MAX_IN = 20;
+    let watchBusy = false;
+    const watchAllowed = () => !!accountProfile && opsState().allowed;
+    function netOnWatch(id, d) { // 방원 쪽: 누가 나를 보는 중
+      const k = "w:" + String(id).slice(0, 24), on = d.t === getLocalMemberKey();
+      if (!on) { delete net.watchers[k]; return; }
+      if (!net.watchers[k]) {
+        if (Object.keys(net.watchers).filter((x) => x.startsWith("w:")).length >= WATCH_MAX_IN) return;
+        net.lookSent = -1; net.cosSent = null; net.adjSent = null; net.zonePosKey = null; // 다음 신호에 외형을 다시 싣는다(최대 10초 기다리지 않게)
+      }
+      net.watchers[k] = Date.now();
+    }
+    function watchSignal(t) {
+      if (!watchRoom) return;
+      watchRoom.sentAt = Date.now();
+      netPub(`${NET_NS}/room/${watchRoom.code}/watch/${watchRoom.id}`, { t: t || "" });
+    }
+    window.watchRoomByCode = async function (code) {
+      code = sanitizeRoomCode(code);
+      const r = net.lobbyRooms[code];
+      if (!code || !r || watchBusy || watchRoom || !watchAllowed()) return;
+      watchBusy = true;
+      try {
+        if (!(await netEnsureConnected())) { showToast(tk("lobby.no_server"), "error", "", { outgame: true }); return; }
+        if (state.roomCode) netLeaveRoom();
+        if (r.b && net.mode === "mqtt" && r.b !== net.brokerName && !(await netSwitchPrimary(r.b))) { showToast(tk("lobby.room_server_fail"), "error", "", { outgame: true }); return; }
+        if (!watchAllowed() || state.roomCode || accountReloading || accountKicked) return; // 기다리는 동안 바뀜
+        watchStart(code, r);
+      } finally { watchBusy = false; }
+    };
+    function watchStart(code, r) {
+      writeJournal(); saveCommanderRecord(null, true, true); // 로비에서 바뀐 것까지 저장하고 멈춘다
+      watchRoom = { code, host: r.host, b: net.mode === "mqtt" ? net.brokerName : "", id: Math.random().toString(36).slice(2, 12), t0: Date.now(), sentAt: 0, idx: 0, loginGap: 0, cam: { x: camera.x, y: camera.y, zoom: camera.zoom } };
+      spectatingMemberKey = WATCH_WAIT;
+      net.members = {}; net.watchers = {}; remoteSims.clear();
+      state.partyMembers = [];
+      state.units.forEach((u) => { u.selected = false; });
+      net.client.subscribe(roomFilter(code));
+      applyPartyHudFolded(isPortrait); // 세로는 접힌 채(펼치면 사냥터가 거의 가려진다) · 가로 · PC는 펼친 채
+      document.documentElement.classList.add("is-watch");
+      chatOpen = false; chatSync(true);
+      closeLobbyModal(); // 여기서 맵 크기도 다시 잰다
+      watchRefresh();
+      resetStageZoom();
+    }
+    function watchAttach() { // 끊겼다 다시 붙음: 끊긴 동안 조용했던 방원을 나간 것으로 보지 않는다
+      const now = Date.now();
+      for (const m of Object.values(net.members)) m.lastSeen = now;
+      if (!Object.keys(net.members).length) watchRoom.t0 = now;
+      net.client.subscribe(roomFilter(watchRoom.code));
+      watchSignal(spectatingMemberKey);
+    }
+    function watchExit() {
+      const w = watchRoom; if (!w) return;
+      watchSignal("");
+      if (net.client) { try { net.client.unsubscribe(roomFilter(w.code)); } catch (e) {} }
+      watchRoom = null; spectatingMemberKey = null;
+      net.members = {}; net.watchers = {}; remoteSims.clear();
+      state.partyMembers = [];
+      lastSimWall = lastFrameTime = performance.now(); lastSimDev = Date.now(); // 관전한 시간은 내 게임에 더하지 않는다
+      document.documentElement.classList.remove("is-watch");
+      applyPartyHudFolded(partyHudFolded);
+      chatOpen = false; chatSync(true);
+      refreshRoomUI(true);
+      window.openLobbyModal();
+      resizeCanvas();
+      Object.assign(camera, w.cam); clampCamera(); syncZoomUI();
+      if (w.loginGap) handleAway(w.loginGap, "login");
+      saveOnRoomChange();
+    }
+    window.watchLeave = function () { watchExit(); };
+    function watchPick(mk) {
+      if (!watchRoom || !net.members[mk]) return;
+      spectatingMemberKey = mk;
+      remoteSims.delete(mk);
+      watchSignal(mk);
+      watchRefresh();
+    }
+    function watchRefresh() { // 방원 목록 · 보는 사람 맞추기
+      net.lastUiRefresh = Date.now();
+      if (net.client) state.partyMembers = getAliveMembers(); // 끊긴 동안은 마지막 목록 그대로
+      const w = watchRoom, list = state.partyMembers, i = list.findIndex((m) => m.memberKey === spectatingMemberKey);
+      if (i >= 0) w.idx = i;
+      else if (list.length && (spectatingMemberKey !== WATCH_WAIT || Date.now() - w.t0 >= WATCH_PICK_MS || list[0].nickname === w.host)) {
+        const m = list[spectatingMemberKey === WATCH_WAIT ? 0 : w.idx % list.length]; // 처음 = 방장 · 보던 사람이 나감 = 다음 사람
+        watchPick(m.memberKey); return;
+      }
+      setText(document.getElementById("party-room-code"), w.code);
+      setText(document.getElementById("party-headcount-badge"), `${Math.min(4, list.length)}/4`);
+      toggleHidden(document.getElementById("party-hud"), false);
+      const v = i >= 0 ? list[i] : null;
+      setIconText(document.getElementById("spectate-status-label"), v ? "eye" : "", v ? tkOr("spectate.viewing", "[{nick}] 화면 관전 중", { nick: v.nickname }) : lbT("common.loading", "불러오는 중"));
+      setHtmlIfChanged(document.getElementById("party-members-list"), partyRowsHtml(list));
+    }
+    function watchTick(now) {
+      const w = watchRoom;
+      if (!watchAllowed()) { watchExit(); return; } // 허용 목록에서 빠짐
+      if (!net.client) return;
+      const r = net.lobbyRooms[w.code], b = w.b = (r && now - r.seenAt <= LOBBY_STALE_MS && r.b) || w.b; // 다시 붙은 곳이 방과 다른 브로커면 옮긴다
+      if (b && net.mode === "mqtt" && b !== net.brokerName) {
+        if (!w.moving && now - (w.moveAt || 0) > 3000) { w.moving = true; w.moveAt = now; netSwitchPrimary(b).finally(() => { w.moving = false; }); }
+        return;
+      }
+      for (const [k, m] of Object.entries(net.members)) if (now - m.lastSeen > MEMBER_TIMEOUT_MS) { delete net.members[k]; remoteSims.delete(k); }
+      if (!getAliveMembers(now).length && (spectatingMemberKey !== WATCH_WAIT || now - w.t0 > WATCH_FIND_MS)) { // 모두 나감 · 방이 없음
+        const none = spectatingMemberKey === WATCH_WAIT;
+        watchExit();
+        if (none) showToast(tk("lobby.not_found", { code: w.code }), "warn", "", { outgame: true });
+        return;
+      }
+      if (now - w.sentAt >= HEARTBEAT_MS) watchSignal(spectatingMemberKey === WATCH_WAIT ? "" : spectatingMemberKey);
+      if (now - net.lastUiRefresh >= (spectatingMemberKey === WATCH_WAIT ? 100 : 1000)) watchRefresh();
+    }
+
     function netEnterRoom(code, isCreator) {
+      if (watchRoom) watchExit();
       if (state.roomCode && state.roomCode !== code) netLeaveRoom();
       saveOnRoomChange();
       state.roomId = code;
@@ -19828,6 +19975,7 @@
     }
 
     function netLeaveRoom() {
+      if (watchRoom) watchExit(); // 로그아웃 · 점검 · 접속 넘김
       const code = state.roomCode;
       if (!code) return;
       saveOnRoomChange();
@@ -19865,12 +20013,14 @@
     let partyHudFolded = true;
     try { partyHudFolded = localStorage.getItem(PARTY_HUD_FOLD_KEY) !== "0"; } catch (e) {}
     window.togglePartyHudCollapsed = function () {
+      if (watchRoom) { applyPartyHudFolded(!document.getElementById("party-hud").classList.contains("is-folded")); return; } // 관전 중 접기는 기억하지 않는다
       partyHudFolded = !partyHudFolded;
       try { localStorage.setItem(PARTY_HUD_FOLD_KEY, partyHudFolded ? "1" : "0"); } catch (e) {}
       applyPartyHudFolded(partyHudFolded);
     };
 
     function refreshRoomUI(force = false) {
+      if (watchRoom) { watchRefresh(); return; }
       net.lastUiRefresh = Date.now();
       syncLobbyReturnBox();
       const partyHud = document.getElementById("party-hud");
@@ -19913,7 +20063,17 @@
         else retBtn.classList.add("hidden");
       }
 
-      const html = list.map((m, idx) => {
+      const html = partyRowsHtml(list);
+      syncZoneDailyLabel(); // 12-10(텍스트만 바꾼다 — 버튼 영역 교체 없음)
+      if (force || html !== net.partyHtml) {
+        net.partyHtml = html;
+        const pl = document.getElementById("party-members-list");
+        if (pl) { if (force) pl.__lastHtml = null; setHtmlIfChanged(pl, html); }
+      }
+    }
+    function partyRowsHtml(list) { // 방원 줄(내 방 · 관전 공통)
+      const myKey = getLocalMemberKey();
+      return list.map((m, idx) => {
         const isMe = m.memberKey === myKey;
         const isWatched = spectatingMemberKey === m.memberKey;
         const nick = escapeHtml(nickDisp(m.nickname));
@@ -19934,16 +20094,11 @@
           </button>
         `;
       }).join("");
-      syncZoneDailyLabel(); // 12-10(텍스트만 바꾼다 — 버튼 영역 교체 없음)
-      if (force || html !== net.partyHtml) {
-        net.partyHtml = html;
-        const pl = document.getElementById("party-members-list");
-        if (pl) { if (force) pl.__lastHtml = null; setHtmlIfChanged(pl, html); }
-      }
     }
 
     window.selectPartyMemberView = function (idx) {
       const target = state.partyMembers[Number(idx)];
+      if (watchRoom) { if (target) watchPick(target.memberKey); return; }
       const myKey = getLocalMemberKey();
       if (!target || target.memberKey === myKey) {
         spectatingMemberKey = null;
@@ -19958,6 +20113,7 @@
     };
 
     window.returnToMyBaseView = function () {
+      if (watchRoom) return;
       spectatingMemberKey = null;
       showToast(tk("party.now_base"), "info");
       netSendHeartbeat();
@@ -19969,12 +20125,13 @@
       const now = Date.now();
       if (net.client && net.client.maybePing) net.client.maybePing(now);
       netCheckLiveness(now);
-      if (!net.client && !net.connecting && !net.reconnectTimer && (state.roomCode || net.mode === "offline")) scheduleReconnect();
+      if (!net.client && !net.connecting && !net.reconnectTimer && (state.roomCode || watchRoom || net.mode === "offline")) scheduleReconnect();
       if (net.mode === "local" && !state.roomCode && !net.connecting && !net.upgrading && now - net.lastUpgradeTry > 30000) {
         netTryUpgrade();
       }
       netAuxTick(now); // 12-16 (a)(b)
       if (isLobbyOpen() && now - (net.lobbyUiAt || 0) > 2000) { net.lobbyUiAt = now; window.refreshRoomList(); } // 오래된 방 빼기 · 상태 줄(바뀐 경우에만 다시 그림)
+      if (watchRoom) { watchTick(now); return; }
       if (!state.roomCode || !net.client) return;
 
       let changed = false;
@@ -20053,6 +20210,7 @@
 
     // 창 닫기·새로고침·강제 종료: 로컬 저널 즉시 기록 + 종료 후에도 전송이 이어지는 keepalive 저장(세션 반납 포함)
     window.addEventListener("pagehide", () => {
+      if (watchRoom) watchExit();
       if (accountProfile && !accountReloading) {
         writeJournal();
         sendKeepaliveSave(true);
@@ -20558,6 +20716,7 @@
       return `mujakjeong_journal_v1_${uid}`;
     }
     function writeJournal() {
+      if (watchRoom) return; // 관전 중에는 저장하지 않는다(들어가기 직전에 저장했다)
       if (journalTimer) {
         clearTimeout(journalTimer);
         journalTimer = null;
@@ -20622,7 +20781,7 @@
       } catch (e) {}
     }
     function sendKeepaliveSave(releaseSession) {
-      if (!accountProfile || !cachedIdToken || accountReloading || accountKicked) return false;
+      if (!accountProfile || !cachedIdToken || accountReloading || accountKicked || watchRoom) return false;
       rankPend = null;
       const fields = buildCloudSaveFields();
       if (releaseSession) fields.activeSession = "";
@@ -20923,6 +21082,7 @@
     async function handOffSession(newSid) {
       if (sessionHandoffBusy || accountKicked || !accountProfile) return;
       sessionHandoffBusy = true;
+      if (watchRoom) watchExit();
       const uid = accountProfile.uid;
       writeJournal();
       await saveCommanderRecord(null, true, true);
@@ -22572,6 +22732,7 @@
         return;
       }
       if (modal) modal.classList.remove("is-empty");
+      const canWatch = watchAllowed(); // 지시서 72: 점검 관리의 허용 계정에게만
       if (cntEl) { setText(cntEl, String(rooms.length)); toggleHidden(cntEl, false); }
       setHtmlIfChanged(listEl, stLine + rooms.map((r) => {
         const isFull = r.count >= 4;
@@ -22583,7 +22744,8 @@
             ? `<span class="lb-room__act is-off">${escapeHtml(lbT("lobby.status_full", "만원"))}</span>`
             : `<button type="button" onclick="${locked ? `lobbyOpenSheet('pw','${r.code}')` : `joinRoomByCode('${r.code}')`}" class="lb-room__act sc-btn sc-btn-cyan">${escapeHtml(lbT("lobby.join", "참가"))}</button>`;
         const lv = r.hostLv > 0 ? `Lv.${formatLvNum(r.hostLv)}` : "Lv.-";
-        return `<div class="lb-room${isMine ? " is-mine" : ""}" data-code="${r.code}"><span class="lb-chip lb-chip--lv">${lv}</span><span class="lb-room__nm">${escapeHtml(cmdName(r.host))}</span><span class="lb-room__lk">${locked ? `<svg aria-label="${tk("lobby.private_room")}"><use href="#ic-lock"/></svg>` : ""}</span><span class="lb-room__l2"><span class="lb-chip lb-chip--cnt${isFull ? " is-full" : ""}">${r.count}/4</span><span class="lb-chip lb-chip--code">${r.code}${lobbyCopyBtn(r.code)}</span></span>${act}</div>`;
+        const watch = canWatch && !isMine;
+        return `<div class="lb-room${isMine ? " is-mine" : ""}${watch ? " has-watch" : ""}" data-code="${r.code}"><span class="lb-chip lb-chip--lv">${lv}</span><span class="lb-room__nm">${escapeHtml(cmdName(r.host))}</span><span class="lb-room__lk">${locked ? `<svg aria-label="${tk("lobby.private_room")}"><use href="#ic-lock"/></svg>` : ""}</span><span class="lb-room__l2"><span class="lb-chip lb-chip--cnt${isFull ? " is-full" : ""}">${r.count}/4</span><span class="lb-chip lb-chip--code">${r.code}${lobbyCopyBtn(r.code)}</span></span>${watch ? `<span class="lb-room__acts"><button type="button" onclick="watchRoomByCode('${r.code}')" class="lb-room__act lb-room__watch">${escapeHtml(lbT("lobby.watch", "관전"))}</button>${act}</span>` : act}</div>`;
       }).join(""));
     };
     window.lobbyRetryConnect = function () {
@@ -22939,6 +23101,7 @@
     };
 
     window.toggleZoneView = function (force) {
+      if (watchRoom) return;
       const next = typeof force === "boolean" ? force : !state.zone.viewing;
       if (next && !state.roomCode) {
         showToast(tk("zone.need_room"), "warn");
@@ -25072,6 +25235,7 @@
       };
       const saveInner2 = saveCommanderRecord;
       saveCommanderRecord = async function (...args) {
+        if (watchRoom) return false; // 관전 중에는 저장하지 않는다(가장 바깥 래퍼)
         rankStampOn = true; rankPend = null;
         let p;
         try { p = saveInner2(...args); } finally { rankStampOn = false; } // 저장 필드는 첫 await 전에(동기 구간) 만들어진다
@@ -29039,7 +29203,7 @@
         } else if (e.button === 2) issueZoneMove(zpt);
         return;
       }
-      if (spectatingMemberKey) { if (e.button === 0) remotePickSpect(getCanvasCoords(e.clientX, e.clientY)); return; } // 관전·존 화면에서는 내 유닛 선택·이동 입력 차단 · 12-14 상대 유닛 · 지휘관 누르면 읽기 전용 정보
+      if (spectatingMemberKey) { if (e.button === 0 && !watchRoom) remotePickSpect(getCanvasCoords(e.clientX, e.clientY)); return; } // 관전·존 화면에서는 내 유닛 선택·이동 입력 차단 · 12-14 상대 유닛 · 지휘관 누르면 읽기 전용 정보
       const pt = getCanvasCoords(e.clientX, e.clientY);
       if (e.button === 2) {
         const selected = state.units.filter((u) => u.selected);
@@ -29235,7 +29399,7 @@
       if (spectatingMemberKey && state.spectTap) { // 12-14 관전 탭(끌기 · 꾹 눌러 이동 제외)
         const st = state.spectTap, ct = e.changedTouches && e.changedTouches[0];
         state.spectTap = null;
-        if (ct && Math.hypot(ct.clientX - st.x, ct.clientY - st.y) < 12) remotePickSpect(getCanvasCoords(ct.clientX, ct.clientY));
+        if (ct && !watchRoom && Math.hypot(ct.clientX - st.x, ct.clientY - st.y) < 12) remotePickSpect(getCanvasCoords(ct.clientX, ct.clientY));
         return;
       }
       if (!state.isDragging) return;
@@ -32118,7 +32282,7 @@
       if (!spectatingMemberKey) return null;
       const found = state.partyMembers.find((m) => m.memberKey === spectatingMemberKey);
       if (!found) {
-        spectatingMemberKey = null;
+        if (!watchRoom) spectatingMemberKey = null;
         return null;
       }
       return found;
@@ -32533,6 +32697,7 @@
     const offTutOn = () => typeof tutData !== "undefined" && !!tutData && tutData.main < TUTORIAL_MAIN.length;
     function handleAway(gapSec, src) {
       if (!(gapSec > 5) || !state.sca) return;
+      if (watchRoom) { if (src === "login") watchRoom.loginGap = gapSec; return; } // 관전: 재접속 정산은 나간 뒤에 그대로 · 관전한 시간은 정산하지 않는다
       dailyAbort();
       huntSettleLoad(); // 비운 동안 가던 유닛은 도착 · 돌아가던 유닛은 본진 · 기다리던 유닛은 정원 안에서 사냥터(재접속과 같은 규칙 · T-31 정원). 5초 넘게 비웠을 때만 온다
       gearAway(gapSec); // 지휘관 장비 게이지
@@ -32711,7 +32876,7 @@
       if (opsFreeze) return; // 12-18 T-21
       const nowWall = performance.now();
       const nowDev = Date.now();
-      if (!accountProfile) {
+      if (!accountProfile || watchRoom) { // 관전 중에는 내 게임 시간이 흐르지 않는다
         lastSimWall = lastFrameTime = nowWall;
         lastSimDev = nowDev;
         return;
@@ -32797,11 +32962,11 @@
       }
 
       // 느린 기기: 간격이 0.05초를 넘으면 같은 길이로 나눠 여러 번 계산한다(버리는 시간 없음) · 연출은 마지막 1번만
-      for (let k = Math.max(1, Math.ceil(simSec / 0.05 - 1e-6)), step = simSec / k; k > 0 && !opsFreeze; k--) { try { simulate(step, k === 1); } catch (e) { loopErr("sim", e); } }
-      try { stepEdgeScroll(dt); syncBaseStacks(); } catch (e) { loopErr("view", e); } // 12-09 PC 가장자리 스크롤 · 12-10 본진 묶음 자리 맞춤
+      for (let k = Math.max(1, Math.ceil(simSec / 0.05 - 1e-6)), step = simSec / k; k > 0 && !opsFreeze && !watchRoom; k--) { try { simulate(step, k === 1); } catch (e) { loopErr("sim", e); } }
+      try { stepEdgeScroll(dt); if (!watchRoom) syncBaseStacks(); } catch (e) { loopErr("view", e); } // 12-09 PC 가장자리 스크롤 · 12-10 본진 묶음 자리 맞춤
       // 그림 안전망(기획 12-10 전수): 그리기 중 예외가 나도 루프는 계속 돈다(.121 111강 그림 없음 → 루프 정지 재발 방지). 같은 오류는 1번만 기록
       try {
-        if (!isOutGame()) renderFrame(dt, timeSec); // 아웃게임: 그리기만 건너뜀(시뮬 · 지급 · 저장 · 네트워크는 그대로)
+        if (!isOutGame() || watchRoom) renderFrame(dt, timeSec); // 아웃게임: 그리기만 건너뜀(시뮬 · 지급 · 저장 · 네트워크는 그대로)
       } catch (e) {
         loopErr("render", e);
         try { if (typeof ctx.reset === "function") ctx.reset(); else ctx.setTransform(1, 0, 0, 1, 0, 0); } catch (e2) {}
@@ -32995,6 +33160,8 @@
         drawZoneScene(dt, timeSec);
       } else if (watched) {
         drawSpectatedScene(ctx, watched, timeSec, dt);
+      } else if (watchRoom) {
+        // 관전 입장 직후: 볼 사람이 정해질 때까지 맵만(내 본진을 그리지 않는다)
       } else {
         // 화면 배치 개선: 「본진」 · 「사냥터 (최대 n기)」 구역 글자 삭제(사용자값) — 구분은 배경의 옅은 선만
 
@@ -35002,6 +35169,7 @@
 
     // ── 흐름(0.3초마다)
     function tutTick() {
+      if (watchRoom) { tutRt.run = false; if (tutRt.shownKey || tutRt.holdAt) tutHide(); return; } // 관전 중: 로비가 닫힌 것을 「방에 들어왔다」로 보고 단계가 넘어가지 않게
       if (!tutData) { tutRt.run = false; if (tutRt.shownKey || tutRt.holdAt) tutHide(); return; }
       if (tutRt.holdAt && performance.now() - tutRt.holdAt >= TUT_HOLD_MAX_MS) tutHide();
       const ctx = tutCtx();
@@ -35786,7 +35954,7 @@
     // =========================================================================
     window.addEventListener("keydown", (e) => {
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return; // 12-15 문의 내용칸 입력 중 단축키 막기
-      if (!accountProfile) return;
+      if (!accountProfile || watchRoom) return;
       const k = e.key.toLowerCase();
       if (k === "o") window.openModal("stats");
       else if (k === "p") window.openModal("buffs");
@@ -35844,7 +36012,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-26.335";
+    const BUILD_ID = "2026-12-27.336";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
