@@ -2409,16 +2409,22 @@
     // === ROLLBACK BEGIN === (화면 · 서버와 떨어진 계산만 — tools/checks/seg331.js 가 게임 표와 대조하고 그대로 돌려 본다)
     const RB_GRADES = [["g1", "최하급"], ["g2", "하급"], ["g3", "중급"], ["g4", "상급"], ["g5", "최상급"]];
     // 게임 CRYSTAL_STAT_DEFS 와 같은 비용표 { 등급: { 줄: [첫 비용, 배수, 최대 횟수] } } — 회수할 수를 미리 보여 주는 데만 쓴다(실제 회수는 0으로 만드는 것)
-    const RB_CRY = {"g1":{"gold":[1,1.182,150],"boss":[100,1.1142,150],"critDmg":[100,1.1142,150],"aspd":[100,1.3,40],"crit":[200,1.3,40],"mexp":[10,1.2827,75],"g5859":[2000,1.0135,145],"satk1":[100,1.1381,70]},"g2":{"gold":[1,1.0829,300],"boss":[100,1.0602,300],"sellCut":[100,1.2,60],"finalDmg":[100,1.1,100],"critPen":[100,1.3,40],"g7980":[2000,1.0065,145],"satk60":[100,1.0602,180],"enh60":[0.017,1.15,140]},"g3":{"zoneBoss":[10,1.08,500],"crAmp":[100,1.2,40],"g8990":[10000,1.06,95],"satk81":[10,1.027,220],"enh81":[1,1.027,80]},"g4":{"petAmp":[600,1.2602,40],"finalDmg":[3000,1.0299,200],"g99":[1000,1.0055,95],"g100":[10000,1.0055,97],"g101":[10000,1.0055,98],"satk91":[10,1.046,260],"enh91":[1,1.0185,80]},"g5":{"finalDmg":[6,1.244,120],"critPen":[6,1.4051,40],"satk102":[5000,1.021,360],"enh102":[5000,1.021,230]}};
+    const RB_CRY = {"g1":{"gold":[1,1.182,150],"boss":[100,1.1142,150],"critDmg":[100,1.1142,150],"aspd":[100,1.3,40],"crit":[200,1.3,40],"mexp":[10,1.2827,75],"g5859":[2000,1.0135,145],"satk1":[100,1.1381,70]},"g2":{"gold":[1,1.0829,300],"boss":[100,1.0602,300],"sellCut":[100,1.2,60],"finalDmg":[100,1.1,100],"critPen":[100,1.3,40],"g7980":[2000,1.0065,145],"satk60":[100,1.0602,180],"enh60":[0.017,1.15,140]},"g3":{"zoneBoss":[10,1.08,500],"crAmp":[100,1.2,40],"g8990":[10000,1.06,95],"satk81":[10,1.027,220],"enh81":[1,1.027,80]},"g4":{"petAmp":[600,1.2602,40],"finalDmg":[3000,1.0299,200],"g99":[1000,1.016,495],"g100":[10000,1.013,397],"g101":[10000,1.018,298],"satk91":[10,1.046,260],"enh91":[1,1.0185,80]},"g5":{"finalDmg":[6,1.244,120],"critPen":[6,1.4051,40],"satk102":[5000,1.021,360],"enh102":[5000,1.03,230]}};
     const RB_OLD = { g8990: [100, 1.0055, 145], enh81: [1, 1.027, 172], enh91: [1, 1.0185, 202] }; // .331로 아직 접속하지 않은 계정의 옛 비용
+    const RB_71 = { g99: 1.0055, g100: 1.0055, g101: 1.0055, enh102: 1.021 }; // 지시서 71로 배수가 오른 줄의 옛 배수 — 바뀌기 전에 넣은 회수까지는 옛 비용
     const rbNum = (v) => Math.max(0, Math.floor(Number(v) || 0));
     function rbSpent([b, q, K], k) { let n = 0; for (let j = 1; j <= Math.min(K, rbNum(k)); j++) n += Math.ceil(b * Math.pow(q, j - 1) * (1 - 1e-12)); return n; }
+    function rbPut(k, d, n, sca) {
+      if (!RB_71[k]) return rbSpent(d, n);
+      const c = sca.guides && sca.guides.cry71, m = c && Array.isArray(c[k]) ? Math.min(rbNum(c[k][0]), rbNum(n)) : rbNum(n); // 기록 없음 = 새 판으로 아직 접속하지 않은 계정
+      return rbSpent([d[0], RB_71[k], d[2]], m) + rbSpent(d, n) - rbSpent(d, m);
+    }
     function rollbackPreview(save, N) { // 읽기만: { top, units, hunt, cry: { 등급: { have, put } } }
       const sca = (save && save.sca) || {}, pl = sca.progLog || {}, all = Array.isArray(save && save.units) ? save.units : [], up = all.filter((u) => rbNum(u && u.tier) > N);
       const codex = Object.keys(sca.codex || {}).map(Number).filter((k) => k > 0), done = !!(sca.guides && sca.guides.seg331), cry = {};
       for (const [g] of RB_GRADES) {
         const bag = (sca.crystalStats && sca.crystalStats[g]) || {};
-        cry[g] = { have: rbNum(sca.crystals && sca.crystals[g]), put: Object.entries(RB_CRY[g]).reduce((a, [k, d]) => a + rbSpent(!done && RB_OLD[k] ? RB_OLD[k] : d, bag[k]), 0) };
+        cry[g] = { have: rbNum(sca.crystals && sca.crystals[g]), put: Object.entries(RB_CRY[g]).reduce((a, [k, d]) => a + (!done && RB_OLD[k] ? rbSpent(RB_OLD[k], bag[k]) : rbPut(k, d, bag[k], sca)), 0) };
       }
       return { top: Math.max(1, rbNum(pl.top), ...codex, ...all.map((u) => rbNum(u && u.tier))), units: up.length, hunt: up.filter((u) => u.inHunt).length, cry };
     }
@@ -2447,6 +2453,7 @@
         if (sca.crystalStats && typeof sca.crystalStats === "object") sca.crystalStats[g] = {};
         if (Array.isArray(sca.presets)) for (const p of sca.presets) if (p && p.c && typeof p.c === "object") p.c[g] = {};
         const rec = sca.guides && sca.guides.seg331; if (rec && typeof rec === "object") for (const k of Object.keys(rec)) if (RB_CRY[g][k]) rec[k] = 0; // 게임이 「옛 판에서 초기화」로 보고 돌려주지 않게
+        const r71 = sca.guides && sca.guides.cry71; if (r71 && typeof r71 === "object") for (const k of Object.keys(r71)) if (RB_CRY[g][k]) r71[k] = [0, 0];
       }
       save.savedAt = now;
       return save;

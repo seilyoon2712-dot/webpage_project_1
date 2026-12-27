@@ -1816,7 +1816,7 @@
     html.is-watch body > header, html.is-watch body > footer, html.is-watch #fullscreen-btn, html.is-watch #hud-toolbar-sep, html.is-watch #hud-actions, html.is-watch #hud-icons > :not(#chat-btn) { display: none !important; }
     html.is-watch #hud-icons { margin-left: auto; }
     html.is-watch #gameCanvas, html.is-watch #party-hud, html.is-watch #zoom-controls, html.is-watch #chat-peek { visibility: visible; }
-    html.is-watch #party-hud #btn-return-my-base, html.is-watch #party-hud #party-zone-daily, html.is-watch #party-hud #party-hud-acts, html.is-watch #chat-tab-all { display: none; }
+    html.is-watch #party-hud #btn-return-my-base, html.is-watch #party-hud #party-zone-daily, html.is-watch #party-hud #party-hud-acts { display: none; }
     html.is-watch #party-members-list > button { min-height: 44px; }
     html.is-watch #btn-party-hud-fold { width: 44px; height: 44px; }
     html.is-watch #party-hud > :first-child { gap: 8px; }
@@ -3115,10 +3115,10 @@
     };
     const DT = DROP_TUNING;
     // 30-2: 110 → 111 · 111 → 112는 「봉인 강」 — 고정 확률(어떤 보정도 없음) · 자동/일괄 강화 제외 · 수동 단건 + 확인
-    const ENH_SEALED_RATES = { 110: 0.5, 111: 0.08 };
+    const ENH_SEALED_RATES = { 110: 3, 111: 1.5 }; // 지시서 71(사용자 12-27): 종전 0.5 · 0.08 — FIXED_ENHANCE_RATES 와 같은 값
     const AUTO_ENH_LAST_TIER = 109; // 자동 · 일괄 강화가 건드리는 마지막 강(109 → 110까지)
     const SELL_MAX_TIER = 110; // 30-2: 111 · 112강 판매 불가(엔드 유닛)
-    const OBTAIN_MAX_TIER = 110; // 30-2: 상자 · 보급 · 이벤트로 얻는 최고 강(111 · 112강은 강화로만)
+    const OBTAIN_MAX_TIER = 98; // 상자 · 보급 · 이벤트로 얻는 최고 강 — 지시서 71(12-27) 110 → 98: 99강부터는 강화로만(관리자 유닛 우편은 상관없음)
     const MAX_TOTAL_UNITS = 150; // 사용자 12-08: 400 → 150
     const unitTotalNow = () => state.units.length; // 12-15 구매 · 보급 · 상자 한도 판정과 HUD 「유닛 n / 150」이 같은 값을 쓴다
     const BUYABLE_TIERS = [
@@ -3164,7 +3164,7 @@
     }
     checkEnhanceCurveWidths();
     // 지시서 16 §1-2: 고정 확률 단계 — 모든 보너스 무시, 구매가 계산도 이 값(하한 미적용)
-    const FIXED_ENHANCE_RATES = { 42: 15, 58: 2, 59: 0.5, 79: 0.5, 80: 0.5, 89: 0.5, 90: 0.5, 99: 0.5, 100: 0.3, 101: 0.2, 110: 0.5, 111: 0.08 }; // 30-1: 110 · 111강(봉인 — ENH_SEALED_RATES) · 20-A: 42강 고정 15% · 22-4: 89·90·99·100·101강 · 26-2: 79·80강
+    const FIXED_ENHANCE_RATES = { 42: 15, 58: 2, 59: 0.5, 79: 0.5, 80: 0.5, 89: 0.5, 90: 0.5, 99: 0.5, 100: 0.3, 101: 0.2, 110: 3, 111: 1.5 }; // 30-1: 110 · 111강(봉인 — ENH_SEALED_RATES) · 20-A: 42강 고정 15% · 22-4: 89·90·99·100·101강 · 26-2: 79·80강
 
     // =========================================================================
     // 지시서 21-B · 21-G 카드 102종 · 룬 52종 — 카드는 보유만 해도 전부, 룬은 장착한 것만 적용
@@ -3847,7 +3847,7 @@
       mastery: { 60: [[400, 0.05], [1000, 0.02], [2200, 0.01]], /* .230 핫픽스: 2,500pt · 종전 [400,0.02][1000,0.01][7000,0.005] */ 81: [[400, 0.05], [1000, 0.02], [2300, 0.01]], 91: [[400, 0.05], [1000, 0.02], [2200, 0.01]], 102: [[400, 0.05], [1000, 0.02], [2200, 0.01]] }, // 보고 17(종전 [30|40,0.5][80|90,0.2][220|200,0.1])
       // masteryGold6 삭제(보고 10: 숙련 골드 줄이 4뎁스 표로 바뀜)
       // 크리스탈 구간 줄(28-8: 상한 −4%p · b · r 불변) — 1회 0.5%p
-      crystal: { 60: { g: "g2", K: 140, b: 0.017, r: 1.15 }, 81: { g: "g3", K: 80, b: 1, r: 1.027 }, 91: { g: "g4", K: 80, b: 1, r: 1.0185 }, 102: { g: "g5", K: 230, b: 5000, r: 1.021 } }, // 보고 15: 60 하급 · 81 중급 · 91 상급 · 102 최상급
+      crystal: { 60: { g: "g2", K: 140, b: 0.017, r: 1.15 }, 81: { g: "g3", K: 80, b: 1, r: 1.027 }, 91: { g: "g4", K: 80, b: 1, r: 1.0185 }, 102: { g: "g5", K: 230, b: 5000, r: 1.03 } }, /* 102: 지시서 71 · 종전 r 1.021 */ // 보고 15: 60 하급 · 81 중급 · 91 상급 · 102 최상급
       crystalPer: 0.5,
       // 관문 줄(뎁스 없음) — 고정 강에 「고정값 + 관문 줄」. 크리스탈 = 회 · b · r / 포인트 = pts · per · 해금
       gates: {
@@ -3855,9 +3855,9 @@
         g5859: { tiers: [58, 59], g: "g1", K: 145, per: 0.1, b: 2000, r: 1.0135, topReq: 60 },
         g7980: { tiers: [79, 80], g: "g2", K: 145, per: 0.1, b: 2000, r: 1.0065, topReq: 78 },
         g8990: { tiers: [89, 90], g: "g3", K: 95, per: 0.1, b: 10000, r: 1.06, topReq: 88 }, // b 390 → 10 → 100(보고 15-2)
-        g99: { tiers: [99], g: "g4", K: 95, per: 0.1, b: 1000, r: 1.0055, topReq: 98 }, // 종전 플레이어 23pt × 0.5 → 상급 크리스탈(상한 +11.5%p 불변)
-        g100: { tiers: [100], g: "g4", K: 97, per: 0.1, b: 10000, r: 1.0055, topReq: 98 }, // 종전 단수 [39 × 0.2, 39 × 0.1](+11.7%p)
-        g101: { tiers: [101], g: "g4", K: 98, per: 0.1, b: 10000, r: 1.0055, topReq: 98 } // 종전 숙련 59pt × 0.2(+11.8%p)
+        g99: { tiers: [99], g: "g4", K: 495, per: 0.1, b: 1000, r: 1.016, topReq: 98 }, // 지시서 71(12-27): 최대 50% · 종전 95회 · r 1.0055(최대 10%)
+        g100: { tiers: [100], g: "g4", K: 397, per: 0.1, b: 10000, r: 1.013, topReq: 98 }, // 지시서 71: 최대 40% · 종전 97회 · r 1.0055
+        g101: { tiers: [101], g: "g4", K: 298, per: 0.1, b: 10000, r: 1.018, topReq: 98 } // 지시서 71: 최대 30% · 종전 98회 · r 1.0055
       },
       // 28-3 기존 크리스탈 스탯 비용 배수(b에 곱한다 · r 불변)
       crystalOldMult: { g1: 1, g2: 1, g3: 0.06, g4: 0.06, g5: 0.06 }, // 보고 15: g3~g5 일반 줄 = 종전 상급 줄(배수 그대로) // 보고 10: 하급 588 · 중급 282 → 1(비용 배수 · 차액 반환 없음 — 기획 12-11)
@@ -3922,7 +3922,7 @@
       // 크리스탈: 등급 → [구간, 회(K)] · 보고 10: 100회 × 2%(구간마다 200%)
       // 보고 15: 102강 4뎁스 = 99 · 100 · 101강 관문 포인트 흡수(플레이어 +23 · 숙련 +59 · 단수 +78 · 잉여 0) · 크리스탈 공격력 줄 = 등급마다 자기 구간 1줄
       crystal: { g1: [[1, 70, 1.5]], g2: [[60, 180, 1.5]], g3: [[81, 220, 4]], g4: [[91, 260, 8]], g5: [[102, 360, 80]] },
-      crystalCost: { g1: { b: 100, r: 1.1381 }, g2: { b: 100, r: 1.0602 }, g3: { b: 10, r: 1.027 }, g4: { b: 10, r: 1.046 } }, // 12-16 T-12: 공격력 줄 비용 = 줄마다 직접(골드 줄 · 구간 강화 줄 비용을 빌리지 않음 · 최상급은 종전대로 구간 강화 줄)
+      crystalCost: { g1: { b: 100, r: 1.1381 }, g2: { b: 100, r: 1.0602 }, g3: { b: 10, r: 1.027 }, g4: { b: 10, r: 1.046 }, g5: { b: 5000, r: 1.021 } }, // 12-16 T-12: 공격력 줄 비용 = 줄마다 직접(골드 줄 · 구간 강화 줄 비용을 빌리지 않음) · 지시서 71: 최상급도 직접 — 강화 확률 줄 배수가 올라도 이 줄은 그대로
       crystalPer: 1.5
     };
     const atkSegLine = (sg) => `공격력 (${sg.from}~${sg.to}강)`;
@@ -9077,8 +9077,12 @@
       return Math.max(0, Math.floor(Number(s && s[key]) || 0));
     }
     // k번째(1부터) 분배 비용
+    // 지시서 71(12-27): 배수가 오른 4줄 — 바뀌기 전에 넣은 회수(cry71[줄][0])까지는 옛 비용으로 센다 → 초기화 · 프리셋이 넣은 만큼만 돌려준다
+    const CRY71_OLD = { g99: ["g4", 1.0055, 95], g100: ["g4", 1.0055, 97], g101: ["g4", 1.0055, 98], enh102: ["g5", 1.021, 230] }; // 줄: [등급, 옛 배수, 옛 최대 회수]
+    function cry71N(key) { const G = state.sca && state.sca.guides, v = G && G.cry71 && G.cry71[key]; return Array.isArray(v) ? Number(v[0]) || 0 : 0; }
     function crystalCost(def, k) {
-      return Math.ceil(def.b * Math.pow(def.r, k - 1) * (1 - 1e-12));
+      const o = CRY71_OLD[def.key], r = o && k <= cry71N(def.key) ? o[1] : def.r;
+      return Math.ceil(def.b * Math.pow(r, k - 1) * (1 - 1e-12));
     }
     // 처음 n회 누적 비용(초기화 반환액)
     function crystalSpent(def, n) {
@@ -17727,6 +17731,30 @@
       if (Array.isArray(sca.presets)) for (const p of sca.presets) if (p && typeof p === "object") { seg331Pts(p.s && p.s.player); seg331Cry(p.c, null, !rec); }
       Object.assign(G, seg331Stamp(sca));
     }
+    // 지시서 71 옮기기: 회수는 그대로. guides.cry71 = { 줄: [옛 비용으로 센 회수, 이 판이 마지막으로 저장한 회수] } — 옛 판도 guides는 그대로 둔다
+    //  옛 판에서 회수가 달라져 돌아오면(더 넣음 · 초기화 · 옛 최대로 잘림) 옛 판은 옛 비용으로만 셌으므로 차액을 돌려주고 지금 회수까지 옛 비용으로 센다 → 낸 만큼 그대로
+    const cry71Cnt = (c, g, k) => seg331Num(c && c[g] && c[g][k]);
+    const cry71Stamp = (sca) => ({ cry71: Object.fromEntries(Object.entries(CRY71_OLD).map(([k, [g]]) => [k, [cry71N(k), cry71Cnt(sca.crystalStats, g, k)]])) });
+    function cry71Migrate(sca) {
+      const G = sca.guides, rec = G.cry71 && typeof G.cry71 === "object" ? G.cry71 : null, next = {}, back = {};
+      for (const [k, [g, r, K0]] of Object.entries(CRY71_OLD)) {
+        const d = CRYSTAL_STAT_DEFS[g].find((x) => x.key === k), old = { b: d.b, r }, v = cry71Cnt(sca.crystalStats, g, k), R = rec && Array.isArray(rec[k]) ? rec[k] : null;
+        let n0 = R ? Math.min(K0, seg331Num(R[0])) : 0; const last = R ? Math.min(d.K, seg331Num(R[1])) : 0;
+        if (!R) { n0 = Math.min(K0, v); if (Array.isArray(sca.presets)) for (const p of sca.presets) n0 = Math.max(n0, Math.min(K0, cry71Cnt(p && p.c, g, k))); }
+        else if (v !== last) {
+          const nw = { b: d.b, r: d.r }, m = Math.min(n0, last), paid = crystalSpent(old, m) + crystalSpent(nw, last) - crystalSpent(nw, m);
+          back[g] = (back[g] || 0) + Math.max(0, paid - crystalSpent(old, Math.min(K0, last)));
+          n0 = Math.max(n0, Math.min(K0, v));
+        }
+        next[k] = [n0, v];
+      }
+      G.cry71 = next;
+      for (const g of Object.keys(back)) if (back[g] > 0) {
+        if (!sca.crystals || typeof sca.crystals !== "object") sca.crystals = {};
+        sca.crystals[g] = Math.min(CRYSTAL_MAX_COUNT, seg331Num(sca.crystals[g]) + back[g]);
+        t12Note.cry[g] = (t12Note.cry[g] || 0) + back[g]; t12Note.save = true;
+      }
+    }
     // 불러온 기록 정규화: 신규 필드 기본값, 숫자 검사, 상한 · 구 단수 스탯(1%/포인트) 포인트 환급
     function normalizeProgressFields() {
       const sca = state.sca;
@@ -17923,6 +17951,7 @@
         sca.cryCostVer = CRY_COST_VER;
       }
       seg331Migrate(sca); // .331(새 횟수 · 새 한도로 자르기 전)
+      cry71Migrate(sca); // 지시서 71
       normalizeCrystalFields(sca); // 26-3 · 26-4
       // 12-16 T-12 B-5 추가: 관리자 재계산 요청(sca.respecReq = { stats, crystals, presets, at, by }) — 게임 공식으로 1회 수행 후 표시 삭제 · 즉시 저장
       adjRespecOnce(sca, t12Note, respecNote); // ADJ-CORE 훅: 부관 버전 첫 접속 1회 일괄 초기화(포인트 · 크리스탈 줄 전액 반환 · 프리셋 배분 비움)
@@ -19529,7 +19558,7 @@
     window.chatTabSet = function (tab) {
       const i = document.getElementById("chat-in");
       if (i && tab !== chatTab) { chatDraft[chatTab] = i.value; i.value = chatDraft[tab]; } // 쓰던 글은 탭마다 따로
-      chatTab = tab; if (state.roomCode) chatLastTab = tab;
+      chatTab = tab; if (watchRoom) watchRoom.tab = tab; else if (state.roomCode) chatLastTab = tab; // 관전 중에 본 탭은 그 관전 동안만 기억한다
       if (tab === "room" && chatOpen) chatUnread = false;
       gchatSyncWatch(); chatRender("open");
     };
@@ -19713,7 +19742,7 @@
     }
     window.chatToggle = function (v) {
       chatOpen = typeof v === "boolean" ? v : !chatOpen;
-      if (chatOpen) { window.chatTabSet(watchRoom ? "room" : !state.roomCode ? "all" : chatUnread ? "room" : chatLastTab); toggleHidden(document.getElementById("chat-panel"), false); chatPanelPlace(); }
+      if (chatOpen) { window.chatTabSet(!state.roomCode && !watchRoom ? "all" : chatUnread ? "room" : watchRoom ? watchRoom.tab || "room" : chatLastTab); toggleHidden(document.getElementById("chat-panel"), false); chatPanelPlace(); }
       chatRender("open");
       if (chatOpen) { const i = document.getElementById("chat-in"); if (i) { i.placeholder = tk("chat.placeholder"); if (!window.matchMedia("(pointer: coarse)").matches) i.focus(); } }
     };
@@ -19961,7 +19990,9 @@
         return;
       }
       for (const [k, m] of Object.entries(net.members)) if (now - m.lastSeen > MEMBER_TIMEOUT_MS) { delete net.members[k]; remoteSims.delete(k); }
-      if (!getAliveMembers(now).length && (spectatingMemberKey !== WATCH_WAIT || now - w.t0 > WATCH_FIND_MS)) { // 모두 나감 · 방이 없음
+      const none0 = !getAliveMembers(now).length;
+      if (none0 && now - w.t0 <= WATCH_FIND_MS) spectatingMemberKey = WATCH_WAIT; // 들어온 직후 목록이 빔(먼저 보인 한 명이 나감): 다른 방원의 첫 신호가 아직 안 왔을 수 있다 → 다시 찾는 중
+      else if (none0) { // 모두 나감 · 방이 없음
         const none = spectatingMemberKey === WATCH_WAIT;
         watchExit();
         if (none) showToast(tk("lobby.not_found", { code: w.code }), "warn", "", { outgame: true });
@@ -20353,7 +20384,7 @@
           stats: { ...state.sca.stats },
           danStats: { ...state.sca.danStats },
           masteryStats: { ...state.sca.masteryStats },
-          guides: { ...(state.sca.guides || {}), msBoss: msBossInvested(state.sca.masteryStats), ...seg331Stamp(state.sca) }, // 지시서 52(greatOffRefund)
+          guides: { ...(state.sca.guides || {}), msBoss: msBossInvested(state.sca.masteryStats), ...seg331Stamp(state.sca), ...cry71Stamp(state.sca) }, // 지시서 52(greatOffRefund)
           buffs: { ...state.sca.buffs },
           cards: JSON.parse(JSON.stringify(state.sca.cards || {})),
           runes: JSON.parse(JSON.stringify(state.sca.runes || {})),
@@ -36033,7 +36064,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-27.337";
+    const BUILD_ID = "2026-12-27.338";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
