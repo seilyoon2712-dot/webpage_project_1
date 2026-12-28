@@ -36,7 +36,7 @@
   }
   const LANGS = ["ko", "en", "zh-Hans", "zh-Hant", "ja"], LOAD_MS = 15000, defs = {}, loading = {};
   const TXT = {
-    fail: { ko: "불러오지 못했어요", en: "Couldn't load", "zh-Hans": "加载失败", "zh-Hant": "載入失敗", ja: "読み込めませんでした" },
+    fail: { ko: "불러오기 실패", en: "Load failed", "zh-Hans": "加载失败", "zh-Hant": "載入失敗", ja: "読み込み失敗" },
     retry: { ko: "다시 시도", en: "Retry", "zh-Hans": "重试", "zh-Hant": "重試", ja: "再試行" }
   };
   const CSS = `:host{display:block;position:relative;overflow:hidden;contain:layout paint;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
