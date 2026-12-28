@@ -11532,8 +11532,10 @@
     function boxSpecial(box, best = accountBestTier()) {
       if (!boxBestOn()) { const S = box.special || DT.box.special; return { pct: Math.min(100, S.pct + crEff("luck")), rows: S.rows }; } // 21-B 카드·룬 %p
       const B = DT.box.best, r = boxGradeDiff(box, best), i = Math.max(0, Math.min(2, r)), rare = r < 0 ? 0 : B.rare[i], sp = Math.min(100 - rare, B.special[i] + crEff("luck"));
-      return { pct: sp + rare, rows: obtainStall(best) ? [[BOX_R_SPECIAL_N, sp], [BOX_R_RARE_N, rare]] : [[BOX_R_SPECIAL, sp], [BOX_R_RARE, rare]] };
+      return { pct: sp + rare, rows: boxManyOn(box, best) ? [[BOX_R_SPECIAL_N, sp], [BOX_R_RARE_N, rare]] : [[BOX_R_SPECIAL, sp], [BOX_R_RARE, rare]] };
     }
+    // 특별 결과가 강 대신 유닛 수(2기 · 3기)로 나오는 때: 정체 구간 · 상한에 막혀 보통 결과가 모두 상한 강인 상자(최고 107~109강의 특이점) — 강으로는 더 오를 데가 없다
+    const boxManyOn = (box, best) => { if (obtainStall(best)) return true; const cap = obtainCap(best); return cap < best && boxMinTier(box, best) >= cap; };
     const boxSpecialPct = (box, best) => boxSpecial(box, best).pct;
     const boxSpecialTier = (r, tier, best, box) => (r.d != null ? boxBestTier(box, best, r.d) : r.best != null ? best + r.best : tier + (r.plus || 0));
     // 상자 1개 굴림(게임 · 봇 공용): { tier, tiers, special } · tiers = 나온 유닛 전부(정체 구간의 특별 = 2기 · 드문 결과 = 3기 · 그 밖 1기) — special = 특별 결과로 보통 결과보다 실제로 높아졌을 때만 급(1 · 2) · 아니면 false
@@ -18509,7 +18511,7 @@
       members: {},
       watchers: {},
       joinedAt: 0,
-      joinCheckAt: 0,
+      joinCheckAt: 0, joinSeen: false, joinReal: false,
       lastHb: 0,
       lastPos: 0,
       lastFull: 0,
@@ -18520,7 +18522,8 @@
       watcherSig: "",
       lastPosSent: new Map(),
       seenEvents: new Set(),
-      partyHtml: ""
+      partyHtml: "",
+      gone: new Map() // 신호가 끊겨 목록에서 빠진 방원 → 참가 시각(같은 참가로 돌아오면 입장 알림을 다시 띄우지 않는다)
     };
 
     const utf8Enc = new TextEncoder();
@@ -18819,6 +18822,7 @@
     }
 
     function netAttach(client, mode, name) {
+      if (net.aux && net.aux !== client && net.auxName === name) netAuxDrop(0); // 보조와 같은 브로커로 붙음 → 보조는 다른 브로커로 다시
       if (net.client && net.client !== client) {
         try {
           net.client.onclose = null;
@@ -18835,19 +18839,28 @@
       client.onmessage = netHandleMessage;
       client.onclose = () => {
         if (net.client !== client) return;
-        net.client = null;
-        net.mode = "offline";
-        updateNetBadge();
-        scheduleReconnect();
+        netMainLost();
       };
       client.subscribe(`${NET_NS}/lobby/+`);
       if (state.roomCode) {
+        const now = Date.now();
+        for (const m of Object.values(net.members)) m.lastSeen = now; // 끊긴 동안 조용했던 방원을 나간 것으로 보지 않는다
+        net.lastFull = 0; net.lookSent = -1; net.cosSent = null; net.adjSent = null; net.zonePosKey = null; // 외형 · 위치를 바로 다시 싣는다
         client.subscribe(roomFilter(state.roomCode));
         netSendHeartbeat();
         chatHistStart(); // 끊긴 동안의 채팅을 채운다
       }
       if (watchRoom) watchAttach();
       updateNetBadge();
+    }
+
+    // 주 연결이 끊김: 방 안이면 살아 있는 보조 연결을 바로 주 연결로 쓴다(기다림 없음). 보조도 없으면 다시 붙는다
+    function netMainLost() {
+      net.client = null;
+      net.mode = "offline";
+      updateNetBadge();
+      if ((state.roomCode || watchRoom) && net.aux && net.aux.connected && net.auxName) { net.movedAt = Date.now(); netSwitchPrimary(net.auxName, true); return; }
+      scheduleReconnect();
     }
 
     // 연결이 끊기면(절전 복귀·네트워크 순단) 방을 유지한 채 온라인 서버에 다시 붙는다.
@@ -18869,15 +18882,12 @@
       const last = Math.max(c.lastRecv || 0, net.lastRecv || 0);
       const limit = state.roomCode || watchRoom ? 6000 : 45000;
       if (now - last > limit) {
-        net.client = null;
-        net.mode = "offline";
         try {
           c.onclose = null;
           c.close();
         } catch (e) {}
-        updateNetBadge();
         net.reconnectDelay = 0;
-        scheduleReconnect();
+        netMainLost();
       }
     }
 
@@ -18887,6 +18897,7 @@
       updateNetBadge("connecting");
       net.connecting = (async () => {
         const res = await netTryMqtt();
+        if (net.client) { if (res) res.client.close(); return true; } // 기다리는 동안 보조가 주 연결이 됨
         if (res) {
           netAttach(res.client, "mqtt", res.name);
           if (state.roomCode) showToast(tk("net.reconnected"), "success", "globe", { outgame: true });
@@ -18958,6 +18969,7 @@
     function netAuxHandle(name) {
       return (topic, payload, retained) => {
         if (net.aux) net.aux.lastRecvAt = Date.now();
+        if (topic.startsWith(NET_NS + "/room/")) { netHandleMessage(topic, payload, retained, name); return; } // 다른 브로커에 붙은 방원의 신호
         if (!topic.startsWith(NET_NS + "/lobby/")) return;
         const code = sanitizeRoomCode(topic.slice(NET_NS.length + 7));
         let data = null;
@@ -18965,11 +18977,18 @@
         netOnLobby(code, data, retained, name);
       };
     }
+    function netAuxDrop(wait) {
+      const c = net.aux; net.aux = null; net.auxName = ""; net.auxRetryAt = Date.now() + wait;
+      if (c) { c.onclose = null; try { c.close(); } catch (e) {} }
+    }
+    const roomNow = () => state.roomCode || (watchRoom ? watchRoom.code : "");
+    // 방 안에서는 보조 연결을 빨리 되살린다(갈라진 방원은 보조로만 서로를 안다) · 계속 안 되면 간격을 늘린다
+    const auxWait = () => { const n = (net.auxFail = (net.auxFail || 0) + 1); return roomNow() ? Math.min(LOBBY_AUX_RETRY_MS, 2500 * Math.max(1, n - 8)) : LOBBY_AUX_RETRY_MS; };
     function netAuxAdopt(c, name) {
       net.aux = c; net.auxName = name; net.auxSince = Date.now();
       c.onmessage = netAuxHandle(name);
-      c.onclose = () => { if (net.aux !== c) return; net.aux = null; net.auxName = ""; net.auxRetryAt = Date.now() + LOBBY_AUX_RETRY_MS; if (isLobbyOpen()) window.refreshRoomList(); };
-      try { c.subscribe(`${NET_NS}/lobby/+`); } catch (e) {}
+      c.onclose = () => { if (net.aux !== c) return; net.aux = null; net.auxName = ""; net.auxRetryAt = Date.now() + auxWait(); if (isLobbyOpen()) window.refreshRoomList(); };
+      try { c.subscribe(`${NET_NS}/lobby/+`); if (roomNow()) c.subscribe(roomFilter(roomNow())); } catch (e) {}
       if (isLobbyOpen()) window.refreshRoomList();
     }
     async function netAuxStart() {
@@ -18981,9 +19000,10 @@
         const c = new MiniMqtt(b.url, `mjgh_${Math.random().toString(36).slice(2, 12)}`);
         await c.connect(6000);
         if (net.mode !== "mqtt" || net.brokerName === b.name || net.aux) { try { c.close(); } catch (e) {} return; }
+        net.auxFail = 0;
         netAuxAdopt(c, b.name);
       } catch (e) {
-        net.auxRetryAt = Date.now() + LOBBY_AUX_RETRY_MS;
+        net.auxRetryAt = Date.now() + auxWait();
       } finally { net.auxConnecting = false; }
     }
     function auxPub(topic, obj, retain) {
@@ -18991,9 +19011,37 @@
       if (!c) return;
       try { c.publish(topic, obj == null ? "" : JSON.stringify(obj), retain); } catch (e) {}
     }
-    // 주 연결을 브로커 name으로 옮긴다(방 밖에서만). 보조 연결이 그 브로커면 서로 바꾸고, 아니면 새로 붙는다. 옛 주 연결(mqtt)은 보조(로비 전용)로 남긴다
-    async function netSwitchPrimary(name) {
-      if (state.roomCode || (net.mode === "mqtt" && net.brokerName === name)) return net.mode === "mqtt" && net.brokerName === name;
+    // 방 신호 듣기 켜기 · 끄기: 두 브로커 모두에서 듣고 주 연결로만 보낸다 → 방원이 다른 브로커에 붙어 있어도 목록 · 글 · 파티 보스가 이어진다(모두 한 브로커면 보조로 오는 것은 없다)
+    function roomListen(code, on) {
+      for (const c of [net.client, net.mode === "mqtt" ? net.aux : null]) if (c) { try { on ? c.subscribe(roomFilter(code)) : c.unsubscribe(roomFilter(code)); } catch (e) {} }
+    }
+    // 다른 브로커에 있던 방원의 신호가 끊긴 까닭이 내 보조 연결이 없어서면 나간 것으로 보지 않는다(최대 20초)
+    function netHoldFar(now) {
+      if (net.mode !== "mqtt" || net.aux) return;
+      for (const m of Object.values(net.members)) if (m.br && m.br !== net.brokerName && now - m.hbAt < 20000) m.lastSeen = now;
+    }
+    // 끊긴 뒤 갈라진 방원 모으기: 기준은 하나 = 방장(먼저 들어온 사람 · 나갔으면 그다음 사람)이 붙은 브로커. 기준인 사람은 옮기지 않고 나머지만 따라간다 → 서로 엇갈리지 않는다
+    //  방장의 신호가 1.5초 이어서 다른 브로커에서 올 때만 · 한 번 옮기면 5초는 그대로
+    const REGROUP_HOLD_MS = 1500, REGROUP_GAP_MS = 5000;
+    function netRegroup(now) {
+      if (now - (net.groupAt || 0) < 300) return; net.groupAt = now;
+      if (net.mode !== "mqtt" || !net.client || net.moving || (state.roomCode && net.joinCheckAt)) return;
+      let a = state.roomCode ? { memberKey: getLocalMemberKey(), joinedAt: net.joinedAt, br: net.brokerName, hbAt: now } : null;
+      for (const m of Object.values(net.members)) {
+        if (now - m.lastSeen > MEMBER_TIMEOUT_MS || memberOpsBlocked(m.memberKey, m)) continue;
+        const d = a ? (m.joinedAt || 0) - (a.joinedAt || 0) || String(m.memberKey).localeCompare(String(a.memberKey)) : -1; // 방장 순서(getAliveMembers)와 같다
+        if (d < 0) a = m;
+      }
+      if (!a || !a.br || a.br === net.brokerName || now - a.hbAt > 2500) { net.farAt = 0; return; }
+      if (!net.farAt) net.farAt = now;
+      if (now - net.farAt < REGROUP_HOLD_MS || now - (net.movedAt || 0) < REGROUP_GAP_MS) return;
+      net.farAt = 0; net.movedAt = now; net.moving = true;
+      netSwitchPrimary(a.br, true).finally(() => { net.moving = false; });
+    }
+    // 주 연결을 브로커 name으로 옮긴다(방 안에서는 inRoom = 방원 모으기 · 끊김 대체에서만). 보조 연결이 그 브로커면 서로 바꾸고, 아니면 새로 붙는다. 옛 주 연결(mqtt)은 보조(로비 전용)로 남긴다
+    async function netSwitchPrimary(name, inRoom) {
+      const room = state.roomCode;
+      if ((room && !inRoom) || (net.mode === "mqtt" && net.brokerName === name)) return net.mode === "mqtt" && net.brokerName === name;
       const b = MQTT_BROKERS.find((x) => x.name === name);
       if (!b) return false;
       let c = null;
@@ -19002,7 +19050,7 @@
         try { c = new MiniMqtt(b.url, `mjgh_${Math.random().toString(36).slice(2, 12)}`); await c.connect(6000); }
         catch (e) { return false; }
       }
-      if (state.roomCode) { try { c.close(); } catch (e) {} return false; }
+      if (state.roomCode !== room) { try { c.close(); } catch (e) {} return false; }
       const old = net.client, oldMode = net.mode, oldName = net.brokerName, keep = net.lobbyRooms;
       net.client = null;
       if (old) old.onclose = null;
@@ -19015,6 +19063,7 @@
     }
     function netAuxTick(now) {
       if (net.aux && net.aux.maybePing) net.aux.maybePing(now);
+      if (net.aux && now - Math.max(net.aux.lastRecv || 0, net.auxSince || 0) > 45000) netAuxDrop(0); // 닫혔다는 신호 없이 죽은 보조
       if (net.mode === "mqtt" && !net.aux && !net.auxConnecting && now >= (net.auxRetryAt || 0)) netAuxStart();
       // (b) 방 밖 · 주 연결이 EMQX(첫 브로커)가 아니면 30초마다 복귀
       const main = MQTT_BROKERS[0].name;
@@ -19147,8 +19196,8 @@
       ];
     }
 
-    function netHandleMessage(topic, payload, retained) {
-      net.lastRecv = Date.now();
+    function netHandleMessage(topic, payload, retained, via) { // via = 보조 연결로 들은 브로커(없으면 주 연결)
+      if (!via) net.lastRecv = Date.now();
       if (!topic.startsWith(NET_NS + "/")) return;
       const parts = topic.slice(NET_NS.length + 1).split("/");
       let data = null;
@@ -19180,7 +19229,7 @@
           return;
         }
         if (!mk || mk === getLocalMemberKey()) return;
-        if (parts[2] === "hb") netOnHeartbeat(mk, data);
+        if (parts[2] === "hb") netOnHeartbeat(mk, data, via || net.brokerName);
         else netOnPos(mk, data);
       }
     }
@@ -19240,8 +19289,9 @@
       if (isLobbyOpen()) window.refreshRoomList();
     }
 
-    function netOnHeartbeat(mk, d) {
+    function netOnHeartbeat(mk, d, br) {
       const now = Date.now();
+      net.joinReal = true;
       const isNew = !net.members[mk];
       const prevMember = net.members[mk];
       const nickname = normalizeNickname(String(d.nickname || "")) || "사령관";
@@ -19281,8 +19331,12 @@
         joinedAt: Number(d.joinedAt) || now,
         ch: d.ch === 1 ? 1 : 0, // 채팅 기록을 넘겨줄 수 있는 판(옛 판 = 없음)
         build: Number.isFinite(Number(d.b)) ? Math.max(0, Math.floor(Number(d.b))) : 0, // 12-18 T-21 A
+        br: br || net.brokerName, hbAt: now, // 이 방원이 붙은 브로커 · 마지막으로 신호를 들은 때
         lastSeen: now
       };
+      const back = isNew && net.gone.get(mk) === net.members[mk].joinedAt; // 끊겼다 돌아온 방원(새로 들어온 것이 아님)
+      net.gone.delete(mk);
+      if (back || (prevMember && now - prevMember.hbAt > 3500)) chatGapAsk(mk);
       if (chatBornOk(d.rb)) chatSetBorn(d.rb);
       if (isNew) chatFlushWait(mk);
       if (net.members[mk].watching === getLocalMemberKey()) net.watchers[mk] = now;
@@ -19293,7 +19347,7 @@
         net.cosSent = null;
         net.adjSent = null; // ADJ-CORE 훅
         net.zonePosKey = null;
-        showToast(tk("party.joined", { name: cmdName(nickname) }), "info", "users");
+        if (!back) showToast(tk("party.joined", { name: cmdName(nickname) }), "info", "users");
         refreshRoomUI(true);
       }
     }
@@ -19389,6 +19443,7 @@
       // 지시서 72: 관전하는 관계자의 글 · 지난 글 물음. 방원이 아니라 목록(net.members)에 없으므로 따로 받는다 · 점검 관리의 허용 계정이 아니면 버린다(옛 버전은 모르는 신호라 무시)
       if (d.type === "wchat") { if (watchUidOk(from)) chatRecv(normalizeNickname(String(d.n || "")) || "사령관", d.text, d.ts, eid, from, true); return; }
       if (d.type === "wreq") { if (state.roomCode && !net.roomPh && watchUidOk(from)) chatHistReply(from, null, d); return; } // 비밀번호 방의 기록은 주지 않는다
+      net.joinReal = true;
       const member = net.members[from];
       if (!member) { if (d.type === "chat") chatHoldWait(from, d); return; }
       const who = member.nickname;
@@ -19487,11 +19542,11 @@
       chatSync(); chatLoad(); chatStore();
     }
     function chatRoomEnter(isCreator, born) {
-      net.roomBorn = 0; chatWait = []; chatReqWait = []; chatReqAt.clear(); chatHist = chatHistLate = null; chatHistReady = !!isCreator;
+      net.roomBorn = 0; chatWait = []; chatReqWait = []; chatReqAt.clear(); chatMore.clear(); chatGapAt.clear(); chatHist = chatHistLate = null; chatHistReady = !!isCreator;
       chatSync(true);
       if (isCreator) chatSetBorn(chatNow()); else { if (born) chatSetBorn(born); chatHistStart(); }
     }
-    const chatRoomNow = () => state.roomCode || (watchRoom ? watchRoom.code : "");
+    const chatRoomNow = roomNow;
     function chatHistStart() {
       if (chatHist) clearTimeout(chatHist.timer);
       chatHist = { room: chatRoomNow(), t0: Date.now(), seen: 0, any: 0, tried: new Map(), to: "", rq: "", until: 0, asked: new Map(), shut: false, timer: 0 };
@@ -19533,6 +19588,12 @@
       netEvent("chatLog", o);
     }
     async function chatHistGot(from, d) {
+      if (d.to === getLocalMemberKey() && chatMore.get(d.rq) === from) {
+        chatMore.delete(d.rq);
+        const room = chatRoomNow(), rows = chatRows(d.z ? await chatUnseal(d.z, room, d.rq) : net.roomPh ? null : d.l);
+        if (rows && chatRoomNow() === room && chatMerge(rows)) chatRender(true);
+        return;
+      }
       const h = chatHist || chatHistLate; if (!h || d.to !== getLocalMemberKey() || h.asked.get(d.rq) !== from) return;
       const l = d.z ? await chatUnseal(d.z, h.room, d.rq) : net.roomPh ? null : d.l;
       if ((chatHist !== h && chatHistLate !== h) || chatRoomNow() !== h.room) return;
@@ -19540,6 +19601,19 @@
       if (!rows) { if (d.z && !l) h.shut = true; h.tried.set(from, 2); if (h.to === from) h.to = ""; return; }
       if (chatMerge(rows)) chatRender(true);
       if (chatHist === h) chatHistEnd(true); else chatHistLate = null;
+    }
+    // 신호가 3.5초 넘게 끊겼다 돌아온 방원에게 그동안의 글을 묻는다(양쪽이 서로 물어 양쪽 글이 모두 채워진다 · 겹치는 글은 고유 번호로 거른다)
+    const chatMore = new Map(), chatGapAt = new Map();
+    function chatGapAsk(mk) {
+      const now = Date.now(), room = chatRoomNow(); if (!room || now - (chatGapAt.get(mk) || 0) < 10000) return;
+      chatGapAt.set(mk, now);
+      const go = (left) => {
+        const m = net.members[mk]; if (chatRoomNow() !== room || !m || !m.ch || (watchRoom && (watchRoom.lock || m.build < 337))) return;
+        const rq = Math.random().toString(36).slice(2, 12), o = { to: mk, rq }; chatMore.set(rq, mk);
+        if (watchRoom) watchEvent("wreq", o); else netEvent("chatReq", o);
+        setTimeout(() => { if (chatMore.delete(rq) && left) go(left - 1); }, 3000); // 답이 없으면 두 번 더
+      };
+      setTimeout(() => go(2), 2500);
     }
     // 첫 신호(이름)가 오기 전에 도착한 채팅: 잠깐 들고 있다가 신호가 오면 보여 준다(참가 직후 글이 빠지지 않게)
     function chatHoldWait(from, d) { const now = Date.now(); chatWait = chatWait.filter((x) => now - x.at < 5000).slice(-19); chatWait.push({ from, d, at: now }); }
@@ -19895,7 +19969,7 @@
       const i = document.getElementById("chat-in"); if (!i || !chatAllowed()) return;
       if (chatTab === "all") { window.gchatSend("chat-in"); return; }
       if (!state.roomCode && !watchRoom) return;
-      if (watchRoom && (!watchAllowed() || !net.client || (watchRoom.b && net.mode === "mqtt" && watchRoom.b !== net.brokerName))) return; // 허용에서 빠짐 · 끊김 · 옮기는 중 = 보내지 않고 글을 남긴다
+      if (!net.client || (watchRoom && !watchAllowed())) return; // 끊김 · 허용에서 빠짐 = 보내지 않고 글을 남긴다
       const raw = String(i.value || "").trim(); if (!raw) return;
       const now = Date.now();
       if (now - chatLastSent < CHAT_COOLDOWN_MS) return; // 12-15 UI 승인: 토스트 없음 — 보내기 버튼 안 카운트다운(3 · 2 · 1)
@@ -20046,12 +20120,12 @@
     };
     function watchStart(code, r) {
       writeJournal(); saveCommanderRecord(null, true, true); // 로비에서 바뀐 것까지 저장하고 멈춘다
-      watchRoom = { code, host: r.host, lock: !!r.ph, b: net.mode === "mqtt" ? net.brokerName : "", id: Math.random().toString(36).slice(2, 12), t0: Date.now(), sentAt: 0, idx: 0, loginGap: 0, cam: (({ x, y, zoom }) => ({ x, y, zoom }))(drawCam || camera) }; // 세로에서 하단 탭을 연 채 들어가면 되돌릴 화면은 탭을 열기 전 화면
+      watchRoom = { code, host: r.host, lock: !!r.ph, id: Math.random().toString(36).slice(2, 12), t0: Date.now(), sentAt: 0, idx: 0, loginGap: 0, cam: (({ x, y, zoom }) => ({ x, y, zoom }))(drawCam || camera) }; // 세로에서 하단 탭을 연 채 들어가면 되돌릴 화면은 탭을 열기 전 화면
       spectatingMemberKey = WATCH_WAIT;
       net.members = {}; net.watchers = {}; remoteSims.clear();
       state.partyMembers = [];
       state.units.forEach((u) => { u.selected = false; });
-      net.client.subscribe(roomFilter(code));
+      roomListen(code, true); net.gone.clear(); net.farAt = 0;
       applyPartyHudFolded(isPortrait); // 세로는 접힌 채(펼치면 사냥터가 거의 가려진다) · 가로 · PC는 펼친 채
       document.documentElement.classList.add("is-watch");
       chatOpen = false; chatSync(true);
@@ -20071,7 +20145,7 @@
     function watchExit() {
       const w = watchRoom; if (!w) return;
       watchSignal("");
-      if (net.client) { try { net.client.unsubscribe(roomFilter(w.code)); } catch (e) {} }
+      roomListen(w.code, false);
       watchRoom = null; spectatingMemberKey = null;
       net.members = {}; net.watchers = {}; remoteSims.clear();
       state.partyMembers = [];
@@ -20114,12 +20188,11 @@
       const w = watchRoom;
       if (!watchAllowed()) { watchExit(); return; } // 허용 목록에서 빠짐
       if (!net.client) return;
-      const r = net.lobbyRooms[w.code], b = w.b = (r && now - r.seenAt <= LOBBY_STALE_MS && r.b) || w.b; // 다시 붙은 곳이 방과 다른 브로커면 옮긴다
-      if (b && net.mode === "mqtt" && b !== net.brokerName) {
-        if (!w.moving && now - (w.moveAt || 0) > 3000) { w.moving = true; w.moveAt = now; netSwitchPrimary(b).finally(() => { w.moving = false; }); }
-        return;
-      }
-      for (const [k, m] of Object.entries(net.members)) if (now - m.lastSeen > MEMBER_TIMEOUT_MS) { delete net.members[k]; remoteSims.delete(k); }
+      netRegroup(now); // 방원과 같은 기준으로 따라간다
+      const heard = Object.values(net.members).some((m) => now - m.hbAt < 2500), r = net.lobbyRooms[w.code], b = r && now - r.seenAt <= LOBBY_STALE_MS && r.b; // 아무 신호도 안 들리면 방 알림에 적힌 브로커로
+      if (!heard && b && net.mode === "mqtt" && b !== net.brokerName && !net.moving && now - (net.movedAt || 0) > REGROUP_GAP_MS) { net.moving = true; net.movedAt = now; netSwitchPrimary(b, true).finally(() => { net.moving = false; }); }
+      netHoldFar(now);
+      for (const [k, m] of Object.entries(net.members)) if (now - m.lastSeen > MEMBER_TIMEOUT_MS) { net.gone.set(k, m.joinedAt); delete net.members[k]; remoteSims.delete(k); }
       const none0 = !getAliveMembers(now).length;
       if (none0 && now - w.t0 <= WATCH_FIND_MS) spectatingMemberKey = WATCH_WAIT; // 들어온 직후 목록이 빔(먼저 보인 한 명이 나감): 다른 방원의 첫 신호가 아직 안 왔을 수 있다 → 다시 찾는 중
       else if (none0) { // 모두 나감 · 방이 없음
@@ -20147,7 +20220,9 @@
       resetZoneForRoom();
       net.joinedAt = Date.now();
       net.joinCheckAt = isCreator ? 0 : Date.now() + 2500;
-      if (net.client) net.client.subscribe(roomFilter(code)); // 12-16: 연결 실패 = 내 기기에서만 보이는 방(구독 없이 진행)
+      net.joinReal = !!net.joinSeen; net.joinSeen = false; // 실제로 있던 방 = 들어오기 직전 목록에 살아 있었거나, 들어온 뒤 누군가의 신호를 한 번이라도 들음
+      net.gone.clear(); net.farAt = 0;
+      roomListen(code, true); // 12-16: 연결 실패 = 내 기기에서만 보이는 방(구독 없이 진행)
       const born = net.joinBorn || 0; net.joinBorn = 0;
       chatRoomEnter(isCreator, born);
       netEvent("join");
@@ -20165,9 +20240,7 @@
       const othersAlive = Object.values(net.members).filter((m) => now - m.lastSeen <= MEMBER_TIMEOUT_MS).length;
       netEvent("leave");
       if (othersAlive === 0) { netPub(`${NET_NS}/lobby/${code}`, null, true); auxPub(`${NET_NS}/lobby/${code}`, null, true); }
-      if (net.client) {
-        try { net.client.unsubscribe(roomFilter(code)); } catch (e) {}
-      }
+      roomListen(code, false);
       state.roomId = null;
       state.roomCode = null;
       spectatingMemberKey = null;
@@ -20317,8 +20390,10 @@
       if (!state.roomCode || !net.client) return;
 
       let changed = false;
+      netHoldFar(now);
       for (const [k, m] of Object.entries(net.members)) {
         if (now - m.lastSeen > MEMBER_TIMEOUT_MS) {
+          net.gone.set(k, m.joinedAt);
           delete net.members[k];
           delete net.watchers[k];
           remoteSims.delete(k);
@@ -20332,7 +20407,7 @@
       if (net.joinCheckAt && now >= net.joinCheckAt) {
         net.joinCheckAt = 0;
         const code = state.roomCode;
-        if (Object.keys(net.members).length === 0) {
+        if (Object.keys(net.members).length === 0 && !net.joinReal) { // 있던 방에서 그새 모두 나갔으면 그대로 남는다(내가 방장)
           // 12-16 (a): 목록에 없는 코드로 들어갔는데 아무도 없으면 = 다른 브로커의 방일 수 있다 → 보조 브로커로 옮겨 1번 더 시도
           const alt = net.mode === "mqtt" && net.aux && net.joinAlt !== code ? net.auxName : "";
           netLeaveRoom();
@@ -20357,6 +20432,7 @@
         }
       }
 
+      netRegroup(now);
       if (now - net.lastHb >= HEARTBEAT_MS) netSendHeartbeat();
 
       const watcherSig = Object.keys(net.watchers).sort().join("|");
@@ -22875,6 +22951,7 @@
         net.joinAlt = code; // 이미 방장 브로커 → 빈 방이면 다른 브로커로 다시 시도하지 않음
       }
       if (state.roomCode && state.roomCode !== code) netLeaveRoom();
+      net.joinSeen = !!listed && listed.count > 0 && Date.now() - listed.seenAt <= LOBBY_STALE_MS;
       net.joinBorn = born; net.roomKey = key;
       net.roomPh = ph; // 방장이 되면 같은 ph로 알림을 이어 낸다(방장 이전 규칙 그대로)
       netEnterRoom(code, false);
@@ -36322,7 +36399,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-27.340";
+    const BUILD_ID = "2026-12-28.341";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
