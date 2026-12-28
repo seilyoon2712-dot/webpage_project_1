@@ -343,6 +343,10 @@
     /* 12-16 기획: 가로 812처럼 자원 칩이 한 줄에 다 안 들어가면(왼쪽 골드 칩이 잘림) 칩 사이 · 칩 안 여백을 줄인다(syncHudResTight · 세로 P109 1단계와 같은 방식) */
     body.hud-res-tight:not(.is-portrait) #hud-resources { column-gap: 5px; }
     body.hud-res-tight:not(.is-portrait) #hud-resources > div { padding-left: 6px; padding-right: 6px; gap: 4px; }
+    /* 여백을 줄여도 모자라면(844 영어 · 일본어) 글자 14 → 12px, 게이지 폭도 줄여 골드 칸이 잘리지 않게 */
+    body.hud-res-tight.hud-res-tight2:not(.is-portrait) #hud-resources { column-gap: 3px; } body.hud-res-tight.hud-res-tight2:not(.is-portrait) #hud-resources > div:not(#hud-buffs), body.hud-res-tight.hud-res-tight2:not(.is-portrait) #hud-resources > div:not(#hud-buffs) > span:not([class*="text-[10px]"]) { font-size: 12px; }
+    body.hud-res-tight.hud-res-tight2:not(.is-portrait) #hud-resources > div:not(#hud-buffs) { padding-left: 5px; padding-right: 5px; }
+    body.hud-res-tight.hud-res-tight2:not(.is-portrait) header div:has(> div > #hud-exp-bar) { width: 84px; }
     body:not(.is-portrait) #hud-toolbar { min-width: 0; }
     /* 12-12: 자원 줄은 넘쳐도 항상 잘라낸다(칩이 제목 · 바 위로 새지 않게) — 맵 위로 뺀 버프 칩의 기준 상자는 header(자원 줄 overflow에 안 잘림) */
     body.hud-buffs-out:not(.is-portrait) #hud-resources > #hud-buffs { position: absolute; left: 8px; top: calc(100% + 6px); z-index: 15; flex-wrap: wrap; gap: 6px; padding: 4px 6px; border-radius: 8px; background: rgba(2, 6, 23, 0.72); pointer-events: none; max-width: calc(100% - 16px); }
@@ -1820,15 +1824,92 @@
     body.is-portrait #selection-info.is-remote .sel-detail { font-size: 11px; line-height: 1.3; }
 
     /* 지시서 73 추가(사용자 12-27): 세로 선택 창 = 한 줄 38px · 폭은 내용만큼(누르는 자리는 44)(이름 · 기수 · 확률 · 짧은 버튼 · 닫기). 나머지 정보는 ⌄를 눌렀을 때만 줄 위로 펼친다 — 유닛 · 지휘관 · 부관 · 상대 공통 */
-    body.is-portrait #selection-info:not(.hidden) { display: flex; flex-wrap: nowrap; align-items: center; gap: 5px; height: 38px; width: fit-content; min-width: 120px; max-width: var(--sel-mw, none) !important; padding: 0 36px 0 8px; border-radius: 10px; border-width: 1px; }
-    body.is-portrait #selection-info .sel-info__text { flex: 0 1 auto; min-width: 0; } body.is-portrait #selection-info .sel-info__line1 { flex-wrap: nowrap; gap: 4px; position: relative; }
-    body.is-portrait #selection-info #sel-summary { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; } body.is-portrait #selection-info #sel-summary .cm-title { display: inline; } body.is-portrait #selection-info .adj-selg { margin-right: 5px; } body.is-portrait #selection-info .cm-belt { display: inline-block; vertical-align: -4px; }
-    body.is-portrait #selection-info #sel-enh-rate { font-size: 12px; flex: none; } body.is-portrait #selection-info #sel-purify { display: none; }
-    body.is-portrait #selection-info .sel-detail-btn { display: inline-flex !important; flex: none; order: 9; position: relative; width: 20px; height: 26px; margin: 0; } body.is-portrait #selection-info .sel-detail-btn::after { content: ""; position: absolute; inset: -9px -3px -9px -21px; } body.is-portrait #selection-info .sel-detail-btn > svg { transform: rotate(180deg); } body.is-portrait #selection-info.is-open .sel-detail-btn > svg { transform: none; }
-    body.is-portrait #selection-info .sel-detail { display: none !important; position: absolute; left: -1px; right: -1px; bottom: calc(100% + 3px); margin: 0; padding: 7px 10px; border-radius: 10px; background: rgba(9, 16, 30, 0.96); border: 1px solid rgba(86, 114, 200, 0.7); font-size: 12px; line-height: 1.5; } body.is-portrait #selection-info.is-open .sel-detail { display: block !important; } body.is-portrait #selection-info .cm-grid { margin-top: 0; }
-    body.is-portrait #selection-info .sel-info__actions { flex: none; flex-wrap: nowrap; gap: 5px; max-width: none; } body.is-portrait #selection-info .sel-info__actions > button { position: relative; white-space: nowrap; height: 30px; min-height: 30px; min-width: 38px; padding: 0 7px; font-size: 12px; justify-content: center; text-align: center; } body.is-portrait #selection-info .sel-info__actions > button::after { content: ""; position: absolute; inset: -7px -3px; } body.is-portrait #btn-sel-enhance > :not([data-tk]), body.is-portrait #selection-info .sel-long { display: none !important; }
-    body.is-portrait #selection-info.sel-tight { gap: 3px; padding-right: 33px; padding-left: 6px; } body.is-portrait #selection-info.sel-tight .sel-info__actions { gap: 3px; } body.is-portrait #selection-info.sel-tight .sel-info__actions > button { padding: 0 4px; min-width: 36px; letter-spacing: -0.3px; } body.is-portrait #selection-info.sel-wrap #sel-enh-rate { display: none; } body.is-portrait #selection-info.sel-wrap #sel-summary { font-size: 12px; } body.is-portrait #selection-info.sel-wrap .sel-info__actions > button { padding: 0 2px; letter-spacing: -0.5px; } body.is-portrait #selection-info.sel-wrap :is(.sel-info__line1, .sel-info__actions) { gap: 1px; } body.is-portrait #selection-info.sel-wrap .sel-info__actions { gap: 2px; } /* 좁아서 모자라면 버튼 여백 → 확률(펼치면 보인다) 순으로 줄인다 */
-    body.is-portrait #selection-info .sel-clear-btn { top: 4px; right: 3px; width: 28px; height: 28px; } body.is-portrait #selection-info .sel-clear-btn::after { inset: -8px -10px -8px -3px; }
+    body:is(.is-portrait, .sel-line) #selection-info:not(.hidden) { display: flex; flex-wrap: nowrap; align-items: center; gap: 5px; height: 38px; width: fit-content; min-width: 120px; max-width: var(--sel-mw, none) !important; padding: 0 36px 0 8px; border-radius: 10px; border-width: 1px; }
+    body:is(.is-portrait, .sel-line) #selection-info .sel-info__text { flex: 0 1 auto; min-width: 0; } body:is(.is-portrait, .sel-line) #selection-info .sel-info__line1 { flex-wrap: nowrap; gap: 4px; position: relative; }
+    body:is(.is-portrait, .sel-line) #selection-info #sel-summary { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; } body:is(.is-portrait, .sel-line) #selection-info #sel-summary .cm-title { display: inline; } body:is(.is-portrait, .sel-line) #selection-info .adj-selg { margin-right: 5px; } body:is(.is-portrait, .sel-line) #selection-info .cm-belt { display: inline-block; vertical-align: -4px; }
+    body:is(.is-portrait, .sel-line) #selection-info #sel-enh-rate { font-size: 12px; flex: none; } body:is(.is-portrait, .sel-line) #selection-info #sel-purify { display: none; }
+    body:is(.is-portrait, .sel-line) #selection-info .sel-detail-btn { display: inline-flex !important; flex: none; order: 9; position: relative; width: 20px; height: 26px; margin: 0; } body:is(.is-portrait, .sel-line) #selection-info .sel-detail-btn::after { content: ""; position: absolute; inset: -9px -3px -9px -21px; } body:is(.is-portrait, .sel-line) #selection-info .sel-detail-btn > svg { transform: rotate(180deg); } body:is(.is-portrait, .sel-line) #selection-info.is-open .sel-detail-btn > svg { transform: none; }
+    body:is(.is-portrait, .sel-line) #selection-info .sel-detail { display: none !important; position: absolute; left: -1px; right: -1px; bottom: calc(100% + 3px); margin: 0; padding: 7px 10px; border-radius: 10px; background: rgba(9, 16, 30, 0.96); border: 1px solid rgba(86, 114, 200, 0.7); font-size: 12px; line-height: 1.5; } body:is(.is-portrait, .sel-line) #selection-info.is-open .sel-detail { display: block !important; } body:is(.is-portrait, .sel-line) #selection-info .cm-grid { margin-top: 0; }
+    body:is(.is-portrait, .sel-line) #selection-info .sel-info__actions { flex: none; flex-wrap: nowrap; gap: 5px; max-width: none; } body:is(.is-portrait, .sel-line) #selection-info .sel-info__actions > button { position: relative; transition: transform 0.12s; /* 여백까지 서서히 바뀌면 폭 맞춤(fitSelActions)이 줄어든 폭으로 잘못 잰다 */ white-space: nowrap; height: 30px; min-height: 30px; min-width: 38px; padding: 0 7px; font-size: 12px; justify-content: center; text-align: center; } body:is(.is-portrait, .sel-line) #selection-info .sel-info__actions > button { overflow: visible; } body:is(.is-portrait, .sel-line) #selection-info .sel-info__actions > button::after { content: ""; position: absolute; inset: -7px -2px; } body:is(.is-portrait, .sel-line) #selection-info.sel-tight .sel-info__actions > button::after { inset: -7px -1px; } body:is(.is-portrait, .sel-line) #btn-sel-enhance > :not([data-tk]), body:is(.is-portrait, .sel-line) #selection-info .sel-long { display: none !important; }
+    body:is(.is-portrait, .sel-line) #selection-info.sel-tight { gap: 3px; padding-right: 33px; padding-left: 6px; } body:is(.is-portrait, .sel-line) #selection-info.sel-tight .sel-info__actions { gap: 3px; } body:is(.is-portrait, .sel-line) #selection-info.sel-tight .sel-info__actions > button { padding: 0 4px; min-width: 36px; letter-spacing: -0.3px; } body:is(.is-portrait, .sel-line) #selection-info.sel-wrap #sel-enh-rate { display: none; } body:is(.is-portrait, .sel-line) #selection-info.sel-wrap #sel-summary { font-size: 12px; } body:is(.is-portrait, .sel-line) #selection-info.sel-wrap .sel-info__actions > button { padding: 0 2px; letter-spacing: -0.5px; } body:is(.is-portrait, .sel-line) #selection-info.sel-wrap :is(.sel-info__line1, .sel-info__actions) { gap: 1px; } body:is(.is-portrait, .sel-line) #selection-info.sel-wrap .sel-info__actions { gap: 2px; } /* 좁아서 모자라면 버튼 여백 → 확률(펼치면 보인다) 순으로 줄인다 */
+    body:is(.is-portrait, .sel-line) #selection-info .sel-clear-btn { top: 4px; right: 3px; width: 28px; height: 28px; } body:is(.is-portrait, .sel-line) #selection-info .sel-clear-btn::after { inset: -8px -10px -8px -3px; }
+    body.sel-line #selection-info .pt-only { display: inline; } body.sel-line #selection-info .ls-only { display: none !important; }
+    /* 휴대폰 가로에서 하단 탭을 연 동안: 한 줄을 전장 오른쪽 빈 띠에(맵을 덮지 않음) · 펼친 칸은 화면에 다 들어가는 쪽(위 또는 아래)으로 — 자리는 placeSelLine */
+    body.sel-line #selection-info.is-open { z-index: 45; } body.sel-line #selection-info .sel-detail { position: fixed; left: auto; right: var(--sel-dr, 8px); top: var(--sel-dt, auto); bottom: var(--sel-db, auto); width: max-content; max-width: min(440px, calc(100vw - 16px)); }
+
+    /* 전체 UI 퀄업 2묶음(지시서 70 · 사용자 승인 12-27): 자리 · 크기는 그대로, 틀 · 색만. 틀 그림 = assets/rot/ui */
+    header .bg-slate-900\/90, .icon-btn, .hud-act, #console-tabs > button, #btn-collapse-console, #tier-buy-grid > button, #selection-info, #selection-info .sel-info__actions > button { image-rendering: pixelated; }
+    /* 상단 */
+    header.sc-panel { background: #070b1c !important; border-color: transparent !important; box-shadow: inset 0 -2px 0 #2b3560 !important; backdrop-filter: none !important; }
+    #hud-resources > div:not(#hud-buffs) { border-radius: 0 !important; border-color: transparent !important; border-style: solid; background: none !important; border-image: url(assets/rot/ui/cell_list.png) 6 fill / 8px !important; image-rendering: pixelated; box-shadow: none !important; }
+    #hud-logo { border-radius: 0 !important; box-shadow: 0 0 0 2px #2b3560 !important; }
+    header .rounded-full.overflow-hidden { border-radius: 0 !important; background: #060914 !important; border-color: #46559a !important; } header .rounded-full.overflow-hidden > div { border-radius: 0 !important; }
+    header #hud-exp-bar { background: linear-gradient(#7ff0ff 0 33%, #22b8d8 33%) !important; } header #hud-mastery-bar { background: linear-gradient(#d9c2ff 0 33%, #9a6bff 33%) !important; } header #hud-dan-bar { background: linear-gradient(#ffe08a 0 33%, #f59e0b 33%) !important; }
+    .hud-buff { border-radius: 0 !important; background: #0a1024; }
+    body.is-portrait #hud-resources > #hud-buffs { border-bottom-color: #2b3560; }
+    /* 아이콘 줄 */
+    #hud-dock { background: #070b1c; border-top-color: #46559a; }
+    body:not(.is-portrait) .icon-btn { border-color: transparent !important; border-radius: 0; background: none !important; border-image: url(assets/rot/ui/cell.png) 6 fill / 8px; }
+    body:not(.is-portrait) .icon-btn.is-ready { border-image-source: url(assets/rot/ui/cell_on.png); animation: none; }
+    body.is-portrait #hud-icons > .icon-btn::before { border: 0 solid transparent !important; border-radius: 0 !important; background: none !important; border-image: url(assets/rot/ui/cell.png) 6 fill / 8px !important; image-rendering: pixelated; }
+    body.is-portrait #hud-icons > .icon-btn.is-ready::before { border-image-source: url(assets/rot/ui/cell_on.png) !important; }
+    .icon-reddot { background: url(assets/rot/ui/dot.png) center/100% 100% no-repeat !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; image-rendering: pixelated; }
+    body:not(.is-portrait) #hud-actions > .hud-act { border: 1px solid transparent !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; color: #fff !important; text-shadow: 0 1px 0 rgba(4,6,15,.75); border-image: url(assets/rot/ui/btn_sub.png) 8 fill / 10px round stretch !important; }
+    body:not(.is-portrait) #hud-actions > #btn-auto-deploy { border-image-source: url(assets/rot/ui/btn_go.png) !important; }
+    body.is-portrait #hud-dock #hud-actions > button.hud-act { color: #fff !important; }
+    body.is-portrait #hud-dock #hud-actions > button.hud-act::before { border: 0 solid transparent !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; border-image: url(assets/rot/ui/btn_sub.png) 8 fill / 10px round stretch !important; image-rendering: pixelated; }
+    body.is-portrait #hud-dock #hud-actions > button#btn-auto-deploy.hud-act::before { border-image-source: url(assets/rot/ui/btn_go.png) !important; }
+    /* 하단 탭 */
+    #bottom-console.sc-panel { background: #070b1c !important; border-color: #46559a !important; box-shadow: none !important; backdrop-filter: none !important; }
+    #console-tabbar { background: #070b1c !important; border-color: #2b3560 !important; }
+    #console-tabs > button { border-style: solid !important; border-color: transparent !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; border-image: url(assets/rot/ui/tab_dark.png) 8 fill / 10px round stretch !important; }
+    #console-tabs > button.border-b-2 { color: #fff !important; border-image-source: url(assets/rot/ui/tab_on.png) !important; }
+    #btn-collapse-console { border-color: transparent !important; border-radius: 0 !important; background: none !important; color: #fff !important; border-image: url(assets/rot/ui/btn_sub.png) 8 fill / 8px round stretch !important; }
+    #console-body, #console-body .cb-stick, body.is-portrait #console-body .cb-stick, body.is-portrait.drawer-up #hud-dock::before { background: #070b1c !important; }
+    /* 유닛 구매 칸 */
+    #tier-buy-grid > button { border: 1px solid transparent !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; transform: none !important; border-image: url(assets/rot/ui/cell_done.png) 6 fill / 8px !important; }
+    #tier-buy-grid > button.sc-btn-cyan { border-image: url(assets/rot/ui/btn_sub.png) 8 fill / 10px round stretch !important; }
+    #tier-buy-grid > button.autobuy-active { border-width: 2px !important; border-image: url(assets/rot/ui/btn_win.png) 8 fill / 10px round stretch !important; }
+    /* 유닛 선택 창 */
+    #selection-info.sc-panel { background: none !important; border-color: transparent !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; border-image: url(assets/rot/ui/frame.png) 12 fill / 16px !important; }
+    #selection-info .sel-info__actions > button { border: 1px solid transparent !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; color: #fff !important; text-shadow: 0 1px 0 rgba(4,6,15,.75); border-image: url(assets/rot/ui/btn_sub.png) 8 fill / 10px round stretch !important; }
+    #selection-info .sel-info__actions > .sc-btn-gold { border-image-source: url(assets/rot/ui/btn_win.png) !important; color: #ffe9b0 !important; } #selection-info .sel-info__actions > .sc-btn-emerald { border-image-source: url(assets/rot/ui/btn_go.png) !important; } #selection-info .sel-info__actions > .sc-btn-crimson { border-image-source: url(assets/rot/ui/btn_bad.png) !important; }
+    #selection-info .sel-clear-btn { border-color: transparent; border-radius: 0; background: url(assets/rot/ui/close.png) center/24px 24px no-repeat !important; image-rendering: pixelated; } #selection-info .sel-clear-btn > svg { visibility: hidden; }
+    #selection-info .sel-detail-btn { border-radius: 0; border-color: #46559a; background: #0d1328; }
+    /* 누름 · 꺼짐 */
+    #console-tabs > button:active, body.is-portrait #hud-icons > .icon-btn:active::before, body:not(.is-portrait) .icon-btn:active { border-image-source: url(assets/rot/ui/cell_focus.png) !important; }
+    #console-tabs > button:active { border-image-source: url(assets/rot/ui/tab_on.png) !important; }
+    body:not(.is-portrait) #hud-actions > .hud-act:active, body.is-portrait #hud-dock #hud-actions > button.hud-act:active::before, #btn-collapse-console:active, #tier-buy-grid > button.sc-btn-cyan:active, #selection-info .sel-info__actions > button:active { border-image-source: url(assets/rot/ui/btn_sub_on.png) !important; }
+    body:not(.is-portrait) #hud-actions > #btn-auto-deploy:active, body.is-portrait #hud-dock #hud-actions > button#btn-auto-deploy.hud-act:active::before, #selection-info .sel-info__actions > .sc-btn-emerald:active { border-image-source: url(assets/rot/ui/btn_go_on.png) !important; }
+    #selection-info .sel-info__actions > .sc-btn-gold:active, #tier-buy-grid > button.autobuy-active:active { border-image-source: url(assets/rot/ui/btn_win_on.png) !important; } #selection-info .sel-info__actions > .sc-btn-crimson:active { border-image-source: url(assets/rot/ui/btn_bad_on.png) !important; }
+    #selection-info .sel-info__actions > button:disabled { border-image-source: url(assets/rot/ui/btn_off.png) !important; color: #cbd5e1 !important; }
+    /* 선택 창을 펼친 칸 */
+    body:is(.is-portrait, .sel-line) #selection-info .sel-detail { border: 1px solid transparent; border-radius: 0; background: none; border-image: url(assets/rot/ui/frame.png) 12 fill / 16px; image-rendering: pixelated; }
+    /* 방 카드 · 관전 나가기 · 확대 버튼 */
+    #party-hud.sc-panel { background: none !important; border-color: transparent !important; border-radius: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-image: url(assets/rot/ui/frame.png) 12 fill / 16px !important; image-rendering: pixelated; }
+    #party-hud > :first-child { border-bottom-color: #2b3560; }
+    #party-headcount-badge { border-radius: 0; background: #060914; border-color: #46559a; }
+    #party-members-list > button, #party-hud .ph-acts > button, #btn-return-my-base, #btn-watch-leave, #btn-party-hud-fold { border-color: transparent !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; image-rendering: pixelated; }
+    #party-members-list > button { border-image: url(assets/rot/ui/cell_list.png) 6 fill / 8px; } #party-members-list > button.border-amber-400 { border-image-source: url(assets/rot/ui/cell_on.png); } #party-members-list > button:active { border-image-source: url(assets/rot/ui/cell_focus.png); }
+    #party-hud .ph-acts > button, #btn-return-my-base, #btn-watch-leave, #btn-party-hud-fold { color: #fff !important; text-shadow: 0 1px 0 rgba(4, 6, 15, 0.75); border-image: url(assets/rot/ui/btn_sub.png) 8 fill / 8px round stretch; } :is(#btn-return-my-base, #btn-party-hud-fold):active { border-image-source: url(assets/rot/ui/btn_sub_on.png); }
+    #party-hud .ph-acts > #btn-zone-view { border-image-source: url(assets/rot/ui/btn_go.png); } #party-hud .ph-acts > #btn-zone-view:active { border-image-source: url(assets/rot/ui/btn_go_on.png); }
+    #party-hud .ph-acts > #btn-room-leave, #btn-watch-leave { border-image-source: url(assets/rot/ui/btn_bad.png); } #party-hud .ph-acts > #btn-room-leave:active, #btn-watch-leave:active { border-image-source: url(assets/rot/ui/btn_bad_on.png); }
+    #zoom-controls > button { border-color: transparent; border-radius: 0; background: none; backdrop-filter: none; border-image: url(assets/rot/ui/cell.png) 6 fill / 8px; image-rendering: pixelated; } #zoom-controls > button:active { background: none; border-image-source: url(assets/rot/ui/cell_focus.png); }
+    @media (hover: hover) { :is(#hud-dock .icon-btn, #hud-dock .hud-act, #console-tabs > button, #tier-buy-grid > button, #zoom-controls > button, #party-members-list > button):hover { filter: brightness(1.18); } }
+
+    #selection-info.is-compact { padding-left: 10px !important; }
+    /* 세로에서 탭을 연 채 펼친 방 카드가 낮은 자리(375×667)에 다 들어가게: 상태 글과 보상 글을 한 줄에 · 간격만 줄임. 그래도 모자라면 방원 줄만 안에서 넘겨 보고 버튼은 늘 보인다 */
+    #party-hud.is-fit { display: grid; grid-template-columns: auto auto; align-content: start; justify-content: stretch; column-gap: 8px; padding: 6px 9px 7px; }
+    #party-hud.is-fit > :is(:first-child, #party-members-list, .ph-acts) { grid-column: 1 / -1; } #party-hud.is-fit > :first-child { padding-bottom: 4px; margin-bottom: 4px; }
+    #party-hud.is-fit > :nth-child(2) { order: 1; margin: 0 0 4px; } #party-hud.is-fit > #party-zone-daily { order: 2; margin: 0 0 4px; text-align: right; width: auto; min-width: 0; }
+    #party-hud.is-fit > #party-members-list { order: 3; max-height: var(--ph-list, none); overflow: hidden auto; } #party-hud.is-fit > #party-members-list > button { margin-top: 0; margin-bottom: 4px; } #party-hud.is-fit > #party-members-list > button::after { inset: -2px 0; }
+    #party-hud.is-fit > .ph-acts { order: 4; margin-top: 2px; } #party-hud.is-fit > .ph-acts > button { padding-left: 4px; padding-right: 4px; } #party-hud.is-fit > .ph-acts > #btn-room-leave { flex-basis: 52px; } #party-hud.is-fit > .ph-acts > button::after { bottom: -6px; } #party-hud.is-fit > .ph-acts > button:lang(ja) { letter-spacing: -0.9px; padding-left: 2px; padding-right: 2px; } #party-hud.is-fit > .ph-acts > #btn-room-leave:lang(ja) { flex-basis: 44px; } #party-hud.is-fit:lang(ja) { column-gap: 4px; } #party-hud.is-fit > :is(:nth-child(2), #party-zone-daily):lang(ja) { letter-spacing: -0.7px; white-space: nowrap; } #party-hud.is-fit > .ph-acts > #btn-zone-view:lang(ja) svg { display: none; }
+    /* 누르는 자리: 보이는 크기는 그대로 두고 옆 버튼과 겹치지 않는 데까지 */
+    body:not(.is-portrait) :is(#hud-actions > .hud-act, #console-tabs > button, #btn-collapse-console), #btn-party-hud-fold, #party-members-list > button, #party-hud .ph-acts > button { position: relative; overflow: visible; }
+    body:not(.is-portrait) :is(#hud-actions > .hud-act, #hud-icons > .icon-btn, #console-tabs > button, #btn-collapse-console)::after, #btn-party-hud-fold::after, #party-members-list > button::after, #party-hud .ph-acts > button::after { content: ""; position: absolute; }
+    body:not(.is-portrait) #hud-actions > .hud-act::after { inset: -7px -3px; } body:not(.is-portrait) #hud-icons > .icon-btn::after { inset: -4px -3px; } body:not(.is-portrait) #hud-icons > :is(#btn-more, .icon-btn:last-child)::after { right: -1px; }
+    body:not(.is-portrait) #console-tabs { padding-top: 5px; margin-top: -5px; padding-bottom: 4px; margin-bottom: -4px; } body:not(.is-portrait) #console-tabs > button::after { inset: -5px -2px -4px; } body:not(.is-portrait) #btn-collapse-console::after { inset: -6px -8px -5px; }
+    #btn-party-hud-fold::after { inset: -8px; } #party-hud.is-folded #btn-party-hud-fold::after { inset: -4px -4px -4px -8px; } body.is-portrait #party-hud.is-folded #btn-party-hud-fold::after { inset: -2px -2px -2px -8px; } #party-members-list > button::after { inset: -3px 0; } html.is-watch #btn-party-hud-fold::after { content: none; } #party-hud .ph-acts > button::after { inset: -8px -3px -3px; } #party-hud .ph-acts > #btn-room-leave::after { inset: -3px -3px -8px; }
 
     /* 토스트: 같은 출발점에서 위로 약 48px 떠오르며 2.0초 안에 사라진다(줄 세우기 없음, 처음 0.6초 불투명) */
     @keyframes toastFloat {
@@ -2098,6 +2179,35 @@
     #auto-enhance-grid .rate-tight { margin: 0 -6px; letter-spacing: -0.03em; }
     @media (max-width: 640px) { #auto-enhance-grid .rate-tight { letter-spacing: -0.07em; } #auto-enhance-grid .rate-en { letter-spacing: -0.09em; } #auto-enhance-grid .rate-zh { letter-spacing: -0.13em; } #auto-enhance-grid .rate-ja { letter-spacing: -0.13em; } } /* 자동 강화 칸(375에서 45px)에 「−151.22%」 · 「고정 n%」 번역이 들어가게 */
     @media (max-width: 639.98px) { body.is-portrait #auto-enhance-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } body.is-portrait #auto-enhance-grid .rate-tight { margin: 0 -4px; letter-spacing: 0; } body.is-portrait #auto-enhance-grid .rate-en { letter-spacing: -0.06em; } body.is-portrait #auto-enhance-grid .rate-zh { letter-spacing: -0.1em; } body.is-portrait #auto-enhance-grid .rate-ja { letter-spacing: -0.13em; } } /* 세로 = 한 줄 6칸: 81강~ 「−213.22%」 · 「고정 0.5%」가 칸 테두리에 닿지 않게 */
+    /* 전체 UI 퀄업 3묶음(지시서 70 · 사용자 승인 12-28): 팝업 안쪽 칸 · 목록 · 게이지. 테두리 두께 · 여백은 그대로 두고 border-image 폭만 정한다 → 자리 변화 없음. 칸 그림 = --u(상태마다 바꿈) */
+    .fixed.inset-0 > .sc-panel :is(.grid > button.relative.rounded-lg:not(.stat-tab):not(.px-tab), .preset-cell, .preset-row > button, .map-card, .map-pop__buff, .map-pop__own, .gp-bar, .rank-row, .q-att, #attend-body > div.border, #modal-content > div.border, .grid > div.border, .pop-stick.grid > button.border-2, .grid > button.w-full.border, .q-card > span.w-10, .bx-odds, #cr-detail-body > .border.rounded-lg, .adj-dstat, .br-box.is-get, .q-card.is-ready) { border-radius: 0 !important; background: none !important; box-shadow: none !important; border-color: transparent !important; border-style: solid !important; border-image: var(--u, url(assets/rot/ui/cell_list.png)) 6 fill / 8px !important; image-rendering: pixelated; }
+    .fixed.inset-0 > .sc-panel .pop-stick button.w-8.h-8.border { border-radius: 0 !important; background: none !important; border-image: url(assets/rot/ui/cell.png) 6 fill / 8px !important; }
+    /* 상태: 고름 = 금 · 장착/달성 = 초록 · 보는 중 = 밝은 파랑 · 잠김/없음 = 어두움 */
+    .fixed.inset-0 > .sc-panel :is(.preset-cell[class*="bg-amber"], .map-card.is-done, .q-att.is-gold, .map-pop__own, .pop-stick.grid > button.border-amber-300, .q-card.is-ready) { --u: url(assets/rot/ui/cell_on.png); }
+    .fixed.inset-0 > .sc-panel :is(.grid > button.border-emerald-400, .grid > div.rounded-xl[class*="border-emerald"], .br-box.is-get, #attend-body > div[class*="border-emerald"], .map-pop__buff) { --u: url(assets/rot/ui/cell_ok.png); }
+    .fixed.inset-0.inset-0.inset-0 > .sc-panel :is(.map-card.is-sel, .rank-row.is-me, .grid > div[class*="border-cyan"], .q-att.is-next, .q-att.is-today) { --u: url(assets/rot/ui/cell_focus.png); }
+    .fixed.inset-0 > .sc-panel :is(.preset-cell.border-slate-800, .preset-cell.border-dashed, .map-card.is-zero:not(.is-sel), .grid > button.w-full.border:disabled) { --u: url(assets/rot/ui/cell_done.png); }
+    .fixed.inset-0 > .sc-panel :is(.preset-cell.bg-slate-900, .preset-row > button.w-8, .pop-stick.grid > button.border-slate-700) { --u: url(assets/rot/ui/cell.png); }
+    /* 버튼 = 1묶음 것 */
+    .fixed.inset-0 > :is(.sc-panel, .px-frame) :is(.map-btn, .gp-btn, .gx-sbt) { border-radius: 0 !important; background: none !important; box-shadow: none !important; image-rendering: pixelated; border-image: url(assets/rot/ui/btn_sub.png) 8 fill / 10px round stretch !important; }
+    .fixed.inset-0 > .sc-panel .map-btn--chg:not(:disabled) { border-image-source: url(assets/rot/ui/btn_go.png) !important; } .fixed.inset-0 > .sc-panel :is(.map-btn--all, .gp-btn):not(:disabled) { border-image-source: url(assets/rot/ui/btn_win.png) !important; } .fixed.inset-0 > :is(.sc-panel, .px-frame) :is(.map-btn, .gp-btn, .gx-sbt):is(:disabled, .is-off) { border-image-source: url(assets/rot/ui/btn_off.png) !important; color: #cbd5e1; }
+    /* 게이지 · 수치 칸 */
+    .fixed.inset-0 > .sc-panel .gp-bar { border-image: url(assets/rot/ui/slot.png) 6 fill / 8px !important; }
+    .fixed.inset-0 > .sc-panel #modal-content .relative.mx-5 > .rounded-full.border { border-radius: 0; } /* 퀘스트 진행 줄: 바탕 · 테두리 색은 그대로(사용자 12-28), 모서리만 */
+    .fixed.inset-0 > .sc-panel .q-gauge-fill { border-radius: 0 !important; background: url(assets/rot/ui/gauge.png) 0 0 / 8px 100% !important; }
+    .fixed.inset-0 > .sc-panel .map-card__pg { border-radius: 0; background: #060914; } .fixed.inset-0 > .sc-panel .map-card__pg > i { border-radius: 0; }
+    /* 작은 표 · 이름표: 모서리만 각지게(색 그대로) */
+    .fixed.inset-0 > .sc-panel :is(.bx-star, .gb-tag, .gb-slide, .gb-dot, .adj-slotc, .map-card__num, .map-card__eq, .map-pop__board, .map-pop__stamp, .q-stamp, .q-att-week, .rank-podium__base, .grid > button > span.absolute, span.rounded-md.border, .border-dashed.w-10, .adj-gdot, span.w-1\.5.h-1\.5, .bx-bar, .bx-bar > i, .gb-own, .adj-dart, .adj-eff, .br-box, .br-u, #buy-preview-cv) { border-radius: 0 !important; }
+    .fixed.inset-0 > .sc-panel .map-pop__stamp { border-color: transparent; background: none; border-image: url(assets/rot/ui/cell_on.png) 6 fill / 12px; }
+    .fixed.inset-0 > .sc-panel .rank-podium__base { box-shadow: inset 0 3px 0 rgba(255, 255, 255, .45), inset 0 -3px 0 rgba(0, 0, 0, .3) !important; }
+    /* 업적 달성 줄: 13줄이 한꺼번에 밝지 않게 테두리만 낮춘 초록 */
+    :is(#z1#z2, .fixed.inset-0 > .sc-panel) .grid > div.text-xs[class*="border-emerald"] { border-image: none !important; background: #08231f !important; box-shadow: inset 0 0 0 2px #1f7a55 !important; clip-path: polygon(2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px), 0 2px, 2px 2px); }
+    /* 지금 고른 맵 · 내 순위: 밝은 테 한 겹 더 / 28일째: 금 한 겹 더 */
+    :is(#z1#z2, .fixed.inset-0 > .sc-panel) :is(.map-card.is-sel, .rank-row.is-me, .grid > div[class*="border-cyan"]) { box-shadow: 0 0 0 2px #22d3ee !important; } :is(#z1#z2, .fixed.inset-0 > .sc-panel) .q-att.is-28 { box-shadow: 0 0 0 2px #facc15 !important; }
+    /* 누르는 자리 44: 보이는 크기 그대로, 옆 버튼과 겹치지 않는 데까지 */
+    .preset-row > button { position: relative; overflow: clip !important; overflow-clip-margin: 7px; } .gx-sbt { position: relative; }
+    #gacha-modal button[onclick="openGachaOdds()"] { position: relative; } #gacha-modal button[onclick="openGachaOdds()"]::after { content: ""; position: absolute; inset: -7px -4px; }
+    .preset-row > button::after { content: ""; position: absolute; inset: -7px -1px; } .q-chest::after { content: ""; position: absolute; inset: -3px; } .gx-sbt::after { content: ""; position: absolute; inset: -4px -3px; } #game-modal #modal-head-act .sc-btn::after { inset: -6px -1px -2px; }
   </style>
 </head>
 <body class="flex flex-col w-full overflow-hidden">
@@ -26514,8 +26624,8 @@
       // 12-16 UI 알림: 가로 812 탭 접힘 · 방 정보 상자 펼침 때 아래가 버튼 줄 뒤로 들어감 → 상자 높이를 버튼 줄 위 끝 안으로 제한(넘치면 상자 안 스크롤)
       if (ph) {
         const dk = document.getElementById("hud-dock"), dr = drawerUp ? { top: visB } : dk && dk.getClientRects().length ? dk.getBoundingClientRect() : null;
-        if (phOpen && dr && vis(ph)) { const pr = ph.getBoundingClientRect(), room = Math.floor(dr.top - actH - pr.top - 4); put(ph, "maxHeight", room > 60 ? room + "px" : ""); if (ph.style.overflowY !== "auto") ph.style.overflowY = "auto"; } // 내용보다 크면 영향 없음
-        else if (ph.style.maxHeight) put(ph, "maxHeight", "");
+        if (phOpen && dr && vis(ph)) { const pr = ph.getBoundingClientRect(), room = Math.floor(dr.top - actH - pr.top - 4); put(ph, "maxHeight", room > 60 ? room + "px" : ""); const fit = drawerUp && room < 280; if (ph.classList.contains("is-fit") !== fit) ph.classList.toggle("is-fit", fit); if (fit) { const ls = document.getElementById("party-members-list"), v = Math.max(56, room - (ph.scrollHeight - ls.offsetHeight)) + "px"; if (ph.style.getPropertyValue("--ph-list") !== v) ph.style.setProperty("--ph-list", v); } if (ph.style.overflowY !== "auto") ph.style.overflowY = "auto"; } // 내용보다 크면 영향 없음
+        else { if (ph.style.maxHeight) put(ph, "maxHeight", ""); ph.classList.remove("is-fit"); }
       }
       // 12-22 현상수배 버튼: 방 패널 오른쪽 옆(방 밖 = 왼쪽 위 그 자리) · 오른쪽 버튼열과 겹치면 방 패널 아래. 맵 여백(topPad)은 바꾸지 않는다
       const bt = document.getElementById("btn-bounty"), gb = document.getElementById("btn-gear"), g1 = vis(gb) ? gb : bt; // 수정구가 먼저, 포스터는 그 오른쪽
@@ -26582,6 +26692,7 @@
         if (!(isPortrait && selPlace.i === "tl" && sel.classList.contains("is-cmd"))) put(sel, "bottom", by);
         // 기획 12-12: 세로는 선택 창을 맵 틀이 아니라 전장 폭 기준으로(왼쪽 8px ~ 확대/축소 버튼 칸 앞 8px) → 버튼 문구가 덜 접힌다
         if (isPortrait) { const zl = zc && zc.offsetWidth ? fr.left + parseFloat(zc.style.left || "0") : host.right; put(sel, "left", (ins || HUD_M) - gutterL); put(sel, "right", (ins ? Math.round(fr.right - host.right + ins) : Math.max(HUD_M, fr.right - zl + HUD_M)) + "px"); put(sel, "maxWidth", "none"); }
+        else if (selLine()) placeSelLine(sel, { fr, host, put, vis, zc, ph });
         else { placeSelLandscape(sel, { fr, host, gutterL, by, put, vis, avoid: [ph, bt, bb, zp, zc, document.body.classList.contains("hud-buffs-out") ? buffs : null] }); }
         if (isPortrait) placeSelPortrait(sel, { fr, y, by, put, vis, avoid: [zc, bt] });
         // 12-15 기획: 세로 + 상대 유닛 · 지휘관 읽기 전용 = 전장 맨 아래에 좌우 끝까지 붙인 얇은 띠(대상 그림을 덜 가리게)
@@ -26742,6 +26853,25 @@
       if (typeof layoutStageHud === "function") try { layoutStageHud(); } catch (e) {}
     }
     const SEL_COMPACT_STAGE_W = 560;
+    // 선택 창 한 줄: 세로 전체 · 휴대폰 가로(높이 500 미만)에서 하단 탭을 연 동안
+    const selLine = () => isPortrait || (innerHeight < 500 && !state.consoleCollapsed && !document.documentElement.classList.contains("is-watch"));
+    let selLineMw = 0;
+    function syncSelLine() {
+      const on = !isPortrait && selLine();
+      if (document.body.classList.contains("sel-line") === on) return;
+      document.body.classList.toggle("sel-line", on); selFitKey = ""; const b = document.getElementById("selection-info"); if (b && !b.classList.contains("hidden")) updateSelectionUI();
+    }
+    function placeSelLine(sel, { fr, host, put, vis, zc, ph }) { // 오른쪽 끝 = 확대 버튼 앞. 빈 띠가 220px보다 좁을 때만 맵 위까지 쓴다
+      const x1 = zc && zc.offsetWidth ? zc.getBoundingClientRect().left - 6 : host.right - HUD_M, gap = Math.floor(x1 - fr.right - 6), h = 38;
+      selLineMw = gap >= 220 ? gap : Math.floor(x1 - (vis(ph) ? ph.getBoundingClientRect().right + 6 : host.left + HUD_M));
+      if (sel.classList.contains("is-gutter")) sel.classList.remove("is-gutter");
+      put(sel, "top", ""); put(sel, "bottom", Math.max(2, Math.floor((fr.height - h) / 2))); put(sel, "left", "auto"); put(sel, "right", Math.round(fr.right - x1) + "px"); put(sel, "maxWidth", "");
+      selPlace.i = "br"; selPlace.key = "";
+      const d = document.getElementById("sel-detail");
+      if (!vis(sel) || !sel.classList.contains("is-open") || !d) return;
+      const b = sel.getBoundingClientRect(), up = d.offsetHeight + 7 <= b.top, set = (k, v) => { if (sel.style.getPropertyValue(k) !== v) sel.style.setProperty(k, v); };
+      set("--sel-dr", Math.round(Math.max(8, Math.min(innerWidth - b.right, innerWidth - d.offsetWidth - 8))) + "px"); set("--sel-db", up ? Math.round(innerHeight - b.top + 3) + "px" : "auto"); set("--sel-dt", up ? "auto" : Math.round(b.bottom + 3) + "px");
+    }
     // 기획 12-12: 버튼 문구가 길면(「+112강 파티 보스 존으로」 · 외국어) 줄바꿈 대신 버튼 축소(sel-tight) → 그래도 넘치면 버튼 줄 2줄. 문구 잘림 없음
     //  문구 · 폭이 바뀔 때만 잰다(매 프레임 측정 금지)
     let selFitKey = "";
@@ -26751,30 +26881,31 @@
       const row = box.querySelector(".sel-info__actions");
       if (!row) return;
       const btns = [...row.children].filter((b) => !b.classList.contains("hidden"));
-      const key = btns.map((b) => b.textContent.replace(/\d+%/, "%")).join("|") + (isPortrait ? document.getElementById("sel-summary").textContent + document.getElementById("sel-enh-rate").textContent.length : "") + "#" + Math.round(box.parentElement.getBoundingClientRect().width) + box.className + box.style.left + box.style.right;
+      const key = btns.map((b) => b.textContent.replace(/\d+%/, "%")).join("|") + (selLine() ? document.getElementById("sel-summary").textContent + document.getElementById("sel-enh-rate").textContent.length : "") + "#" + Math.round(box.parentElement.getBoundingClientRect().width) + box.className + box.style.left + box.style.right + (isPortrait ? "" : selLineMw);
       if (key === selFitKey) return;
       box.classList.remove("sel-tight", "sel-wrap");
-      if (isPortrait) { // 세로 한 줄: 쓸 수 있는 폭 안에서 글자가 잘리지 않을 때까지
-        const mw = Math.floor(box.parentElement.getBoundingClientRect().width - (parseFloat(box.style.left) || 8) - (parseFloat(box.style.right) || 8)) + "px", tx = box.querySelector(".sel-info__text"), sm = document.getElementById("sel-summary"), db = document.getElementById("btn-sel-detail"), xb = document.getElementById("btn-sel-clear");
+      if (selLine()) { // 세로 한 줄: 쓸 수 있는 폭 안에서 글자가 잘리지 않을 때까지
+        const mw = !isPortrait ? selLineMw + "px" : Math.floor(box.parentElement.getBoundingClientRect().width - (parseFloat(box.style.left) || 8) - (parseFloat(box.style.right) || 8)) + "px", tx = box.querySelector(".sel-info__text"), sm = document.getElementById("sel-summary"), db = document.getElementById("btn-sel-detail"), xb = document.getElementById("btn-sel-clear");
         if (box.style.getPropertyValue("--sel-mw") !== mw) box.style.setProperty("--sel-mw", mw);
         const cut = () => sm.scrollWidth > sm.clientWidth + 1 || db.getBoundingClientRect().right > tx.getBoundingClientRect().right + 1 || (btns.length && btns[btns.length - 1].getBoundingClientRect().right > xb.getBoundingClientRect().left - 2);
         for (const c of ["sel-tight", "sel-wrap"]) if (cut()) box.classList.add(c);
-        selFitKey = btns.map((b) => b.textContent.replace(/\d+%/, "%")).join("|") + (isPortrait ? document.getElementById("sel-summary").textContent + document.getElementById("sel-enh-rate").textContent.length : "") + "#" + Math.round(box.parentElement.getBoundingClientRect().width) + box.className + box.style.left + box.style.right;
+        selFitKey = btns.map((b) => b.textContent.replace(/\d+%/, "%")).join("|") + (selLine() ? document.getElementById("sel-summary").textContent + document.getElementById("sel-enh-rate").textContent.length : "") + "#" + Math.round(box.parentElement.getBoundingClientRect().width) + box.className + box.style.left + box.style.right + (isPortrait ? "" : selLineMw);
         if (!fitSelActions.again) { fitSelActions.again = true; setTimeout(() => { selFitKey = ""; fitSelActions(); fitSelActions.again = false; }, 120); }
         return;
       }
       const over = () => row.scrollWidth > row.clientWidth + 1 || new Set(btns.map((b) => b.offsetTop)).size > 1 || btns.some((b) => b.scrollWidth > b.clientWidth + 1);
       if (btns.length && over()) box.classList.add("sel-tight");
       if (btns.some((b) => b.scrollWidth > b.clientWidth + 1)) box.classList.add("sel-wrap");
-      selFitKey = btns.map((b) => b.textContent.replace(/\d+%/, "%")).join("|") + (isPortrait ? document.getElementById("sel-summary").textContent + document.getElementById("sel-enh-rate").textContent.length : "") + "#" + Math.round(box.parentElement.getBoundingClientRect().width) + box.className + box.style.left + box.style.right;
+      selFitKey = btns.map((b) => b.textContent.replace(/\d+%/, "%")).join("|") + (selLine() ? document.getElementById("sel-summary").textContent + document.getElementById("sel-enh-rate").textContent.length : "") + "#" + Math.round(box.parentElement.getBoundingClientRect().width) + box.className + box.style.left + box.style.right + (isPortrait ? "" : selLineMw);
       if (!fitSelActions.again) { fitSelActions.again = true; setTimeout(() => { selFitKey = ""; fitSelActions(); fitSelActions.again = false; }, 120); } // 첫 표시 직후 배치가 덜 끝난 측정을 한 번 더 잰다
     }
     let cameraPlaced = false; // 처음 한 번 · 화면 회전 때 전체 보기로
     function resizeCanvas() {
       if (drawLay && !syncDrawerLift.busy) { syncDrawerLift.busy = true; try { syncDrawerLift(); } finally { syncDrawerLift.busy = false; } }
+      syncSelLine();
       // 가로에서 맵이 좁으면(창 모드 등) 선택 창 압축: 수치 요약·「선택 유닛」 앞말 숨김
       const selBox = document.getElementById("selection-info");
-      if (selBox && selBox.parentElement) selBox.classList.toggle("is-compact", !isPortrait && selBox.parentElement.getBoundingClientRect().width < SEL_COMPACT_STAGE_W);
+      if (selBox && selBox.parentElement) selBox.classList.toggle("is-compact", !selLine() && selBox.parentElement.getBoundingClientRect().width < SEL_COMPACT_STAGE_W);
       fitSelActions();
       const containerRect = stageContainer ? stageContainer.getBoundingClientRect() : canvas.parentElement.getBoundingClientRect();
       const availW = Math.max(90, containerRect.width);
@@ -27441,16 +27572,19 @@
     function syncHudResTight() {
       const res = document.getElementById("hud-resources"), bd = document.body;
       if (!res) return;
-      const was = bd.classList.contains("hud-res-tight");
-      bd.classList.remove("hud-res-tight");
+      const st = () => bd.classList.contains("hud-res-tight2") ? 2 : bd.classList.contains("hud-res-tight") ? 1 : 0, was = st();
+      bd.classList.remove("hud-res-tight", "hud-res-tight2");
       let over = false;
       if (!isPortrait) { // justify-end라 왼쪽으로 넘친 폭은 scrollWidth에 안 잡힘 → 칩 폭 합으로 판정
-        const gap = parseFloat(getComputedStyle(res).columnGap) || 0; let need = 0, n = 0;
-        for (const c of res.children) { if (!c.offsetWidth || getComputedStyle(c).position === "absolute") continue; need += c.offsetWidth; n++; }
-        over = need + gap * Math.max(0, n - 1) > res.clientWidth + 1;
+        const cut = () => {
+          const gap = parseFloat(getComputedStyle(res).columnGap) || 0; let need = 0, n = 0;
+          for (const c of res.children) { if (!c.offsetWidth || getComputedStyle(c).position === "absolute") continue; need += c.offsetWidth; n++; }
+          return need + gap * Math.max(0, n - 1) > res.clientWidth + 1;
+        };
+        over = cut();
+        if (over) { bd.classList.add("hud-res-tight"); if (cut()) bd.classList.add("hud-res-tight2"); }
       }
-      if (over) bd.classList.add("hud-res-tight");
-      if (over !== was) syncHudBuffsOut();
+      if (st() !== was) syncHudBuffsOut();
     }
     try { // 골드 · DPS 숫자가 길어져 칩 폭이 바뀔 때마다
       const ro3 = new ResizeObserver(() => syncHudResTight()); const res = document.getElementById("hud-resources");
@@ -27583,7 +27717,7 @@
       const gap = parseFloat(getComputedStyle(res).columnGap) || 8;
       const room = res.clientWidth;
       const out = document.body.classList.contains("hud-buffs-out");
-      const fits = need + gap * n + buffs.scrollWidth + (out ? 8 : 0) <= room;
+      const fits = !document.body.classList.contains("hud-res-tight2") && need + gap * n + buffs.scrollWidth + (out ? 8 : 0) <= room;
       if (fits === out) document.body.classList.toggle("hud-buffs-out", !fits);
     }
     function syncOrientationUI() {
@@ -29124,6 +29258,7 @@
       if (d) d.classList.toggle("hidden", !selDetailOpen);
       document.getElementById("selection-info").classList.toggle("is-open", selDetailOpen);
       if (b) { b.setAttribute("aria-expanded", selDetailOpen ? "true" : "false"); b.classList.toggle("is-open", selDetailOpen); }
+      if (!isPortrait && selLine()) layoutStageHud();
     };
     let fixedRatesOpen = false;
     window.toggleFixedRates = function () {
@@ -29132,7 +29267,7 @@
       document.querySelector(".buff-info-btn")?.setAttribute("aria-expanded", String(fixedRatesOpen));
     };
     function selLineVal(t) { // 세로 한 줄(지휘관 · 부관 · 상대): 이름 옆 대표 값 하나
-      if (!isPortrait) return;
+      if (!selLine()) return;
       const re = document.getElementById("sel-enh-rate"); setText(re, t); re.classList.remove("hidden", "text-rose-300", "text-emerald-300"); re.classList.add("text-amber-300");
     }
     function updateSelectionUI() {
@@ -29194,11 +29329,11 @@
           ? `${unitLabel(strongestUnit.tier)}${selected.length > 1 ? ` ×${selected.length}` : ""}`
           : L10N_LANG === "ko" ? `${selected.length}기 · 최고 ${unitLabel(strongestUnit.tier)}` : `×${selected.length} · ${tk("unit.top", { unit: unitLabel(strongestUnit.tier) })}`;
         const sumS = oneTier ? `${tierTag(strongestUnit.tier)}${selected.length > 1 ? ` ×${selected.length}` : ""}` : L10N_LANG === "ko" ? `${selected.length}기` : `×${selected.length}`; // 세로 한 줄
-        setHtmlIfChanged(document.getElementById("sel-summary"), escapeHtml(isPortrait ? sumS : sumL)); // 12-18: setText → setHtmlIfChanged(지휘관 · 상대 패널과 같은 교체 기록을 써야 전환 때 제목이 바뀐다)
+        setHtmlIfChanged(document.getElementById("sel-summary"), escapeHtml(selLine() ? sumS : sumL)); // 12-18: setText → setHtmlIfChanged(지휘관 · 상대 패널과 같은 교체 기록을 써야 전환 때 제목이 바뀐다)
         selStats = `<span class="whitespace-nowrap text-amber-300">${tk("unitPanel.atk")} ${formatNum(effAtk)}</span> · ` +
           `<span class="whitespace-nowrap text-cyan-300">${tk("unitPanel.spd")} ${effAspd.toFixed(2)}/s</span> · ` +
           `<span class="whitespace-nowrap text-rose-300">${tk("unitPanel.dps")} ${formatNum(unitDPS)}</span>`;
-        if (isPortrait) selMore.push(`<b class="text-emerald-300">${escapeHtml(sumL)}</b>`);
+        if (selLine()) selMore.push(`<b class="text-emerald-300">${escapeHtml(sumL)}</b>`);
         else setHtmlIfChanged(document.getElementById("sel-detail"), selStats);
       }
       // 강화 버튼 옆 최종 확률(지시서 08 §2): 단계 1종 = 「성공 n%」, 여러 단계 = 「n%~m%」
@@ -29214,8 +29349,8 @@
           const cost = selected.filter((u) => !u.inZone && u.tier < MAX_UNIT_TIER).reduce((a, u) => a + getEnhanceCostPaid(u.tier), 0);
           const costTxt = ` · ${tk("sel.cost", { g: formatNum(cost) })}`;
           const rt = one ? fmtTierRate(one) : lo === hi ? fmtEnhanceRate(lo) : `${fmtEnhanceRate(lo)}~${fmtEnhanceRate(hi)}`, rtL = (one || lo === hi ? tk("sel.success", { p: rt }) : rt) + costTxt;
-          setText(rateEl, isPortrait ? rt : rtL); if (isPortrait && !one && lo !== hi) toggleHidden(rateEl, true); // 세로: 여러 강을 섞어 고르면 확률 범위는 펼친 칸에만 보인다
-          if (isPortrait) selMore.push(escapeHtml(rtL));
+          setText(rateEl, selLine() ? rt : rtL); if (selLine() && !one && lo !== hi) toggleHidden(rateEl, true); // 세로: 여러 강을 섞어 고르면 확률 범위는 펼친 칸에만 보인다
+          if (selLine()) selMore.push(escapeHtml(rtL));
           rateEl.classList.toggle("text-rose-300", state.gold < cost);
           rateEl.classList.toggle("text-amber-300", state.gold >= cost);
         }
@@ -29225,7 +29360,7 @@
       if (zBtn) {
         const zb = zoneSelBest();
         toggleHidden(zBtn, !zb);
-        if (zb) { setText(zBtn, isPortrait ? tk("zoneCard.party") : tk("zone.sel_btn", { n: zb.tier })); zBtn.setAttribute("aria-label", tk("zone.sel_btn", { n: zb.tier })); zBtn.title = tk("zone.sel_tip"); }
+        if (zb) { setText(zBtn, selLine() ? tk("zoneCard.party") : tk("zone.sel_btn", { n: zb.tier })); zBtn.setAttribute("aria-label", tk("zone.sel_btn", { n: zb.tier })); zBtn.title = tk("zone.sel_tip"); }
       }
       // 선택 유닛 중 판매 가능(MASTERY_MIN_SELL_TIER강 이상, 존 제외)이 있으면 판매 버튼(사용자 2026-12-03)
       const sellBtn = document.getElementById("btn-sell-selected");
@@ -29252,10 +29387,10 @@
             put({ "sel-long": ko ? "선택 유닛 " : "", "sp-a": `${tk("purify.tab")} (${ko ? "" : "×"}`, "sp-n": n.toLocaleString(), "sp-all": n < sellAll.length ? ` / ${sellAll.length.toLocaleString()}` : "", "sp-m": `${ko ? "기" : ""}${ms ? ` · ${purifyMsLabel()} ` : ""}`, "sp-x": ms ? `+${purifyNum(V.exp)}` : "", "sp-b": ` · ${tk("purify.cost")} ${formatNum(V.cost)} G)` });
           }
           sellBtn.classList.toggle("opacity-60", !n || !!V.poor);
-          if (isPortrait) { selMore.push(escapeHtml(sellBtn.querySelector("[data-pt]").textContent) + (sp && !sp.classList.contains("hidden") ? " " + CRYSTAL_GRADES.filter((cg) => V.cry[cg.id] > 0).map((cg) => `<span class="inline-flex items-center gap-0.5 align-middle">${crystalIconSvg(cg.id, 11)}<b class="text-cyan-200">+${formatNum(V.cry[cg.id])}</b></span>`).join(" · ") : "")); }
+          if (selLine()) { selMore.push(escapeHtml(sellBtn.querySelector("[data-pt]").textContent) + (sp && !sp.classList.contains("hidden") ? " " + CRYSTAL_GRADES.filter((cg) => V.cry[cg.id] > 0).map((cg) => `<span class="inline-flex items-center gap-0.5 align-middle">${crystalIconSvg(cg.id, 11)}<b class="text-cyan-200">+${formatNum(V.cry[cg.id])}</b></span>`).join(" · ") : "")); }
         }
       }
-      if (isPortrait && selStats) setHtmlIfChanged(document.getElementById("sel-detail"), [...selMore, selStats].map((x) => `<div>${x}</div>`).join(""));
+      if (selLine() && selStats) setHtmlIfChanged(document.getElementById("sel-detail"), [...selMore, selStats].map((x) => `<div>${x}</div>`).join(""));
       fitSelActions();
     }
 
@@ -36399,7 +36534,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-28.341";
+    const BUILD_ID = "2026-12-28.342";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
