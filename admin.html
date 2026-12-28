@@ -176,7 +176,7 @@
           <div class="text-sm font-bold text-amber-300">이상치 표시</div>
           <span id="rf-count" class="text-xs text-slate-400"></span>
         </div>
-        <div class="text-xs text-slate-400">성장이 기준보다 빠른 계정입니다. 표시만 하고 랭킹에서는 빼지 않습니다. 빼려면 「제외」를 누르세요.</div>
+        <div class="text-xs text-slate-400">성장이 기준보다 빠른 계정입니다. 표시만 하고 랭킹에서는 빼지 않습니다. 빼려면 「제외」 버튼을 선택하십시오.</div>
         <div class="overflow-x-auto">
           <table class="w-full text-xs">
             <thead class="text-slate-400 border-b border-slate-700">
@@ -335,7 +335,7 @@
     <!-- 치트 의심(서버 Cli 12-17): users/{uid}.cheatFlags — 게임이 추가만 한다. 자동 정지 없음 · 처리는 GM 직접 -->
     <section id="tab-cheat" class="hidden panel p-4 space-y-3">
       <div class="flex flex-wrap items-center gap-2"><span class="text-sm font-bold text-cyan-300">치트 의심 기록</span><button id="btn-cheat-reload" class="btn bg-slate-700 text-slate-100">새로고침</button></div>
-      <div class="text-[11px] text-slate-400">게임이 남긴 의심 기록입니다(값 변조 · 속도 조작). 자동으로 정지하지 않습니다 — 확인 뒤 계정 DB 탭 · 랭킹 제외 탭에서 직접 처리하세요.</div>
+      <div class="text-[11px] text-slate-400">게임이 남긴 의심 기록입니다(값 변조 · 속도 조작). 자동으로 정지하지 않습니다 — 확인 뒤 계정 DB 탭 · 랭킹 제외 탭에서 직접 처리하십시오.</div>
       <div id="cheat-list"></div>
     </section>
 
@@ -674,7 +674,7 @@
         if (!Number.isFinite(amount) || amount <= 0) throw new Error(`수량이 올바르지 않습니다: ${REWARD_ITEM_DEFS[type]}`);
         items.push({ type, amount });
       }
-      if (!items.length) throw new Error("아이템을 1개 이상 넣으세요.");
+      if (!items.length) throw new Error("아이템을 1개 이상 추가하십시오.");
       return items;
     }
 
@@ -742,15 +742,60 @@
     function rotReady() {
       const list = window.RotFrame.list; $("btn-tab-rot").classList.toggle("hidden", !list.length);
       if (list.length && !$("rot-game").options.length) for (const g of list) $("rot-game").add(new Option(g.name.ko, g.id));
+      if ($("rot-game").options.length === list.length) for (const [id, w] of Object.entries(W7)) $("rot-game").add(new Option(`${w.name}(7일 이벤트)`, id));
       if (opsCur) renderOpsRot();
     }
+    // 7일 이벤트 「얼음성 보물창고」 · 「고대 유적 발굴」 해보기: 규칙 · 화면 · 상자 보상표는 게임과 같은 파일(assets/rot7/). 열쇠 300개로 시작하고 판은 이 화면 안에만 있다(지급 · 저장 · 서버 호출 없음)
+    const W7 = { w7ice: { name: "얼음성 보물창고", rules: "ice", files: ["gift_rules", "ice_rules", "ice"], text: ["rot7.ice.btn", "dummy.stage", ...Array.from({ length: 10 }, (_, i) => `rot7.ice.d${i + 1}`)] }, w7dig: { name: "고대 유적 발굴", rules: "dig", files: ["gift_rules", "dig_rules", "dig"], text: ["floor", "path_lamp", "path_pick", "fall", "firefly", ...Array.from({ length: 10 }, (_, i) => [`f${i + 1}`, `d${i + 1}`]).flat()].map((k) => "rot7.dig." + k) }, w7fish: { name: "구름바다 낚시", rules: "fish", files: ["gift_rules", "fish_rules", "fish"], text: ["pull", "r1", "r2", "r3", "pick_big", "pick_small", "school", "big", ...Array.from({ length: 10 }, (_, i) => [`s${i + 1}`, `d${i + 1}`]).flat()].map((k) => "rot7.fish." + k) } };
+    const W7_KEYS = 300, W7_GIFT = "CTRGMDP";
+    const w7Art = { credit: creditIconSvg, core: petCoreIconSvg, box: (s) => boxIconSvg("mystery", s), tCard: ROT_GIFT.tCard[1], tRune: ROT_GIFT.tRune[1], rCard: (s) => crTicketIconSvg({ kind: "card", rows: GACHA_GRADE_ROWS }, s), rRune: (s) => crTicketIconSvg({ kind: "rune", rows: GACHA_GRADE_ROWS }, s), buffGold: (s) => ticketIconSvg("#fbbf24", 10, s), C: creditIconSvg, T: ROT_GIFT.tCard[1], R: ROT_GIFT.tRune[1], G: (s) => ticketIconSvg("#fbbf24", 5, s), M: (s) => ticketIconSvg("#a78bfa", 5, s), D: (s) => ticketIconSvg("", 5, s), P: petCoreIconSvg };
+    const w7Src = {}, w7S = {}; let w7Turn = 0;
+    const w7Load = (id) => w7Src[id] || (w7Src[id] = Promise.all([fetch(OPS_LIVE_INDEX).then((r) => r.text()).then((h) => { // 글자는 게임 번역표에서 읽는다(관리자에 따로 적지 않음)
+      const o = {}; for (const k of W7[id].text) { const m = new RegExp(`"${k}":(\\{(?:"[^"]*":"[^"]*",?)+\\})`).exec(h); o[k] = JSON.parse(m[1]); } return o;
+    }), ...W7[id].files.map((f) => new Promise((yes, no) => { const s = document.createElement("script"); s.src = `assets/rot7/${f}.js?v=${Date.now()}`; s.onload = yes; s.onerror = no; document.head.appendChild(s); }))]).then((a) => a[0]).catch((e) => { delete w7Src[id]; throw e; }));
+    async function w7Open(fresh) {
+      const me = ++w7Turn, id = $("rot-game").value; let W; rotLog("불러오는 중"); try { W = await w7Load(id); } catch (e) { console.warn(e); rotLog("7일 이벤트 파일을 받지 못했습니다"); return; }
+      if (me !== w7Turn || $("rot-game").value !== id) return;
+      const K = window.RotWeek[W7[id].rules], Q = window.RotWeek.gift, lang = $("rot-lang").value, seed = rotSeed; if (fresh || !w7S[id] || w7S[id].seed !== seed) w7S[id] = { seed, S: K.fresh(seed) }; const S = w7S[id].S;
+      const left = () => W7_KEYS - S.n, say = (x) => rotLog(`${x ? x + " · " : ""}쓴 열쇠 ${S.n} · 연 상자 ${S.bx} / ${K.BOXES} · 도감 ${[...Array(10)].filter((_, i) => S.dx >> i & 1).length} / 10 · 덤 ${S.gt}`), seen = (c) => ({ icon: w7Art[c](24), amount: "1" });
+      const t = (k, v) => W[k][lang].replace(/\{(\w+)\}/g, (_, x) => v[x]), boxGain = (n) => (n ? Q.BOX[n - 1].map(([k, m]) => ({ icon: w7Art[k](24), amount: k === "buffGold" ? `${m}분` : String(m) })) : []), boxSay = (e) => say(e.end ? "상자 10개를 모두 열었습니다" : e.box ? `상자 ${e.box}` : ""), noKey = () => say("열쇠 모두 소모 · 「새 판」으로 다시 시작");
+      if (id === "w7dig") {
+        const view = () => ({ ...K.view(S, seed), keys: left() });
+        rotRun = window.RotDig.open($("rot-box"), {
+          t, view, onNoKey: noKey, onPick: (w) => K.choose(S, w),
+          onDig: (i) => { const e = left() > 0 ? K.dig(S, seed, i) : null; if (!e) return null; boxSay(e); return { ...(e.fall >= 0 ? { fall: e.fall } : {}), ...(e.box ? { last: e.last || view() } : {}), gain: boxGain(e.box), gifts: e.gifts.map(seen), dex: e.first }; }
+        });
+        say(); return;
+      }
+      if (id === "w7fish") {
+        rotRun = window.RotFish.open($("rot-box"), {
+          t, view: () => ({ ...K.view(S, seed), keys: left() }), onNoKey: noKey, onPick: (w) => K.choose(S, w),
+          onPull: (j) => { const e = left() > 0 ? K.pull(S, seed, ["perfect", "good", "miss"].indexOf(j) + 1) : null; if (!e) return null; boxSay(e); return { kg: e.kg, box: !!e.box, school: e.school, gain: boxGain(e.box), gifts: e.gifts.map(seen), dex: e.first ? [e.fish] : [] }; }
+        });
+        say(); return;
+      }
+      rotRun = window.RotIce.open($("rot-box"), {
+        lang, t,
+        view: () => { let made = 0; for (let i = 0; i < 10; i++) if (S.dx >> i & 1) made = i + 1; return { cells: Array.from({ length: 100 }, (_, i) => (K.isBox(S, i) ? 100 + K.need(S) : K.gift(S, i) ? 301 + W7_GIFT.indexOf(K.gift(S, i)) : K.lv(S, i) || -K.ice(S, i) || 0)), made, opened: S.bx, total: K.BOXES, keys: left() }; },
+        onDraw: () => { const a = left() > 0 ? K.draw(S, seed) : null; say(); return a && a.map((x) => [x.i, x.v]); },
+        onDrop: (from, to) => {
+          const e = K.move(S, from, to, seed); if (!e) return false;
+          const gain = boxGain(e.box); if (e.gift && e.gift.i < 0) gain.push(seen(e.gift.k));
+          boxSay(e); return { gain };
+        },
+        bonus: (v) => ({ icon: w7Art[W7_GIFT[v - 301]](48), amount: 1 }), onTake: (i) => { const c = K.take(S, i); say(); return !!c; }, onNoKey: noKey
+      });
+      say();
+    }
     function rotLog(t) { $("rot-log").textContent = t; }
-    function rotClose() { if (rotRun) rotRun.close(); rotRun = null; }
+    function rotClose() { w7Turn++; if (rotRun) rotRun.close(); rotRun = null; }
     function rotOpen(fresh) {
       if (!window.RotFrame || !window.RotFrame.list.length) return;
       if (fresh || !rotSeed) { rotSeed = `try-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`; rotSaved = null; }
       const w = $("rot-width").value; $("rot-box").style.width = w === "wide" ? "100%" : "min(375px,100%)";
       rotLog(""); rotClose();
+      const w7 = !!W7[$("rot-game").value]; for (const id of ["rot-day", "rot-clear", "rot-fail"]) $(id).disabled = w7;
+      if (w7) { w7Open(fresh); return; }
       rotRun = window.RotFrame.open($("rot-box"), {
         game: $("rot-game").value, seed: rotSeed, day: Number($("rot-day").value), lang: $("rot-lang").value, progress: rotSaved,
         onProgress: (p) => { rotSaved = p; },
@@ -933,7 +978,7 @@
     $("btn-rot-add").onclick = () => { const id = $("ops-rot-game").value; if (!id || opsRotG.length >= 16) return; opsRotG.push({ g: id, n: 4 }); renderOpsRot(); rotNote(); };
     // 저장은 최신 문서에서 다시 계산한다: make(지금 저장된 일정) → 새 일정(null = 지움)
     async function rotSave(title, make, note, ok) {
-      if (!opsRotG.length || opsRotG.some((x) => !rotEntry(`${x.g}:${x.n}`))) return say("ops-rot-out", "순서에 게임을 넣고 일수를 2 ~ 14일로 맞춰 주세요.", false);
+      if (!opsRotG.length || opsRotG.some((x) => !rotEntry(`${x.g}:${x.n}`))) return say("ops-rot-out", "순서에 게임을 넣고 일수를 2 ~ 14일로 설정하십시오.", false);
       const next = make(opsCur.rot);
       if (!(await dialog(title, `<div class="text-xs text-slate-300" style="white-space:normal">${note}${next ? `<br><br>${opsRotPlan(next, opsRotG.length + 1).map((x) => `${esc(rotName(x.g))} ${rotSpan(x)}`).join("<br>")}` : ""}</div>`, ok, "bg-emerald-700"))) return;
       try { await writeOps((o) => { const r = make(o.rot); if (r) o.rot = r; else delete o.rot; }); say("ops-rot-out", "✅ 저장했습니다."); }
@@ -1084,7 +1129,7 @@
       //   문의 문서는 새로 읽어 답변 기록을 잇는다(목록이 낡았을 수 있다). 반환: 갱신된 문의
       async function reply(db, id, textInput, adminUid, statusInput) {
         const text = String(textInput || "").trim().slice(0, 1000);
-        if (!text) throw new Error("답장 내용을 입력해 주세요");
+        if (!text) throw new Error("답장 내용을 입력하십시오.");
         const cur = await get(db, id);
         if (!cur) throw new Error("문의를 찾지 못했습니다");
         if (!cur.uid) throw new Error("보낼 계정이 없습니다");
@@ -1173,8 +1218,8 @@
     $("btn-cs-reply").onclick = async () => {
       const btn = $("btn-cs-reply");
       if (!csOpenId) return;
-      if (!$("cs-reply").value.trim()) { say("cs-msg", "답장 내용을 입력해 주세요.", false); return; }
-      if (!confirm("이 답장을 유저 우편으로 보낼까요?")) return;
+      if (!$("cs-reply").value.trim()) { say("cs-msg", "답장 내용을 입력하십시오.", false); return; }
+      if (!confirm("이 답장을 유저 우편으로 보내시겠습니까?")) return;
       btn.disabled = true;
       try {
         const r = await csApi.reply(db, csOpenId, $("cs-reply").value, csAdminUid(), $("cs-reply-status").value);
@@ -1234,7 +1279,7 @@
 
       // 등록(이미 있으면 사유 · 시각을 덮어쓴다). account = findAccount 의 결과
       async function add(db, account, reasonInput) {
-        if (!account || !account.uid) throw new Error("계정을 먼저 찾아 주세요");
+        if (!account || !account.uid) throw new Error("계정을 먼저 조회하십시오.");
         const reason = String(reasonInput || "").trim().slice(0, 200);
         await setDoc(doc(db, "rankExclude", account.uid), { loginId: account.loginId, nickname: account.nickname, reason, at: serverTimestamp() });
       }
@@ -1326,7 +1371,7 @@
       const b = e.target.closest("[data-rf-add]");
       const f = b && rankFlags[Number(b.dataset.rfAdd)];
       if (!f || !f.uid) return;
-      if (!confirm(`${f.loginId || f.nickname} 계정을 랭킹에서 제외할까요?`)) return;
+      if (!confirm(`${f.loginId || f.nickname} 계정을 랭킹에서 제외하시겠습니까?`)) return;
       b.disabled = true;
       try {
         await rankExApi.add(db, f, `이상치: ${f.text}`);
@@ -1347,7 +1392,7 @@
     $("btn-rx-add").onclick = async () => {
       const btn = $("btn-rx-add");
       const id = $("rx-id").value.trim();
-      if (!id) { say("rx-msg", "아이디를 입력해 주세요.", false); return; }
+      if (!id) { say("rx-msg", "아이디를 입력하십시오.", false); return; }
       btn.disabled = true;
       try {
         const acc = await rankExApi.findAccount(db, id, auth.currentUser && auth.currentUser.uid);
@@ -1363,7 +1408,7 @@
     $("rx-tbody").addEventListener("click", async (e) => {
       const b = e.target.closest("[data-rx-remove]");
       if (!b) return;
-      if (!confirm(`${b.dataset.rxId} 계정의 랭킹 제외를 해제할까요?`)) return;
+      if (!confirm(`${b.dataset.rxId} 계정의 랭킹 제외를 해제하시겠습니까?`)) return;
       b.disabled = true;
       try {
         await rankExApi.remove(db, b.dataset.rxRemove);
@@ -1426,9 +1471,9 @@
       }
       // 채팅 제한: kind = "h1" | "d1" | "forever" · account = { uid, loginId, nickname } · 이미 있으면 덮어쓴다(기간을 새로 센다)
       async function mute(db, account, kind, reasonInput, nowMs) {
-        if (!account || !account.uid) throw new Error("계정을 먼저 찾아 주세요");
+        if (!account || !account.uid) throw new Error("계정을 먼저 조회하십시오.");
         const k = CHAT_MUTE_KINDS[kind];
-        if (!k) throw new Error("기간을 골라 주세요");
+        if (!k) throw new Error("기간을 선택하십시오.");
         const until = k.ms > 0 ? Timestamp.fromMillis((nowMs || Date.now()) + k.ms) : null;
         await setDoc(doc(db, "chatMute", account.uid), { until, loginId: account.loginId || "", nickname: account.nickname || "", reason: String(reasonInput || "").trim().slice(0, 200), at: serverTimestamp() });
       }
@@ -1499,13 +1544,13 @@
       if (!r) return;
       try {
         if (del) {
-          if (!confirm(`「${r.n} : ${r.t}」 글을 삭제할까요?`)) return;
+          if (!confirm(`「${r.n} : ${r.t}」 글을 삭제하시겠습니까?`)) return;
           await chatApi.removeLine(db, r.id);
           await loadChat();
           say("gc-msg", "글을 삭제했습니다.", true);
         } else {
           const k = CHAT_MUTE_KINDS[mu.dataset.kind];
-          if (!confirm(`${r.n} 계정의 채팅을 제한할까요? (${k.label})`)) return;
+          if (!confirm(`${r.n} 계정의 채팅을 제한하시겠습니까? (${k.label})`)) return;
           await chatApi.mute(db, chatAccountOf(r), mu.dataset.kind, `글: ${r.t}`);
           await loadChat();
           say("gc-msg", `${r.n} 계정의 채팅을 제한했습니다(${k.label}).`, true);
@@ -1514,13 +1559,13 @@
     });
     $("gm-tbody").addEventListener("click", async (e) => {
       const b = e.target.closest("[data-gm-off]");
-      if (!b || !confirm("채팅 제한을 해제할까요?")) return;
+      if (!b || !confirm("채팅 제한을 해제하시겠습니까?")) return;
       try { await chatApi.unmute(db, b.dataset.gmOff); await loadChat(); say("gc-msg", "채팅 제한을 해제했습니다.", true); }
       catch (err) { say("gc-msg", `해제하지 못했습니다: ${err.message}`, false); }
     });
     $("btn-gm-add").onclick = async () => {
       const id = $("gm-id").value.trim();
-      if (!id) { say("gc-msg", "아이디를 입력해 주세요.", false); return; }
+      if (!id) { say("gc-msg", "아이디를 입력하십시오.", false); return; }
       try {
         const acc = await rankExApi.findAccount(db, id, null);
         if (!acc) { say("gc-msg", `「${id}」 계정을 찾지 못했습니다.`, false); return; }
@@ -1775,6 +1820,7 @@
         const k = m[1], v = Number(m[2]);
         if (edit) {
           const f = EDIT_FIELDS.find((x) => x[0] === k), paid = PAID_ITEMS.find((x) => x[0] === k);
+          const gd = /^god(\d+)$/.exec(k); if (gd && GOD_KO[gd[1]]) return `${GOD_KO[gd[1]]}의 여신 +${v} 지급`;
           return f ? `${f[1]} ${fmt(v)}` : paid ? `${paid[1]} ${v ? "지급" : "회수"}` : tok.trim();
         }
         const u = /^unit(\d+)$/.exec(k);
@@ -1785,7 +1831,7 @@
       const body = parts.map((x) => (x === "respec" ? "포인트 · 크리스탈 · 프리셋 다시 계산" : x)).join(" · ");
       return edit ? `관리자 편집 ${body}` : body;
     }
-    const PROG_COUNTER_LABEL = { enhM: "강화 시도(수동)", enhA: "강화 시도(자동)", buy: "구매(기)", sell: "정화(기)", box: "상자 개봉", roulette: "돌림판", shell: "구슬 찾기", supply: "보급", bounty: "현상수배", pboss: "개인 보스 처치", zboss: "파티 보스 처치", buffSec: "버프 가동", offSec: "오프라인 정산" };
+    const PROG_COUNTER_LABEL = { enhM: "강화 시도(수동)", enhA: "강화 시도(자동)", buy: "구매(기)", sell: "정화(기)", box: "상자 개봉", roulette: "돌림판", shell: "구슬 찾기", supply: "보급", bounty: "현상수배", choice: "갈림길", pboss: "개인 보스 처치", zboss: "파티 보스 처치", buffSec: "버프 가동", offSec: "오프라인 정산" };
     function progLogHtml(pl, name = "account") {
       progDetailExport = pl && typeof pl === "object" ? { pl, name } : null;
       if (!pl || typeof pl !== "object") return `<div class="mt-2 text-[11px] text-slate-500">진행 기록 없음(이 빌드 이후 접속 시 생성)</div>`;
@@ -1868,7 +1914,7 @@
     $("acc-tbody").addEventListener("change", (e) => { if (e.target.classList.contains("acc-check")) syncSelCount(); });
     $("btn-bulk-mail").onclick = () => {
       const uids = selectedUids();
-      if (!uids.length) return alert("지급할 계정을 체크하세요.");
+      if (!uids.length) return alert("지급할 계정을 선택하십시오.");
       openGrant(uids);
     };
     // 기존 단건 함수를 순차 호출 · 50건 단위 진행률
@@ -1887,7 +1933,7 @@
       const picked = selectedUids();
       const list = picked.filter((u) => u !== me).map((u) => accounts.find((a) => a.uid === u)).filter(Boolean);
       const selfOut = picked.length - picked.filter((u) => u !== me).length;
-      if (!list.length) return alert(selfOut ? "관리자 본인 계정은 대상에서 제외됩니다. 다른 계정을 체크하세요." : `${label}할 계정을 체크하세요.`);
+      if (!list.length) return alert(selfOut ? "관리자 본인 계정은 대상에서 제외됩니다. 다른 계정을 선택하십시오." : `${label}할 계정을 선택하십시오.`);
       const top = list.slice(0, 5).map((a) => `<li>${esc(a.nickname)} <span class="text-slate-500">(${esc(a.loginId)})</span></li>`).join("");
       const desc = kind === "reset" ? "게임 진행 데이터를 처음 상태로 되돌립니다." : "게임 데이터와 닉네임 점유를 삭제합니다. 로그인 계정은 Firebase 콘솔에서 따로 지워야 합니다.";
       const st = { hard: false };
@@ -1899,7 +1945,7 @@
       if (kind === "reset") { wireHardToggle(st); $("dlg-ok").textContent = "다음"; $("hard-reset").addEventListener("change", () => { $("dlg-ok").textContent = "다음"; }); }
       if (!(await p1)) return;
       const label2 = st.hard ? "하드 초기화" : label;
-      const step2 = `<div class="text-xs ${st.hard ? "text-rose-300 font-bold" : ""}">${st.hard ? `하드 초기화 — ${HARD_RESET_ITEMS.join(" · ")}<br/>` : ""}실행하려면 대상 수 <b class="text-rose-300">${list.length}</b> 을(를) 입력하세요.</div><input id="bulk-confirm-n" class="inp w-full" inputmode="numeric" autocomplete="off" />`;
+      const step2 = `<div class="text-xs ${st.hard ? "text-rose-300 font-bold" : ""}">${st.hard ? `하드 초기화 — ${HARD_RESET_ITEMS.join(" · ")}<br/>` : ""}실행하려면 대상 수 <b class="text-rose-300">${list.length}</b> 을(를) 입력하십시오.</div><input id="bulk-confirm-n" class="inp w-full" inputmode="numeric" autocomplete="off" />`;
       if (!(await dialog(`선택 계정 ${label2} (2/2)`, step2, label2, kind === "reset" && !st.hard ? "bg-amber-600" : "bg-rose-700"))) return;
       if ($("bulk-confirm-n").value.trim() !== String(list.length)) return alert("입력한 수가 대상 수와 다릅니다. 실행하지 않았습니다.");
       if (!(await envGuard(list.length, `선택 계정 ${label2}`))) return;
@@ -1948,11 +1994,15 @@
       ["danLevel", "단수", (s) => s.sca.danLevel, (s, v) => { s.sca.danLevel = Math.max(0, Math.floor(v)); s.sca.danExp = 0; }],
       ["danPoints", "단수 포인트(미사용)", (s) => s.sca.danPoints, (s, v) => { s.sca.danPoints = Math.max(0, Math.floor(v)); }],
       ["masteryLevel", "숙련도 레벨", (s) => s.sca.masteryLevel, (s, v) => { s.sca.masteryLevel = Math.max(1, Math.floor(v)); s.sca.masteryExp = 0; }],
-      ["masteryPoints", "숙련 포인트(미사용)", (s) => s.sca.masteryPoints, (s, v) => { s.sca.masteryPoints = Math.max(0, Math.floor(v)); }]
+      ["masteryPoints", "숙련 포인트(미사용)", (s) => s.sca.masteryPoints, (s, v) => { s.sca.masteryPoints = Math.max(0, Math.floor(v)); }],
+      ["glow", "찬란한 광채", (s) => s.sca.glow || 0, (s, v) => { s.sca.glow = Math.max(0, Math.floor(v)); if (!s.sca.glow) delete s.sca.glow; }]
     ];
+    // 지시서 74 여신: 유닛 = tier 112 + god(1~12) + gl(0~20) · 이름 차례는 게임 GOD_SHORT와 같다
+    const GOD_KO = ["", "태양", "달빛", "별빛", "폭풍", "불꽃", "서리", "영광", "수호", "황금", "천둥", "지혜", "계절"];
+    const godListText = (save) => (Array.isArray(save && save.units) ? save.units : []).filter((u) => u && GOD_KO[u.god]).sort((a, b) => a.god - b.god || numOr(b.gl, 0) - numOr(a.gl, 0)).map((u) => `${GOD_KO[u.god]} +${numOr(u.gl, 0)}`).join(" · ") || "없음";
 
     // 지시서 27-2: 최근 획득 50건(상자 · 티켓 · 펫 코어 · 크리스탈 1회 1만 개 이상) — 게임이 save.sca.gainLog 에 남긴다. 읽기 전용
-    const GAIN_SRC_LABEL = { hunt: "사냥(허수아비)", pboss: "개인 보스", zone: "파티 보스 존", supply: "보급 투하", bounty: "현상수배", roulette: "돌림판", shell: "구슬 찾기", quest: "퀘스트", attend: "출석", daily: "일일 퀘스트 3/3", mail: "우편(관리자 지급 포함)", coupon: "쿠폰", admin: "관리자", gacha: "뽑기", daily_boss: "일일 보스", rot: "로테이션 이벤트", sell: "유닛 정화", shop: "상점 구매", crystalReset: "크리스탈 스탯 초기화", presetSlot: "프리셋 칸 열기", pbCharge: "개인 보스 칸 충전" }; // 12-16 크레딧 사유 2개(.239) — 장부 ① 표에서도 이 이름을 쓴다
+    const GAIN_SRC_LABEL = { hunt: "사냥(허수아비)", pboss: "개인 보스", zone: "파티 보스 존", supply: "보급 투하", bounty: "현상수배", roulette: "돌림판", shell: "구슬 찾기", quest: "퀘스트", attend: "출석", daily: "일일 퀘스트 3/3", mail: "우편(관리자 지급 포함)", coupon: "쿠폰", admin: "관리자", gacha: "뽑기", daily_boss: "일일 보스", rot: "로테이션 이벤트", rot7: "7일 이벤트", sell: "유닛 정화", shop: "상점 구매", crystalReset: "크리스탈 스탯 초기화", presetSlot: "프리셋 칸 열기", pbCharge: "개인 보스 칸 충전" }; // 12-16 크레딧 사유 2개(.239) — 장부 ① 표에서도 이 이름을 쓴다
     function gainSrcText(src) {
       const [k, v] = String(src || "").split(":");
       const unit = k === "zone" ? "Lv." : "";
@@ -1982,8 +2032,8 @@
     //   sca.crSum = { in: { 사유: 합 }, out: { 사유: 합 } } · 총합 = crIn · crOut
     //   ★ 사유 키 · 100줄 상한은 게임 index.html(CR_IN_KEYS · CR_OUT_KEYS · CR_BOTH_KEYS · CR_LOG_MAX)과 같아야 한다 — 게임이 바꾸면 같이 바꿀 것
     const CR_LOG_MAX = 100;
-    const CR_REASON_LABEL = { quest_d: "일일 퀘스트", quest_w: "주간 퀘스트", quest_m: "월간 퀘스트", quest_mail: "퀘스트 우편", attend: "출석", coupon: "쿠폰", choice: "선택 보상", shell: "구슬 찾기", zboss: "파티 보스", mail: "우편(관리자 지급 포함)", sub_daily: "월정액 일일", daily_boss: "일일 보스", cs_reply: "문의 답변", rot: "로테이션 이벤트", rotRefund: "로테이션 환불", reward: "기타 보상",
-      shop: "상점 구매", gacha: "뽑기", statReset: "스탯 초기화", crystalReset: "크리스탈 스탯 초기화", presetSlot: "프리셋 칸 열기", nick: "닉네임 변경", pbCharge: "개인 보스 칸 충전",
+    const CR_REASON_LABEL = { quest_d: "일일 퀘스트", quest_w: "주간 퀘스트", quest_m: "월간 퀘스트", quest_mail: "퀘스트 우편", attend: "출석", coupon: "쿠폰", choice: "선택 보상", shell: "구슬 찾기", zboss: "파티 보스", mail: "우편(관리자 지급 포함)", sub_daily: "월정액 일일", daily_boss: "일일 보스", cs_reply: "문의 답변", rot: "로테이션 이벤트", rot7: "7일 이벤트", rotRefund: "로테이션 환불", reward: "기타 보상",
+      god_descend: "여신 강림", god_enh: "여신 강화", shop: "상점 구매", gacha: "뽑기", statReset: "스탯 초기화", crystalReset: "크리스탈 스탯 초기화", presetSlot: "프리셋 칸 열기", nick: "닉네임 변경", pbCharge: "개인 보스 칸 충전",
       legacy: "이전 기록", admin: "관리자 편집", unmatched: "장부 밖 변화 보정" };
     const crReasonText = (r) => CR_REASON_LABEL[r] || r || "-";
     // 장부 대상 이름표(12-22 부관 버전): 게임이 남기는 대상 id → 읽는 이름. 목록에 없는 id 는 글자 그대로 보여 준다
@@ -2187,6 +2237,7 @@
       return `<div id="sum-state" class="border border-slate-800 rounded-lg p-1.5 text-xs leading-6">
           ${cell("최고", top ? `${top}강` : "-")}${cell("사냥터 DPS", numCell(d.dps))}${cell("Lv", lv.toLocaleString())}${cell("숙련", `${ms.toLocaleString()} <span class="font-normal text-slate-400">(상한 ${cap.toLocaleString()})</span>`)}${cell("단수", `${Math.floor(numOr(sca.danLevel, numOr(d.danLevel, 0))).toLocaleString()} <span class="font-normal text-slate-400">(상한 ${Math.min(ADMIN_DAN_CAP.max, ms * ADMIN_DAN_CAP.perMs).toLocaleString()})</span>`)}${cell("접속", esc(fmtPlay(playSec)))}${cell("마지막 저장", esc(fmtTime(d.updatedAt)))}${cell("게임 버전", esc(String(d.build || "-")))}
         </div>
+        <div id="sum-god" class="border border-slate-800 rounded-lg p-1.5 text-xs leading-6" style="white-space:normal">${cell("찬란한 광채", numOr(sca.glow, 0).toLocaleString())}<span class="text-slate-500">여신</span> <b class="text-slate-100">${esc(godListText(d.save))}</b></div>
         ${pl ? "" : `<div class="text-[11px] text-slate-500">${d.save ? "진행 기록 없음(이 계정이 다시 접속하면 생깁니다)" : "저장본 없음"}</div>`}
         ${gateTableHtml(pl, top, playSec)}
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><div class="space-y-1">${stayHtml(pl, top, playSec)}</div><div class="space-y-1">${rareHtml(sca, 10)}</div></div>
@@ -2225,6 +2276,15 @@
           if (!on) delete bag[k]; else if (kind === "skin") bag[k] = true; else if (!bag[k]) bag[k] = { lv: 0 };
         } });
       }
+      const gk = Number($("ed-god").value) || 0;
+      if (gk) {
+        const gl = Number($("ed-god-gl").value);
+        if (!Number.isInteger(gl) || gl < 0 || gl > 20) throw new Error("여신 강은 0~20입니다.");
+        ops.push({ tag: `god${gk}:${gl}`, top: 112, run: (s) => {
+          const us = (s.units = Array.isArray(s.units) ? s.units : []), id = Math.max(numOr(s.nextUnitId, 1), ...us.map((u) => numOr(u && u.id, 0) + 1));
+          us.push({ id, tier: 112, god: gk, gl, x: 0, y: 0, tx: 0, ty: 0, inHunt: false, facing: 1 }); s.nextUnitId = id + 1;
+        } });
+      }
       // 12-17 재계산 요청(게임 .242 · tools/respec_account.js 와 같은 구조) — 게임이 다음 불러오기 때 자기 공식으로 1회 처리하고 지운다
       if ($("ed-respec").checked) ops.push({ tag: "respec", run: (s) => { s.sca.respecReq = { stats: true, crystals: true, presets: true, at: Date.now(), by: adminIdNow().slice(0, 40) }; } });
       return ops;
@@ -2256,6 +2316,7 @@
       const editHtml = `
         <div class="text-xs text-slate-400">저장하면 바꾼 칸만 반영하고, 접속 중인 게임이 즉시 다시 불러옵니다.</div>
         ${EDIT_FIELDS.map(([k, label, get]) => `<label class="flex items-center justify-between gap-2 text-xs"><span class="min-w-0">${label}</span><span class="flex items-center gap-1.5 shrink-0"><span id="ed-${k}-fmt" class="text-[10px] text-slate-500 whitespace-nowrap">${get(save) == null || Math.abs(Number(get(save))) < 1000 ? "" : "= " + esc(fmt(get(save)))}</span><input id="ed-${k}" class="inp w-36 sm:w-64 min-w-0" value="${esc(get(save) == null ? "" : exactNum(get(save)))}" oninput="(function(i){var v=Number(i.value.trim());document.getElementById(i.id+'-fmt').textContent=i.value.trim()===''||!isFinite(v)||Math.abs(v)<1000?'':'= '+window.__admFmt(v);})(this)" /></span></label>`).join("")}
+        <div class="flex items-center justify-between gap-2 text-xs"><span class="min-w-0">여신 1기 더하기(시험용)</span><span class="flex items-center gap-1.5 shrink-0"><select id="ed-god" class="inp">${GOD_KO.map((n, i) => `<option value="${i}">${n || "안 함"}</option>`).join("")}</select><input id="ed-god-gl" type="number" min="0" max="20" value="0" class="inp" style="width:64px" aria-label="여신 강(0~20)" /></span></div>
         <label class="flex items-start gap-2 text-xs mt-1" style="white-space:normal"><input type="checkbox" id="ed-respec" class="mt-0.5" /><span class="min-w-0">포인트 · 크리스탈 · 프리셋 다시 계산(다음 접속 때 게임이 처리)${save.sca.respecReq && typeof save.sca.respecReq === "object" ? ` <span id="ed-respec-wait" class="ml-1 px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 text-[11px] whitespace-nowrap" title="요청 ${esc(fmtTime(save.sca.respecReq.at))} · ${esc(String(save.sca.respecReq.by || "-"))} — 게임이 아직 처리 전">재계산 대기 중</span>` : ""}</span></label>
         <div class="text-xs font-bold text-amber-200 mt-2">유료 스킨 · 유료 펫 (지시서 42 · 관리자 직접 지급 — 테스트용)</div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 text-xs">${PAID_ITEMS.map(([k, label, kind]) => `<label class="flex items-center gap-1"><input type="checkbox" id="ed-paid-${k}" ${kind === "skin" ? (save.sca.skins && save.sca.skins[k] === true ? "checked" : "") : (save.sca.pets && save.sca.pets[k] ? "checked" : "")} /> ${label}</label>`).join("")}</div>`;
@@ -2306,7 +2367,8 @@
             credits: next.sca.credits || 0,
             level: next.sca.level || 1,
             danLevel: next.sca.danLevel || 0,
-            masteryLevel: next.sca.masteryLevel || 1
+            masteryLevel: next.sca.masteryLevel || 1,
+            ...(ops.some((o) => o.top) ? { ttGrant: Math.max(112, Math.floor(Number(cur.data().ttGrant) || 0)) } : {}) // 최고 강이 한 번에 뛰어도 게임의 저장이 거부되지 않게(유닛 우편과 같은 표시)
           });
         });
         editWrites += 1;
@@ -2475,7 +2537,7 @@
         const nOf = () => { const v = Number($("rb-n").value); return Number.isInteger(v) && v >= 1 && v <= 111 ? v : 0; }, gOf = () => [...document.querySelectorAll(".rb-g:checked")].map((c) => c.value);
         const draw = () => {
           const N = nOf(), pv = N ? rollbackPreview(d.save, N) : null, g = gOf();
-          $("rb-sum").textContent = !N ? "목표 강을 넣으세요." : `${pv.top}강 → ${Math.min(pv.top, N)}강 · 유닛 ${n0(pv.units)}기 회수(사냥터 ${n0(pv.hunt)}기)${RB_GRADES.filter(([k]) => g.includes(k)).map(([k, n]) => ` · ${n} ${n0(pv.cry[k].have + pv.cry[k].put)}개`).join("")}${$("rb-bak").checked ? "" : " — 저장소에 백업한 뒤 체크하세요."}`;
+          $("rb-sum").textContent = !N ? "목표 강을 입력하십시오." : `${pv.top}강 → ${Math.min(pv.top, N)}강 · 유닛 ${n0(pv.units)}기 회수(사냥터 ${n0(pv.hunt)}기)${RB_GRADES.filter(([k]) => g.includes(k)).map(([k, n]) => ` · ${n} ${n0(pv.cry[k].have + pv.cry[k].put)}개`).join("")}${$("rb-bak").checked ? "" : " — 저장소에 백업한 뒤 선택하십시오."}`;
           $("dlg-ok").disabled = !(N && $("rb-bak").checked); $("dlg-ok").style.opacity = $("dlg-ok").disabled ? ".4" : "";
         };
         $("rb-n").oninput = draw; document.querySelectorAll(".rb-g").forEach((c) => { c.onchange = draw; });
@@ -2595,7 +2657,7 @@
     const craChip = (it, extra = "") => `<span style="color:${RARE_GRADE_COLOR[it.grade] || "#94a3b8"}">${esc(RARE_GRADE_KO[it.grade] || "")}</span> ${esc(it.label)}${extra}`;
     function craDraw() {
       const all = craItems();
-      if (!all.length) { $("cra-kinds").innerHTML = ""; $("cra-grades").innerHTML = ""; $("cra-list").innerHTML = `<span class="text-slate-500">게임 지급 목록을 아직 받지 못했습니다. 잠시 뒤 탭을 다시 눌러 주세요.</span>`; craDrawCart(); return; }
+      if (!all.length) { $("cra-kinds").innerHTML = ""; $("cra-grades").innerHTML = ""; $("cra-list").innerHTML = `<span class="text-slate-500">게임 지급 목록을 아직 받지 못했습니다. 잠시 후 탭을 다시 선택하십시오.</span>`; craDrawCart(); return; }
       const btn = (on) => `btn !py-1 ${on ? "bg-cyan-700 text-white" : "bg-slate-800 text-slate-300"}`;
       $("cra-kinds").innerHTML = Object.keys(CRA_KIND_KO).map((k) => `<button type="button" data-cra-kind="${k}" class="${btn(k === cra.kind)}">${CRA_KIND_KO[k]}</button>`).join("");
       const grades = [...new Set(all.filter((it) => it.kind === cra.kind).map((it) => it.grade))].sort((a, b) => b - a);
@@ -2608,7 +2670,7 @@
     }
     function craDrawCart() {
       $("cra-count").textContent = `${cra.cart.length} / ${CRA_MAX_KINDS}종`;
-      $("cra-cart").innerHTML = cra.cart.map((c) => { const it = itemCatalog.find((x) => x.id === c.id) || { id: c.id, label: c.id, grade: -1, kind: "" }; return `<div class="flex items-center gap-2"><span class="flex-1 min-w-0" style="overflow-wrap:anywhere"><span class="text-slate-500">${esc(CRA_KIND_KO[it.kind] || "")}</span> ${craChip(it)}</span><input data-cra-n="${esc(c.id)}" class="inp w-16 !py-1 text-right" inputmode="numeric" value="${c.n}" /><button type="button" data-cra-del="${esc(c.id)}" class="btn bg-slate-700 text-rose-300 !py-1">빼기</button></div>`; }).join("") || `<span class="text-slate-500">목록에서 눌러 담으세요.</span>`;
+      $("cra-cart").innerHTML = cra.cart.map((c) => { const it = itemCatalog.find((x) => x.id === c.id) || { id: c.id, label: c.id, grade: -1, kind: "" }; return `<div class="flex items-center gap-2"><span class="flex-1 min-w-0" style="overflow-wrap:anywhere"><span class="text-slate-500">${esc(CRA_KIND_KO[it.kind] || "")}</span> ${craChip(it)}</span><input data-cra-n="${esc(c.id)}" class="inp w-16 !py-1 text-right" inputmode="numeric" value="${c.n}" /><button type="button" data-cra-del="${esc(c.id)}" class="btn bg-slate-700 text-rose-300 !py-1">빼기</button></div>`; }).join("") || `<span class="text-slate-500">목록에서 선택해 추가하십시오.</span>`;
     }
     $("cra-kinds").onclick = (e) => { const b = e.target.closest("[data-cra-kind]"); if (!b) return; cra.kind = b.dataset.craKind; cra.grade = -1; craDraw(); };
     $("cra-grades").onclick = (e) => { const b = e.target.closest("[data-cra-grade]"); if (!b) return; cra.grade = Number(b.dataset.craGrade); $("cra-search").value = ""; craDraw(); };
@@ -2629,7 +2691,7 @@
       try {
         document.querySelectorAll("#cra-cart [data-cra-n]").forEach((i) => i.dispatchEvent(new Event("change", { bubbles: true }))); // 입력 중인 수량 반영
         const picked = cra.cart.map((c) => ({ ...c, it: itemCatalog.find((x) => x.id === c.id) })).filter((c) => c.it && CRA_KIND_KO[c.it.kind]);
-        if (!picked.length) throw new Error("보낼 것을 1종 이상 담으세요.");
+        if (!picked.length) throw new Error("보낼 것을 1종 이상 추가하십시오.");
         if (picked.length > CRA_MAX_KINDS) throw new Error(`한 통에 최대 ${CRA_MAX_KINDS}종입니다.`);
         for (const c of picked) if (!Number.isInteger(c.n) || c.n < 1 || c.n > CRA_MAX_AMOUNT) throw new Error(`수량은 1~${CRA_MAX_AMOUNT} 사이 정수입니다: ${c.it.label}`);
         const title = $("cra-title").value.trim().slice(0, 60) || "운영자 지급", body = $("cra-body").value.trim();
@@ -2675,7 +2737,7 @@
     }
     $("btn-boost-give").onclick = async () => {
       const min = Math.floor(Number($("boost-min").value));
-      if (!Number.isFinite(min) || min < 1 || min > 1440) return say("boost-msg", "1~1440분 사이로 입력하세요.", false);
+      if (!Number.isFinite(min) || min < 1 || min > 1440) return say("boost-msg", "1~1440분 사이로 입력하십시오.", false);
       if (!(await dialog("드랍 버프", `대상 ${(mailTargets || []).length}개 계정에 지금부터 ${min}분 부여합니다.`, "부여", "bg-emerald-600"))) return;
       await setBoost(Date.now() + min * 60000, "부여");
     };
@@ -2733,7 +2795,7 @@ function subProductMail(key, day, nowMs) {
     function syncSubList() {
       const today = subDayNo(Date.now());
       const rows = (mailTargets || []).slice(0, 20).map((u) => accounts.find((x) => x.uid === u)).filter(Boolean).map((a) => subRowHtml(a, today));
-      $("sub-list").innerHTML = rows.length ? rows.join("") + ((mailTargets || []).length > 20 ? `<div class="text-slate-500">외 ${mailTargets.length - 20}개</div>` : "") : '<div class="text-slate-500">계정 DB에서 대상 계정을 고르세요.</div>';
+      $("sub-list").innerHTML = rows.length ? rows.join("") + ((mailTargets || []).length > 20 ? `<div class="text-slate-500">외 ${mailTargets.length - 20}개</div>` : "") : '<div class="text-slate-500">계정 DB에서 대상 계정을 선택하십시오.</div>';
     }
     // 부여 다음 until(넘으면 null = 거절) — 상품별
     function subGiveUntil(a, today, k = "credit") {
@@ -2766,7 +2828,7 @@ function subProductMail(key, day, nowMs) {
     // mode = "give" | "take" · kinds = 상품 키 배열
     async function setSub(list, mode, kinds) {
       if (!list.length) return say("sub-msg", "대상 계정이 없습니다.", false);
-      if (!kinds.length) return say("sub-msg", "상품을 하나 이상 고르세요.", false);
+      if (!kinds.length) return say("sub-msg", "상품을 하나 이상 선택하십시오.", false);
       const today = subDayNo(Date.now()), by = auth && auth.currentUser ? auth.currentUser.uid : "";
       const go = [], over = [];
       for (const a of list) {
@@ -2795,7 +2857,7 @@ function subProductMail(key, day, nowMs) {
     const subKindsText = (kinds) => kinds.map((k) => SUB_LABEL[k]).join(" · ") || "(고른 상품 없음)";
     $("btn-sub-give").onclick = async () => {
       const n = subTargets().length, kinds = subKindsPicked();
-      if (!kinds.length) return say("sub-msg", "상품을 하나 이상 고르세요.", false);
+      if (!kinds.length) return say("sub-msg", "상품을 하나 이상 선택하십시오.", false);
       if (!(await dialog("월정액 부여 · 연장", `<div style="white-space:normal">대상 ${n}개 계정 · ${esc(subKindsText(kinds))}에 30일을 더합니다. 오늘 포함 90일을 넘기는 상품은 거절됩니다.</div>`, "부여", "bg-emerald-600"))) return;
       await setSub(subTargets(), "give", kinds);
     };
@@ -2806,7 +2868,7 @@ function subProductMail(key, day, nowMs) {
     };
     $("btn-sub-clear").onclick = async () => {
       const n = subTargets().length, kinds = subKindsPicked();
-      if (!kinds.length) return say("sub-msg", "상품을 하나 이상 고르세요.", false);
+      if (!kinds.length) return say("sub-msg", "상품을 하나 이상 선택하십시오.", false);
       if (!(await dialog("월정액 회수", `<div style="white-space:normal">대상 ${n}개 계정의 ${esc(subKindsText(kinds))} 월정액을 회수합니다${kinds.length === SUB_KEYS.length ? "(4종 모두 = 발송일 기록까지 삭제)" : ""}.</div>`, "회수", "bg-rose-700"))) return;
       await setSub(subTargets(), "take", kinds);
     };
@@ -2816,7 +2878,7 @@ function subProductMail(key, day, nowMs) {
       const a = accounts.find((x) => x.uid === b.dataset.uid);
       if (!a) return;
       const take = b.dataset.subOne === "take", kinds = subKindsPicked();
-      if (!kinds.length) return say("sub-msg", "상품을 하나 이상 고르세요.", false);
+      if (!kinds.length) return say("sub-msg", "상품을 하나 이상 선택하십시오.", false);
       if (!(await dialog(take ? "월정액 회수" : "월정액 부여 · 연장", `<div style="white-space:normal">${esc(a.loginId || "")} · ${esc(a.nickname || "")} — ${esc(subKindsText(kinds))} ${take ? "월정액을 회수합니다." : "에 30일을 더합니다(오늘 포함 90일을 넘기면 거절)."}</div>`, take ? "회수" : "부여", take ? "bg-rose-700" : "bg-emerald-600"))) return;
       await setSub([a], take ? "take" : "give", kinds);
     };
@@ -2824,7 +2886,7 @@ function subProductMail(key, day, nowMs) {
     $("btn-mail-send").onclick = async () => {
       try {
         const title = $("mail-title").value.trim();
-        if (!title) throw new Error("우편 제목을 입력하세요.");
+        if (!title) throw new Error("우편 제목을 입력하십시오.");
         const items = readItems("mail-items");
         if (!accounts.length) await loadAccounts();
         const targets = mailTargets || [];
@@ -2935,7 +2997,7 @@ function subProductMail(key, day, nowMs) {
       const ok = dialog("⚠️ 전체 계정 일괄 초기화", `
         <div class="text-rose-300 font-bold">${accounts.length}개 계정의 게임 진행 데이터를 모두 처음 상태로 되돌립니다.</div>
         <div class="text-xs text-slate-300">아이디·비밀번호·닉네임은 유지됩니다. 되돌릴 수 없습니다.</div>
-        <div class="text-xs text-slate-300">계속하려면 아래 칸에 <b class="text-rose-300">초기화</b> 를 입력하세요.</div>
+        <div class="text-xs text-slate-300">계속하려면 아래 칸에 <b class="text-rose-300">초기화</b> 를 입력하십시오.</div>
         <input id="reset-confirm" class="inp w-full" placeholder="초기화" />${hardToggleHtml()}`, "전체 초기화", "bg-rose-700");
       // 12-14 사용자 피드백: 계정 DB 탭 초기화와 같게 — 하드 초기화 토글(기본 꺼짐 · 같은 hardResetAccountCore)
       const st = { hard: false };
@@ -3085,10 +3147,10 @@ function subProductMail(key, day, nowMs) {
     //  strict · confirmWord 환경에서 이름표를 확인하지 못했으면 실행하지 않는다
     async function envGuard(count, what, body0) {
       if (!ENV) return false;
-      if ((ENV.strict || ENV.confirmWord) && envState !== "ok") { alert("서버 이름표를 확인하지 못해 실행하지 않았습니다. 화면 위 환경 띠를 확인하세요."); return false; }
+      if ((ENV.strict || ENV.confirmWord) && envState !== "ok") { alert("서버 이름표를 확인하지 못해 실행하지 않았습니다. 화면 위 환경 띠를 확인하십시오."); return false; }
       if (!ENV.confirmWord || count < 2) return true;
       const body = `<div><b class="text-rose-300">${esc(ENV.label)}</b> 환경(실제 유저)에서 ${body0 || `<b class="text-rose-300">${count}개</b> 계정에`} 「${esc(what)}」을(를) 실행합니다.</div>
-        <div class="text-xs">실행하려면 <b class="text-rose-300">${esc(ENV.confirmWord)}</b> 을(를) 직접 입력하세요.</div><input id="env-confirm-word" class="inp w-full" autocomplete="off" />`;
+        <div class="text-xs">실행하려면 <b class="text-rose-300">${esc(ENV.confirmWord)}</b> 을(를) 직접 입력하십시오.</div><input id="env-confirm-word" class="inp w-full" autocomplete="off" />`;
       if (!(await dialog(`${ENV.label} 환경 확인`, body, "실행", "bg-rose-700"))) return false;
       if ($("env-confirm-word").value.trim() !== ENV.confirmWord) { alert("입력이 환경 이름과 다릅니다. 실행하지 않았습니다."); return false; }
       return true;
