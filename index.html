@@ -2208,6 +2208,64 @@
     .preset-row > button { position: relative; overflow: clip !important; overflow-clip-margin: 7px; } .gx-sbt { position: relative; }
     #gacha-modal button[onclick="openGachaOdds()"] { position: relative; } #gacha-modal button[onclick="openGachaOdds()"]::after { content: ""; position: absolute; inset: -7px -4px; }
     .preset-row > button::after { content: ""; position: absolute; inset: -7px -1px; } .q-chest::after { content: ""; position: absolute; inset: -3px; } .gx-sbt::after { content: ""; position: absolute; inset: -4px -3px; } #game-modal #modal-head-act .sc-btn::after { inset: -6px -1px -2px; }
+    /* 전체 UI 퀄업 4묶음(지시서 70 · 사용자 승인 12-28): 보스 탭 · 채팅 · 우편 · 더보기 메뉴 · 도감 · 도움말 · 로비 · 로그인. 테두리 두께 · 여백 그대로, border-image 폭만 → 자리 변화 없음 */
+    /* 칸 */
+    :is(#pb-box, .b2 > div, #hud-more-pop > .more-item, .lb-list, .lb-room, .lb-ret, #game-modal #modal-content div.rounded-xl.border) { border-radius: 0 !important; background: none !important; box-shadow: none !important; border-color: transparent !important; border-style: solid !important; border-image: var(--u, url(assets/rot/ui/cell_list.png)) 6 fill / 8px !important; image-rendering: pixelated; }
+    #hud-more-pop > .more-item { --u: url(assets/rot/ui/cell.png); }
+    :is(.lb-ret, .lb-room.is-mine) { --u: url(assets/rot/ui/cell_ok.png); }
+    /* 단추 */
+    :is(.b2 .bt button, .pbk, #chat-send, #lb-chat-send, .lb-room__act, .lb-ret__go, .lb-make, .lb-code, .lb-state__btn, .chat-re, .lb-sheet__btns button) { border-radius: 0 !important; background: none !important; box-shadow: none !important; border-color: transparent !important; border-style: solid; image-rendering: pixelated; color: #fff !important; text-shadow: 0 1px 0 rgba(4, 6, 15, .75); border-image: var(--b, url(assets/rot/ui/btn_sub.png)) 8 fill / 10px round stretch !important; }
+    :is(#zb-card-send, #db-card-go, #chat-send, #lb-chat-send, button.lb-room__act, .lb-ret__go, .lb-make, .lb-state__btn, .chat-re, #lobby-sheet-ok) { --b: url(assets/rot/ui/btn_go.png); }
+    .pbk { --b: url(assets/rot/ui/btn_win.png); } .pbk__n { color: #ffe9b0; }
+    .lb-room__act.is-off, .b2 .bt button:is(:disabled, #z1#z2) { --b: url(assets/rot/ui/btn_off.png); color: #cbd5e1 !important; } .b2 .bt button:disabled { opacity: 1; }
+    /* 개인 보스: 난이도 테두리 색은 그대로, 바탕 · 모서리만 */
+    #personal-boss-grid > button { border-radius: 0 !important; background: linear-gradient(#a02a3c 0 4px, #6f1626 4px calc(100% - 4px), #430a16 calc(100% - 4px)) border-box !important; box-shadow: none !important; clip-path: polygon(2px 0, calc(100% - 2px) 0, calc(100% - 2px) 3px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 3px calc(100% - 2px), 0 calc(100% - 2px), 0 2px, 2px 2px); }
+    .pbm { border-radius: 0; background: none; border-color: transparent; border-image: url(assets/rot/ui/slot.png) 6 fill / 8px; image-rendering: pixelated; }
+    .pbc-pip { border-radius: 0; } .pbc-pip.on { background: linear-gradient(#fff3a0 0 33%, #eab308 33%); box-shadow: none; }
+    .buff-info-btn { border-radius: 0; background: none; border-color: transparent; border-image: url(assets/rot/ui/cell.png) 6 fill / 8px; image-rendering: pixelated; }
+    .b2 .hp { border-radius: 0; background: #060914; box-shadow: inset 0 0 0 1px #46559a; } .b2 .hp i { background: linear-gradient(#d9a8ff 0 33%, #9333ea 33%); }
+    .b2 .rw { border-radius: 0; background: #060914; }
+    /* 채팅 */
+    #chat-panel { border-radius: 0; background: #0b1130; border-color: #46559a; box-shadow: inset 0 2px 0 #6f8bff; backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .chat-panel__head { border-bottom-color: #2b3560; } .chat-panel__form, .chat-mute { border-top-color: #2b3560; }
+    .chat-tab { border: 0 solid transparent; border-image: url(assets/rot/ui/tab_dark.png) 8 fill / 10px round stretch; image-rendering: pixelated; color: #cbd5e1; } .chat-tab.is-on { border-image-source: url(assets/rot/ui/tab_on.png); color: #fff; } .chat-tab.is-on::after { display: none; }
+    .chat-tab__dot { border-radius: 0; background: url(assets/rot/ui/dot.png) center / 100% 100%; image-rendering: pixelated; }
+    .chat-panel__x { background: url(assets/rot/ui/close.png) center / 34px no-repeat; image-rendering: pixelated; } .chat-panel__x > * { visibility: hidden; }
+    :is(.chat-panel__form input, .lb-sheet__in) { border-radius: 0; background: none; border-color: transparent; border-image: url(assets/rot/ui/slot.png) 6 fill / 8px; image-rendering: pixelated; }
+    .chat-panel__form input:focus, .lb-sheet__in:focus { border-image-source: url(assets/rot/ui/cell_focus.png); }
+    :is(.chat-panel__log, .lb-rows, #hud-more-pop)::-webkit-scrollbar-thumb { background: #46559a !important; border-radius: 0 !important; }
+    /* 더보기 메뉴 */
+    #hud-more-pop { border-radius: 0; background: #0b1130; border-color: #46559a; box-shadow: 0 0 0 2px #04060f; }
+    /* 도감 · 우편의 작은 칸 */
+    #game-modal #modal-content div.rounded-xl.border > .shrink-0.bg-slate-950\/60 { background: #060914; }
+    #game-modal #modal-content span.rounded.bg-slate-800.border { border-radius: 0; background: #060914; border-color: #46559a; }
+    /* 도움말 그림 칸 */
+    :is(.help-art, .hp-c, .hp-n, .hp-slot, .hp-ok, .hp-b, #help-body > ul > li::before, #help-body > ul > li) { border-radius: 0 !important; } #help-body > ul > li::before { border-radius: 0 !important; }
+    .hp-c { box-shadow: inset 0 0 0 2px #2b3f80; }
+    /* 로비 */
+    #lobby-modal { background: #070b1c; } .lb-me img { border-radius: 0; box-shadow: 0 0 0 2px #2b3560; }
+    .lb-head { border-bottom-color: #2b3560; } .lb-head h2, .lb-sheet h3 { color: #f1edff; }
+    :is(.lb-chip, .lb-head__n) { border-radius: 0; background: #060914; }
+    .lb-ib::before { border: 0 solid transparent; border-radius: 0; background: none !important; border-image: url(assets/rot/ui/cell.png) 6 fill / 8px; image-rendering: pixelated; } .lb-ib.is-on::before { border-image-source: url(assets/rot/ui/cell_focus.png); }
+    #fullscreen-btn { border-radius: 0; background: none; border-color: transparent; box-shadow: none; border-image: url(assets/rot/ui/cell.png) 6 fill / 8px; image-rendering: pixelated; }
+    .lb-cp { border-radius: 0; }
+    .lb-sheet { border-radius: 0 !important; background: #0b1130; border-color: #46559a; box-shadow: inset 0 2px 0 #6f8bff; }
+    /* 로그인 */
+    #auth-screen { background: #070b1c; } #auth-screen .flex:has(> #auth-tab-login) { border-color: transparent; border-radius: 0; }
+    :is(#auth-tab-login, #auth-tab-signup) { border-radius: 0 !important; background: none !important; border: 0 solid transparent; border-image: url(assets/rot/ui/tab_dark.png) 8 fill / 16px round stretch; image-rendering: pixelated; color: #cbd5e1 !important; } :is(#auth-tab-login, #auth-tab-signup).bg-cyan-600 { border-image-source: url(assets/rot/ui/tab_on.png); color: #fff !important; }
+    #auth-keep { accent-color: #7c5cff; }
+    #auth-screen h1 { color: #f1edff; text-shadow: 0 2px 0 #04060f; }
+    #auth-maint { border-radius: 0; background: none; border-color: transparent; border-image: url(assets/rot/ui/cell_on.png) 6 fill / 8px; image-rendering: pixelated; }
+    /* 보스: 충전 못 함 · 배수 켬 · 도전 중 표시 · 존 표시 · 일일 보스 진행 표시 */
+    .pbk.is-off { --b: url(assets/rot/ui/btn_off.png); color: #cbd5e1 !important; } .pbk.is-off .pbk__n { color: #cbd5e1; } .pbk[data-why="used"] .pbk__n, .pbk[data-why="credit"] .pbk__c { color: #fb7185; }
+    .pbm.is-on { background: none; box-shadow: none; border-color: transparent; border-image-source: url(assets/rot/ui/cell_on.png); }
+    :is(#boss-banner, #zone-panel, #db-hud) { border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-color: transparent; border-image: url(assets/rot/ui/cell_list.png) 6 fill / 8px; image-rendering: pixelated; }
+    #boss-banner .rounded-full { border-radius: 0; background: #060914; border-color: #46559a; } #boss-banner-hpbar { background: linear-gradient(#ff9a8a 0 33%, #e0344c 33%); }
+    #pbc-ban { border-radius: 0; }
+    :is(#boss-banner-cancel, #zone-panel .sc-btn, #db-hud .x, #btn-watch-leave) { border-radius: 0 !important; background: none !important; box-shadow: none !important; border-color: transparent !important; color: #fff !important; text-shadow: 0 1px 0 rgba(4, 6, 15, .75); image-rendering: pixelated; border-image: var(--b, url(assets/rot/ui/btn_sub.png)) 8 fill / 10px round stretch !important; }
+    #boss-banner-cancel { --b: url(assets/rot/ui/btn_bad.png); } #zone-send-btn { --b: url(assets/rot/ui/btn_go.png); } #zone-panel .sc-btn:disabled { --b: url(assets/rot/ui/btn_off.png); color: #cbd5e1 !important; opacity: 1; }
+    /* 숫자 표시 · 이벤트 무대: 모서리만 */
+    :is(.icon-sub, .icon-badge, .ev-stage, #dummy-panel-body button.border-2) { border-radius: 0 !important; }
   </style>
 </head>
 <body class="flex flex-col w-full overflow-hidden">
@@ -36534,7 +36592,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-28.342";
+    const BUILD_ID = "2026-12-28.343";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
