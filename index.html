@@ -8199,11 +8199,12 @@
     }
 
     // 선(line) 합계: 같은 line 이름을 가진 정의들의 효과 합
+    const poolLineDefs = {}; // 풀 → 줄 이름 → 정의(정의는 바뀌지 않는다). 찍은 값은 기억하지 않고 매번 읽는다 — 비워야 할 캐시가 없다
     function poolLineTotal(poolKey, line) {
       let sum = 0;
       let done = 0;
-      for (const d of STAT_POOLS[poolKey].defs) {
-        if (d.line !== line) continue;
+      const by = poolLineDefs[poolKey] || (poolLineDefs[poolKey] = STAT_POOLS[poolKey].defs.reduce((o, d) => { (o[d.line] = o[d.line] || []).push(d); return o; }, {}));
+      for (const d of by[line] || []) {
         const v = poolStat(poolKey, d.key);
         sum += v * d.per;
         if (v >= d.cap && depthBonusEligible(d)) done++;
@@ -10786,18 +10787,20 @@
       state.sca.achievements[id] = stampNowMs();
       return true;
     }
+    let achDotKey = { sca: null, n: "" };
     function checkAchievements(bossStage = 0) {
       let changed = false;
       for (const a of ACHIEVEMENTS) {
         if (a.enh) continue; // 최초 강화 업적은 onEnhanceSuccessAchievement 에서만
         // 사용자 12-08: 개인 보스는 「n단계 이상」 처치 — 최고 처치 단계(sca.bossMax) 기준, 건너뛴 단계도 인정
-        if (a.test(state.sca)) changed = grantAchievement(a.id) || changed;
+        if (!(state.sca.achievements && state.sca.achievements[a.id]) && a.test(state.sca)) changed = grantAchievement(a.id) || changed;
       }
       if (changed) {
         markJournalDirty();
         scheduleBackgroundSave(activeCommanderNickname || state.sca.nickname);
       }
-      syncAchievementUI();
+      const n = getAchievedCount() + "|" + (state.sca.achSeen || 0);
+      if (changed || achDotKey.sca !== state.sca || achDotKey.n !== n) { achDotKey = { sca: state.sca, n }; syncAchievementUI(); } // 더보기 점은 1초 타이머와 감시가 따로 맞춘다
       return changed;
     }
     // 강화 성공 직후 1회 호출: 올라간 강이 목록에 있으면 업적 달성(Set 조회 1번)
@@ -14879,9 +14882,9 @@
       return adjTut.step > 0;
     }
     function adjTutCanStart() {
-      if (!tutGateOk() || !adjTutFreeAvailable() || !state.commander.placed) return false;
+      if (!adjTutFreeAvailable() || !state.commander.placed) return false;
       if (tutData && (tutData.main < TUTORIAL_MAIN.length || tutRt.endPending)) return false; // 첫 튜토리얼이 먼저
-      return !guideNext(); // 진행 안내가 남았으면 그쪽 먼저(종전 순서)
+      return !guideNext() && tutGateOk(); // 진행 안내가 남았으면 그쪽 먼저(종전 순서) · 창 검사는 띄울 것이 있을 때만
     }
     const adjTutLines = (k, ko, v) => tkL(k, ko, v);
     function adjTutShow(n, o) { // 같은 단계는 한 번만 띄운다(tutUI가 대상 위치를 매 프레임 다시 잰다)
@@ -15926,7 +15929,7 @@
     }
     // 한 프레임에서 예외가 나도 다음 프레임은 반드시 이어간다(종전: 예외 → rAF 끊김 → 대기열 아이템 유실)
     // 12-11: 같은 프레임(같은 rAF 시각)에 두 번째로 불리면 건너뛴다 — 종전: 프레임 안 dropFxPump → 골드 발사 → dropFxEnsureLoop가 (방금 0이 된) dropFxRaf를 보고 하나 더 예약 → 골드가 나올 때마다 그리기 루프가 1개씩 늘어 한 프레임에 수백 번 그림(성능)
-    let dropFxLastT = -1;
+    let dropFxLastT = -1, dropFxFlyDirty = true;
     function drawDropFxLayer(t) {
       if (t != null && t === dropFxLastT) return;
       dropFxLastT = t;
@@ -15938,20 +15941,40 @@
     //  전장 밖(상단 상황판 · 하단 패널)과 전장 위에 떠 있는 UI(버튼 묶음 · 팝업 · 카드 · 토스트 · 안내 말풍선)의 사각형을 그린 뒤 지운다
     //  UI 찾기: 전장 위를 24px 간격으로 찍어 맨 위 요소가 전장이 아니면 그 요소의 바깥 묶음(전장을 품지 않는 가장 큰 조상)을 구멍으로 · 0.25초마다 갱신
     const DROPFX_MASK_SEL = "#toast-container > *, #toast-low > *, #toast-stage > *, .tut-bubble";
-    const dropFxMask = { at: 0, base: null, holes: [] };
+    //  골드만 떠 있으면(대부분의 시간) 골드가 그려지는 네모 + 24px 안의 점만 찍는다 — 그 밖의 구멍은 지울 그림이 없다. 새 골드가 네모 밖에 생기면 바로 다시 찍고, 아이템이 하나라도 있으면 종전처럼 전부
+    //  투명한 묶음(누름을 받지 않는 틀 · #hud-dock 등)은 네모 밖의 버튼으로만 찾아지므로, 전부 찍을 때 기억해 두고(wide) 함께 구멍으로 쓴다. 전부 찍기 = 3초마다 + 탭 · 접기 · 방향 · 크기 · 보는 화면이 바뀌면 바로
+    const dropFxMask = { at: 0, base: null, holes: [], box: null, wide: [], wideAt: -1e9, key: "", turn: 0 };
+    function dropFxGoldBox() { // 골드 전부가 지나는 네모(화면 px) · 골드가 아닌 것이 있으면 null
+      const b = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const f of dropFxList) {
+        if (f.kind !== "gold") return null;
+        const s = f.s || dropGoldScale(f.tier), z = DROP_GOLD_SIZE[Math.max(1, Math.min(12, f.tier)) - 1], w = z[0] * s, h = z[1] * s;
+        b[0] = Math.min(b[0], f.sx - w / 2, f.lx - w / 2); b[2] = Math.max(b[2], f.sx + w / 2, f.lx + w / 2);
+        b[1] = Math.min(b[1], Math.min(f.sy, f.ly) - f.h - h); b[3] = Math.max(b[3], Math.max(f.sy, f.ly) + w * 0.13 + 4);
+      }
+      return b;
+    }
     // 12-16 T-10: 비행 층(날아가는 아이템 · 트레일)은 화면 전체에서 보인다(세로 틀 밖 검은 여백 · 하단 버튼 줄 포함) — 떠 있는 창 · 토스트 · 안내 말풍선만 지운다
     const DROPFX_FLY_HOLE_SEL = "#toast-container, #toast-low, #toast-stage, .tut-bubble, #hud-more-pop, [role='dialog'], [id$='-modal'], [id$='-sheet'], [id$='-pop']";
     function dropFxMaskRefresh() {
       const now = performance.now();
-      if (now - dropFxMask.at < 250) return dropFxMask;
+      const key = [state.activeTab, state.consoleCollapsed, isPortrait, innerWidth, innerHeight, dropFxView()].join("|");
+      if (key !== dropFxMask.key || now - dropFxMask.wideAt > 3000) { if (key !== dropFxMask.key) { dropFxMask.at = -1e9; dropFxMask.turn = now; } dropFxMask.key = key; dropFxMask.wideAt = -1e9; }
+      const gb = dropFxGoldBox(), mb = dropFxMask.box;
+      if (now - dropFxMask.at < 250 && (!mb || (gb && gb[0] >= mb[0] && gb[1] >= mb[1] && gb[2] <= mb[2] && gb[3] <= mb[3]))) return dropFxMask;
+      const grow = gb && mb && now - dropFxMask.at < 1000; // 이어지는 동안에는 네모를 줄이지 않는다(골드마다 다시 찍지 않게)
       dropFxMask.at = now;
+      dropFxMask.box = !gb ? null : grow ? [Math.min(gb[0], mb[0]), Math.min(gb[1], mb[1]), Math.max(gb[2], mb[2]), Math.max(gb[3], mb[3])] : gb;
+      const all = !gb || dropFxMask.wideAt < 0, bx = all ? null : dropFxMask.box;
       const cv = document.getElementById("gameCanvas");
       dropFxMask.base = cv ? cv.getBoundingClientRect() : null;
       const set = new Set();
       const r = dropFxMask.base;
       if (r && r.width > 0 && r.height > 0) {
         for (let y = r.top + 3; y < r.bottom; y += 24) {
+          if (bx && (y < bx[1] - 24 || y > bx[3] + 24)) continue;
           for (let x = r.left + 3; x < r.right; x += 24) {
+            if (bx && (x < bx[0] - 24 || x > bx[2] + 24)) continue;
             let e = document.elementFromPoint(x, y);
             if (!e || e === cv || e === dropFxLayer) continue;
             if (e.contains(cv)) continue; // 전장을 품은 요소(틀 · 바탕)는 전장 칸이다
@@ -15961,6 +15984,8 @@
           }
         }
       }
+      if (all) { dropFxMask.wide = [...set].filter((e) => getComputedStyle(e).pointerEvents === "none"); dropFxMask.wideAt = now - dropFxMask.turn < 400 ? now - 2500 : now; } // 화면이 막 바뀐 때는 0.5초 뒤 한 번 더(서랍이 움직이는 중)
+      else for (const e of dropFxMask.wide) if (e.isConnected) set.add(e);
       for (const e of document.querySelectorAll(DROPFX_MASK_SEL)) set.add(e);
       dropFxMask.holes = [];
       const hdr = document.querySelector("body > header");
@@ -16010,7 +16035,9 @@
       if (fcv.width !== cv.width || fcv.height !== cv.height) { fcv.width = cv.width; fcv.height = cv.height; }
       const gf = fcv.getContext("2d");
       gf.setTransform(dpr, 0, 0, dpr, 0, 0);
-      gf.clearRect(0, 0, W, H);
+      const flyUse = dropFxList.some((f) => f.kind !== "gold"); // 골드는 비행 층을 쓰지 않는다
+      if (flyUse || dropFxFlyDirty) gf.clearRect(0, 0, W, H);
+      dropFxFlyDirty = flyUse;
       gf.imageSmoothingEnabled = false;
       const now = dropFxNow(), view = dropFxView();
       dropFxList = dropFxList.filter((f) => {
@@ -16103,7 +16130,7 @@
       }
       g.globalAlpha = 1;
       gf.globalAlpha = 1;
-      if (dropFxList.length) { dropFxMaskUi(g, W, H); dropFxMaskUi(gf, W, H, true); } // 12-12 사용자 피드백: 팝업 · UI 위로 드랍 연출이 보이지 않게(비행 층은 상단 바 예외)
+      if (dropFxList.length) { dropFxMaskUi(g, W, H); if (flyUse) dropFxMaskUi(gf, W, H, true); } // 12-12 사용자 피드백: 팝업 · UI 위로 드랍 연출이 보이지 않게(비행 층은 상단 바 예외)
       const pending = dropFxList.length || dropFxQueue.length || Object.values(dropFxGoldAcc).some((a) => a.amt > 0);
       if (pending) { if (!dropFxRaf) dropFxRaf = requestAnimationFrame(drawDropFxLayer); }
       else g.clearRect(0, 0, W, H);
@@ -24262,23 +24289,33 @@
         }
         grid.innerHTML = html;
       }
-      let lblHidden = false, cryGid = null;
+      let cryGid = null;
+      const fit = [], fitKey = `|${grid.clientWidth}|${innerWidth}|${fontEpoch}`; // 화면 읽기는 여기서 한 번
       for (const btn of grid.children) {
         const t = Number(btn.dataset.sellTier);
-        { const g = purifyGainOf(t), pm = btn.querySelector("[data-pm]"), pc = btn.querySelector("[data-pc]"); // ADJ-CORE 훅: 자동 정화 칸 = 자동 정화 숙련 반영
-          if (pm && g) { // 12-18: 「숙련도 +N」 · 칸 안 폭에 안 들어가면(375 = 41px) 이름만 감추고 숫자는 그대로(글자 크기는 줄이지 않음 · 375 표기는 사용자 결정 대기)
-            if (pm.__cutW && pm.__cutW !== pm.clientWidth) { pm.__cutW = 0; pm.__lastHtml = null; } // 폭이 바뀌면 소수를 되살려 다시 잰다
-            setHtmlIfChanged(pm, !(g.exp > 0) && g.cry ? "" : `<span class="${g.capped ? "opacity-60" : ""}"><span data-lbl>${escapeHtml(purifyMsLabel())} </span><span data-num>+${purifyNum(g.exp).replace(/^(\d{3})\.\d+/, "$1")}</span></span>`); // .270: 세 자리 수는 소수를 떼어 375 칸(41px)에 맞춘다
-            const lb = pm.querySelector("[data-lbl]"); if (lb) { lb.style.display = ""; if (pm.clientWidth > 0 && pm.scrollWidth > pm.clientWidth + 1) { lb.style.display = "none"; lblHidden = true; } }
-            const nu = pm.querySelector("[data-num]"); for (let i = 0; nu && i < 2 && pm.clientWidth > 0 && pm.scrollWidth > pm.clientWidth + 1; i++) { nu.textContent = nu.textContent.replace(/(\.\d)\d(?=\D)|\.\d(?=\D)/, "$1"); pm.__cutW = pm.clientWidth; } // 그래도 넘치면 소수를 한 자리씩 뗀다(27.00B → 27.0B → 27B · 버림 · 크리스탈 숫자와 같은 방식)
+        const g = purifyGainOf(t), pm = btn.__pm || (btn.__pm = btn.querySelector("[data-pm]")), pc = btn.__pc || (btn.__pc = btn.querySelector("[data-pc]")); // ADJ-CORE 훅: 자동 정화 칸 = 자동 정화 숙련 반영
+        if (pm && g) { // 12-18: 「숙련도 +N」 · 칸 안 폭에 안 들어가면(375 = 41px) 이름만 감추고 숫자는 그대로(글자 크기는 줄이지 않음 · 375 표기는 사용자 결정 대기)
+          const html = !(g.exp > 0) && g.cry ? "" : `<span class="${g.capped ? "opacity-60" : ""}"><span data-lbl>${escapeHtml(purifyMsLabel())} </span><span data-num>+${purifyNum(g.exp).replace(/^(\d{3})\.\d+/, "$1")}</span></span>`; // .270: 세 자리 수는 소수를 떼어 375 칸(41px)에 맞춘다
+          if (pm.__fitKey !== html + fitKey) { // 글자 · 칸 폭 · 글꼴이 그대로면 앞서 맞춘 모양을 둔다
+            pm.__fitKey = html + fitKey; pm.__lastHtml = null; pm.__lblHide = false;
+            setHtmlIfChanged(pm, html);
+            const lb = pm.querySelector("[data-lbl]"); if (lb) { lb.style.display = ""; fit.push(pm); }
           }
-          if (g && g.cry && cryGid == null) cryGid = g.cry.gid;
-          if (pc) setHtmlIfChanged(pc, g && g.cry ? `${crystalIconSvg(g.cry.gid, 9)}${formatNum(g.cry.n).replace(/^(\d{3})\.\d+/, "$1").replace(/^(\d\d\.\d)\d/, "$1")}` : ""); } // 43강 미만 = 비움 · 숫자 세 개까지만 적어 칸에 맞춘다(100.00M → 100M · 12.67M → 12.6M · 버림) · 그림은 눌리지 않게(아래 CSS)
-        const isOn = !!state.autoSellTiers[t], lockT = purifyNoGain(t);
-        btn.setAttribute("aria-disabled", lockT ? "true" : "false");
+        }
+        if (g && g.cry && cryGid == null) cryGid = g.cry.gid;
+        if (pc) setHtmlIfChanged(pc, g && g.cry ? `${crystalIconSvg(g.cry.gid, 9)}${formatNum(g.cry.n).replace(/^(\d{3})\.\d+/, "$1").replace(/^(\d\d\.\d)\d/, "$1")}` : ""); // 43강 미만 = 비움 · 숫자 세 개까지만 적어 칸에 맞춘다(100.00M → 100M · 12.67M → 12.6M · 버림) · 그림은 눌리지 않게(아래 CSS)
+        const isOn = !!state.autoSellTiers[t], lockT = purifyNoGain(t), dis = lockT ? "true" : "false";
+        if (btn.getAttribute("aria-disabled") !== dis) btn.setAttribute("aria-disabled", dis);
         if (lockT) { setClass(btn, `tier-c font-sc is-lock${isOn ? " ring-1 ring-violet-400/50" : ""}${btn.classList.contains("is-own") ? " is-own" : ""}`); continue; } // 12-15 잠금(켜 둔 것은 옅은 테두리로 표시)
         setClass(btn, `tier-c font-sc${isOn ? " is-on" : ""}${btn.classList.contains("is-own") ? " is-own" : ""}`);
       }
+      { // 폭 맞춤: 넘치는 칸을 모두 읽은 다음 한꺼번에 고친다(이름 감춤 → 그래도 넘치면 소수를 한 자리씩 두 번까지 · 27.00B → 27.0B → 27B)
+        const over = (L) => L.filter((pm) => pm.clientWidth > 0 && pm.scrollWidth > pm.clientWidth + 1);
+        let L = over(fit);
+        for (const pm of L) { pm.querySelector("[data-lbl]").style.display = "none"; pm.__lblHide = true; }
+        for (let i = 0; i < 2 && L.length; i++) { L = over(L); for (const pm of L) { const nu = pm.querySelector("[data-num]"); nu.textContent = nu.textContent.replace(/(\.\d)\d(?=\D)|\.\d(?=\D)/, "$1"); } }
+      }
+      const lblHidden = [...grid.children].some((b) => b.__pm && b.__pm.__lblHide);
       { // 12-18 사용자 결정(.262): 칸에서 「숙련도」 이름이 감춰질 때만(375 등) 표 위 범례 한 줄 · 같은 폭 판정
         const lg = document.getElementById("auto-sell-legend");
         if (lg) {
@@ -29493,7 +29530,7 @@
       const sy0 = Math.max(0, camY + ut), sy1 = Math.min(mh, camY + ut + uh);
       const kpx = 1 / Math.max(0.02, canvasCssScale * z); // 화면 1px(전체 보기) = 월드 길이
       let tagHalf = 60 * kpx;
-      try { ctx.save(); ctx.font = "bold 13px 'Noto Sans KR', sans-serif"; const w1 = ctx.measureText(`Lv.${formatLvNum(state.sca.level || 1)}`).width + 13 * 2.9; ctx.font = `bold 12px 'Noto Sans KR', sans-serif`; const w2 = ctx.measureText(activeCommanderNickname || state.sca.nickname || "").width; tagHalf = (Math.max(w1, w2) / 2 + 4) * kpx; ctx.restore(); } catch (e) {} // 12-15 머리 위 2줄(띠 · Lv / 닉네임)
+      try { const w1 = textW("bold 13px 'Noto Sans KR', sans-serif", `Lv.${formatLvNum(state.sca.level || 1)}`) + 13 * 2.9, w2 = textW("bold 12px 'Noto Sans KR', sans-serif", activeCommanderNickname || state.sca.nickname || ""); tagHalf = (Math.max(w1, w2) / 2 + 4) * kpx; } catch (e) {} // 12-15 머리 위 2줄(띠 · Lv / 닉네임)
       const half = Math.max(r * 1.15, tagHalf) + 12 * kpx;
       const up = r * 1.25 + 38 * kpx, down = r * 1.2 + 38 * kpx; // 이름표는 머리 위 또는 발아래(빈 쪽)
       const a0 = sx0 + half, a1 = Math.max(a0, sx1 - half), b0 = sy0 + up, b1 = Math.max(b0, sy1 - down);
@@ -30136,12 +30173,12 @@
       showToast(tkOr("dummy.changed", "허수아비 변경 · {label}", { label: dummyFullLabel(d) }), "info");
     };
     // 45 허수아비 칸 「나오는 상자」(그림만): 목록 = 사냥 드랍과 같은 표(huntBoxRows · 낮은 등급부터) · main = 가장 많이 나오는 상자
-    function dummyBoxView(stage) {
-      const rows = huntBoxRows(stage);
-      return { main: rows.reduce((a, r) => (r[1] > a[1] ? r : a))[0], ids: huntBoxList(stage) };
+    function dummyBoxView(stage, best) {
+      const rows = huntBoxRows(stage, best);
+      return { main: rows.reduce((a, r) => (r[1] > a[1] ? r : a))[0], ids: rows.map((r) => r[0]) };
     }
-    function dummyBoxRow(stage, all) {
-      const v = dummyBoxView(stage);
+    function dummyBoxRow(stage, all, best) {
+      const v = dummyBoxView(stage, best);
       return `<span class="dm-box" aria-hidden="true">${(all ? v.ids : [v.main]).map((id) => INVENTORY_ITEMS[id].icon(isPortrait ? 20 : innerWidth >= 1024 && innerWidth <= 1200 ? 16 : 18)).join("")}</span>`;
     }
     // ── 지시서 58 단수 허수아비 화면 값 — 상한 · 비율 · 보너스 · 초당 값 · 획득 배수는 지급과 같은 함수(danLevelCap · danDpsRatio · danDpsBonus · danExpPerSec · danExpMult)
@@ -30172,6 +30209,7 @@
       subBtn("dummy-sub-dan", sub === "dan");
       const dps = getArmyDPS();
       if (sub === "dan") {
+        body.__dmSig = "";
         const v = danTabView(), dan = DUMMIES[DAN_DUMMY_IDX];
         setHtmlIfChanged(body, `<div class="dan-box">
           <div class="dan-hd"><b>${tk("dummy.dan_name")}</b><span id="dan-desc"></span><button type="button" class="buff-info-btn" onclick="openModal('danhelp')" aria-label="${escapeHtml(tk("dummy.dan_name"))}">?</button></div>
@@ -30192,16 +30230,20 @@
         setClass($("btn-dan-train"), `sc-btn px-3 py-1.5 rounded-lg text-xs font-bold text-white whitespace-nowrap ${cur.isDan ? "bg-orange-600 border border-orange-300" : "sc-btn-emerald"}`);
         return;
       }
-      setHtmlIfChanged(body, `<div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-1.5">${NORMAL_DUMMY_ORDER.map((i) => {
+      const best = accountBestTier(), oks = NORMAL_DUMMY_ORDER.map((i) => getArmyDPS(dummyCritResist(DUMMIES[i])) > dummyDefense(DUMMIES[i])); // 22-7
+      const sig = [state.activeDummyIdx, best, boxBestOn(), dummyPiercePct(), isPortrait, innerWidth, L10N_LANG, oks.map(Number).join("")].join("|"); // 아래 칸이 쓰는 값 전부
+      if (body.__dmSig === sig) return;
+      body.__dmSig = sig;
+      setHtmlIfChanged(body, `<div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-1.5">${NORMAL_DUMMY_ORDER.map((i, k) => {
         const d = DUMMIES[i];
         const on = i === state.activeDummyIdx;
-        const ok = getArmyDPS(dummyCritResist(d)) > dummyDefense(d); // 22-7
+        const ok = oks[k];
         const cr = dummyCritResist(d);
         return `<button type="button" onclick="selectDummy(${i})" class="sc-btn relative py-1.5 px-1 rounded-lg text-center flex flex-col items-center min-w-0 border-2 ${ok ? "border-emerald-500/80" : "border-rose-500/70"} ${on ? "is-cur bg-amber-600/90 ring-2 ring-amber-200" : "bg-slate-900/90"}" title="${d.name} · ${tkOr("pboss.info_def", "방어 {v}", { v: formatNum(dummyDefense(d)) })}">
           <span class="font-sc font-bold ${on ? "text-white" : "text-amber-200"}">${dummyStageText(d)}</span>
           <span class="text-[10px] ${on ? "text-amber-50" : "text-slate-300"} truncate max-w-full">${d.name}</span>
           <span class="text-[9px] ${ok ? "text-emerald-300" : "text-rose-300"}">${tkOr("pboss.info_def", "방어 {v}", { v: formatNum(dummyDefense(d)) })}</span>${cr > 0 ? `
-          <span class="text-[9px] text-sky-300">${critResText(cr)}</span>` : ""}${dummyBoxRow(d.stage, on)}
+          <span class="text-[9px] text-sky-300">${critResText(cr)}</span>` : ""}${dummyBoxRow(d.stage, on, best)}
         </button>`;
       }).join("")}</div>`);
     }
@@ -31623,6 +31665,20 @@
 
     // 강 라벨을 유닛 그림보다 위 층에 모아 그린다(다른 유닛 몸에 가려지지 않게)
     let unitLabelQueue = null;
+    // 글자 폭: 같은 글꼴 · 같은 글자는 한 번만 잰다. 글꼴 파일이 늦게 도착하면 비운다 · 600개를 넘으면 비운다
+    const textWMap = new Map();
+    let fontEpoch = 0;
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", () => { textWMap.clear(); fontEpoch++; });
+    function textW(font, text) {
+      const k = font + "|" + text;
+      let w = textWMap.get(k);
+      if (w == null) {
+        if (textWMap.size > 600) textWMap.clear();
+        ctx.save(); ctx.font = font; w = ctx.measureText(text).width; ctx.restore();
+        textWMap.set(k, w);
+      }
+      return w;
+    }
     function flushUnitLabels() {
       const q = unitLabelQueue;
       unitLabelQueue = null;
@@ -31634,13 +31690,11 @@
       // 기획 .138 수정 ③: 표지끼리 · 지휘관 이름표와 겹침 0 — 화면(CSS px) 상자로 자리를 잡는다
       //  지휘관 이름표가 먼저 자리를 차지(최상위) → 표지는 강 높은 순(선택 묶음 우선)으로 「n강 ×m」 → 맞닿으면 「n강」 → 그래도 겹치면 이번 프레임은 생략
       const ds = unitBodyScale(), k = Math.max(0.05, canvasCssScale) * camera.zoom;
-      ctx.save();
-      ctx.font = "bold 11px Rajdhani, sans-serif";
       // 기획 12-11 후속: 허수아비 이름표 상자 = 표지 금지 구역 — 위에 못 놓으면 발밑 아래(below)로 내린다
       //  자리 순서: 0 위 → 1 발밑 아래 → 2 왼쪽 → 3 오른쪽(각각 「n강 ×m」 → 「n강」)
       const rectOf = (it, label, pos = 0) => {
         const [px, py] = worldToCssPx(it.x, it.y);
-        const w = ctx.measureText(label).width + 11 * 0.5, h = 11 * 1.15, s = ds * k;
+        const w = textW("bold 11px Rajdhani, sans-serif", label) + 11 * 0.5, h = 11 * 1.15, s = ds * k;
         if (pos === 1) { const top = py + (it.r * UNIT_LABEL_FOOT + 2) * s; return [px - w / 2, top, px + w / 2, top + h]; }
         if (pos >= 2) { const cy = py - it.r * UNIT_LABEL_SIDE_Y * s, ex = (it.r * UNIT_LABEL_SIDE_X + 2) * s; return pos === 2 ? [px - ex - w, cy - h / 2, px - ex, cy + h / 2] : [px + ex, cy - h / 2, px + ex + w, cy + h / 2]; }
         const bottom = py - (it.r + 2) * s;
@@ -31648,16 +31702,9 @@
       };
       const fullLabel = (it) => (it.n > 1 ? `${tierTag(it.tier)} ×${it.n}` : tierTag(it.tier));
       const full = q.map((it) => rectOf(it, fullLabel(it)));
-      // 후보 상자(자리 4 × 전체/축약)는 표지 글꼴(11px)로 잰다 — ctx.restore() 전에
-      const cands = q.map((it) => {
-        const out = [];
-        for (let pos = 0; pos < 4; pos++) {
-          out.push({ pos, n: it.n, box: rectOf(it, fullLabel(it), pos) });
-          if (it.n > 1) out.push({ pos, n: 1, box: rectOf(it, tierTag(it.tier), pos) });
-        }
-        return out;
-      });
-      ctx.restore();
+      // 후보 상자(자리 4 × 전체/축약): 앞 자리가 비어 있으면 뒤 자리는 만들지 않는다
+      const candAt = (it, j) => { const st = it.n > 1 ? 2 : 1, pos = Math.floor(j / st); return pos > 3 ? null : j % st ? { pos, n: 1, box: rectOf(it, tierTag(it.tier), pos) } : { pos, n: it.n, box: rectOf(it, fullLabel(it), pos) }; };
+      const candFind = (it, ok) => { for (let j = 0, c; (c = candAt(it, j)); j++) if (ok(c.box)) return c; return null; };
       const GAP = 2;
       const hits = (a, b) => a[0] < b[2] + GAP && b[0] < a[2] + GAP && a[1] < b[3] + 1 && b[1] < a[3] + 1;
       const placed = [];
@@ -31668,9 +31715,9 @@
       const pick = new Array(q.length).fill(null); // { pos, n, box } · null = 이번 프레임 생략
       const free = (b) => !placed.some((p) => hits(p, b));
       for (const i of order) {
-        const it = q[i], cs = cands[i];
-        let c = cs.find((x) => free(x.box));
-        if (!c && it.sel) c = cs.find((x) => !dBox || !hits(dBox, x.box)) || cs[0]; // 선택한 묶음은 항상 보인다(이름표 자리는 피해서)
+        const it = q[i];
+        let c = candFind(it, free);
+        if (!c && it.sel) c = candFind(it, (b) => !dBox || !hits(dBox, b)) || candAt(it, 0); // 선택한 묶음은 항상 보인다(이름표 자리는 피해서)
         if (c) { pick[i] = c; placed.push(c.box); }
       }
       q.forEach((it, i) => { const c = pick[i]; if (c) drawUnitLabel(it.x, it.y, it.r, it.tier, it.color, c.n, c.pos); });
@@ -31689,7 +31736,7 @@
       ctx.font = `bold ${fontPx.toFixed(1)}px Rajdhani, sans-serif`;
       ctx.textAlign = "center";
       const label = n > 1 ? `${tierTag(tier)} ×${n}` : tierTag(tier);
-      const boxW = ctx.measureText(label).width + fontPx * 0.5;
+      const boxW = textW(`bold ${fontPx.toFixed(1)}px Rajdhani, sans-serif`, label) + fontPx * 0.5;
       const boxH = fontPx * 1.15;
       const boxTop = pos === 1 ? r * UNIT_LABEL_FOOT + 2 : pos >= 2 ? -r * UNIT_LABEL_SIDE_Y - boxH / 2 : -r - boxH - 2;
       const ex = r * UNIT_LABEL_SIDE_X + 2;
@@ -35041,12 +35088,12 @@
       for (const btn of grid.children) {
         const t = Number(btn.dataset.autoTier);
         const isOn = !!state.autoEnhanceTiers[t];
-        { const rt = fmtTierRate(t); setText(btn.lastElementChild, rt); btn.lastElementChild.classList.toggle("rate-tight", /^\D/.test(rt)); btn.lastElementChild.classList.toggle("rate-" + L10N_LANG.slice(0, 2), /^\D/.test(rt)); } // 「고정 n%」 · 「−151.22%」가 375 칸에 들어가게 자간을 언어별로
+        { const rt = fmtTierRate(t), el = btn.lastElementChild; if (el.__rt !== rt) { el.__rt = rt; setText(el, rt); el.classList.toggle("rate-tight", /^\D/.test(rt)); el.classList.toggle("rate-" + L10N_LANG.slice(0, 2), /^\D/.test(rt)); } } // 「고정 n%」 · 「−151.22%」가 375 칸에 들어가게 자간을 언어별로
         setClass(btn, `tier-c font-sc${isOn ? " is-on" : ""}${btn.classList.contains("is-own") ? " is-own" : ""}`);
       }
 
       const count = Object.keys(state.autoEnhanceTiers).filter((t) => state.autoEnhanceTiers[t] && Number(t) <= AUTO_ENH_LAST_TIER).length; // 30-2
-      document.getElementById("auto-on-count").textContent = count;
+      setText(document.getElementById("auto-on-count"), count);
     }
 
     // 지시서 73 세로: 가진 강 = 테두리 + 기수(자동 강화 · 자동 정화). 바뀐 칸만 고친다
@@ -36490,9 +36537,14 @@
       try { return tutRt.run || !!tutRt.shownKey || tutUI.active || tutUI.holding || adjTutOn() || !!guideRt.def || gxTutOn() || godTut.on || god.busy; } catch (e) { return false; } // 불러오는 중(선언 전)
     }
     function tutAnyPopup() {
-      for (const m of document.querySelectorAll('[id$="-modal"], .fx-cover, ' + TUT_GATE_PANELS)) if (!m.classList.contains("hidden") && m.getClientRects().length) return true;
+      for (const m of modalEls()) if (!m.classList.contains("hidden") && m.getClientRects().length) return true;
+      for (const m of dropFxCoverCls) if (!m.classList.contains("hidden") && m.getClientRects().length) return true;
       return false;
     }
+    // 창 목록([id$="-modal"] + TUT_GATE_PANELS): 문서에서 한 번 모으고, body · html 바로 아래에 새 요소가 붙으면(출석 · 오프라인 보상 · 점검 창) 다시 모은다. 전체 덮개는 살아 있는 목록 dropFxCoverCls
+    let modalElList = null;
+    function modalEls() { return modalElList || (modalElList = [...document.querySelectorAll('[id$="-modal"], ' + TUT_GATE_PANELS)]); }
+    { const mo = new MutationObserver(() => { modalElList = null; }); mo.observe(document.body, { childList: true }); mo.observe(document.documentElement, { childList: true }); }
     function tutAttendSettled() { // 오늘 출석 판정이 끝났나. 서버 시각을 못 받으면 게임 화면에 들어온 뒤 10초까지만 기다린다
       if (!accountProfile || !state.sca) return true;
       const now = serverNowMs(), a = state.sca.attend;
@@ -37027,11 +37079,11 @@
     function guideTick() {
       if (guideRt.def && guideRt.def.flow) danTutTick();
       if (guideRt.def) { tutRt.lastTipAt = performance.now() / 1000; return; } // 진행 중: 상황별 안내는 뒤로
-      if (!tutGateOk()) return;
       if (tutData && (tutData.main < TUTORIAL_MAIN.length || tutRt.endPending)) return;
       const top = atkTopEver();
       // 12-15 기획(T-06 보충): 이미 지난 계정 = 밀린 안내를 다음 접속 때 1회씩 · 한 번에 4개 이상 밀렸으면 높은 강 쪽 마지막 2개만 남기고 나머지는 완료 처리
       const due = GUIDE_DEFS.filter((g) => !g.flow && !guideDone(g.key) && top >= g.top);
+      if ((due.length < 4 && !guideNext()) || !tutGateOk()) return; // 띄울 것이 있을 때만 창을 검사한다
       if (due.length >= 4) {
         if (!state.sca.guides || typeof state.sca.guides !== "object") state.sca.guides = {};
         for (const g of due.slice(0, due.length - 2)) state.sca.guides[g.key] = 1;
@@ -37226,11 +37278,11 @@
       if (document.hidden || isOutGame() || outGameQueue.size || tutLobbyOpen()) return true;
       if (!tutData || tutData.main < TUTORIAL_MAIN.length || tutRt.endPending || tutRt.tip || tutRt.shownKey || tutUI.active || guideRt.def) return true;
       if (activeModalType || tutBlocked() || state.zone.viewing || spectatingMemberKey) return true;
-      for (const e of document.querySelectorAll('[id$="-modal"]')) if (!e.classList.contains("hidden") && e.offsetParent !== null) return true;
+      for (const e of modalEls()) if (e.id.endsWith("-modal") && !e.classList.contains("hidden") && e.offsetParent !== null) return true;
       // 12-18(사용자 캡처 · 채팅 입력칸 위 겹침): 하단을 덮는 창 · 서랍 = 채팅 창 · 더보기 메뉴 · 로비 시트 · 화면 덮개(.fx-cover) — 열려 있으면 숨기고 15초도 멈춘다
       if (typeof chatOpen !== "undefined" && chatOpen) return true;
       for (const id of NB_BLOCK_PANELS) { const e = document.getElementById(id); if (e && !e.classList.contains("hidden") && e.getClientRects().length) return true; }
-      for (const e of document.querySelectorAll(".fx-cover")) if (!e.classList.contains("hidden") && e.getClientRects().length) return true;
+      for (const e of dropFxCoverCls) if (!e.classList.contains("hidden") && e.getClientRects().length) return true;
       return false;
     }
     const NB_BLOCK_PANELS = ["chat-panel", "hud-more-pop", "lobby-sheet", "cr-reveal", "cr-ticket-fx", "cr-detail", "gacha-odds", "gacha-confirm", "paid-confirm"];
@@ -37627,7 +37679,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-29.347";
+    const BUILD_ID = "2026-12-29.348";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
