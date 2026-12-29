@@ -985,7 +985,7 @@
     /* 지시서 63 로테이션 이벤트 — 게임판은 정사각형 · 375×667에서 340 이상 · 탭을 바꿔도 창 크기 그대로(패키지 · 미션은 판 + 버튼 자리에 겹쳐 놓고 안에서 스크롤) */
     #rot-modal { padding: 4px; }
     #rot-modal svg { overflow: visible; } /* 열린 상자 뚜껑이 그림 칸 밖으로 나감 */
-    #rot-panel { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 8px 9px 9px; margin-top: 10px; width: min(100%, 448px, calc((var(--frame-h, 100dvh) - 196px) / var(--rot-ar, 1) + 18px)); }
+    #rot-panel { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 8px 9px 9px; margin-top: 10px; width: min(100%, 448px, calc((var(--frame-h, 100dvh) - 203px) / var(--rot-ar, 1) + 24px)); }
     #rot-panel > * { position: relative; }
     #rot-top { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
     #rot-stage { --rot-w: calc(100% - 26px / var(--rot-ar, 1)); grid-area: 2 / 1; position: relative; justify-self: center; width: var(--rot-w); height: 0; padding-bottom: calc(var(--rot-ar, 1) * var(--rot-w) + 58px); overflow: hidden; } /* 판 + 게임이 그리는 버튼(52 + 간격 6) */
@@ -1408,6 +1408,7 @@
     #personal-boss-grid::-webkit-scrollbar-thumb:hover { background: #67e8f9; }
     #personal-boss-grid > button { padding: 0.5px 0; min-height: 40px; justify-content: center; white-space: nowrap; } /* 12-24 .311: 글자 = 허수아비 칸과 같게(12px) · 칸 가운데 · 칸 높이는 .298 그대로 */
     #personal-boss-grid > button > * { line-height: 14px; }
+    #personal-boss-grid > button { content-visibility: auto; contain-intrinsic-size: 1px; } /* 12-29: 화면 밖 칸은 그리지 않는다. 안 그린 칸의 높이 = 화면별 min-height(그린 칸과 같음)라 스크롤 길이가 그대로 */
     #personal-boss-grid > button:has(> .pb-cr) { min-height: 53px; } /* .312: 줄 간격만 14px(좁은 칸 13px) — 석 줄 칸도 높이는 그대로 */
     @media (max-height: 499px) {
       body:not(.is-portrait) #console-body:has(> #panel-boss:not(.hidden)) { --pb-up: 8px; }
@@ -2252,7 +2253,15 @@
     .pbk { --b: url(assets/rot/ui/btn_win.png); } .pbk__n { color: #ffe9b0; }
     .lb-room__act.is-off, .b2 .bt button:is(:disabled, #z1#z2) { --b: url(assets/rot/ui/btn_off.png); color: #cbd5e1 !important; } .b2 .bt button:disabled { opacity: 1; }
     /* 개인 보스: 난이도 테두리 색은 그대로, 바탕 · 모서리만 */
-    #personal-boss-grid > button { border-radius: 0 !important; background: linear-gradient(#a02a3c 0 4px, #6f1626 4px calc(100% - 4px), #430a16 calc(100% - 4px)) border-box !important; box-shadow: none !important; clip-path: polygon(2px 0, calc(100% - 2px) 0, calc(100% - 2px) 3px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 3px calc(100% - 2px), 0 calc(100% - 2px), 0 2px, 2px 2px); }
+    /* 12-29: 모서리 2px를 clip-path로 자르지 않고 배경 조각으로 비운다(잘린 칸은 가림 찍기가 3배 느렸다). 테두리도 배경으로 그린다 — --pb = 난이도 색 · --e0 · --e1 = 비스듬한 모서리 두 곳의 흐림 폭 */
+    @property --pb { syntax: "<color>"; inherits: false; initial-value: transparent; }
+    #personal-boss-grid > button { --e0: 25%; --e1: 75%; border-radius: 0 !important; border-color: transparent !important; box-shadow: none !important; outline: none; background:
+      linear-gradient(var(--pb), var(--pb)) 2px 0 / calc(100% - 4px) 2px, linear-gradient(var(--pb), var(--pb)) 3px 100% / calc(100% - 5px) 2px, linear-gradient(var(--pb), var(--pb)) 0 2px / 2px calc(100% - 4px), linear-gradient(var(--pb), var(--pb)) 100% 3px / 2px calc(100% - 5px),
+      linear-gradient(to bottom right, transparent var(--e0), var(--pb) var(--e1)) right 0 top 2px / 2px 1px, linear-gradient(to bottom right, transparent var(--e0), var(--pb) var(--e1)) left 2px bottom 0 / 1px 2px,
+      linear-gradient(#a02a3c 0 4px, #6f1626 4px calc(100% - 2px), #430a16 calc(100% - 2px)) 2px 0 / calc(100% - 4px) calc(100% - 2px), linear-gradient(#430a16, #430a16) 3px 100% / calc(100% - 5px) 2px,
+      linear-gradient(#a02a3c 0 2px, #6f1626 2px calc(100% - 2px), #430a16 calc(100% - 2px)) 0 2px / 2px calc(100% - 4px), linear-gradient(#a02a3c 0 1px, #6f1626 1px calc(100% - 2px), #430a16 calc(100% - 2px)) 100% 3px / 2px calc(100% - 5px) !important; background-origin: border-box !important; background-clip: border-box !important; background-repeat: no-repeat !important; }
+    @media (min-resolution: 1.5dppx) { #personal-boss-grid > button { --e0: 37.5%; --e1: 62.5%; } }
+    #personal-boss-grid > .border-emerald-400 { --pb: #34d399; } #personal-boss-grid > .border-amber-400 { --pb: #fbbf24; } #personal-boss-grid > .border-rose-500 { --pb: #f43f5e; } #personal-boss-grid > button:hover { --pb: rgba(254, 202, 202, .9); }
     .pbm { border-radius: 0; background: none; border-color: transparent; border-image: url(assets/rot/ui/slot.png) 6 fill / 8px; image-rendering: pixelated; }
     .pbc-pip { border-radius: 0; } .pbc-pip.on { background: linear-gradient(#fff3a0 0 33%, #eab308 33%); box-shadow: none; }
     .buff-info-btn { border-radius: 0; background: none; border-color: transparent; border-image: url(assets/rot/ui/cell.png) 6 fill / 8px; image-rendering: pixelated; }
@@ -2313,7 +2322,7 @@
     #hud-icons#hud-icons > .icon-btn > :is(.icon-reddot, .icon-dot, .icon-badge) { top: 2px; right: 2px; } #hud-more-pop :is(.icon-reddot, .icon-dot, .icon-badge) { top: 2px; } #hud-more-pop .icon-gift { top: 3px; }
     #hud-icons#hud-icons #hud-any-points { min-width: 0; width: 12px; height: 12px; padding: 0; border-radius: 0; background: url(assets/rot/ui/dot.png) center / 12px no-repeat; image-rendering: pixelated; font-size: 0; }
     #hud-icons#hud-icons > .icon-btn > .icon-gift { top: 2px; right: 2px; width: 14px; height: 14px; } #hud-icons#hud-icons > .icon-btn > .icon-gift > svg { width: 14px; height: 14px; } body.is-portrait #hud-icons#hud-icons > .icon-btn > .icon-gift { top: 5px; right: 5px; }
-    #rot-panel, .ev-panel, #help-panel { padding: 8px 12px 12px; } #rot-panel { padding-top: 12px; width: min(100%, 448px, calc((var(--frame-h, 100dvh) - 203px) / var(--rot-ar, 1) + 24px)); } #help-toc { gap: 4px; }
+    #rot-panel, .ev-panel, #help-panel { padding: 8px 12px 12px; } #rot-panel { padding-top: 12px; } #help-toc { gap: 4px; }
     .pop-tabs.codex-tabs { gap: 4px; margin-left: -4px; margin-right: -4px; width: calc(100% + 8px); } .codex-tabs > .stat-tab::after { inset: 0 -2px; }
     .map-card__eq { top: 4px; left: 4px; }
     #auth-screen .flex:has(> #auth-tab-login) { gap: 4px; }
@@ -15941,57 +15950,101 @@
     //  전장 밖(상단 상황판 · 하단 패널)과 전장 위에 떠 있는 UI(버튼 묶음 · 팝업 · 카드 · 토스트 · 안내 말풍선)의 사각형을 그린 뒤 지운다
     //  UI 찾기: 전장 위를 24px 간격으로 찍어 맨 위 요소가 전장이 아니면 그 요소의 바깥 묶음(전장을 품지 않는 가장 큰 조상)을 구멍으로 · 0.25초마다 갱신
     const DROPFX_MASK_SEL = "#toast-container > *, #toast-low > *, #toast-stage > *, .tut-bubble";
-    //  골드만 떠 있으면(대부분의 시간) 골드가 그려지는 네모 + 24px 안의 점만 찍는다 — 그 밖의 구멍은 지울 그림이 없다. 새 골드가 네모 밖에 생기면 바로 다시 찍고, 아이템이 하나라도 있으면 종전처럼 전부
-    //  투명한 묶음(누름을 받지 않는 틀 · #hud-dock 등)은 네모 밖의 버튼으로만 찾아지므로, 전부 찍을 때 기억해 두고(wide) 함께 구멍으로 쓴다. 전부 찍기 = 3초마다 + 탭 · 접기 · 방향 · 크기 · 보는 화면이 바뀌면 바로
-    const dropFxMask = { at: 0, base: null, holes: [], box: null, wide: [], wideAt: -1e9, key: "", turn: 0 };
-    function dropFxGoldBox() { // 골드 전부가 지나는 네모(화면 px) · 골드가 아닌 것이 있으면 null
-      const b = [Infinity, Infinity, -Infinity, -Infinity];
+    //  12-29 나누어 찍기: 한 프레임에 전부 찍지 않는다. 점마다 마지막으로 맞은 요소를 적어 두고
+    //   ① 연출이 그려지는 자리(골드 · 바닥 아이템의 네모, 날아가는 아이템은 남은 길을 따라 작은 네모들) + 24px 안의 점만 구멍에 쓴다. 처음 필요한 점은 그 프레임에, 이미 찍은 점은 0.16초가 지나면 다시
+    //   ② 투명한 묶음(누름을 받지 않는 틀 · #hud-dock 등)은 멀리 있는 버튼으로만 찾아지므로 전장 전체를 3초마다 훑는다(프레임마다 2ms). 다 훑을 때까지 앞 결과(wide)를 쓰고 끝나면 한 번에 바꾼다
+    //   탭 · 접기 · 방향 · 크기 · 보는 화면이 바뀌면 훑던 것을 버리고 처음부터. 창이 열리면 그 창은 찍기를 기다리지 않고 바로 구멍으로 쓴다
+    const dropFxMask = { at: -1e9, base: null, holes: [], wide: [], wideAt: -1e9, key: "", turn: 0, frame: -1, pop: "", popAt: -1e9, cols: 0, rows: 0, hit: [], hitAt: [], used: new Set(), pass: null };
+    function dropFxSpans() { // 연출이 그려지는 네모들 [x0, y0, x1, y1, 날아가는 중]
+      const out = [], now = dropFxNow();
       for (const f of dropFxList) {
-        if (f.kind !== "gold") return null;
-        const s = f.s || dropGoldScale(f.tier), z = DROP_GOLD_SIZE[Math.max(1, Math.min(12, f.tier)) - 1], w = z[0] * s, h = z[1] * s;
-        b[0] = Math.min(b[0], f.sx - w / 2, f.lx - w / 2); b[2] = Math.max(b[2], f.sx + w / 2, f.lx + w / 2);
-        b[1] = Math.min(b[1], Math.min(f.sy, f.ly) - f.h - h); b[3] = Math.max(b[3], Math.max(f.sy, f.ly) + w * 0.13 + 4);
+        const gold = f.kind === "gold", s = gold ? f.s || dropGoldScale(f.tier) : 1, z = gold ? DROP_GOLD_SIZE[Math.max(1, Math.min(12, f.tier)) - 1] : null, w = gold ? z[0] * s : f.px || DROPFX_ICON_PX, h = gold ? z[1] * s : w;
+        const k0 = gold ? -1 : (now - f.t0 - DROPFX_POP - DROPFX_HOLD) / DROPFX_FLY;
+        if (k0 < 0 || !f.to) {
+          out.push([Math.min(f.sx, f.lx) - w / 2, Math.min(f.sy, f.ly) - f.h - h, Math.max(f.sx, f.lx) + w / 2, Math.max(f.sy, f.ly) + w * 0.13 + 4, false]);
+          continue;
+        }
+        const ax = f.lx, ay = f.ly, bx = f.to.x, by = f.to.y, dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1, cx = (ax + bx) / 2 - dy * f.bend, cy = (ay + by) / 2 + dx * f.bend - len * 0.12; // drawDropFxFrame의 길과 같은 식
+        const t0 = Math.pow(Math.min(1, k0), 3), n = Math.max(1, Math.ceil((len * (1 - t0)) / 48)), at = (t) => [(1 - t) * (1 - t) * ax + 2 * (1 - t) * t * cx + t * t * bx, (1 - t) * (1 - t) * ay + 2 * (1 - t) * t * cy + t * t * by];
+        const seg = (a, b) => out.push([Math.min(a[0], b[0]) - w / 2, Math.min(a[1], b[1]) - h, Math.max(a[0], b[0]) + w / 2, Math.max(a[1], b[1]) + 8, true]);
+        for (let i = 1; i < f.trail.length; i++) seg([f.trail[i - 1].x, f.trail[i - 1].y], [f.trail[i].x, f.trail[i].y]);
+        for (let i = 0, q = at(t0); i < n; i++) { const r = at(t0 + ((1 - t0) * (i + 1)) / n); seg(q, r); q = r; }
       }
-      return b;
+      return out;
+    }
+    function dropFxProbe(i, cv) { // i번째 점의 맨 위 요소(전장 · 전장을 품은 틀이면 null)
+      const M = dropFxMask, e = document.elementFromPoint(M.base.left + 3 + (i % M.cols) * 24, M.base.top + 3 + Math.floor(i / M.cols) * 24);
+      return !e || e === cv || e === dropFxLayer || e.contains(cv) ? null : e;
+    }
+    function dropFxChain(set, e, cv) { // 맞은 요소부터 바깥 묶음까지 경로의 요소를 모두 구멍으로(펼친 패널 본문처럼 틀 밖으로 넘쳐 그려지는 경우 — 하단 패널 틀은 43px 띠뿐)
+      set.add(e);
+      while (e.parentElement && !e.parentElement.contains(cv)) { e = e.parentElement; if (set.has(e)) return; set.add(e); }
     }
     // 12-16 T-10: 비행 층(날아가는 아이템 · 트레일)은 화면 전체에서 보인다(세로 틀 밖 검은 여백 · 하단 버튼 줄 포함) — 떠 있는 창 · 토스트 · 안내 말풍선만 지운다
     const DROPFX_FLY_HOLE_SEL = "#toast-container, #toast-low, #toast-stage, .tut-bubble, #hud-more-pop, [role='dialog'], [id$='-modal'], [id$='-sheet'], [id$='-pop']";
     function dropFxMaskRefresh() {
-      const now = performance.now();
-      const key = [state.activeTab, state.consoleCollapsed, isPortrait, innerWidth, innerHeight, dropFxView()].join("|");
-      if (key !== dropFxMask.key || now - dropFxMask.wideAt > 3000) { if (key !== dropFxMask.key) { dropFxMask.at = -1e9; dropFxMask.turn = now; } dropFxMask.key = key; dropFxMask.wideAt = -1e9; }
-      const gb = dropFxGoldBox(), mb = dropFxMask.box;
-      if (now - dropFxMask.at < 250 && (!mb || (gb && gb[0] >= mb[0] && gb[1] >= mb[1] && gb[2] <= mb[2] && gb[3] <= mb[3]))) return dropFxMask;
-      const grow = gb && mb && now - dropFxMask.at < 1000; // 이어지는 동안에는 네모를 줄이지 않는다(골드마다 다시 찍지 않게)
-      dropFxMask.at = now;
-      dropFxMask.box = !gb ? null : grow ? [Math.min(gb[0], mb[0]), Math.min(gb[1], mb[1]), Math.max(gb[2], mb[2]), Math.max(gb[3], mb[3])] : gb;
-      const all = !gb || dropFxMask.wideAt < 0, bx = all ? null : dropFxMask.box;
-      const cv = document.getElementById("gameCanvas");
-      dropFxMask.base = cv ? cv.getBoundingClientRect() : null;
-      const set = new Set();
-      const r = dropFxMask.base;
-      if (r && r.width > 0 && r.height > 0) {
-        for (let y = r.top + 3; y < r.bottom; y += 24) {
-          if (bx && (y < bx[1] - 24 || y > bx[3] + 24)) continue;
-          for (let x = r.left + 3; x < r.right; x += 24) {
-            if (bx && (x < bx[0] - 24 || x > bx[2] + 24)) continue;
-            let e = document.elementFromPoint(x, y);
-            if (!e || e === cv || e === dropFxLayer) continue;
-            if (e.contains(cv)) continue; // 전장을 품은 요소(틀 · 바탕)는 전장 칸이다
-            // 맞은 요소부터 바깥 묶음까지 경로의 요소를 모두 구멍으로(펼친 패널 본문처럼 틀 밖으로 넘쳐 그려지는 경우 — 하단 패널 틀은 43px 띠뿐)
-            set.add(e);
-            while (e.parentElement && !e.parentElement.contains(cv)) { e = e.parentElement; set.add(e); }
-          }
+      const M = dropFxMask, now = performance.now();
+      if (M.frame === dropFxLastT && M.base) return M; // 바닥 층 · 비행 층이 같은 프레임에 부른다
+      M.frame = dropFxLastT;
+      const cv = document.getElementById("gameCanvas"), key = [state.activeTab, state.consoleCollapsed, isPortrait, innerWidth, innerHeight, dropFxView()].join("|"), turn = key !== M.key;
+      let pop = "", pops = [];
+      for (const e of modalEls()) if (!e.classList.contains("hidden")) { pop += e.id + ","; pops.push(e); }
+      const popTurn = pop !== M.pop;
+      if (turn) { M.key = key; M.turn = now; M.wideAt = -1e9; M.pass = null; }
+      if (popTurn) { M.pop = pop; M.popAt = now; }
+      const due = turn || popTurn || now - M.at >= 250;
+      if (due) {
+        const r = cv ? cv.getBoundingClientRect() : null, o = M.base;
+        if (turn || !r || !o || Math.abs(r.left - o.left) + Math.abs(r.top - o.top) + Math.abs(r.width - o.width) + Math.abs(r.height - o.height) > 0.5) { // 전장 자리가 바뀜 = 점 자리도 바뀜
+          M.pass = null;
+          M.cols = r && r.height > 0 ? Math.max(0, Math.ceil((r.width - 3) / 24)) : 0; M.rows = M.cols ? Math.max(0, Math.ceil((r.height - 3) / 24)) : 0;
+          M.hit = new Array(M.cols * M.rows).fill(null); M.hitAt = new Float64Array(M.cols * M.rows).fill(-1e9);
+        }
+        M.base = r;
+      }
+      if (!M.base) return M;
+      // ① 연출 자리의 점
+      let moved = false;
+      const need = new Set(), first = [], old = [], late = [], x0 = M.base.left + 3, y0 = M.base.top + 3;
+      for (const b of dropFxSpans()) {
+        const c0 = Math.max(0, Math.ceil((b[0] - 24 - x0) / 24)), c1 = Math.min(M.cols - 1, Math.floor((b[2] + 24 - x0) / 24)), r1 = Math.min(M.rows - 1, Math.floor((b[3] + 24 - y0) / 24));
+        for (let r = Math.max(0, Math.ceil((b[1] - 24 - y0) / 24)); r <= r1; r++) for (let c = c0; c <= c1; c++) {
+          const i = r * M.cols + c;
+          if (need.has(i)) continue;
+          need.add(i);
+          if (M.hit[i] && !M.used.has(M.hit[i])) moved = true; // 앞서 찍었지만 구멍으로 쓰지 않던 요소
+          if (M.hitAt[i] < 0) (b[4] ? late : first).push(i); // 날아가는 층은 창 · 알림만 가리므로 급하지 않다
+          else if (now - M.hitAt[i] > 160 || M.hitAt[i] < M.popAt) old.push(i);
         }
       }
-      if (all) { dropFxMask.wide = [...set].filter((e) => getComputedStyle(e).pointerEvents === "none"); dropFxMask.wideAt = now - dropFxMask.turn < 400 ? now - 2500 : now; } // 화면이 막 바뀐 때는 0.5초 뒤 한 번 더(서랍이 움직이는 중)
-      else for (const e of dropFxMask.wide) if (e.isConnected) set.add(e);
+      const scan = (L, ms) => { for (const i of L) { if (performance.now() - now > ms) return; const e = dropFxProbe(i, cv); if (e !== M.hit[i]) { M.hit[i] = e; moved = true; } M.hitAt[i] = now; } };
+      scan(first, 12); scan(late, 6); old.sort((a, b) => M.hitAt[a] - M.hitAt[b]); scan(old, 6);
+      // ② 전장 전체 훑기
+      if (!M.pass && now - M.wideAt > 3000) M.pass = { i: 0, hits: new Set(), at: now };
+      if (M.pass) {
+        const P = M.pass, n = M.cols * M.rows, t0 = performance.now();
+        if (t0 - now < 6) while (P.i < n && performance.now() - t0 < 2) { const e = dropFxProbe(P.i++, cv); if (e) P.hits.add(e); }
+        if (P.i >= n) {
+          const all = new Set(); for (const e of P.hits) if (e.isConnected) dropFxChain(all, e, cv);
+          M.wide = [...all].filter((e) => getComputedStyle(e).pointerEvents === "none");
+          M.wideAt = P.at - M.turn < 400 ? now - 2500 : now; // 화면이 막 바뀐 때는 0.5초 뒤 한 번 더(서랍이 움직이는 중)
+          M.pass = null; moved = true;
+        }
+      }
+      if (!due && !moved) return M;
+      if (due) M.at = now;
+      const hits = new Set(), set = new Set();
+      for (const i of need) if (M.hit[i]) hits.add(M.hit[i]);
+      M.used = hits;
+      for (const e of hits) if (e.isConnected) dropFxChain(set, e, cv);
+      for (const e of M.wide) if (e.isConnected) set.add(e);
+      if (now - M.popAt < 500) for (const e of pops) set.add(e);
       for (const e of document.querySelectorAll(DROPFX_MASK_SEL)) set.add(e);
-      dropFxMask.holes = [];
+      M.holes = [];
       const hdr = document.querySelector("body > header");
-      dropFxMask.top = hdr && !hdr.classList.contains("hidden") ? hdr.getBoundingClientRect() : null;
-      for (const e of set) { const r0 = e.getBoundingClientRect(); if (r0.width > 0 && r0.height > 0) dropFxMask.holes.push({ left: r0.left, top: r0.top, width: r0.width, height: r0.height, isTop: !!(hdr && hdr.contains(e)), isPop: !!e.closest(DROPFX_FLY_HOLE_SEL) }); }
-      return dropFxMask;
+      M.top = hdr && !hdr.classList.contains("hidden") ? hdr.getBoundingClientRect() : null;
+      for (const e of set) { const r0 = e.getBoundingClientRect(); if (r0.width > 0 && r0.height > 0) M.holes.push({ left: r0.left, top: r0.top, width: r0.width, height: r0.height, isTop: !!(hdr && hdr.contains(e)), isPop: !!e.closest(DROPFX_FLY_HOLE_SEL) }); }
+      return M;
     }
     function dropFxMaskUi(g, W, H, fly = false) {
       const m = dropFxMaskRefresh();
@@ -31069,6 +31122,7 @@
           const btn = e.target.closest("[data-stage]");
           if (btn && !(ev === "mouseover" && btn.contains(e.relatedTarget))) personalBossTip(btn);
         });
+        pGrid.addEventListener("pointerdown", (e) => { const btn = e.target.closest("[data-stage]"); if (btn && pbView) { syncPersonalBossButtons(); pbPaintCell(btn, pbView); } }, true); // 누르는 순간의 상태로(소환 조건은 canSummonPersonalBoss가 다시 판정)
         pGrid.addEventListener("scroll", () => { if (pbView) pbPaintSeen(pGrid); }, { passive: true }); // 들어온 칸은 그 자리에서
       }
       pbView = null;
@@ -31282,7 +31336,7 @@
       const tip = cfg ? `${cfg.name} (${L10N_LANG === "ko" ? "제한 " : ""}${personalBossTimeLimit()}s · ${personalBossInfoLine(cfg)})` : "";
       if (btn.title !== tip) btn.title = tip;
     }
-    // 보스 탭 갱신(12-29 렉 수정): 0.25초마다 보이는 칸만 고친다. 쿨다운 · 전투 · 도전 횟수 0이 시작하거나 끝날 때만 160칸 전부.
+    // 보스 탭 갱신(12-29 렉 수정): 0.25초마다 보이는 칸만 고친다. 쿨다운 · 전투 · 도전 횟수 0이 시작하거나 끝나면 보이는 칸을 먼저 칠하고, 나머지는 가까운 칸부터 프레임마다 8칸씩(스크롤로 들어오는 칸은 그 자리에서).
     //  pbView = 이번 갱신에 쓴 값. 다음 갱신 전에 스크롤로 들어온 칸도 같은 값으로 그려 옆 칸과 숫자가 어긋나지 않는다
     let pbView = null;
     function pbPaintCell(btn, V) {
@@ -31290,6 +31344,7 @@
       btn.__pbView = V;
       const cfg = PERSONAL_BOSSES[Number(btn.dataset.stage) - 1];
       if (!cfg) return;
+      btn.__pbKey = V.key;
       if (btn.disabled !== V.off) btn.disabled = V.off;
       setClass(btn, `sc-btn sc-btn-crimson py-1.5 px-0.5 rounded-lg text-center flex flex-col items-center border-2 ${PB_GRADE_CLASS[personalBossDpsGrade(cfg)]} ${V.cls}`);
       const hp = btn.querySelector(".pb-hp");
@@ -31303,6 +31358,21 @@
       const from = find(g.top - g.height / 2), y1 = g.bottom + g.height / 2;
       const to = Math.min(L.length, find(y1) + 6); // 걸친 줄까지(한 줄 최대 6칸)
       pbOnceRun(V.memo, () => { for (let i = from; i < to; i++) pbPaintCell(L[i], V); });
+      return (from + to) / 2;
+    }
+    let pbRestRaf = 0;
+    function pbPaintRest(grid, mid) { // 상태가 바뀐 뒤 아직 옛 모양인 칸을 나누어 칠한다. 도중에 또 바뀌면 새 상태로 다시 고른다
+      cancelAnimationFrame(pbRestRaf);
+      const key = pbView.key, L = [...grid.children].map((b, i) => [Math.abs(i - mid), b]).filter((x) => x[1].__pbKey !== key).sort((a, b) => a[0] - b[0]);
+      let i = 0;
+      const step = () => {
+        const V = pbView;
+        pbRestRaf = 0;
+        if (!V || V.key !== key) return;
+        pbOnceRun(V.memo, () => { for (let n = 0; n < 8 && i < L.length; i++) if (L[i][1].__pbKey !== key) { pbPaintCell(L[i][1], V); n++; } });
+        if (i < L.length) pbRestRaf = requestAnimationFrame(step);
+      };
+      if (L.length) pbRestRaf = requestAnimationFrame(step);
     }
     function syncPersonalBossButtons() {
       const grid = document.getElementById("personal-boss-grid");
@@ -31312,10 +31382,11 @@
       const cd = personalBossCooldown > 0;
       const busy = !!state.personalBoss || !!dailyRun;
       const nochg = pbChgGet() < 1; // 12-17 칸 0 = 소환 불가(비활성 모양)
-      const key = `${cd}|${busy}|${nochg}`, all = !pbView || pbView.key !== key;
+      const key = `${cd}|${busy}|${nochg}`, first = !pbView, turn = !first && pbView.key !== key;
       pbView = { key, off: cd || busy || nochg, cd: cd ? personalBossCooldown.toFixed(1) : "", cls: `${cd ? "grayscale opacity-50" : ""}${nochg && !cd ? " pb-nochg" : ""}`, memo: {} };
-      if (all) pbOnceRun(pbView.memo, () => { for (const btn of grid.children) pbPaintCell(btn, pbView); });
-      else pbPaintSeen(grid);
+      if (first) return pbOnceRun(pbView.memo, () => { for (const btn of grid.children) pbPaintCell(btn, pbView); }); // 막 만든 칸
+      const mid = pbPaintSeen(grid);
+      if (turn) pbPaintRest(grid, mid || 0);
     }
 
     // 21-B: 개인 보스 제한 시간 = 30초 + 카드·룬
@@ -37679,7 +37750,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-29.348";
+    const BUILD_ID = "2026-12-29.349";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
