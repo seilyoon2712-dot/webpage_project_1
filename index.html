@@ -2325,7 +2325,7 @@
     @media (max-height: 479px) { body:not(.is-portrait) #help-toc { gap: 4px; } body:not(.is-portrait) #gacha-modal > .sc-panel { gap: 5px; }
       body:not(.is-portrait) #lobby-modal .lb-ret { padding-top: 6px; padding-bottom: 6px; } body:not(.is-portrait) #lobby-modal .lb-ret__go { position: relative; height: 32px; } body:not(.is-portrait) #lobby-modal .lb-ret__go::after { content: ""; position: absolute; inset: -6px 0; } }
   </style>
-  <link rel="stylesheet" href="assets/style/game.css?v=b086d85e38" />
+  <link rel="stylesheet" href="assets/style/game.css?v=1a1c103408" />
 </head>
 <body class="flex flex-col w-full overflow-hidden">
     <svg id="ui-sprite" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><!-- 12-16 로비 리뉴얼 아이콘(로비 · 게임 방 정보 상자 공용 — 숨김 상자 밖에 둬야 마스크가 그려짐) -->
@@ -10538,8 +10538,12 @@
     //  지시서 52: 카드 · 룬 · 부관(crEff) + 펫 + BM + 숙련 줄 = 한 합
     function getPersonalBossDmgPct() { return crPoolEff("pbDmg") + bmEff("pbDmg") + godEff("pbDmg") + poolLineTotal("mastery", "개인 보스 추가 피해"); }
     function getZoneBossDmgPct() { return crPoolEff("zbDmg") + bmEff("zbDmg") + godEff("zbDmg") + poolLineTotal("mastery", "파티 보스 추가 피해"); }
+    // 보스 탭을 한 번 갱신하는 동안 칸마다 같은 값(방어 관통 · 개인 보스 피해 배율)은 처음 한 번만 센다. pbOnceRun 밖에서는 늘 새로 센다
+    let pbOnce = null;
+    const pbOnceOf = (k, f) => (pbOnce ? pbOnce[k] ?? (pbOnce[k] = f()) : f());
+    function pbOnceRun(memo, f) { const old = pbOnce; pbOnce = memo; try { return f(); } finally { pbOnce = old; } }
     function getPersonalBossDmgMult() {
-      return getBossDmgMult() * (1 + getPersonalBossDmgPct() / 100); /* 12-19 BM %p 합 */ // 42 유료 펫 · 스킨 = 별도 곱(12-11 BM 원칙)
+      return pbOnceOf("mult", () => getBossDmgMult() * (1 + getPersonalBossDmgPct() / 100)); /* 12-19 BM %p 합 */ // 42 유료 펫 · 스킨 = 별도 곱(12-11 BM 원칙)
     }
     function getZoneBossDmgMult() {
       return getBossDmgMult() * (1 + getZoneBossDmgPct() / 100) * /* 12-19 BM %p 합 */ (1 + crystalEff("zoneBoss") / 100); // 26-4 상급 파티 보스 피해량
@@ -10551,7 +10555,7 @@
       return Math.min(DEF_PIERCE_CAP, crEff("dIgn") + poolLineTotal("dan", "방어 관통") + petEff("pierce")); // 23 번개 펫(상한 안)
     }
     function bossPiercePct() {
-      return Math.min(DEF_PIERCE_CAP, crEff("bIgn") + poolLineTotal("dan", "방어 관통") + petEff("pierce")); // 23 번개 펫(상한 안)
+      return pbOnceOf("pierce", () => Math.min(DEF_PIERCE_CAP, crEff("bIgn") + poolLineTotal("dan", "방어 관통") + petEff("pierce"))); // 23 번개 펫(상한 안)
     }
     // 12-12 보고 16 2항: 단수 경험치 = (사냥 유닛 강별 기준 DPS 합(스탯 · 파티 · 지휘관 없음) − 단수 허수아비 방어(관통 없음)) × 1e-6
     //  획득 배수(단수 경험치 줄 · 버프 · BM)는 addDanExp가 곱한다. 실제 피해와 무관 → 공격 스탯이 단수 경험치로 되먹지 않는다
@@ -31012,12 +31016,20 @@
     function buildBossButtons() {
       const pGrid = document.getElementById("personal-boss-grid");
       pGrid.innerHTML = PERSONAL_BOSSES.map((b) => `
-        <button data-stage="${b.stage}" onclick="summonPersonalBoss(${b.stage})" class="sc-btn sc-btn-crimson py-1.5 px-0.5 rounded-lg text-center flex flex-col items-center border-2" title="${b.name} (${L10N_LANG === "ko" ? "제한 " : ""}${personalBossTimeLimit()}s · ${personalBossInfoLine(b)})">
+        <button data-stage="${b.stage}" onclick="summonPersonalBoss(${b.stage})" class="sc-btn sc-btn-crimson py-1.5 px-0.5 rounded-lg text-center flex flex-col items-center border-2">
           <span class="font-sc font-bold text-amber-200">${tkOr("dummy.stage", "{n}단계", { n: b.stage })}</span>
           <span class="pb-hp text-amber-200"><b>${formatNum(b.hp)}</b><b class="pb-u"> HP</b></span>${bossCritResist(b) > 0 ? `
           <span class="pb-cr text-sky-300">${uiIcon("shield", 11)}${critResText(bossCritResist(b)).replace(/^(.*) (\S+)$/, '<b class="pb-crl">$1</b><b>$2</b>')}</span>` : ""}
         </button>
       `).join("");
+      if (!pbView) { // 처음 한 번
+        for (const ev of ["mouseover", "focusin"]) pGrid.addEventListener(ev, (e) => { // 설명글은 마우스를 올리거나 키보드로 고른 칸만
+          const btn = e.target.closest("[data-stage]");
+          if (btn && !(ev === "mouseover" && btn.contains(e.relatedTarget))) personalBossTip(btn);
+        });
+        pGrid.addEventListener("scroll", () => { if (pbView) pbPaintSeen(pGrid); }, { passive: true }); // 들어온 칸은 그 자리에서
+      }
+      pbView = null;
       syncPersonalBossButtons();
     }
 
@@ -31223,6 +31235,33 @@
       mid: "border-amber-400",
       low: "border-rose-500"
     };
+    function personalBossTip(btn) {
+      const cfg = PERSONAL_BOSSES[Number(btn.dataset.stage) - 1];
+      const tip = cfg ? `${cfg.name} (${L10N_LANG === "ko" ? "제한 " : ""}${personalBossTimeLimit()}s · ${personalBossInfoLine(cfg)})` : "";
+      if (btn.title !== tip) btn.title = tip;
+    }
+    // 보스 탭 갱신(12-29 렉 수정): 0.25초마다 보이는 칸만 고친다. 쿨다운 · 전투 · 도전 횟수 0이 시작하거나 끝날 때만 160칸 전부.
+    //  pbView = 이번 갱신에 쓴 값. 다음 갱신 전에 스크롤로 들어온 칸도 같은 값으로 그려 옆 칸과 숫자가 어긋나지 않는다
+    let pbView = null;
+    function pbPaintCell(btn, V) {
+      if (btn.__pbView === V) return;
+      btn.__pbView = V;
+      const cfg = PERSONAL_BOSSES[Number(btn.dataset.stage) - 1];
+      if (!cfg) return;
+      if (btn.disabled !== V.off) btn.disabled = V.off;
+      setClass(btn, `sc-btn sc-btn-crimson py-1.5 px-0.5 rounded-lg text-center flex flex-col items-center border-2 ${PB_GRADE_CLASS[personalBossDpsGrade(cfg)]} ${V.cls}`);
+      const hp = btn.querySelector(".pb-hp");
+      setText(hp.children[0], V.cd || formatNum(cfg.hp));
+      setText(hp.children[1], V.cd ? "" : " HP");
+    }
+    function pbPaintSeen(grid) { // 보이는 줄 + 위아래로 창 높이의 절반(빠르게 넘겨도 옛 숫자가 보이지 않게). 칸은 위에서 아래로 놓이므로 반씩 좁혀 찾는다
+      const L = grid.children, g = grid.getBoundingClientRect(), V = pbView;
+      if (!g.height) return;
+      const find = (y) => { let a = 0, b = L.length; while (a < b) { const m = (a + b) >> 1; if (L[m].getBoundingClientRect().bottom <= y) a = m + 1; else b = m; } return a; };
+      const from = find(g.top - g.height / 2), y1 = g.bottom + g.height / 2;
+      const to = Math.min(L.length, find(y1) + 6); // 걸친 줄까지(한 줄 최대 6칸)
+      pbOnceRun(V.memo, () => { for (let i = from; i < to; i++) pbPaintCell(L[i], V); });
+    }
     function syncPersonalBossButtons() {
       const grid = document.getElementById("personal-boss-grid");
       const pbTitle = document.getElementById("pb-title");
@@ -31231,18 +31270,10 @@
       const cd = personalBossCooldown > 0;
       const busy = !!state.personalBoss || !!dailyRun;
       const nochg = pbChgGet() < 1; // 12-17 칸 0 = 소환 불가(비활성 모양)
-      for (const btn of grid.children) {
-        const cfg = PERSONAL_BOSSES[Number(btn.dataset.stage) - 1];
-        if (!cfg) continue;
-        const grade = personalBossDpsGrade(cfg);
-        btn.disabled = cd || busy || nochg;
-        setClass(btn, `sc-btn sc-btn-crimson py-1.5 px-0.5 rounded-lg text-center flex flex-col items-center border-2 ${PB_GRADE_CLASS[grade]} ${cd ? "grayscale opacity-50" : ""}${nochg && !cd ? " pb-nochg" : ""}`);
-        const hp = btn.querySelector(".pb-hp");
-        setText(hp.children[0], cd ? personalBossCooldown.toFixed(1) : formatNum(cfg.hp));
-        setText(hp.children[1], cd ? "" : " HP");
-        const tip = `${cfg.name} (${L10N_LANG === "ko" ? "제한 " : ""}${personalBossTimeLimit()}s · ${personalBossInfoLine(cfg)})`; // 카드·룬이 바뀌면 방어 · 권장도 따라 바뀐다
-        if (btn.title !== tip) btn.title = tip;
-      }
+      const key = `${cd}|${busy}|${nochg}`, all = !pbView || pbView.key !== key;
+      pbView = { key, off: cd || busy || nochg, cd: cd ? personalBossCooldown.toFixed(1) : "", cls: `${cd ? "grayscale opacity-50" : ""}${nochg && !cd ? " pb-nochg" : ""}`, memo: {} };
+      if (all) pbOnceRun(pbView.memo, () => { for (const btn of grid.children) pbPaintCell(btn, pbView); });
+      else pbPaintSeen(grid);
     }
 
     // 21-B: 개인 보스 제한 시간 = 30초 + 카드·룬
@@ -35111,7 +35142,7 @@
     // 지시서 14 §1: 보스 탭을 열면 잡을 수 있는 가장 높은 단계(내 DPS ≥ 권장)가 보이게 격자만 세로 스크롤(페이지는 그대로)
     function getBestKillablePersonalBossStage() {
       let best = 1;
-      for (const b of PERSONAL_BOSSES) if (personalBossDpsGrade(b) === "ok") best = b.stage;
+      pbOnceRun({}, () => { for (const b of PERSONAL_BOSSES) if (personalBossDpsGrade(b) === "ok") best = b.stage; });
       return best;
     }
     //  탭을 열 때 한 번만 부른다(그 뒤 유저가 움직인 자리는 건드리지 않음). 줄 경계에 맞춰 위쪽 줄이 잘리지 않게 — 2줄이 보이면 아랫줄, 3줄이면 가운데 줄
@@ -37596,7 +37627,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-29.346";
+    const BUILD_ID = "2026-12-29.347";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });
