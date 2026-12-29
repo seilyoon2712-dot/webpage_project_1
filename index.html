@@ -14,7 +14,6 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-180.png" />
-  <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Noto+Sans+KR:wght@400;500;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
@@ -990,7 +989,7 @@
     #rot-panel > * { position: relative; }
     #rot-top { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
     #rot-stage { --rot-w: calc(100% - 26px / var(--rot-ar, 1)); grid-area: 2 / 1; position: relative; justify-self: center; width: var(--rot-w); height: 0; padding-bottom: calc(var(--rot-ar, 1) * var(--rot-w) + 58px); overflow: hidden; } /* 판 + 게임이 그리는 버튼(52 + 간격 6) */
-    body.is-portrait #rot-stage { --rot-w: min(calc(100% - 26px / var(--rot-ar, 1)), calc((var(--frame-h, 100dvh) - 276px) / var(--rot-ar, 1))); }
+    body.is-portrait #rot-stage { --rot-w: min(calc(100% - 26px / var(--rot-ar, 1)), calc((var(--frame-h, 100dvh) - 283px) / var(--rot-ar, 1))); }
     #rot-panel.is-wide #rot-stage { width: 100%; } /* 7일 이벤트 판은 창 너비를 다 쓴다(높이는 같음) */ /* 세로: 위아래 바깥 자리 44씩 — 창 너비(제목 줄)는 그대로, 판만 줄인다 */
     .rot-pane { grid-area: 2 / 1; height: 0; min-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
     #rot-panel.is-list #rot-stage { visibility: hidden; }
@@ -2306,7 +2305,27 @@
     .gfx-t { position: absolute; left: 12px; right: 12px; text-align: center; opacity: 0; color: #fff; text-shadow: 0 2px 0 #04060f; } .gfx-t b { display: block; font-size: 26px; line-height: 32px; font-weight: 900; } .gfx-t span { display: block; margin-top: 8px; font-size: 15px; line-height: 24px; font-weight: 700; }
     .gfx-stage { position: relative; width: 100%; aspect-ratio: 218 / 174; overflow: hidden; } .gfx-stage > .gfx-px { position: absolute; left: 0; top: 0; width: 100%; height: 100%; } .gfx-stage > .gfx-fig { position: absolute; left: 19.725%; top: 22.99%; width: 60.55%; height: auto; }
     #btn-god canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+    /* 버튼 간격(사용자 12-29): 버튼 바깥선과 담은 틀 안쪽선 · 버튼끼리 4 이상. 안쪽 여백으로만 맞추고 창 높이 · 누르는 자리는 그대로(::after · ::before). tools/check_popup.py ⑥이 잰다 */
+    .chat-panel__head { gap: 4px; padding: 4px 4px 4px 6px; } .chat-tab { overflow: visible; } .chat-tab > span { display: block; overflow: hidden; text-overflow: ellipsis; } .chat-tab::before { content: ""; position: absolute; inset: -5px -2px; } .chat-tab__dot { top: 5px; right: 4px; }
+    .chat-panel__x { position: relative; } .chat-panel__x::after { content: ""; position: absolute; inset: -5px -4px -4px -2px; }
+    #party-hud.sc-panel.is-folded { border-image: url(assets/rot/ui/cell.png) 6 fill / 6px !important; } #party-hud.is-folded > :first-child { gap: 6px; }
+    #party-hud.is-folded #btn-party-hud-fold { width: 22px; height: 22px; margin: 3px; } #party-hud.is-folded #btn-party-hud-fold::after { inset: -7px -7px -7px -11px; } body.is-portrait #party-hud.is-folded #btn-party-hud-fold::after { inset: -7px -5px -7px -11px; }
+    #hud-icons#hud-icons > .icon-btn > :is(.icon-reddot, .icon-dot, .icon-badge) { top: 2px; right: 2px; } #hud-more-pop :is(.icon-reddot, .icon-dot, .icon-badge) { top: 2px; } #hud-more-pop .icon-gift { top: 3px; }
+    #hud-icons#hud-icons #hud-any-points { min-width: 0; width: 12px; height: 12px; padding: 0; border-radius: 0; background: url(assets/rot/ui/dot.png) center / 12px no-repeat; image-rendering: pixelated; font-size: 0; }
+    #hud-icons#hud-icons > .icon-btn > .icon-gift { top: 2px; right: 2px; width: 14px; height: 14px; } #hud-icons#hud-icons > .icon-btn > .icon-gift > svg { width: 14px; height: 14px; } body.is-portrait #hud-icons#hud-icons > .icon-btn > .icon-gift { top: 5px; right: 5px; }
+    #rot-panel, .ev-panel, #help-panel { padding: 8px 12px 12px; } #rot-panel { padding-top: 12px; width: min(100%, 448px, calc((var(--frame-h, 100dvh) - 203px) / var(--rot-ar, 1) + 24px)); } #help-toc { gap: 4px; }
+    .pop-tabs.codex-tabs { gap: 4px; margin-left: -4px; margin-right: -4px; width: calc(100% + 8px); } .codex-tabs > .stat-tab::after { inset: 0 -2px; }
+    .map-card__eq { top: 4px; left: 4px; }
+    #auth-screen .flex:has(> #auth-tab-login) { gap: 4px; }
+    body.is-portrait .b2 > div { padding: 6px 8px; gap: 2px; }
+    body.is-portrait #console-tabbar { padding: 4px; } body.is-portrait #console-tabs { gap: 4px; margin: -1px 0; padding: 1px 0; } body.is-portrait #console-tabs > button { position: relative; height: 42px; } body.is-portrait #console-tabs > button::after { content: ""; position: absolute; inset: -1px -2px; }
+    body.is-portrait .cb-px, body.is-portrait .cb-px > div, body.is-portrait .cb-px > div > div { gap: 4px !important; } body.is-portrait .cb-px button::after { inset: 0 -2px; }
+    html.is-watch #btn-watch-leave { position: relative; height: 42px; } #btn-watch-leave::after { content: ""; position: absolute; inset: -1px 0; }
+    #party-hud.is-fit { padding-top: 9px; padding-bottom: 9px; } #party-hud.is-fit > :first-child { padding-bottom: 4px; margin-bottom: 0; } #party-hud.is-fit > .ph-acts { margin-top: 1px; } html.is-watch #party-hud.is-folded { padding-top: 5px; padding-bottom: 5px; }
+    @media (max-height: 479px) { body:not(.is-portrait) #help-toc { gap: 4px; } body:not(.is-portrait) #gacha-modal > .sc-panel { gap: 5px; }
+      body:not(.is-portrait) #lobby-modal .lb-ret { padding-top: 6px; padding-bottom: 6px; } body:not(.is-portrait) #lobby-modal .lb-ret__go { position: relative; height: 32px; } body:not(.is-portrait) #lobby-modal .lb-ret__go::after { content: ""; position: absolute; inset: -6px 0; } }
   </style>
+  <link rel="stylesheet" href="assets/style/game.css?v=b086d85e38" />
 </head>
 <body class="flex flex-col w-full overflow-hidden">
     <svg id="ui-sprite" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><!-- 12-16 로비 리뉴얼 아이콘(로비 · 게임 방 정보 상자 공용 — 숨김 상자 밖에 둬야 마스크가 그려짐) -->
@@ -2736,6 +2755,14 @@
       <div id="auth-status-msg" class="text-xs font-semibold min-h-[1rem] text-slate-400" style="word-break:keep-all;overflow-wrap:anywhere"></div>
     </div>
   </div>
+  <!-- 연결 안내: 연결 파일(Firebase)을 받지 못하면 아래 큰 스크립트가 통째로 돌지 않으므로 따로 둔다. 10초 안에 준비되지 않으면 띄우고, 늦게라도 준비되면 connReady()가 지운다 -->
+  <script>
+    (function () {
+      var el = document.getElementById("auth-status-msg"), text = ({"ko":"계정 서버에 연결할 수 없습니다. 새로고침하십시오.","en":"Could not connect to the account server. Please refresh.","zh-Hans":"无法连接账号服务器。请刷新。","zh-Hant":"無法連線帳號伺服器。請重新整理。","ja":"アカウントサーバーに接続できません。更新してください。"})[new URLSearchParams(location.search).get("lang")] || "계정 서버에 연결할 수 없습니다. 새로고침하십시오.", shown = false;
+      var timer = setTimeout(function () { shown = true; el.className = el.className.replace("text-slate-400", "text-rose-400"); el.textContent = text; }, 10000);
+      window.connReady = function () { clearTimeout(timer); if (shown && el.textContent === text) el.textContent = ""; shown = false; };
+    })();
+  </script>
 
   <!-- ==================== 획득 아이템 팝업 ==================== -->
   <div id="reward-modal" class="hidden fixed inset-0 z-[55] bg-slate-950/85 flex items-center justify-center p-4">
@@ -22622,6 +22649,7 @@
       showAuthScreen(true);
       if (!FIREBASE_CONFIG) {
         // 12-22 환경 분리: 환경 표에 없는 주소 — 서버에 붙지 않는다
+        window.connReady();
         setAuthStatus(envT("env.auth_host", "현재 주소로는 게임 서버에 접속할 수 없습니다. 공식 주소로 접속하십시오."), "err");
         setAuthBusy(true);
         envHaltScreen(envT("env.host_title", "접속할 수 없는 주소입니다."), envT("env.official", "공식 주소로 접속하십시오."));
@@ -22636,6 +22664,7 @@
         envVerify(); // 12-22 환경 분리: 서버 이름표(config/env) 대조 — 기다리지 않는다(읽지 못해도 접속은 그대로)
         setAuthStatus(tk("auth.checking"));
         await auth.authStateReady();
+        window.connReady();
         if (badge) {
           badge.textContent = tk("auth.server_ok");
           badge.className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/50";
@@ -22649,6 +22678,7 @@
           setAuthStatus("");
         }
       } catch (e) {
+        window.connReady();
         setAuthStatus(tk("auth.server_fail"), "err");
       }
       window.refreshRoomList();
@@ -34840,8 +34870,8 @@
     // =========================================================================
     // 13. CONSOLE UI BUILDERS & HUD UPDATER
     // =========================================================================
-    // DOM은 값이 바뀔 때만 쓴다. 같은 값 재기록도 스타일 재계산과 Tailwind CDN 감시기(MutationObserver)
-    // 재스캔을 일으켜, 0.25초마다 수백 건씩 쌓이면 다른 앱 입력까지 끊기게 만든다
+    // DOM은 값이 바뀔 때만 쓴다. 같은 값 재기록도 스타일 재계산을
+    // 일으켜, 0.25초마다 수백 건씩 쌓이면 다른 앱 입력까지 끊기게 만든다
     function setText(el, v) {
       const str = String(v);
       if (el && el.textContent !== str) el.textContent = str;
@@ -36065,14 +36095,6 @@
       };
       setTimeout(next, 600); // 고른 맵이 먼저
     }
-    // 꾸미기 도구(Tailwind)는 처음 보는 클래스가 나오면 그 자리에서 스타일을 새로 만들어 화면 전체에 다시 적용한다(탭을 처음 열 때 멈칫한 원인) → 세 탭이 쓰는 클래스를 보이지 않는 칸 하나에 미리 적어 둔다
-    const warmClasses = () => {
-      const T = new Set(), hs = [crGridHtml("card"), crGridHtml("rune"), adjUiInvHtml()];
-      for (const h of hs) for (const m of (h.head + h.body).matchAll(/class="([^"]*)"/g)) for (const c of m[1].split(/\s+/)) if (c) T.add(c);
-      const el = document.createElement("i");
-      el.className = [...T].join(" "); el.setAttribute("aria-hidden", "true"); el.style.setProperty("display", "none", "important");
-      document.body.appendChild(el);
-    };
     const warmJobs = [
       () => { window.mapThumb(0); return mapThumbLoad; },
       () => mapFloorLoadImg(mapSceneSrc(getEquippedMapNo(), "l")),
@@ -36085,8 +36107,7 @@
         const P = [], g = document.createElement("canvas").getContext("2d");
         const draw = () => { const im = P.pop(); if (!im) { done(); return; } im.decode().then(() => g.drawImage(im, 0, 0)).catch(() => {}).then(() => warmIdle(draw)); };
         go();
-      }),
-      warmClasses
+      })
     ];
     (function warmWait() { // 로그인 · 로비를 지나 게임 화면이 보일 때까지 기다린다
       if (!state.roomCode || !document.getElementById("lobby-modal").classList.contains("hidden") || !document.getElementById("auth-screen").classList.contains("hidden")) { setTimeout(warmWait, 1500); return; }
@@ -37575,7 +37596,7 @@
     updateHUD();
 
     // 빌드 식별: 브라우저 캐시(최대 10분)로 구판이 도는 것을 막는다. 시작 직후 1회만 확인
-    const BUILD_ID = "2026-12-28.345";
+    const BUILD_ID = "2026-12-29.346";
     (function checkBuildFreshness() {
       const label = document.getElementById("build-id-label");
       if (label) label.textContent = tk("app.build", { v: BUILD_ID });

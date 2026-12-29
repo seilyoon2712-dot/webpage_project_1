@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
   <title>무작정 강화하기 — 관리자</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { background: #020617; color: #e2e8f0; font-family: "Noto Sans KR", system-ui, sans-serif; }
     .panel { background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(34, 211, 238, 0.3); border-radius: 14px; }
@@ -22,6 +21,7 @@
     tbody tr:nth-child(odd) { background: rgba(30, 41, 59, 0.45); }
     @media (max-width: 639px) { .env-long { display: none; } #env-bar { flex-wrap: nowrap !important; white-space: nowrap; gap: 4px 8px !important; padding: 6px 8px !important; } } /* 폰 폭: 규칙 · 커밋 글자를 숨겨 한 줄 */
   </style>
+  <link rel="stylesheet" href="assets/style/admin.css?v=0678d91685" />
 </head>
 <body class="min-h-screen">
   <!-- 로그인 -->
@@ -34,6 +34,15 @@
       <div id="login-msg" class="text-xs text-rose-400 min-h-[1rem]"></div>
     </form>
   </div>
+  <!-- 연결 안내: 연결 파일(Firebase)을 받지 못하면 아래 큰 스크립트가 통째로 돌지 않으므로 따로 둔다. 10초 안에 준비되지 않으면 띄우고, 늦게라도 준비되면 connReady()가 지운다 -->
+  <script>
+    (function () {
+      var el = document.getElementById("login-msg"), text = "계정 서버에 연결할 수 없습니다. 새로고침하십시오.", shown = false;
+      var timer = setTimeout(function () { shown = true; el.className = el.className.replace("text-slate-400", "text-rose-400"); el.textContent = text; }, 10000);
+      window.connReady = function () { clearTimeout(timer); if (shown && el.textContent === text) el.textContent = ""; shown = false; };
+      document.getElementById("login-form").addEventListener("submit", function (e) { e.preventDefault(); }); // 준비 전에 누르면 화면이 새로고침돼 안내가 사라진다
+    })();
+  </script>
 
   <!-- 관리 화면 -->
   <div id="admin-view" class="hidden max-w-7xl mx-auto p-4 space-y-4">
@@ -3157,6 +3166,7 @@ function subProductMail(key, day, nowMs) {
     }
 
     if (!FIREBASE_CONFIG) {
+      window.connReady();
       envBarDraw();
       say("login-msg", "이 주소에서는 관리자 서버에 접속할 수 없습니다(환경 표에 없는 주소).", false);
       $("login-form").querySelector("button[type=submit]").disabled = true;
@@ -3169,6 +3179,7 @@ function subProductMail(key, day, nowMs) {
       envBarDraw();
       envAdminVerify(); // 12-22 환경 분리: 로그인 전부터 서버 이름표 대조(기다리지 않는다)
       onAuthStateChanged(auth, async (user) => {
+        window.connReady();
         if (user && envState === "mismatch") { await signOut(auth); return; }
         const isAdmin = envIsAdmin(ENV, user);
         envBarDraw();
